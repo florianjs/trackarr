@@ -398,7 +398,8 @@ function thinkWithStream(h, until) {
   let lastFeed = Date.now();
   while (Date.now() < until) {
     const now = Date.now();
-    const nextPost = POST_PERIOD_MS ? (Math.floor(now / POST_PERIOD_MS) + 1) * POST_PERIOD_MS + 400 : Infinity;
+    // The page waits up to 2 s at random after an event before it refreshes
+    const nextPost = POST_PERIOD_MS ? (Math.floor(now / POST_PERIOD_MS) + 1) * POST_PERIOD_MS + 400 + Math.random() * 2000 : Infinity;
     const wake = Math.min(until, nextPost, lastFeed + 60000, lastUnread + 60000);
     const res = http.get(`${WEB}/api/shoutbox/stream`, {
       headers: { ...h, Accept: 'text/event-stream' },

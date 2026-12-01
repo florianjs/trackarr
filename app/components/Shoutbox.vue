@@ -435,8 +435,12 @@ let streaming = false;
 let lastFeedAt = 0;
 let pendingFeed: ReturnType<typeof setTimeout> | undefined;
 
-/** Refresh now, or as soon as POLL_MS has passed since the last refresh */
-function scheduleFeed() {
+// Every open tab hears about a new message at the same instant: each waits a
+// little, at random, so that they do not all ask for it in the same second
+const SPREAD_MS = 2000;
+
+/** Refresh soon: never more often than every POLL_MS */
+function scheduleFeed(spread = SPREAD_MS) {
   if (pendingFeed) return;
   pendingFeed = setTimeout(
     () => {
@@ -444,7 +448,7 @@ function scheduleFeed() {
       lastFeedAt = Date.now();
       loadFeed(false);
     },
-    Math.max(0, lastFeedAt + POLL_MS - Date.now())
+    Math.max(0, lastFeedAt + POLL_MS - Date.now()) + Math.random() * spread
   );
 }
 
@@ -482,7 +486,8 @@ function closeStream() {
 function onVisibilityChange() {
   if (document.visibilityState === 'visible') {
     openStream();
-    scheduleFeed();
+    // The member is looking again: no reason to wait
+    scheduleFeed(0);
   } else {
     // A hidden tab holds no connection
     closeStream();
