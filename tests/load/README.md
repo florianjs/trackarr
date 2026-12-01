@@ -17,6 +17,8 @@ The tooling of the load audit behind the [Server Sizing](../../doc/guide/server-
 | `run.sh` | One measured run: pins the stack to N cores, samples CPU and memory, prints latencies |
 | `k6.sh`, `sample.sh`, `snapshot.sh`, `steps.py`, `psql.sh` | Helpers used by the above |
 | `record-traffic.mjs` | Records what a browser sends per page (needs Playwright), to refresh the scenario after a UI change |
+| `k6/endpoint.js` | One URL at a fixed rate, to see what a single endpoint costs |
+| `profile-summary.py` | Where the CPU time of a Node.js profile goes (`--cpu-prof`), by module and by function |
 
 ## Run it
 
@@ -52,6 +54,7 @@ sudo ./run.sh t10k 2 USERS=10000 ANN_RATE=333 WEB_VUS=500 WEB_RAMP=120s WARMUP=1
 | `WEB_STAGES`, `STEP_S`, `STEPS` | A ramp instead of a plateau, with figures per step |
 | `THINK_MIN`, `THINK_MAX`, `SHOUT_SHARE`, `SESSION_CLICKS` | The browsing model: seconds between clicks, share of tabs showing the shoutbox, clicks before a full page reload |
 | `SHOUT_POLL=0` | Turn the shoutbox polling off, to see what it costs |
+| `EP_STATS=1` | Latency of every endpoint, most expensive first |
 
 ## Load model
 
@@ -60,5 +63,7 @@ Per member: 20 peers, 2 torrents, 5 % with a tab open at peak, one announce per 
 ## Reading a run
 
 The targets used by the audit: 95 % of pages under 500 ms, less than 1 % of errors, no container killed (`dmesg | grep -i "out of memory"`). The generator's own CPU is printed apart: when it reaches its cores, the run measures the generator, not the server.
+
+Figures taken in the first minutes after a container starts are not reliable (cold caches, code not yet optimized by Node.js): run a short load first, then measure.
 
 Peers expire 30 minutes after their last announce: populate again after a long pause, and after any restart of the tracker.
