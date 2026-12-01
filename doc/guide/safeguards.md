@@ -1,6 +1,6 @@
 # Community Safeguards
 
-Two protections are on by default. Admins turn them off or tune them in **Admin → Settings → Safeguards**.
+Two protections are on by default. Admins turn them off or tune them in **Admin → Security → Safeguards**.
 
 ## Hateful words filter
 

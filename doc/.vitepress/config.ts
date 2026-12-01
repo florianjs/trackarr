@@ -61,7 +61,9 @@ export default defineConfig({
           text: 'Security',
           items: [
             { text: 'Overview', link: '/guide/security' },
+            { text: 'Audits & Tests', link: '/guide/security-audits' },
             { text: 'Zero-Knowledge Auth', link: '/guide/zero-knowledge-auth' },
+            { text: 'Two-Factor Auth', link: '/guide/two-factor' },
             { text: 'Panic Mode', link: '/guide/panic-mode' },
             { text: 'Honeypots', link: '/guide/honeypots' },
             { text: 'Community Safeguards', link: '/guide/safeguards' },
