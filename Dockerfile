@@ -1,5 +1,5 @@
 # Production Dockerfile for Trackarr
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 
 ARG TRACKER_HTTP_URL
 
