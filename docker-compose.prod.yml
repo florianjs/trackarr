@@ -33,10 +33,16 @@ services:
     depends_on:
       - app
       - tracker
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     deploy:
       resources:
         limits:
-          memory: 256M
+          # About 100 KB per open connection (browsers keep theirs open): 256M
+          # was reached, and Caddy killed, around 2,500 connections
+          memory: 1G
         reservations:
           memory: 64M
 
@@ -52,6 +58,12 @@ services:
         TRACKER_HTTP_URL: ${TRACKER_HTTP_URL:-http://localhost:8080/announce}
     container_name: trackarr-app
     restart: always
+    # Open sockets: the container default (1,024) is reached with a few hundred
+    # busy connections, and refused connections then pile up behind Caddy
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     # Enhanced security: Drop all capabilities and add only required ones
     cap_drop:
       - ALL
@@ -135,6 +147,12 @@ services:
     build: ./tracker
     container_name: trackarr-tracker
     restart: always
+    # TRACKER_MAX_CONNECTIONS (10,000) needs as many file descriptors: with the
+    # container default (1,024) the tracker refused connections under load
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     cap_drop:
       - ALL
     security_opt:
@@ -266,7 +284,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
-      DEFAULT_POOL_SIZE: 20
+      # Shared by the app and the tracker
+      DEFAULT_POOL_SIZE: 50
       MIN_POOL_SIZE: 5
       MAX_CLIENT_CONN: 500
       MAX_DB_CONNECTIONS: 100

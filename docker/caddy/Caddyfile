@@ -64,6 +64,11 @@
 
 	# Reverse proxy to Nuxt app
 	reverse_proxy trackarr-app:3000 {
+		# Idle connections kept to the upstream (default: 32). Above that, each
+		# request opens a new one, and a busy server runs out of local ports
+		transport http {
+			keepalive_idle_conns_per_host 256
+		}
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}
 		header_up X-Forwarded-Proto {scheme}
@@ -100,6 +105,11 @@
 
 	# Tracker endpoints
 	reverse_proxy trackarr-tracker:8080 {
+		# Idle connections kept to the upstream (default: 32). Above that, each
+		# request opens a new one, and a busy server runs out of local ports
+		transport http {
+			keepalive_idle_conns_per_host 256
+		}
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}
 	}
