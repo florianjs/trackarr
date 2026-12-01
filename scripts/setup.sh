@@ -111,6 +111,7 @@ NUXT_SESSION_SECRET=$(openssl rand -hex 32)
 IP_HASH_SECRET=$(openssl rand -hex 32)
 TRACKER_INTERNAL_TOKEN=$(openssl rand -hex 32)
 DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+PG_SUPERUSER_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
 REDIS_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
 MONITORING_PASSWORD=$(openssl rand -base64 16 | tr -d '/+=')
 
@@ -138,6 +139,11 @@ sed_inplace "s|^# ACME_EMAIL=.*|ACME_EMAIL=$ACME_EMAIL|" "$PROJECT_DIR/.env"
 # Database
 sed_inplace "s|^DATABASE_URL=.*|DATABASE_URL=postgres://tracker:$DB_PASSWORD@pgbouncer:6432/trackarr|" "$PROJECT_DIR/.env"
 sed_inplace "s/^DB_PASSWORD=.*/DB_PASSWORD=$DB_PASSWORD/" "$PROJECT_DIR/.env"
+# PostgreSQL administration role of its own: DB_USER, which the app connects
+# with, is then an ordinary role created on the first start (it never gets
+# this password). Appended by the shell itself: not on a command line.
+printf '\n# PostgreSQL administration role (backups, maintenance)\nPG_SUPERUSER=postgres\nPG_SUPERUSER_PASSWORD=%s\n' \
+    "$PG_SUPERUSER_PASSWORD" >> "$PROJECT_DIR/.env"
 
 # Redis
 sed_inplace "s|^REDIS_URL=.*|REDIS_URL=redis://redis:6379|" "$PROJECT_DIR/.env"

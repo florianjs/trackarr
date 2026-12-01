@@ -4,9 +4,38 @@
 {
 	# Global options
 	email {$ACME_EMAIL:admin@example.com}
-	
+
 	# Use staging for testing (remove in production)
 	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# Access logs never hold client addresses: Trackarr only keeps hashed IPs
+# (IP_HASH_SECRET), and a log pairing an address with a URL would undo that.
+# Deleted: the peer address, the address Caddy resolved, and every header a
+# proxy in front (Cloudflare...) would carry it in. Query strings lose the
+# credentials that travel in them.
+(log_without_addresses) {
+	format filter {
+		wrap json
+		fields {
+			request>remote_ip delete
+			request>client_ip delete
+			request>headers>X-Forwarded-For delete
+			request>headers>X-Real-Ip delete
+			request>headers>Forwarded delete
+			request>headers>Cf-Connecting-Ip delete
+			request>headers>Cf-Connecting-Ipv6 delete
+			request>headers>True-Client-Ip delete
+			request>uri query {
+				delete passkey
+				delete apikey
+				# Addresses some BitTorrent clients put in their announces
+				delete ip
+				delete ipv4
+				delete ipv6
+			}
+		}
+	}
 }
 
 # Main application
@@ -24,6 +53,12 @@
 	# Compression
 	encode gzip zstd
 
+	# Largest legitimate request: a 10 MB screenshot upload (multipart). The
+	# app applies its own, smaller limit per route; this stops the rest here.
+	request_body {
+		max_size 16MB
+	}
+
 	# Rate limiting (basic)
 	# For advanced rate limiting, use the app's built-in Redis-backed limiter
 
@@ -32,7 +67,7 @@
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}
 		header_up X-Forwarded-Proto {scheme}
-		
+
 		# Health checks
 		health_uri /api/health
 		health_interval 30s
@@ -46,16 +81,7 @@
 			roll_keep 10
 			roll_keep_for 720h
 		}
-		format filter {
-			wrap json
-			fields {
-				# Passkeys travel in query strings: keep them out of access logs
-				request>uri query {
-					delete passkey
-					delete apikey
-				}
-			}
-		}
+		import log_without_addresses
 	}
 }
 
@@ -65,6 +91,11 @@
 	header {
 		-Server
 		X-Content-Type-Options "nosniff"
+	}
+
+	# Announces and scrapes are GET requests: nothing legitimate sends a body
+	request_body {
+		max_size 64KB
 	}
 
 	# Tracker endpoints
@@ -77,28 +108,30 @@
 		output file /var/log/caddy/tracker.log {
 			roll_size 100mb
 			roll_keep 5
+			roll_keep_for 720h
 		}
-		format filter {
-			wrap json
-			fields {
-				# Passkeys travel in query strings: keep them out of access logs
-				request>uri query {
-					delete passkey
-					delete apikey
-				}
-			}
-		}
+		import log_without_addresses
 	}
 }
 
 # Monitoring: Beszel (host and container monitoring, alerts)
 {$MONITORING_DOMAIN:monitoring.localhost} {
-	# No basic auth: the Beszel UI sends its own token in the Authorization
-	# header, which basic auth rejects, so the browser asks again and again.
-	# Beszel's login protects it; its account is created from .env on the
-	# first start (BESZEL_ADMIN_EMAIL / BESZEL_ADMIN_PASSWORD).
-	# Never let a visitor create the first account
-	respond /api/beszel/create-user 403
+	# Beszel's own login protects this site; its account is created from .env
+	# on the first start (BESZEL_ADMIN_EMAIL / BESZEL_ADMIN_PASSWORD). Caddy
+	# basic auth cannot be added in front: the Beszel UI sends its own token
+	# in the Authorization header, which basic auth rejects.
+	#
+	# Optional second lock: MONITORING_ALLOWED_IPS, a space separated list of
+	# addresses or CIDR ranges allowed to reach this site (your home or VPN
+	# address). Everyone else gets a 403. Default: everyone, as before.
+	# It matches the address that connects to Caddy: behind a CDN that is the
+	# CDN, so leave it unset there.
+	@outside_allowlist not remote_ip {$MONITORING_ALLOWED_IPS:0.0.0.0/0 ::/0}
+	respond @outside_allowlist 403
+
+	# Never let a visitor create the first account, whatever follows the path
+	@create_user path /api/beszel/create-user*
+	respond @create_user 403
 
 	reverse_proxy trackarr-beszel:8090
 }

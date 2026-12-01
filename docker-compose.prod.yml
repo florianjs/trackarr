@@ -18,6 +18,9 @@ services:
       DOMAIN: ${DOMAIN:-localhost}
       TRACKER_DOMAIN: ${TRACKER_DOMAIN:-tracker.localhost}
       MONITORING_DOMAIN: ${MONITORING_DOMAIN:-monitoring.localhost}
+      # Addresses or CIDR ranges allowed on the monitoring site, space
+      # separated. Never passed empty: Caddy would then refuse everyone
+      MONITORING_ALLOWED_IPS: "${MONITORING_ALLOWED_IPS:-0.0.0.0/0 ::/0}"
       ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
     volumes:
       - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -193,17 +196,26 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      POSTGRES_USER: ${DB_USER:-tracker}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      # Administration role (superuser): backups and maintenance only, never
+      # given to the app, the tracker or PgBouncer. An install from before the
+      # role split has no PG_SUPERUSER* in .env: the superuser is then still
+      # DB_USER, as it always was, until scripts/db-split-role.sh has run.
+      POSTGRES_USER: ${PG_SUPERUSER:-${DB_USER:-tracker}}
+      POSTGRES_PASSWORD: ${PG_SUPERUSER_PASSWORD:-${DB_PASSWORD:?DB_PASSWORD is required}}
       POSTGRES_DB: ${DB_NAME:-trackarr}
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      # Application role (no superuser), created by docker/postgres/app-role.sh
+      # when the data directory is first created; ignored afterwards
+      APP_DB_USER: ${DB_USER:-tracker}
+      APP_DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     # No exposed ports in production - internal network only
     expose:
       - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./docker/postgres/app-role.sh:/docker-entrypoint-initdb.d/app-role.sh:ro
     command: >
       postgres
       -c ssl=off
@@ -343,7 +355,8 @@ services:
   # =============================================================================
   # MONITORING - Beszel (host and container metrics, alerts)
   # =============================================================================
-  # Web UI at https://MONITORING_DOMAIN (Caddy basic auth, then Beszel login).
+  # Web UI at https://MONITORING_DOMAIN (Beszel login; MONITORING_ALLOWED_IPS
+  # restricts who reaches it at all).
   # Pairing, once: create the admin account, "Add system" with host
   # /beszel_socket/beszel.sock, put its key and token in .env as
   # BESZEL_AGENT_KEY / BESZEL_AGENT_TOKEN with COMPOSE_PROFILES=monitoring,
