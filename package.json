@@ -64,6 +64,7 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
+    "@iconify-json/ph": "^1.2.2",
     "@nuxt/icon": "^2.6.3",
     "@types/bencode": "^4.0.0",
     "@types/create-torrent": "^6.1.0",

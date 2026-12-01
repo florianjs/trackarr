@@ -76,7 +76,7 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const appearance = useAppearance();
-const { data: branding } = await useFetch<AuthBranding>('/api/branding');
+const { data: branding } = await useSharedFetch<AuthBranding>('/api/branding');
 
 // Props let the admin page preview a design before saving it
 const layout = computed(() => props.layout ?? appearance.value.login.layout);

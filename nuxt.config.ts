@@ -36,6 +36,18 @@ export default defineNuxtConfig({
     detectBrowserLanguage: false,
   },
 
+  icon: {
+    // Icons named in the components are built into the pages: no request for
+    // them. The few chosen at run time (site logo, footer links) come from
+    // this server, from the Phosphor collection installed with the app
+    // (@iconify-json/ph). The server used to fetch them from the public
+    // Iconify API while running: nothing is asked from it anymore
+    provider: 'server',
+    clientBundle: { scan: true, sizeLimitKb: 512 },
+    serverBundle: 'local',
+    fallbackToApi: false,
+  },
+
   typescript: {
     strict: true,
     typeCheck: false, // Set to true in CI with vue-tsc installed
