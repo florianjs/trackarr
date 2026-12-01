@@ -178,7 +178,8 @@ export async function creditUploadBonus(
   if (!torrent.uploaderId) return;
 
   const { getBonusSettings } = await import('./settings');
-  const settings = await getBonusSettings();
+  // On the transaction's own connection: see getSetting() about transactions
+  const settings = await getBonusSettings(tx);
   if (!settings.enabled || settings.pointsPerUpload <= 0) return;
 
   // Keyed by info hash: deleting and re-uploading the same torrent creates a

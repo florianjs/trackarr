@@ -101,24 +101,49 @@ const settingsCache = new Map<
 >();
 const CACHE_TTL = 60000; // 1 minute cache for settings
 
-/**
- * Get a setting value
- */
-export async function getSetting(key: string): Promise<string | null> {
-  const cached = settingsCache.get(key);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-    return cached.value;
-  }
+/** The pool, or the transaction the caller is in */
+export type SettingsExecutor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-  const result = await db
+// One read per key at a time: callers arriving while it runs share its answer
+const pendingReads = new Map<string, Promise<string | null>>();
+
+async function readSetting(key: string, executor: SettingsExecutor): Promise<string | null> {
+  const result = await executor
     .select()
     .from(settings)
     .where(eq(settings.key, key))
     .limit(1);
 
-  const value = result.length > 0 ? result[0].value : null;
+  const value = result[0]?.value ?? null;
   settingsCache.set(key, { value, timestamp: Date.now() });
   return value;
+}
+
+/**
+ * Get a setting value.
+ *
+ * Inside a transaction, pass it as `executor`: the read then uses the
+ * connection the transaction already holds. Asking the pool for a second one
+ * while holding the first freezes everything once every connection is held
+ * that way (enough concurrent logins when the cache has expired), and nothing
+ * frees them.
+ */
+export async function getSetting(
+  key: string,
+  executor: SettingsExecutor = db
+): Promise<string | null> {
+  const cached = settingsCache.get(key);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.value;
+  }
+  if (executor !== db) return readSetting(key, executor);
+
+  let read = pendingReads.get(key);
+  if (!read) {
+    read = readSetting(key, db).finally(() => pendingReads.delete(key));
+    pendingReads.set(key, read);
+  }
+  return read;
 }
 
 /**
@@ -209,8 +234,8 @@ export async function getSlurFilterWords(): Promise<string> {
 }
 
 /** Accounts sharing an IP with another one are held until staff review (on by default) */
-export async function isMultiAccountGuardEnabled(): Promise<boolean> {
-  return (await getSetting(SETTINGS_KEYS.MULTI_ACCOUNT_GUARD)) !== 'false';
+export async function isMultiAccountGuardEnabled(executor?: SettingsExecutor): Promise<boolean> {
+  return (await getSetting(SETTINGS_KEYS.MULTI_ACCOUNT_GUARD, executor)) !== 'false';
 }
 
 /**
@@ -526,14 +551,14 @@ function parseNumberSetting(value: string | null, fallback: number): number {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-export async function getBonusSettings(): Promise<BonusSettings> {
+export async function getBonusSettings(executor?: SettingsExecutor): Promise<BonusSettings> {
   const [enabled, perSeedDay, maxSeeding, perUpload, bountyMin] =
     await Promise.all([
-      getSetting(SETTINGS_KEYS.BONUS_ENABLED),
-      getSetting(SETTINGS_KEYS.BONUS_POINTS_PER_SEED_DAY),
-      getSetting(SETTINGS_KEYS.BONUS_MAX_SEEDING_TORRENTS),
-      getSetting(SETTINGS_KEYS.BONUS_POINTS_PER_UPLOAD),
-      getSetting(SETTINGS_KEYS.BOUNTY_MIN_POINTS),
+      getSetting(SETTINGS_KEYS.BONUS_ENABLED, executor),
+      getSetting(SETTINGS_KEYS.BONUS_POINTS_PER_SEED_DAY, executor),
+      getSetting(SETTINGS_KEYS.BONUS_MAX_SEEDING_TORRENTS, executor),
+      getSetting(SETTINGS_KEYS.BONUS_POINTS_PER_UPLOAD, executor),
+      getSetting(SETTINGS_KEYS.BOUNTY_MIN_POINTS, executor),
     ]);
 
   return {

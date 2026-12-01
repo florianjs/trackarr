@@ -22,6 +22,11 @@ function buildPostgresOptions(): Options<Record<string, never>> {
     // lower the timeout and keep idle connections open (DB_IDLE_TIMEOUT=0).
     idle_timeout: parseInt(process.env.DB_IDLE_TIMEOUT || '30'),
     connect_timeout: parseInt(process.env.DB_CONNECT_TIMEOUT || '10'),
+    // Seconds a query may wait for a free connection before it is refused.
+    // Without it, a pool whose connections are all held (overload, or code
+    // waiting on the pool from inside a transaction) never recovers: the
+    // refusal ends the waiting requests and frees the connections.
+    queue_timeout: parseInt(process.env.DB_QUEUE_TIMEOUT || '15'),
     // Seconds before TCP keepalive probes: a datacenter that vanishes drops
     // packets silently, and only probes notice the dead socket
     keep_alive: parseInt(process.env.DB_KEEP_ALIVE || '60'),
