@@ -3,26 +3,30 @@
  * next (branding, categories, description policy): one request for all of
  * them, kept for a minute.
  *
- * Pages are rendered in the browser: without this, every component asking
- * for the same URL sent its own request on each full page load, and again on
- * each navigation.
+ * Without this, a component mounted on a later navigation asks again for
+ * what another one fetched seconds before: about half of the requests of a
+ * click were such repeats (December 2026 load audit).
  */
 const MAX_AGE_MS = 60_000;
 
-export function useSharedFetch<T>(url: string, options: { lazy?: boolean } = {}) {
+export function useSharedFetch<T>(url: string, options: { lazy?: boolean; server?: boolean } = {}) {
   const fetchedAt = useState<Record<string, number>>('shared-fetch-at', () => ({}));
   const key = `shared:${url}`;
   return useFetch<T>(url, {
     key,
     lazy: options.lazy ?? false,
-    // Only on a first use: an explicit refresh() always asks the server
+    server: options.server ?? true,
     getCachedData: (cacheKey, nuxtApp, context) => {
+      // An explicit refresh() always asks the server
       if (context.cause !== 'initial') return undefined;
+      // First render in the browser: what the server already fetched
+      if (nuxtApp.isHydrating) return nuxtApp.payload.data[cacheKey];
       const at = fetchedAt.value[cacheKey];
       return at && Date.now() - at < MAX_AGE_MS ? nuxtApp.payload.data[cacheKey] : undefined;
     },
     onResponse({ response }) {
-      if (response.ok) fetchedAt.value[key] = Date.now();
+      // Stamped in the browser only: the server's clock is not the visitor's
+      if (import.meta.client && response.ok) fetchedAt.value[key] = Date.now();
     },
   });
 }
