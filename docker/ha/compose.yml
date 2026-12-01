@@ -160,6 +160,11 @@ services:
     profiles: [node]
     container_name: trackarr-app
     restart: always
+    # Same reason as docker-compose.prod.yml: the container default is 1,024
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     cap_drop:
       - ALL
     security_opt:
@@ -221,6 +226,11 @@ services:
     profiles: [node]
     container_name: trackarr-tracker
     restart: always
+    # Same reason as docker-compose.prod.yml: the container default is 1,024
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     cap_drop:
       - ALL
     security_opt:
