@@ -1,6 +1,6 @@
 // Mixed load for one tier: announces, open browser tabs, logins, Torznab.
 // Every scenario is optional (rate or VUs at 0 = off). Web traffic replays what
-// a real browser sends (recorded with e2e/record-traffic.mjs).
+// a real browser sends (recorded with record-traffic.mjs, see recorded-traffic.txt).
 import http from 'k6/http';
 import exec from 'k6/execution';
 import crypto from 'k6/crypto';
@@ -35,7 +35,7 @@ const SHOUT_SHARE = Number(E.SHOUT_SHARE || 0.4);
 // Nothing is measured during the warm-up (tabs opening, first logins)
 const WARMUP_MS = Number(E.WARMUP || 0) * 1000;
 const measuring = () => Date.now() - exec.scenario.startTime >= WARMUP_MS;
-// A tab is closed and reopened (full page load, server-rendered) every N clicks
+// A tab is closed and reopened (full page load) every N clicks
 const SESSION_CLICKS = Number(E.SESSION_CLICKS || 10);
 
 // Capacity ramps: one sub-metric per step of STEP_S seconds
@@ -238,21 +238,42 @@ function loadShoutbox(headers, responses, channelsIndex, messagesIndex) {
 
 const common = (h) => [get('/api/messages/unread', h, 'api_unread')];
 
+// What the browser keeps for a minute instead of asking again: the auth status
+// (and the session refreshed with it), and the data shared by the components
+// (categories, description policy)
+let statusAt = 0;
+let sharedAt = 0;
+function minuteCalls(h) {
+  const calls = [];
+  const now = Date.now();
+  if (now - statusAt > 60000) {
+    statusAt = now;
+    calls.push(get('/api/auth/status', h, 'api_auth_status'), get('/api/_auth/session', h, 'api_session'));
+  }
+  if (now - sharedAt > 60000) {
+    sharedAt = now;
+    calls.push(get('/api/categories', h, 'api_categories'), get('/api/description-policy', h, 'api_description_policy'));
+  }
+  return calls;
+}
+
 const journeys = {
+  // New tab or reload: the page is rendered by the server, then the browser
+  // asks for what only it shows
   home_full_load(h) {
     const doc = http.get(`${WEB}/`, { headers: { ...h, Accept: 'text/html' }, tags: { name: 'ssr_home' } });
     if (measuring()) ssrMs.add(doc.timings.duration);
     record(doc, 'ssr_home');
+    // The server read the auth status while rendering
+    statusAt = Date.now();
     const r = page('home_full_load', [
-      get('/api/_auth/session', h, 'api_session'),
-      get('/api/description-policy', h, 'api_description_policy'),
-      get('/api/freeleech', h, 'api_freeleech'),
       get('/api/shoutbox/channels', h, 'api_shout_channels'),
-      get('/api/messages/unread', h, 'api_unread'),
+      get('/api/description-policy', h, 'api_description_policy'),
       get('/api/bonus/me', h, 'api_bonus_me'),
-      get('/api/auth/status', h, 'api_auth_status'),
+      get('/api/freeleech', h, 'api_freeleech'),
+      get('/api/messages/unread', h, 'api_unread'),
     ], h);
-    loadShoutbox(h, r, 3, -1);
+    loadShoutbox(h, r, 0, -1);
     if (channel) {
       const m = http.get(`${WEB}/api/shoutbox/channels/${channel}/messages`, { headers: h, tags: { name: 'api_shout_messages' } });
       record(m, 'shout_messages');
@@ -262,25 +283,20 @@ const journeys = {
   },
   nav_home(h) {
     const r = page('nav_home', [
-      get('/api/dashboard', h, 'api_dashboard'),
-      get('/api/branding', h, 'api_branding'),
-      get('/api/stats/public', h, 'api_stats_public'),
-      get('/api/categories', h, 'api_categories'),
-      get('/api/description-policy', h, 'api_description_policy'),
       get('/api/shoutbox/channels', h, 'api_shout_channels'),
+      get('/api/dashboard', h, 'api_dashboard'),
+      get('/api/stats/public', h, 'api_stats_public'),
       ...common(h),
+      ...minuteCalls(h),
     ], h);
-    loadShoutbox(h, r, 5, -1);
+    loadShoutbox(h, r, 0, -1);
     return true;
   },
   nav_torrents(h) {
     page('nav_torrents', [
-      get('/api/auth/status', h, 'api_auth_status'),
-      get('/api/_auth/session', h, 'api_session'),
-      get('/api/categories', h, 'api_categories'),
       get('/api/torrents?page=1&limit=25&sortBy=uploaded&order=desc', h, 'api_torrents_list'),
-      get('/api/description-policy', h, 'api_description_policy'),
       ...common(h),
+      ...minuteCalls(h),
     ], h);
     return false;
   },
@@ -292,9 +308,8 @@ const journeys = {
   torrent_detail(h) {
     page('torrent_detail', [
       get(`/api/torrents/${infoHash(1 + rand(TORRENTS))}`, h, 'api_torrent_detail'),
-      get('/api/description-policy', h, 'api_description_policy'),
-      get('/api/categories', h, 'api_categories'),
       ...common(h),
+      ...minuteCalls(h),
     ], h);
     return false;
   },
@@ -306,13 +321,13 @@ const journeys = {
     const q = `${WORDS[rand(WORDS.length)]}+${WORDS[rand(WORDS.length)]}`;
     page('search', [
       get(`/api/torrents?page=1&limit=25&sortBy=uploaded&order=desc&search=${q}`, h, 'api_torrents_search'),
-      get('/api/categories', h, 'api_categories'),
       ...common(h),
+      ...minuteCalls(h),
     ], h);
     return false;
   },
   forum(h) {
-    page('forum', [get('/api/forum/categories', h, 'api_forum_categories'), ...common(h)], h);
+    page('forum', [get('/api/forum/categories', h, 'api_forum_categories'), ...common(h), ...minuteCalls(h)], h);
     sleep(1 + Math.random() * 2);
     page('forum', [get(`/api/forum/categories/${luuid(`fc${1 + rand(5)}`)}?page=1`, h, 'api_forum_category'), ...common(h)], h);
     sleep(1 + Math.random() * 2);
@@ -321,21 +336,21 @@ const journeys = {
     return false;
   },
   shoutbox(h) {
-    const r = page('shoutbox', [get('/api/shoutbox/channels', h, 'api_shout_channels'), ...common(h)], h);
+    const r = page('shoutbox', [get('/api/shoutbox/channels', h, 'api_shout_channels'), ...common(h), ...minuteCalls(h)], h);
     loadShoutbox(h, r, 0, -1);
     return true;
   },
   messages(h) {
-    page('messages', [get('/api/messages', h, 'api_messages'), ...common(h)], h);
+    page('messages', [get('/api/messages', h, 'api_messages'), ...common(h), ...minuteCalls(h)], h);
     return false;
   },
   bounties(h) {
-    page('bounties', [get('/api/bounties?status=open&q', h, 'api_bounties'), get('/api/bonus/me', h, 'api_bonus_me'), get('/api/categories', h, 'api_categories'), ...common(h)], h);
+    page('bounties', [get('/api/bounties?status=open&q', h, 'api_bounties'), get('/api/bonus/me', h, 'api_bonus_me'), get('/api/categories', h, 'api_categories'), ...common(h), ...minuteCalls(h)], h);
     return false;
   },
   profile(h) {
     const id = luuid(`u${1 + rand(USERS)}`);
-    page('profile', [get(`/api/users/${id}`, h, 'api_user'), get(`/api/users/${id}/uploads?page=1&limit=10`, h, 'api_user_uploads'), ...common(h)], h);
+    page('profile', [get(`/api/users/${id}`, h, 'api_user'), get(`/api/users/${id}/uploads?page=1&limit=10`, h, 'api_user_uploads'), ...common(h), ...minuteCalls(h)], h);
     return false;
   },
 };
@@ -470,10 +485,9 @@ export function handleSummary(data) {
       const v = data.metrics[`http_req_duration{name:${name}}`];
       if (v && v.values.count) endpoints.push([name, v.values]);
     }
-    // Most expensive first: requests times average latency
     endpoints.sort((a, b) => b[1].count * b[1].avg - a[1].count * a[1].avg);
   }
-  const endpointLines = endpoints.map(([name, v]) => `EP ${name.padEnd(24)} n=${String(v.count).padStart(6)} avg=${v.avg.toFixed(1).padStart(8)} med=${v.med.toFixed(1).padStart(7)} p95=${v['p(95)'].toFixed(1).padStart(8)}`);
+  const endpointLines = endpoints.map(([name, v]) => `EP ${name.padEnd(24)} n=${String(v.count).padStart(6)} avg=${v.avg.toFixed(1).padStart(8)} med=${v.med.toFixed(1).padStart(7)} p95=${v['p(95)'].toFixed(1).padStart(8)} share=${(v.count * v.avg / 1000).toFixed(0)}s`);
   const extra = [`http_reqs ${out.http_reqs ? out.http_reqs.count : 0} (${out.http_reqs ? out.http_reqs.rate.toFixed(1) : 0}/s)`, `dropped_iterations ${out.dropped_iterations ? out.dropped_iterations.count : 0}`, `errors ${out.errors_by_status ? out.errors_by_status.count : 0}`];
   const result = { stdout: `${[...lines, ...rates, ...extra, ...steps, ...endpointLines].join('\n')}\n` };
   if (E.OUT) result[E.OUT] = JSON.stringify(out, null, 1);
