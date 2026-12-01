@@ -11,7 +11,40 @@
       "multiAccount": "Bloquear varias cuentas en una misma IP",
       "multiAccountHint": "Una cuenta que se registra o inicia sesión desde una IP ya usada por otra cuenta queda en espera. Puede apelar (familia, compañeros de piso) y el equipo decide.",
       "openAppeals": "Revisar cuentas en espera",
-      "saved": "Guardado"
+      "saved": "Guardado",
+      "descriptions": {
+        "title": "Descripciones de torrents",
+        "intro": "Las descripciones las escriben los miembros. Los scripts, formularios y estilos de página siempre se eliminan. Estos ajustes deciden qué puede apuntar fuera del sitio.",
+        "blockLinks": "Bloquear enlaces a otros sitios",
+        "blockLinksHint": "El enlace se muestra como texto con su dirección y no se puede pulsar: ninguna imitación de la página de inicio de sesión a un clic.",
+        "blockImages": "Bloquear imágenes alojadas en otros sitios",
+        "blockImagesHint": "Una imagen la carga todo el que abre la página, así que su servidor conoce su dirección IP. Una imagen bloqueada se sustituye por el nombre de su servidor.",
+        "trustedHosts": "Hosts de confianza (uno por línea, subdominios incluidos)",
+        "trustedHostsHint": "Los enlaces e imágenes a estos hosts siguen permitidos. Pixhost figura porque el asistente de subida guarda allí las capturas.",
+        "saveHosts": "Guardar hosts"
+      },
+      "audit": {
+        "title": "Registro de auditoría",
+        "hint": "Cada cambio hecho por administradores y moderadores: quién, qué y a quién. Los secretos nunca se registran, y el modo pánico cifra estas entradas.",
+        "filter": "Filtrar",
+        "filterPlaceholder": "Acción, p. ej. user o settings.payments",
+        "byActor": "Acciones de {name}",
+        "allStaff": "Mostrar a todos",
+        "noSession": "Sin sesión",
+        "removedAccount": "Cuenta eliminada",
+        "roles": {
+          "admin": "Administrador",
+          "moderator": "Moderador",
+          "member": "Miembro"
+        },
+        "empty": "Aún no se ha registrado ninguna acción.",
+        "emptyFiltered": "Ninguna acción coincide con este filtro.",
+        "more": "Cargar más"
+      }
+    },
+    "adminNav": {
+      "label": "Seguridad",
+      "description": "Actualizaciones, alertas, reglas de contenido, protecciones y modo pánico"
     },
     "modNav": {
       "label": "Apelaciones IP",

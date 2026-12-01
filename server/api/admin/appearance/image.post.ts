@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { getAppearance, setAppearance } from '../../../utils/settings';
 import { deleteUpload, saveUpload } from '../../../utils/uploads';
 import { detectImage } from '../../../utils/imageType';
@@ -29,7 +30,7 @@ function withSlot(a: Appearance, slot: AppearanceImageSlot, url: string | null):
  * Returns the stored appearance.
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const form = (await readMultipartFormData(event)) ?? [];
   const slot = form.find((f) => f.name === 'slot')?.data.toString('utf8');
@@ -65,6 +66,13 @@ export default defineEventHandler(async (event) => {
       console.error('[Appearance] Failed to delete old image:', err);
     });
   }
+
+  await logAdminAction(event, session.user, {
+    action: url ? 'appearance.image.upload' : 'appearance.image.clear',
+    targetType: 'settings',
+    targetId: typedSlot,
+    summary: url ? `Uploaded a new image for "${typedSlot}"` : `Removed the image of "${typedSlot}"`,
+  });
 
   return next;
 });

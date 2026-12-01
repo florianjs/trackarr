@@ -10,6 +10,10 @@ on:
     paths:
       - 'tracker/**'
       - '.github/workflows/tracker.yml'
+  # The tracker changes rarely: without this, a new advisory against one of
+  # its dependencies would wait for the next change to be noticed
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -45,6 +49,14 @@ jobs:
 
       - name: Test
         run: cargo test --locked
+
+      # Known vulnerabilities in the locked dependencies (RustSec database).
+      # GitHub's Ubuntu runners ship cargo-audit; where one does not, it is
+      # built once and kept by the cargo cache above.
+      - name: Audit dependencies
+        run: |
+          command -v cargo-audit > /dev/null || cargo install cargo-audit --locked
+          cargo audit
 
       - name: Docker image
         run: docker build -t trackarr-tracker:ci .

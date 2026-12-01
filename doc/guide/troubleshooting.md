@@ -115,18 +115,21 @@ Common issues and how to resolve them.
 2. Check database logs:
 
    ```bash
-   docker compose -f docker-compose.prod.yml logs db
+   docker compose -f docker-compose.prod.yml logs postgres
    ```
 
 3. Restart the database:
 
    ```bash
-   docker compose -f docker-compose.prod.yml restart db
+   docker compose -f docker-compose.prod.yml restart postgres
    ```
 
-4. Verify `DATABASE_URL` format:
-   ```
-   postgresql://user:password@db:5432/dbname
+4. `password authentication failed for user ...` in the logs of `pgbouncer` or `app`: `DB_PASSWORD` in `.env` is not the password of the role `DB_USER`. Set it again, see [Changing a database password](#changing-a-database-password).
+
+5. `permission denied for table ...` after restoring a dump by hand: the tables belong to the superuser who loaded them, not to the role the app connects with. Give them back:
+
+   ```bash
+   sudo ./scripts/db-split-role.sh
    ```
 
 ---
@@ -149,36 +152,44 @@ e21V5@postgres:5432/trackarr = host=postgres port=5432 auth_user=tracker
 
 **Cause:** Your `DB_PASSWORD` contains special characters (`@`, `:`, `/`, `#`) that break the `DATABASE_URL` parsing in the PgBouncer image.
 
-**Solutions:**
+**Solution:** give the role a password made of letters and digits only, as described below.
 
-1. **Regenerate a clean password** (alphanumeric only):
+---
 
-   ```bash
-   openssl rand -base64 32 | tr -d '/+=@:#' | head -c 32
-   ```
+### Changing a Database Password
 
-2. **Update your configuration** with the new password:
+Two roles exist in PostgreSQL (see [Configuration](/guide/configuration#database)): the one the app connects with (`DB_USER` / `DB_PASSWORD`) and the administration role (`PG_SUPERUSER` / `PG_SUPERUSER_PASSWORD`). On an install from before the role split there is only `DB_USER`, and the steps are the same.
 
-   ```bash
-   # Update .env
-   sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=NEW_PASSWORD_HERE/" .env
-
-   # Update secrets file if used
-   echo -n "NEW_PASSWORD_HERE" > secrets/db_password.txt
-   ```
-
-3. **Update the PostgreSQL user password**:
+1. **Open psql as the administration role.** Its password is read inside the container, you do not type it:
 
    ```bash
-   docker exec -it trackarr-db psql -U postgres -c "ALTER USER tracker WITH PASSWORD 'NEW_PASSWORD_HERE';"
+   cd /opt/trackarr
+   docker compose -f docker-compose.prod.yml exec postgres \
+     sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d postgres'
    ```
 
-4. **Restart affected services**:
+2. **Set the new password** at the `postgres=#` prompt. `\password` asks for it twice and sends it already hashed, so it appears neither on a command line nor in the PostgreSQL log (an `ALTER USER ... PASSWORD '...'` typed by hand would be logged in clear):
+
+   ```
+   \password trackarr_app
+   \q
+   ```
+
+   Use the name that `DB_USER` has in your `.env`; `\password` alone changes the administration role itself. Letters and digits only (`openssl rand -hex 24` gives one): the password goes into connection URLs.
+
+3. **Write the same password in `.env`**: `DB_PASSWORD` (and the `DATABASE_URL` line if there is one) for the app's role, `PG_SUPERUSER_PASSWORD` for the administration role.
+
    ```bash
-   docker compose -f docker-compose.prod.yml restart postgres pgbouncer app
+   sudo nano .env
    ```
 
-**Alternative:** Re-run `./scripts/install.sh` which automatically generates safe passwords.
+4. **Recreate the containers that use it.** `restart` is not enough: it keeps the old settings.
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+
+Re-running `scripts/install.sh` does not change database passwords: it keeps the ones in `.env`.
 
 ---
 
@@ -384,7 +395,9 @@ Open `https://monitoring.your-domain.com/_/`, log in with it, open the **users**
 
 3. Check for long-running database queries:
    ```bash
-   docker exec trackarr-db psql -U tracker -c "SELECT * FROM pg_stat_activity WHERE state = 'active';"
+   echo "SELECT pid, usename, now() - query_start AS running, left(query, 80) FROM pg_stat_activity WHERE state = 'active';" \
+     | docker compose -f docker-compose.prod.yml exec -T postgres \
+       sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d postgres'
    ```
 
 ---
@@ -452,17 +465,16 @@ docker ps
 docker compose -f docker-compose.prod.yml ps
 ```
 
-### Database Backup
+### Database Backup and Restore
 
 ```bash
-docker exec trackarr-db pg_dump -U tracker trackarr > backup.sql
+cd /opt/trackarr
+sudo ./scripts/backup.sh                          # writes to /var/backups/trackarr
+sudo ./scripts/restore.sh --verify BACKUP_FILE    # proves it restores, touches nothing
+sudo ./scripts/restore.sh BACKUP_FILE             # replaces the database
 ```
 
-### Database Restore
-
-```bash
-cat backup.sql | docker exec -i trackarr-db psql -U tracker trackarr
-```
+See [Backup & Restore](/guide/backup-restore) for encryption, the nightly timer and a restore on a new server.
 
 ## Still Need Help?
 

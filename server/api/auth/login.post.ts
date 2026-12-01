@@ -7,6 +7,7 @@ import { FAKE_CHALLENGE_MARKER } from '../../utils/crypto';
 import { isHoneypotFilled } from '../../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../../utils/alerts';
 import { detectSharedIp, lockSharedIp } from '../../utils/multiAccount';
+import { invalidateTrackerUsers } from '../../tracker/client';
 import {
   burnVerifierCheck,
   checkVerifier,
@@ -19,6 +20,15 @@ import {
   protectEndpoint,
   recordAccountFailure,
 } from '../../utils/rateLimit';
+import {
+  KNOWN_DEVICE_COOKIE,
+  KNOWN_DEVICE_MAX_AGE,
+  isKnownDevice,
+  knownDeviceToken,
+} from '../../utils/knownDevice';
+import { checkSecondFactor } from '../../utils/totp';
+import { burnSecondFactor, staffTwoFactorPending } from '../../utils/twoFactor';
+import type { LoginTwoFactorState } from '../../../shared/utils/twoFactor';
 
 /**
  * POST /api/auth/login
@@ -39,7 +49,16 @@ export default defineEventHandler(async (event) => {
     }).catch(() => {});
     throw createError({ statusCode: 401, message: 'Invalid credentials' });
   }
-  await assertAccountNotLocked(body.username);
+
+  // Not tied to the account: resolved before looking it up
+  const ip = getClientIP(event);
+  const clientIp = ip === 'unknown' ? null : ip;
+  const sessionSecret = process.env.NUXT_SESSION_PASSWORD;
+  await assertAccountNotLocked(
+    body.username,
+    clientIp ?? undefined,
+    isKnownDevice(getCookie(event, KNOWN_DEVICE_COOKIE), body.username, sessionSecret)
+  );
 
   // Atomically consume the challenge: a concurrent request cannot reuse it
   const userId = await redis.getdel(`login:${body.challenge}`);
@@ -50,9 +69,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Not tied to the account: checked before looking it up
-  const ip = getClientIP(event);
-  const clientIp = ip === 'unknown' ? null : ip;
+  // IP ban: checked before looking the account up
   if (clientIp) {
     const isIpBanned = await db
       .select()
@@ -121,6 +138,33 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  // Second factor, only now that the password is proven: asked any earlier,
+  // it would tell anyone which accounts have two-factor on
+  const secondFactor = checkSecondFactor(user, body.code, Date.now());
+  if (secondFactor.outcome === 'code_required') {
+    // Not a failed attempt: the page shows the code field and submits again,
+    // with a fresh challenge (this one is spent)
+    throw createError({
+      statusCode: 401,
+      message: 'Two-factor code required',
+      data: { twoFactor: 'required' satisfies LoginTwoFactorState },
+    });
+  }
+  if (
+    secondFactor.outcome === 'invalid' ||
+    // Used up in the same statement that checks it still is unused: the same
+    // code sent twice at once signs in once
+    (secondFactor.outcome !== 'not_required' && !(await burnSecondFactor(user.id, secondFactor)))
+  ) {
+    // Counted like a wrong password: six digits must not be guessable
+    await recordAccountFailure(body.username, clientIp ?? undefined);
+    throw createError({
+      statusCode: 401,
+      message: 'Invalid two-factor code',
+      data: { twoFactor: 'invalid' satisfies LoginTwoFactorState },
+    });
+  }
+
   // Update last seen and IP. Multi-account guard: hold the account when
   // another one in good standing already uses this IP. Serialized per IP, and
   // the hold is only ever set here (never cleared: that is a staff decision),
@@ -139,6 +183,20 @@ export default defineEventHandler(async (event) => {
       .returning({ ipHold: users.ipHold });
     return row?.ipHold ?? false;
   });
+  // Newly held: the tracker refuses the account too, without waiting for its cache
+  if (ipHold && !user.ipHold) invalidateTrackerUsers();
+
+  // This browser now counts as known for the account: a guessing attack on
+  // it will not lock this browser out (server/utils/knownDevice.ts)
+  if (sessionSecret) {
+    setCookie(event, KNOWN_DEVICE_COOKIE, knownDeviceToken(user.username, sessionSecret), {
+      httpOnly: true,
+      secure: useRuntimeConfig(event).session?.cookie?.secure !== false,
+      sameSite: 'lax',
+      path: '/api/auth',
+      maxAge: KNOWN_DEVICE_MAX_AGE,
+    });
+  }
 
   // Set user session using nuxt-auth-utils
   await setUserSession(event, {
@@ -151,6 +209,8 @@ export default defineEventHandler(async (event) => {
       downloaded: user.downloaded,
       paymentPending: user.paymentPending,
       ipHold,
+      // Staff requirement: the pages send them to the two-factor setup
+      twoFactorSetup: await staffTwoFactorPending(user, user.totpEnabled),
     },
     loggedInAt: Date.now(),
     sessionVersion: user.sessionVersion,

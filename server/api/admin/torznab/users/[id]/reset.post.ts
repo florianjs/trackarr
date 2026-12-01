@@ -4,6 +4,7 @@
  */
 
 import { requireAdminSession } from '../../../../../utils/adminAuth';
+import { logAdminAction } from '../../../../../utils/adminLog';
 import { db, schema } from '../../../../../db';
 import { eq } from 'drizzle-orm';
 import { generatePasskey } from '../../../../../utils/auth';
@@ -11,7 +12,7 @@ import { clearTorznabUserStats, copyTorznabBlock, unblockTorznabUser } from '../
 import { invalidateTrackerUsers } from '~~/server/tracker/client';
 
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const userId = getRouterParam(event, 'id');
 
@@ -55,6 +56,13 @@ export default defineEventHandler(async (event) => {
 
   // Tracker caches the row for a few seconds
   invalidateTrackerUsers();
+
+  await logAdminAction(event, session.user, {
+    action: 'torznab.reset',
+    targetType: 'user',
+    targetId: userId,
+    summary: `Reset the passkey and revoked the API key of ${existingUsers[0]!.username}`,
+  });
 
   return {
     success: true,

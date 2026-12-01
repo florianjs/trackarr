@@ -1,6 +1,7 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { validateBody } from '~~/server/utils/schemas';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { requireModerationTarget } from '~~/server/utils/userModeration';
 import { userEditSchema } from '~~/shared/utils/userModeration';
 import { isUniqueViolation } from '~~/server/utils/dbErrors';
@@ -10,7 +11,7 @@ import { isUniqueViolation } from '~~/server/utils/dbErrors';
  * Rename a member or set their invites left (admin only)
  */
 export default defineEventHandler(async (event) => {
-  const { target } = await requireModerationTarget(event, 'edit');
+  const { session, target } = await requireModerationTarget(event, 'edit');
   const body = await validateBody(event, userEditSchema);
 
   if (body.username !== undefined && body.username !== target.username) {
@@ -38,6 +39,26 @@ export default defineEventHandler(async (event) => {
         username: schema.users.username,
         invitesRemaining: schema.users.invitesRemaining,
       });
+
+    const renamed = body.username !== undefined && body.username !== target.username;
+    const invitesChanged =
+      body.invitesRemaining !== undefined && body.invitesRemaining !== target.invitesRemaining;
+    await logAdminAction(event, session.user, {
+      action: 'user.edit',
+      targetType: 'user',
+      targetId: target.id,
+      summary: [
+        renamed ? `Renamed ${target.username} to ${body.username}` : `Edited ${target.username}`,
+        invitesChanged ? `invites set to ${body.invitesRemaining}` : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
+      metadata: {
+        ...(renamed && { username: { from: target.username, to: body.username } }),
+        ...(invitesChanged && { invites: { from: target.invitesRemaining, to: body.invitesRemaining } }),
+      },
+    });
+
     return updated;
   } catch (err) {
     // Unique index race with a sign-up

@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { describeFields, logAdminAction } from '../../../utils/adminLog';
 import {
   setTorznabEnabled,
   setTorznabRateLimitSearch,
@@ -24,7 +25,7 @@ const updateSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const body = await readBody(event);
   const parsed = updateSchema.safeParse(body);
@@ -63,6 +64,22 @@ export default defineEventHandler(async (event) => {
   if (updates.allowedCategories !== undefined) {
     await setTorznabAllowedCategories(updates.allowedCategories);
   }
+
+  const { allowedCategories, ...scalars } = updates;
+  await logAdminAction(event, session.user, {
+    action: 'settings.torznab.update',
+    targetType: 'settings',
+    summary: describeFields(
+      'Updated Torznab settings',
+      Object.keys(updates)
+        .filter((key) => updates[key as keyof typeof updates] !== undefined)
+        .sort()
+    ),
+    metadata: {
+      ...scalars,
+      ...(allowedCategories !== undefined && { allowedCategories: allowedCategories.length }),
+    },
+  });
 
   return { success: true };
 });

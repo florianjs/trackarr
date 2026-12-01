@@ -2,6 +2,7 @@ import { db, schema } from '../../../db';
 import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { validateBody, adminCategorySchema } from '../../../utils/schemas';
 
@@ -10,7 +11,7 @@ export default defineEventHandler(async (event) => {
   await rateLimit(event, RATE_LIMITS.admin);
 
   // Require admin authentication
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   // Validate request body with Zod
   const body = await validateBody(event, adminCategorySchema);
@@ -56,6 +57,14 @@ export default defineEventHandler(async (event) => {
         createdAt: new Date(),
       })
       .returning();
+
+    await logAdminAction(event, session.user, {
+      action: 'category.create',
+      targetType: 'category',
+      targetId: id,
+      summary: `Created the ${parentId ? 'subcategory' : 'category'} "${name}"`,
+      metadata: { slug, parentId },
+    });
 
     return category;
   } catch (error: any) {

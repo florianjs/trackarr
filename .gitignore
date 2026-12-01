@@ -29,6 +29,17 @@ logs
 CREDENTIALS.txt
 secrets/
 
+# Database backups and dumps (scripts/backup.sh writes outside the
+# repository; these catch one made by hand)
+*.sql.gz
+*.sql.gz.age
+*.dump
+backup_*
+backups/
+trackarr-db-*
+trackarr-uploads-*
+trackarr-env-*
+
 # Local env files
 .env
 .env.*

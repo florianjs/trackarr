@@ -2,7 +2,9 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { uuidSchema, validateBody, validateParam } from '~~/server/utils/schemas';
+import { invalidateTrackerUsers } from '~~/server/tracker/client';
 
 const decisionSchema = z.object({
   decision: z.enum(['approve', 'reject']),
@@ -21,7 +23,7 @@ export default defineEventHandler(async (event) => {
 
   const target = await db.query.users.findFirst({
     where: eq(schema.users.id, userId),
-    columns: { id: true, ipHold: true },
+    columns: { id: true, ipHold: true, username: true },
   });
   if (!target) throw createError({ statusCode: 404, message: 'User not found' });
   if (!target.ipHold) throw createError({ statusCode: 400, message: 'This account is not on hold' });
@@ -43,6 +45,19 @@ export default defineEventHandler(async (event) => {
         .set({ ipHold: false, ipExempt: true })
         .where(eq(schema.users.id, userId));
     }
+  });
+
+  // The tracker refuses held accounts: let this one announce at once
+  if (approved) invalidateTrackerUsers();
+
+  await logAdminAction(event, staff, {
+    action: approved ? 'appeal.approve' : 'appeal.reject',
+    targetType: 'user',
+    targetId: userId,
+    summary: approved
+      ? `Approved the IP appeal of ${target.username}: hold lifted, account exempt`
+      : `Rejected the IP appeal of ${target.username}`,
+    metadata: { note: body.note || null },
   });
 
   return { userId, decision: body.decision };

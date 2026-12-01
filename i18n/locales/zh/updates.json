@@ -1,0 +1,15 @@
+{
+  "updates": {
+    "banner": {
+      "title": "安全更新",
+      "text": "Trackarr {version} 修复了安全漏洞。请尽快更新此实例。",
+      "action": "如何更新"
+    },
+    "card": {
+      "securityTitle": "有可用的安全更新：{version}",
+      "important": "重要",
+      "securityText": "此版本修复了安全漏洞。在安装之前，此实例仍然受其影响。",
+      "securityReleases": "尚未安装的安全版本："
+    }
+  }
+}

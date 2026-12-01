@@ -92,6 +92,16 @@
           </div>
         </div>
 
+        <!-- Two-factor authentication, next to the other account safety action -->
+        <NuxtLink
+          to="/security"
+          class="flex items-center gap-2 px-4 py-2.5 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover"
+          role="menuitem"
+          @click="open = false"
+        >
+          <Icon name="ph:shield-check" class="text-text-muted" />{{ t('twofactor.nav') }}
+        </NuxtLink>
+
         <!-- Revokes every other session (lost device, stolen cookie) -->
         <button
           type="button"

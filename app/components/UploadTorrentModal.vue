@@ -428,8 +428,10 @@ async function copyAnnounce() {
 
 const { data: categories } = await useFetch('/api/categories');
 
+// Links and images to other sites: admin setting (Security tab)
+const descriptionPolicy = useDescriptionPolicy();
 const renderedDescription = computed(() => {
-  return renderDescription(description.value);
+  return renderDescription(description.value, descriptionPolicy.value);
 });
 
 function getFlattenedCategories(

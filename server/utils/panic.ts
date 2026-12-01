@@ -12,6 +12,9 @@ const KEY_LENGTH = 32;
 const IV_LENGTH = 12;
 const LEGACY_IV_LENGTH = 16;
 
+/** Advisory lock serializing panic encrypt and restore runs */
+export const PANIC_LOCK_ID = 7_202_612;
+
 /**
  * Derive encryption key from password using scrypt
  */
@@ -120,6 +123,45 @@ export function decryptOrKeep(
   if (value == null) return null;
   try {
     return decrypt(value, key, legacyIv);
+  } catch {
+    return value;
+  }
+}
+
+/** Encrypt every entry of a text[] column (each with its own IV) */
+export function encryptList(values: string[] | null | undefined, key: Buffer): string[] {
+  return (values ?? []).map((value) => encrypt(value, key));
+}
+
+/** Reverse of encryptList; entries added while encrypted are kept as is */
+export function decryptListOrKeep(
+  values: string[] | null | undefined,
+  key: Buffer,
+  legacyIv?: Buffer
+): string[] {
+  return (values ?? []).map((value) => decryptOrKeep(value, key, legacyIv) ?? value);
+}
+
+/**
+ * Encrypt the value of a jsonb column. The ciphertext is stored as a JSON
+ * string, so a string in such a column means "encrypted".
+ */
+export function encryptJson(value: unknown, key: Buffer): string | null {
+  if (value == null) return null;
+  // Already a string: encrypted by an earlier run, never encrypt twice
+  if (typeof value === 'string') return value;
+  return encrypt(JSON.stringify(value), key);
+}
+
+/**
+ * Reverse of encryptJson. A value that is not our ciphertext (an object
+ * written while encrypted) is kept as is.
+ */
+export function decryptJsonOrKeep(value: unknown, key: Buffer, legacyIv?: Buffer): unknown {
+  if (value == null) return null;
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(decrypt(value, key, legacyIv)) as unknown;
   } catch {
     return value;
   }

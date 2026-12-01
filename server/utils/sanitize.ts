@@ -12,8 +12,14 @@ const RICH_TEXT_OPTIONS: sanitizeHtml.IOptions = {
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a',
   ],
   allowedAttributes: {
-    '*': ['class', 'style'],
+    '*': ['style'],
     a: ['href', 'target', 'rel'],
+  },
+  // No free `class`: the page's own utility classes (fixed, inset-0, z-50…)
+  // would turn a link into a full-page overlay. The editor (TipTap StarterKit
+  // with TextStyle and Color) only emits one, the language of a code block.
+  allowedClasses: {
+    code: ['language-*'],
   },
   allowedStyles: {
     '*': {

@@ -2,6 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../../../../db';
 import { registrationPayments, users } from '../../../../db/schema';
 import { requireAdminSession } from '../../../../utils/adminAuth';
+import { logAdminAction } from '../../../../utils/adminLog';
 import { uuidSchema } from '../../../../utils/schemas';
 import { activateAccount } from '../../../../utils/payments/invoices';
 
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) throw createError({ statusCode: 400, message: 'Invalid user id' });
 
   const [user] = await db
-    .select({ id: users.id })
+    .select({ id: users.id, username: users.username })
     .from(users)
     .where(and(eq(users.id, parsed.data), eq(users.paymentPending, true)))
     .limit(1);
@@ -35,5 +36,14 @@ export default defineEventHandler(async (event) => {
     .limit(1);
 
   await activateAccount(user.id, invoice?.id ?? null, session.user.id);
+
+  await logAdminAction(event, session.user, {
+    action: 'payment.approve',
+    targetType: 'user',
+    targetId: user.id,
+    summary: `Unlocked the unpaid account of ${user.username} by hand`,
+    metadata: { invoiceId: invoice?.id ?? null },
+  });
+
   return { success: true };
 });

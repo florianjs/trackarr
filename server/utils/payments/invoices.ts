@@ -7,7 +7,7 @@
 
 import { and, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { invitations, registrationPayments, users } from '../../db/schema';
+import { invitations, registrationPayments, settings, users } from '../../db/schema';
 import {
   availableCurrencies,
   fromAtomic,
@@ -18,9 +18,10 @@ import {
   type PaymentCurrency,
 } from '../../../shared/utils/paidRegistration';
 import type { ChainReceipt } from './http';
-import { checkBtcAddress, deriveBtcAddress } from './btc';
+import { checkBtcAddress, deriveBtcAddress, nextReceiveIndex } from './btc';
 import { checkXmrSubaddress, createXmrSubaddress, moneroRpcUrl } from './xmr';
 import { checkSolReference, newSolReference } from './sol';
+import { invalidateTrackerUsers } from '../../tracker/client';
 
 export type RegistrationPayment = typeof registrationPayments.$inferSelect;
 
@@ -42,13 +43,15 @@ export async function listUserInvoices(userId: string): Promise<RegistrationPaym
     .orderBy(registrationPayments.createdAt);
 }
 
-/** The user's invoice for this coin, created on first request */
-export async function openInvoice(
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** The account's open invoice for this coin, if any (at most one: unique index) */
+async function findOpenInvoice(
+  executor: typeof db | Tx,
   userId: string,
-  currency: PaymentCurrency,
-  config: PaidRegistrationConfig
-): Promise<RegistrationPayment> {
-  const [existing] = await db
+  currency: PaymentCurrency
+): Promise<RegistrationPayment | undefined> {
+  const [existing] = await executor
     .select()
     .from(registrationPayments)
     .where(
@@ -59,6 +62,42 @@ export async function openInvoice(
       )
     )
     .limit(1);
+  return existing;
+}
+
+// Next Bitcoin receive index, kept in the settings table: invoices go away
+// with a purged account, the mark of the addresses handed out must not
+const BTC_NEXT_INDEX_KEY = 'payments_btc_next_index';
+
+/**
+ * Take the next Bitcoin receive index. Call under BTC_INDEX_LOCK_ID, inside
+ * the transaction that stores the invoice: a failed insert gives it back.
+ */
+async function takeBtcIndex(tx: Tx): Promise<number> {
+  const [stored] = await tx
+    .select({ value: settings.value })
+    .from(settings)
+    .where(eq(settings.key, BTC_NEXT_INDEX_KEY));
+  const [used] = await tx
+    .select({ highest: sql<number | null>`max(${registrationPayments.btcIndex})` })
+    .from(registrationPayments);
+
+  const index = nextReceiveIndex(stored?.value, used?.highest == null ? null : Number(used.highest));
+  const value = String(index + 1);
+  await tx
+    .insert(settings)
+    .values({ key: BTC_NEXT_INDEX_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+  return index;
+}
+
+/** The user's invoice for this coin, created on first request */
+export async function openInvoice(
+  userId: string,
+  currency: PaymentCurrency,
+  config: PaidRegistrationConfig
+): Promise<RegistrationPayment> {
+  const existing = await findOpenInvoice(db, userId, currency);
   if (existing) return existing;
 
   if (!offeredCurrencies(config).includes(currency)) {
@@ -71,10 +110,12 @@ export async function openInvoice(
   if (currency === 'btc') {
     return db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${BTC_INDEX_LOCK_ID})`);
-      const [row] = await tx
-        .select({ next: sql<number>`coalesce(max(${registrationPayments.btcIndex}), -1) + 1` })
-        .from(registrationPayments);
-      const btcIndex = Number(row?.next ?? 0);
+      // Every Bitcoin invoice is created under this lock: a parallel request
+      // for the same account is done by now, and no second address is spent
+      const raced = await findOpenInvoice(tx, userId, currency);
+      if (raced) return raced;
+
+      const btcIndex = await takeBtcIndex(tx);
       const address = deriveBtcAddress(config.btc.xpub, btcIndex);
       const [created] = await tx
         .insert(registrationPayments)
@@ -84,27 +125,49 @@ export async function openInvoice(
     });
   }
 
-  if (currency === 'xmr') {
-    const sub = await createXmrSubaddress(`trackarr:${userId}`);
-    const [created] = await db
-      .insert(registrationPayments)
-      .values({ id, userId, currency, address: sub.address, xmrIndex: sub.index, amount })
-      .returning();
-    return created!;
-  }
+  const values =
+    currency === 'xmr'
+      ? await createXmrSubaddress(`trackarr:${userId}`).then((sub) => ({
+          id,
+          userId,
+          currency,
+          address: sub.address,
+          xmrIndex: sub.index,
+          amount,
+        }))
+      : {
+          id,
+          userId,
+          currency,
+          address: config.sol.address,
+          solReference: newSolReference(),
+          amount,
+        };
 
+  // One open invoice per (account, coin), kept by a unique index: when a
+  // parallel request created it first, nothing is inserted and its invoice is
+  // the one handed out
   const [created] = await db
     .insert(registrationPayments)
-    .values({
-      id,
-      userId,
-      currency,
-      address: config.sol.address,
-      solReference: newSolReference(),
-      amount,
-    })
+    .values(values)
+    .onConflictDoNothing()
     .returning();
-  return created!;
+  if (created) return created;
+
+  const winner = await findOpenInvoice(db, userId, currency);
+  if (!winner) throw new Error(`Could not create the ${currency} invoice`);
+  return winner;
+}
+
+/** True when one of these Solana keys is the reference of an invoice */
+async function isSolReference(keys: string[]): Promise<boolean> {
+  if (keys.length === 0) return false;
+  const [row] = await db
+    .select({ id: registrationPayments.id })
+    .from(registrationPayments)
+    .where(inArray(registrationPayments.solReference, keys))
+    .limit(1);
+  return Boolean(row);
 }
 
 async function readChain(
@@ -126,7 +189,12 @@ async function readChain(
       return checkXmrSubaddress(invoice.xmrIndex, config.xmr.confirmations, notBefore);
     case 'sol':
       if (!invoice.solReference) throw new Error('Invoice has no reference');
-      return checkSolReference(config.sol.rpcUrl, invoice.address, invoice.solReference);
+      return checkSolReference(
+        config.sol.rpcUrl,
+        invoice.address,
+        invoice.solReference,
+        isSolReference
+      );
     default:
       throw new Error(`Unknown currency: ${invoice.currency}`);
   }
@@ -160,6 +228,8 @@ export async function activateAccount(
       );
     await tx.update(users).set({ paymentPending: false }).where(eq(users.id, userId));
   });
+  // The tracker refuses unpaid accounts: let this one announce at once
+  invalidateTrackerUsers();
 }
 
 /** Read the chain for one open invoice, store the amounts, unlock if paid */
@@ -178,8 +248,12 @@ export async function refreshInvoice(
       unconfirmed: receipt.unconfirmed.toString(),
       txids: receipt.txids,
       checkedAt: new Date(),
-      // 'paid' is written by activateAccount, with the account, in one transaction
-      ...(status !== 'paid' && { status }),
+      // 'paid' is written by activateAccount, with the account, in one transaction.
+      // An invoice closed since it was listed (account unlocked through another
+      // coin) keeps its amounts up to date but is never reopened.
+      ...(status !== 'paid' && {
+        status: sql`case when ${registrationPayments.status} in ('pending', 'confirming') then ${status} else ${registrationPayments.status} end`,
+      }),
     })
     .where(eq(registrationPayments.id, invoice.id))
     .returning();

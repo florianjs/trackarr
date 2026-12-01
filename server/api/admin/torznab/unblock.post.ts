@@ -4,13 +4,16 @@
  */
 
 import { createHash } from 'crypto';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '../../../db';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { redis } from '../../../redis/client';
 
 const TORZNAB_BLOCK_KEY = 'torznab:blocked';
 
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const { blockId } = await readBody<{ blockId: string }>(event);
 
@@ -47,6 +50,23 @@ export default defineEventHandler(async (event) => {
 
     // Unblock the user
     await redis.hdel(TORZNAB_BLOCK_KEY, targetPasskey);
+
+    // Blocks are keyed by passkey: name the member, never the key
+    const [member] = await db
+      .select({ id: schema.users.id, username: schema.users.username })
+      .from(schema.users)
+      .where(eq(schema.users.passkey, targetPasskey))
+      .limit(1)
+      .then(
+        (rows) => rows,
+        () => [] // The unblock is done: a failed lookup only shortens the trail
+      );
+    await logAdminAction(event, session.user, {
+      action: 'torznab.unblock',
+      targetType: 'user',
+      targetId: member?.id ?? null,
+      summary: `Unblocked Torznab access for ${member?.username ?? 'a member whose passkey changed since'}`,
+    });
 
     return {
       success: true,

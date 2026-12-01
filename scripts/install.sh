@@ -33,6 +33,9 @@ MONERO_WALLET_RPC_URL="${MONERO_WALLET_RPC_URL:-}"
 PAYMENT_CHECK_INTERVAL="${PAYMENT_CHECK_INTERVAL:-}"
 # Bundled view-only wallet service (docker-compose.prod.yml, profile monero)
 BUNDLED_MONERO_RPC="http://monero-wallet-rpc:18083"
+# Nightly database backup (optional, see the Backup & Restore guide)
+BACKUP_ENABLED="${BACKUP_ENABLED:-}"
+BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
 
 # Database defaults
 DB_NAME="${DB_NAME:-trackarr}"
@@ -41,7 +44,7 @@ DB_USER="${DB_USER:-tracker}"
 # --yes, or no terminal to ask on: values come from the environment
 ASSUME_YES=false
 
-TOTAL_STEPS=9
+TOTAL_STEPS=11
 STEP=0
 
 # =============================================================================
@@ -128,6 +131,11 @@ is_host_port() {
 
 is_email() {
     [[ $1 =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]
+}
+
+# An age public key (the private one starts with AGE-SECRET-KEY-)
+is_age_recipient() {
+    [[ $1 =~ ^age1[a-z0-9]{50,}$ ]]
 }
 
 # ask VAR "Label" default validator "error message"
@@ -268,6 +276,18 @@ prompt_configuration() {
         if [[ -z $MONERO_ENABLED && ,$(existing_value COMPOSE_PROFILES), == *,monero,* ]]; then
             MONERO_ENABLED=true
         fi
+        # The database name and the role the app connects with are those of
+        # the existing install: scripts/db-split-role.sh may have changed
+        # DB_USER, and a default here would lock the app out
+        DB_USER=$(existing_value DB_USER)
+        DB_USER=${DB_USER:-tracker}
+        DB_NAME=$(existing_value DB_NAME)
+        DB_NAME=${DB_NAME:-trackarr}
+        # Backups (optional): the key and the nightly timer survive a re-run
+        BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-$(existing_value BACKUP_AGE_RECIPIENT)}
+        if [[ -z $BACKUP_ENABLED ]] && systemctl is-enabled --quiet trackarr-backup.timer 2> /dev/null; then
+            BACKUP_ENABLED=true
+        fi
         # Beszel only reads its login on the first start: keep it as is
         KEEP_MONITORING_PASSWORD=$(existing_value BESZEL_ADMIN_PASSWORD)
         BESZEL_ADMIN_EMAIL=$(existing_value BESZEL_ADMIN_EMAIL)
@@ -292,6 +312,10 @@ prompt_configuration() {
             is_host_port "$MONERO_DAEMON_ADDRESS" \
                 || die "MONERO_DAEMON_ADDRESS (host:port of a Monero node) is required with MONERO_ENABLED=true"
         fi
+        if [[ -n $BACKUP_AGE_RECIPIENT ]]; then
+            is_age_recipient "$BACKUP_AGE_RECIPIENT" \
+                || die "BACKUP_AGE_RECIPIENT must be an age public key (age1...)"
+        fi
     else
         echo ""
         echo -e "  ${DIM}These names must point to this server (DNS A/AAAA records): Caddy${NC}"
@@ -311,6 +335,28 @@ prompt_configuration() {
             ask MONERO_DAEMON_ADDRESS "Monero node (host:port, e.g. node.example.com:18089)" "$MONERO_DAEMON_ADDRESS" is_host_port "Expected host:port"
         else
             MONERO_ENABLED=false
+        fi
+        echo ""
+        echo -e "  ${DIM}Backups: a dump of the database every night in /var/backups/trackarr, kept${NC}"
+        echo -e "  ${DIM}14 days. Without one, a dead disk or a bad update loses every account.${NC}"
+        local backup_default=n key
+        [[ $BACKUP_ENABLED == true ]] && backup_default=y
+        if confirm "Back up the database every night?" "$backup_default"; then
+            BACKUP_ENABLED=true
+            echo -e "  ${DIM}Encrypt them with age (recommended): paste a public key (age1...) made with${NC}"
+            echo -e "  ${DIM}age-keygen on your own computer. Enter alone: dumps are NOT encrypted.${NC}"
+            while true; do
+                read -rp "  age public key [${BACKUP_AGE_RECIPIENT:-none}]: " key
+                key=${key// /}
+                key=${key:-$BACKUP_AGE_RECIPIENT}
+                if [[ -z $key ]] || is_age_recipient "$key"; then
+                    BACKUP_AGE_RECIPIENT=$key
+                    break
+                fi
+                log_error "Not an age public key (it starts with age1; never paste the AGE-SECRET-KEY)"
+            done
+        else
+            BACKUP_ENABLED=false
         fi
         if [[ -z $MONITORING_PASSWORD && -z $KEEP_MONITORING_PASSWORD && $LEGACY_MONITORING != true ]]; then
             while true; do
@@ -402,6 +448,13 @@ confirm_plan() {
     echo -e "    Firewall             allow SSH (port ${SSH_PORT}), HTTP and HTTPS only"
     if [[ $MONERO_ENABLED == true ]]; then
         echo -e "    Monero payments      view-only wallet, node ${MONERO_DAEMON_ADDRESS}"
+    fi
+    if [[ $BACKUP_ENABLED != true ]]; then
+        echo -e "    Backups              ${YELLOW}none${NC} (by hand: scripts/backup.sh)"
+    elif [[ -n $BACKUP_AGE_RECIPIENT ]]; then
+        echo -e "    Backups              every night, encrypted with age"
+    else
+        echo -e "    Backups              every night, ${YELLOW}not encrypted${NC}"
     fi
     echo ""
     log_info "Next: install Docker if needed, build Trackarr (5-10 minutes) and start it."
@@ -559,6 +612,22 @@ generate_secrets() {
     [[ -z "$DB_PASSWORD" ]] && DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
     echo -n "$DB_PASSWORD" > "$SECRETS_DIR/db_password.txt"
 
+    # PostgreSQL administration role (superuser), separate from the role the
+    # app connects with (DB_USER, which owns the database and nothing more).
+    # New install: created from the start. Install from before that split:
+    # no PG_SUPERUSER in its .env, DB_USER is still the superuser and stays so
+    # here; scripts/db-split-role.sh moves it over.
+    PG_SUPERUSER=$(existing_value PG_SUPERUSER)
+    PG_SUPERUSER_PASSWORD=$(existing_value PG_SUPERUSER_PASSWORD)
+    LEGACY_DB_ROLE=false
+    if [[ $REUSED_SECRETS != true ]]; then
+        PG_SUPERUSER=postgres
+        PG_SUPERUSER_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
+        [[ $DB_USER != "$PG_SUPERUSER" ]] || die "DB_USER cannot be '$PG_SUPERUSER': that is the administration role"
+    elif [[ -z $PG_SUPERUSER || -z $PG_SUPERUSER_PASSWORD || $PG_SUPERUSER == "$DB_USER" ]]; then
+        LEGACY_DB_ROLE=true
+    fi
+
     # Redis password (32 chars)
     REDIS_PASSWORD=$(existing_value REDIS_PASSWORD)
     [[ -z "$REDIS_PASSWORD" ]] && REDIS_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
@@ -634,6 +703,34 @@ create_env_file() {
         PAYMENT_ENV+=$'\n'"PAYMENT_CHECK_INTERVAL=$PAYMENT_CHECK_INTERVAL"
     fi
 
+    # Settings the installer does not ask about (or only once): what the
+    # existing .env says is kept, read before the file is rewritten below
+    local name value
+    OPTIONAL_ENV=""
+    for name in MONITORING_ALLOWED_IPS BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS; do
+        value=$(existing_value "$name")
+        if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
+            value=$BACKUP_AGE_RECIPIENT
+        fi
+        if [[ -n $value ]]; then
+            OPTIONAL_ENV+="${name}=${value}"$'\n'
+        else
+            OPTIONAL_ENV+="# ${name}="$'\n'
+        fi
+    done
+    OPTIONAL_ENV=${OPTIONAL_ENV%$'\n'}
+
+    # PostgreSQL administration role, when this install has one of its own
+    if [[ $LEGACY_DB_ROLE == true ]]; then
+        PG_SUPERUSER_ENV=$(printf '%s\n%s' \
+            "# The role above is still the PostgreSQL superuser. Give the app a role of its" \
+            "# own, once: sudo ./scripts/db-split-role.sh")
+    else
+        PG_SUPERUSER_ENV=$(printf '%s\n%s\nPG_SUPERUSER=%s\nPG_SUPERUSER_PASSWORD=%s' \
+            "# PostgreSQL administration role (backups, maintenance): never given to the" \
+            "# app, the tracker or PgBouncer" "$PG_SUPERUSER" "$PG_SUPERUSER_PASSWORD")
+    fi
+
     # Beszel login, created on its first start only
     if [[ $LEGACY_MONITORING == true ]]; then
         BESZEL_LOGIN=$(printf '# Account created in the Beszel UI: these only apply to a new Beszel\n# BESZEL_ADMIN_EMAIL=\n# BESZEL_ADMIN_PASSWORD=')
@@ -651,9 +748,10 @@ create_env_file() {
 NODE_ENV=production
 NUXT_SESSION_SECRET=${NUXT_SESSION_SECRET}
 
-# Database (PostgreSQL)
+# Database (PostgreSQL): the role the app, the tracker and PgBouncer use
 DB_USER=${DB_USER}
 DB_PASSWORD=${DB_PASSWORD}
+${PG_SUPERUSER_ENV}
 DB_NAME=${DB_NAME}
 DB_HOST=postgres
 DB_PORT=5432
@@ -692,6 +790,11 @@ ${PROFILES_ENV}
 ${BESZEL_LOGIN}
 # Beszel agent, once paired in the monitoring UI (see the Monitoring guide)
 ${BESZEL_ENV}
+
+# Optional. MONITORING_ALLOWED_IPS: addresses or CIDR ranges allowed on the
+# monitoring site, space separated (unset: everyone). BACKUP_*: settings of
+# scripts/backup.sh (see the Backup & Restore guide)
+${OPTIONAL_ENV}
 EOF
 
     chmod 600 "$ENV_FILE"
@@ -770,15 +873,23 @@ prepare_database() {
     done
     [[ $ready == true ]] || die "PostgreSQL did not start ($compose logs postgres)"
 
-    local psql=(docker compose -f docker-compose.prod.yml exec -T -e PGPASSWORD="$DB_PASSWORD" postgres psql -U "$DB_USER" -d postgres)
-    if "${psql[@]}" -lqt | cut -d \| -f 1 | grep -qw "$DB_NAME"; then
+    if db_admin -lqt | cut -d \| -f 1 | grep -qw "$DB_NAME"; then
         log_success "Database '$DB_NAME' ready"
-    elif "${psql[@]}" -lqt | cut -d \| -f 1 | grep -qw "opentracker"; then
-        "${psql[@]}" -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'opentracker';" > /dev/null 2>&1 || true
-        run "Renaming the legacy 'opentracker' database to '$DB_NAME'" "${psql[@]}" -c "ALTER DATABASE opentracker RENAME TO \"$DB_NAME\";"
+    elif db_admin -lqt | cut -d \| -f 1 | grep -qw "opentracker"; then
+        db_admin -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'opentracker';" > /dev/null 2>&1 || true
+        run "Renaming the legacy 'opentracker' database to '$DB_NAME'" db_admin -c "ALTER DATABASE opentracker RENAME TO \"$DB_NAME\";"
     else
-        run "Creating the '$DB_NAME' database" "${psql[@]}" -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
+        run "Creating the '$DB_NAME' database" db_admin -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
     fi
+}
+
+# psql as the administration role, inside the database container. Its password
+# is read there, from the container's own environment: it is on no command
+# line of this server.
+db_admin() {
+    # shellcheck disable=SC2016  # expanded by the shell inside the container
+    docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+        'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -U "$POSTGRES_USER" -d postgres "$@"' sh "$@"
 }
 
 # =============================================================================
@@ -807,6 +918,110 @@ WantedBy=multi-user.target
 EOF
 
     run "Enabling the trackarr service" bash -c "systemctl daemon-reload && systemctl enable trackarr.service"
+}
+
+# =============================================================================
+# NIGHTLY BACKUP (opt-in)
+# =============================================================================
+setup_backups() {
+    step "Backups"
+
+    if [[ $BACKUP_ENABLED != true ]]; then
+        # Answered no on a re-run: the timer of an earlier run goes away
+        if systemctl is-enabled --quiet trackarr-backup.timer 2> /dev/null; then
+            systemctl disable --now trackarr-backup.timer >> "$LOG_FILE" 2>&1 || true
+            log_info "Nightly backup switched off"
+        fi
+        log_warn "No automatic backup. By hand: ${CYAN}sudo ${INSTALL_DIR}/scripts/backup.sh${NC}"
+        return 0
+    fi
+
+    # backup.sh refuses to write an unencrypted dump when a key is set: make
+    # sure it can encrypt
+    if [[ -n $BACKUP_AGE_RECIPIENT ]] && ! command -v age &> /dev/null; then
+        # shellcheck disable=SC2086  # the package manager command and its options
+        if $PKG_INSTALL age >> "$LOG_FILE" 2>&1; then
+            log_success "age installed (backup encryption)"
+        else
+            log_warn "Could not install age: install it yourself, the backups fail until then"
+        fi
+    fi
+
+    cat > /etc/systemd/system/trackarr-backup.service << EOF
+[Unit]
+Description=Trackarr database backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=$INSTALL_DIR
+ExecStart=/bin/bash $INSTALL_DIR/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle
+EOF
+    cat > /etc/systemd/system/trackarr-backup.timer << EOF
+[Unit]
+Description=Nightly Trackarr database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    # Not through run(): a failure here must not stop the installer before
+    # its summary, which shows the monitoring password once
+    if { systemctl daemon-reload && systemctl enable --now trackarr-backup.timer; } >> "$LOG_FILE" 2>&1; then
+        log_success "Nightly backup scheduled (around 03:30, in /var/backups/trackarr)"
+    else
+        log_warn "Could not schedule the nightly backup: see $LOG_FILE"
+    fi
+    if [[ -z $BACKUP_AGE_RECIPIENT ]]; then
+        log_warn "The dumps are NOT encrypted: set BACKUP_AGE_RECIPIENT in .env before copying them anywhere"
+    fi
+    log_info "They stay on this server: copy /var/backups/trackarr elsewhere too (see the Backup & Restore guide)"
+}
+
+# =============================================================================
+# SERVER HARDENING (optional, never changes sshd without asking)
+# =============================================================================
+harden_host() {
+    step "Server security"
+
+    local script="$INSTALL_DIR/scripts/harden-host.sh"
+    HARDEN_COMMAND="sudo ${script}"
+    case $OS in
+        ubuntu | debian) ;;
+        *)
+            log_info "The hardening check (SSH, fail2ban, updates) supports Debian and Ubuntu only"
+            HARDEN_COMMAND=""
+            return 0
+            ;;
+    esac
+    if [[ ! -f $script ]]; then
+        log_warn "scripts/harden-host.sh is missing from this copy"
+        HARDEN_COMMAND=""
+        return 0
+    fi
+
+    # Unattended: report only. Nothing on the server is changed from here,
+    # sshd least of all.
+    if [[ $ASSUME_YES == true ]]; then
+        bash "$script" --check || true
+        log_info "To fix what it lists: ${CYAN}${HARDEN_COMMAND}${NC}"
+        return 0
+    fi
+
+    log_info "Trackarr is only as safe as the server under it: SSH logins, brute-force"
+    log_info "bans, automatic security updates. Each change is asked first."
+    if confirm "Check this server now?" y; then
+        bash "$script" || true
+    else
+        log_info "Later: ${CYAN}${HARDEN_COMMAND}${NC}"
+    fi
 }
 
 # =============================================================================
@@ -857,7 +1072,16 @@ print_summary() {
     echo -e "    Status        ${CYAN}docker compose -f docker-compose.prod.yml ps${NC}"
     echo -e "    Restart       ${CYAN}systemctl restart trackarr${NC}"
     echo -e "    Update        ${CYAN}sudo ./scripts/install.sh${NC} (keeps secrets, data and pairing)"
+    echo -e "    Backup now    ${CYAN}sudo ./scripts/backup.sh${NC} (restore: ./scripts/restore.sh --help)"
+    if [[ -n ${HARDEN_COMMAND:-} ]]; then
+        echo -e "    Server check  ${CYAN}sudo ./scripts/harden-host.sh${NC} (SSH, fail2ban, firewall, updates)"
+    fi
     echo ""
+    if [[ ${LEGACY_DB_ROLE:-false} == true ]]; then
+        echo -e "  ${YELLOW}!${NC} The app still connects to PostgreSQL as its superuser. Give it a role of its"
+        echo -e "    own, once (about a minute offline): ${CYAN}sudo ${INSTALL_DIR}/scripts/db-split-role.sh${NC}"
+        echo ""
+    fi
     echo -e "  ${YELLOW}!${NC} Back up ${BOLD}${INSTALL_DIR}/.env${NC} and ${BOLD}${INSTALL_DIR}/secrets/${NC}: without them"
     echo -e "    the database cannot be opened."
     echo -e "  ${DIM}Docs: ${DOCS_URL} · Install log: ${LOG_FILE}${NC}"
@@ -899,6 +1123,8 @@ main() {
     build_application
     start_services
     create_systemd_service
+    setup_backups
+    harden_host
     print_summary
 }
 
@@ -929,8 +1155,14 @@ uninstall() {
     systemctl stop trackarr 2>/dev/null || true
     systemctl disable trackarr 2>/dev/null || true
     rm -f /etc/systemd/system/trackarr.service
+    # Nightly backup timer; the backups themselves are never deleted here
+    systemctl disable --now trackarr-backup.timer 2>/dev/null || true
+    rm -f /etc/systemd/system/trackarr-backup.service /etc/systemd/system/trackarr-backup.timer
     systemctl daemon-reload
     log_success "Service removed"
+    if [[ -d /var/backups/trackarr ]]; then
+        log_info "Backups in /var/backups/trackarr were kept: delete them yourself if you no longer want them"
+    fi
 
     # Ask about removing installation directory
     read -rp "  Also delete $INSTALL_DIR (configuration and secrets)? [y/N] " remove_dir
@@ -968,6 +1200,10 @@ Environment variables:
                       one (optional, kept on re-runs)
   PAYMENT_CHECK_INTERVAL Paid registration check interval in ms
                       (default: 60000)
+  BACKUP_ENABLED      true: dump the database every night to
+                      /var/backups/trackarr (kept on re-runs)
+  BACKUP_AGE_RECIPIENT   age public key (age1...) the dumps are encrypted
+                      for; unset, they are not encrypted
   INSTALL_DIR         Installation directory (default: /opt/trackarr)
   REPO_URL            Git repository URL
   BRANCH              Git branch to check out (default: main)

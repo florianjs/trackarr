@@ -496,6 +496,12 @@
         "confirm": "Restablecer",
         "done": "Passkey de {name} restablecida"
       },
+      "twofactor": {
+        "action": "Restablecer la autenticación en dos pasos",
+        "hint": "Para quien ha perdido su aplicación de autenticación y sus códigos de recuperación. La contraseña de {name} vuelve a bastar para entrar hasta que configure de nuevo la autenticación en dos pasos, y se cierran todas sus sesiones. Comprueba que la petición viene realmente de esa persona.",
+        "confirm": "Restablecer",
+        "done": "Autenticación en dos pasos de {name} restablecida"
+      },
       "delete": {
         "action": "Eliminar cuenta",
         "hint": "La cuenta ya no podrá entrar ni usar el tracker y su nombre queda libre. Torrents, mensajes y comentarios se mantienen con un nombre anónimo. No se puede deshacer.",

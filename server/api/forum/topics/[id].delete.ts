@@ -2,6 +2,7 @@ import { db } from '~~/server/db';
 import { forumPosts, forumTopics } from '~~/server/db/schema';
 import { and, count, eq, ne } from 'drizzle-orm';
 import { requireAuthSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event);
@@ -53,6 +54,17 @@ export default defineEventHandler(async (event) => {
   }
 
   await db.delete(forumTopics).where(eq(forumTopics.id, id));
+
+  // A staff member removing someone else's topic goes to the audit log
+  if (!isAuthor) {
+    await logAdminAction(event, session.user, {
+      action: 'forum.topic.delete',
+      targetType: 'forum_topic',
+      targetId: id,
+      summary: `Deleted forum topic "${topic.title}"`,
+      metadata: { authorId: topic.authorId },
+    });
+  }
 
   return { message: 'Topic deleted' };
 });

@@ -496,6 +496,12 @@
         "confirm": "Reimposta",
         "done": "Passkey di {name} reimpostata"
       },
+      "twofactor": {
+        "action": "Reimposta l'autenticazione a due fattori",
+        "hint": "Per un membro che ha perso l'app di autenticazione e i codici di recupero. La sola password di {name} torna a bastare per accedere finché non configura di nuovo l'autenticazione a due fattori, e viene disconnesso ovunque. Verifica che la richiesta arrivi davvero da lui.",
+        "confirm": "Reimposta",
+        "done": "Autenticazione a due fattori di {name} reimpostata"
+      },
       "delete": {
         "action": "Elimina account",
         "hint": "L'account non potrà più accedere né usare il tracker e il nome viene liberato. Torrent, post e commenti restano, con un nome anonimo. Azione irreversibile.",

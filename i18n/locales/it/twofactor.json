@@ -1,0 +1,78 @@
+{
+  "twofactor": {
+    "nav": "Sicurezza dell'account",
+    "title": "Sicurezza dell'account",
+    "subtitle": "Un secondo passaggio all'accesso, perché una password rubata non basti.",
+    "failed": "Qualcosa è andato storto, riprova.",
+    "retry": "Riprova",
+    "cancel": "Annulla",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "copyFailed": "Impossibile copiare negli appunti",
+    "codeLabel": "Codice a 6 cifre",
+    "wrongCode": "Questo codice non è valido. Controlla che l'orologio del telefono sia esatto e inserisci il codice mostrato in questo momento.",
+    "enabled": "L'autenticazione a due fattori è attiva",
+    "card": {
+      "title": "Autenticazione a due fattori",
+      "on": "Attiva",
+      "off": "Non attiva",
+      "intro": "Quando è attiva, l'accesso chiede la password e poi un codice a 6 cifre generato da un'app di autenticazione sul telefono (Aegis, Google Authenticator, un gestore di password).",
+      "noEmail": "Questo sito non conosce alcun tuo indirizzo e-mail. Se perdi il telefono, solo i codici di recupero o un admin possono ridarti l'accesso.",
+      "start": "Configura l'autenticazione a due fattori",
+      "onHint": "L'accesso chiede un codice della tua app di autenticazione dopo la password.",
+      "staffRequired": "Questo sito richiede l'autenticazione a due fattori a moderatori e admin. Gli strumenti di amministrazione e moderazione restano chiusi per te finché non la attivi.",
+      "staffKeep": "Questo sito richiede l'autenticazione a due fattori a moderatori e admin: se la disattivi, gli strumenti di amministrazione e moderazione si chiudono finché non la configuri di nuovo.",
+      "passwordLabel": "La tua password",
+      "passwordHint": "Richiesta di nuovo affinché chi ha solo la tua sessione aperta non possa configurarla al posto tuo.",
+      "wrongPassword": "Password errata."
+    },
+    "setup": {
+      "step1": "1. Aggiungi questa chiave alla tua app di autenticazione",
+      "step1Hint": "Nell'app, scegli di inserire a mano una chiave di configurazione (basata sul tempo, 6 cifre). Sul dispositivo in cui l'app è installata, il link qui sotto aggiunge l'account con un tocco.",
+      "secretLabel": "Chiave di configurazione",
+      "openApp": "Apri in un'app di autenticazione (link otpauth)",
+      "copyLink": "Copia il link",
+      "step2": "2. Inserisci il codice mostrato dall'app",
+      "confirm": "Attiva"
+    },
+    "recovery": {
+      "title": "Codici di recupero",
+      "shownOnce": "Codici di recupero: mostrati una sola volta, salvali adesso",
+      "hint": "Se perdi il telefono, ognuno di questi codici ti fa accedere una volta, al posto di un codice dell'app. Non potranno essere mostrati di nuovo: conservali in un gestore di password o su carta, non solo sul telefono.",
+      "replaced": "I codici di recupero precedenti non funzionano più.",
+      "copyAll": "Copia i codici",
+      "stored": "Li ho salvati",
+      "left": "Codici di recupero rimasti: {n}.",
+      "low": "Generane di nuovi prima di finirli.",
+      "regenerate": "Nuovi codici di recupero",
+      "regenerateHint": "Inserisci un codice della tua app di autenticazione. I codici di recupero precedenti smettono di funzionare.",
+      "regenerateConfirm": "Genera"
+    },
+    "disable": {
+      "action": "Disattiva",
+      "hint": "Inserisci un codice della tua app di autenticazione o un codice di recupero. La sola password tornerà a bastare per accedere.",
+      "codeLabel": "Codice o codice di recupero",
+      "confirm": "Disattiva",
+      "done": "L'autenticazione a due fattori è disattivata"
+    },
+    "login": {
+      "codeLabel": "Codice di autenticazione",
+      "hint": "Inserisci il codice a 6 cifre della tua app di autenticazione. Hai perso il telefono? Inserisci uno dei tuoi codici di recupero.",
+      "verify": "Verifica",
+      "back": "Indietro",
+      "wrongCode": "Questo codice non è valido o è già stato usato. Aspetta il prossimo."
+    },
+    "admin": {
+      "title": "Autenticazione a due fattori dello staff",
+      "intro": "La password rubata di un moderatore o di un admin apre tutto il sito. Con questo obbligo, gli strumenti di amministrazione e moderazione rifiutano i moderatori e gli admin che non hanno attivato l'autenticazione a due fattori e li mandano a configurarla.",
+      "require": "Richiedi l'autenticazione a due fattori a moderatori e admin",
+      "requireHint": "Disattivato per impostazione predefinita. I membri non sono coinvolti: la attivano se vogliono.",
+      "staffCount": "Attiva per {enabled} membri dello staff su {total}",
+      "ownFirst": "Attivala sul tuo account prima di richiederla:",
+      "missingWarn": "Membri dello staff che non l'hanno attivata: {n}. Perderanno gli strumenti di amministrazione e moderazione finché non la configurano.",
+      "missingClosed": "Membri dello staff che non l'hanno attivata: {n}. Gli strumenti di amministrazione e moderazione sono chiusi per loro finché non la configurano.",
+      "lost": "Telefono e codici di recupero persi: un admin reimposta l'autenticazione a due fattori di un membro dal suo profilo. Sei l'unico admin e sei rimasto fuori: esegui scripts/reset-2fa.sh UTENTE sul server.",
+      "saved": "Salvato"
+    }
+  }
+}

@@ -27,6 +27,13 @@ export enum SecurityAlertType {
   ANOMALOUS_BEHAVIOR = 'anomalous_behavior',
   HONEYPOT_TRIGGERED = 'honeypot_triggered',
   RATIO_CHEAT_SUSPECTED = 'ratio_cheat_suspected',
+  // Staff actions worth a notification (the full trail is in admin_actions)
+  ADMIN_GRANTED = 'admin_granted',
+  PAYMENT_SETTINGS_CHANGED = 'payment_settings_changed',
+  PANIC_MODE = 'panic_mode',
+  PANIC_PASSWORD_FAILURE = 'panic_password_failure',
+  // A published release fixes a vulnerability and is not installed here
+  SECURITY_UPDATE_AVAILABLE = 'security_update_available',
 }
 
 // Severity mapping
@@ -43,7 +50,22 @@ const SEVERITY_MAP: Record<SecurityAlertType, SecurityAlert['severity']> = {
   [SecurityAlertType.ANOMALOUS_BEHAVIOR]: 'medium',
   [SecurityAlertType.HONEYPOT_TRIGGERED]: 'medium',
   [SecurityAlertType.RATIO_CHEAT_SUSPECTED]: 'high',
+  [SecurityAlertType.ADMIN_GRANTED]: 'high',
+  [SecurityAlertType.PAYMENT_SETTINGS_CHANGED]: 'high',
+  [SecurityAlertType.PANIC_MODE]: 'critical',
+  [SecurityAlertType.PANIC_PASSWORD_FAILURE]: 'high',
+  [SecurityAlertType.SECURITY_UPDATE_AVAILABLE]: 'high',
 };
+
+/**
+ * What the process log keeps of an alert: everything but the address. Logs
+ * outlive panic mode (which purges the inbox) and are often shipped elsewhere;
+ * admins read the address in the inbox and the webhooks.
+ */
+export function alertForLog(alert: SecurityAlert): Omit<SecurityAlert, 'ip'> {
+  const { ip: _ip, ...rest } = alert;
+  return rest;
+}
 
 // Cooldown to avoid alert spam (in milliseconds)
 const ALERT_COOLDOWN = 5 * 60 * 1000; // 5 minutes
@@ -89,8 +111,8 @@ export async function sendSecurityAlert(
   );
   if (!firstNode) return;
 
-  // Log the alert
-  securityLogger.warn({ alert }, `Security Alert: ${alert.title}`);
+  // Log the alert, without the address
+  securityLogger.warn({ alert: alertForLog(alert) }, `Security Alert: ${alert.title}`);
 
   await redis
     .multi()

@@ -1,0 +1,49 @@
+name: CI
+
+# Web app gate: tests (tests/security included), known vulnerabilities in what
+# ships to production, and the production build. The Rust tracker has its own
+# workflow (tracker.yml).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token: nothing here publishes, comments or pushes
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npx vitest run
+
+      # Production dependencies only: what runs on a tracker. A new advisory
+      # turns this red on a commit that did not change: update the dependency
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Build
+        run: npm run build

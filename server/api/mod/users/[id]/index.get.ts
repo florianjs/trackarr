@@ -43,6 +43,8 @@ export default defineEventHandler(async (event) => {
     lastIp: actor.isAdmin ? target.lastIp : null,
     bonusPoints: actor.isAdmin ? target.bonusPoints : null,
     invitesRemaining: actor.isAdmin ? target.invitesRemaining : null,
+    // Whether there is a two-factor setup an admin could reset
+    twoFactor: actor.isAdmin ? target.totpEnabled : null,
     rights,
   };
 });

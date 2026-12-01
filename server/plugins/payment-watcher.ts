@@ -1,3 +1,4 @@
+import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { claim } from '../redis/claim';
 import { getPaidRegistration } from '../utils/settings';
@@ -22,6 +23,13 @@ export default defineNitroPlugin(() => {
     running = true;
     try {
       if (!(await claim(redis, 'job:payment-watcher', INTERVAL * 0.9))) return;
+
+      // Panic mode: invoice addresses and references are ciphertext. Asking
+      // the chain about them fails (and would send them to a public API), and
+      // nothing may be purged on amounts that cannot be refreshed.
+      const [panic] = await db.select().from(schema.panicState).limit(1);
+      if (panic?.isEncrypted) return;
+
       const config = await getPaidRegistration();
       const invoices = await listOpenInvoices();
 

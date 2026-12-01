@@ -1,10 +1,11 @@
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 
 export default defineEventHandler(async (event) => {
   // Require admin authentication
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const id = getRouterParam(event, 'id');
 
@@ -12,6 +13,17 @@ export default defineEventHandler(async (event) => {
     throw createError({
       statusCode: 400,
       message: 'Category ID is required',
+    });
+  }
+
+  // Panic mode clears the category of every torrent and keeps it encrypted:
+  // the check below would see none, and restoring a torrent into a deleted
+  // category fails the whole restore (foreign key)
+  const [panic] = await db.select().from(schema.panicState).limit(1);
+  if (panic?.isEncrypted) {
+    throw createError({
+      statusCode: 503,
+      message: 'Categories cannot be deleted while the site is locked',
     });
   }
 
@@ -40,7 +52,19 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  await db.delete(schema.categories).where(eq(schema.categories.id, id));
+  const [deleted] = await db
+    .delete(schema.categories)
+    .where(eq(schema.categories.id, id))
+    .returning({ name: schema.categories.name });
+
+  if (deleted) {
+    await logAdminAction(event, session.user, {
+      action: 'category.delete',
+      targetType: 'category',
+      targetId: id,
+      summary: `Deleted the category "${deleted.name}"`,
+    });
+  }
 
   return { success: true };
 });

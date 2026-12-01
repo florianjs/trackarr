@@ -1,10 +1,11 @@
 import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { and, eq } from 'drizzle-orm';
 import { invalidateTrackerTorrents } from '~~/server/tracker/client';
 
 export default defineEventHandler(async (event) => {
-  await requireModeratorSession(event);
+  const session = await requireModeratorSession(event);
 
   const hash = getRouterParam(event, 'hash');
   const body = await readBody(event);
@@ -25,7 +26,11 @@ export default defineEventHandler(async (event) => {
         eq(schema.torrents.isApproved, false)
       )
     )
-    .returning({ id: schema.torrents.id });
+    .returning({
+      id: schema.torrents.id,
+      name: schema.torrents.name,
+      uploaderId: schema.torrents.uploaderId,
+    });
 
   if (!deletedTorrent) {
     throw createError({
@@ -33,6 +38,17 @@ export default defineEventHandler(async (event) => {
       message: 'Pending torrent not found',
     });
   }
+
+  await logAdminAction(event, session.user, {
+    action: 'torrent.reject',
+    targetType: 'torrent',
+    targetId: hash.toLowerCase(),
+    summary: `Rejected and deleted the pending torrent "${deletedTorrent.name}"`,
+    metadata: {
+      uploaderId: deletedTorrent.uploaderId,
+      reason: typeof body?.reason === 'string' && body.reason ? body.reason.slice(0, 500) : null,
+    },
+  });
 
   // Also delete associated stats
   await db

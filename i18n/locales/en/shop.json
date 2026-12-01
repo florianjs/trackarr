@@ -77,7 +77,7 @@
         "contribute": "Add points",
         "contributePlaceholder": "Points",
         "fill": "Fill this bounty",
-        "fillHint": "Paste the info hash of an approved torrent on the tracker. Its uploader gets the reward once the requester accepts.",
+        "fillHint": "Paste the info hash of an approved torrent you uploaded. Its uploader gets the reward once the requester accepts. Only the requester and staff can propose someone else's torrent.",
         "fillPlaceholder": "Info hash (40 hex characters)",
         "fillSubmit": "Submit",
         "proposed": "Proposed torrent",

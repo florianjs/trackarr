@@ -77,7 +77,7 @@
         "contribute": "Añadir puntos",
         "contributePlaceholder": "Puntos",
         "fill": "Completar esta petición",
-        "fillHint": "Pega el info hash de un torrent aprobado en el tracker. Quien lo subió recibe la recompensa cuando el solicitante lo acepta.",
+        "fillHint": "Pega el info hash de un torrent aprobado que hayas subido. Quien lo subió recibe la recompensa cuando el solicitante acepta. Solo el solicitante y el staff pueden proponer el torrent de otra persona.",
         "fillPlaceholder": "Info hash (40 caracteres hexadecimales)",
         "fillSubmit": "Enviar",
         "proposed": "Torrent propuesto",

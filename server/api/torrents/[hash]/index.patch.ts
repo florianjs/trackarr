@@ -3,11 +3,13 @@
  * Update torrent description and/or category
  * Owner, moderator, or admin can edit
  */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../../../db';
-import { torrents, categories } from '../../../db/schema';
+import { torrents, categories, panicState } from '../../../db/schema';
 import { requireAuthSession } from '../../../utils/adminAuth';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
+import { PANIC_LOCK_ID } from '../../../utils/panic';
+import { logAdminAction } from '../../../utils/adminLog';
 import { z } from 'zod';
 import { parseMediaIds } from '../../../../shared/utils/mediaIds';
 
@@ -28,6 +30,13 @@ export default defineEventHandler(async (event) => {
 
   // Require authentication
   const { user } = await requireAuthSession(event);
+
+  // Panic mode: name and description are ciphertext, and the description
+  // carries what restore needs (size, category). Overwriting them loses it.
+  const [panic] = await db.select().from(panicState).limit(1);
+  if (panic?.isEncrypted) {
+    throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
+  }
 
   const hash = getRouterParam(event, 'hash');
 
@@ -113,12 +122,28 @@ export default defineEventHandler(async (event) => {
     updateData.categoryId = categoryId || null;
   }
 
-  // Update the torrent
+  // Update the torrent. Under the panic lock (shared: edits do not wait for
+  // each other): an encryption in progress finishes first, and its result is
+  // then seen here, instead of this write landing on top of its ciphertext
   if (Object.keys(updateData).length > 0) {
-    await db
-      .update(torrents)
-      .set(updateData)
-      .where(eq(torrents.infoHash, infoHash));
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+      const [state] = await tx.select().from(panicState).limit(1);
+      if (state?.isEncrypted) {
+        throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
+      }
+      await tx.update(torrents).set(updateData).where(eq(torrents.infoHash, infoHash));
+    });
+
+    if (!isOwner) {
+      await logAdminAction(event, user, {
+        action: 'torrent.edit',
+        targetType: 'torrent',
+        targetId: infoHash,
+        summary: `Edited torrent "${existing.name}"`,
+        metadata: { uploaderId: existing.uploaderId, fields: Object.keys(updateData) },
+      });
+    }
   }
 
   // Fetch updated torrent

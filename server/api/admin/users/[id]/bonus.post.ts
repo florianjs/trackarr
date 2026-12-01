@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '~~/server/db';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { changeBonusPoints, rethrowBonusError } from '~~/server/utils/bonus';
 import { uuidSchema, validateBody, validateParam } from '~~/server/utils/schemas';
 
@@ -33,8 +34,20 @@ export default defineEventHandler(async (event) => {
   }
 
   const [user] = await db
-    .select({ points: schema.users.bonusPoints })
+    .select({ points: schema.users.bonusPoints, username: schema.users.username })
     .from(schema.users)
     .where(eq(schema.users.id, userId));
+
+  await logAdminAction(event, session.user, {
+    action: 'user.bonus',
+    targetType: 'user',
+    targetId: userId,
+    summary:
+      amount > 0
+        ? `Granted ${amount} bonus points to ${user?.username ?? 'a member'}`
+        : `Removed ${-amount} bonus points from ${user?.username ?? 'a member'}`,
+    metadata: { amount, reason },
+  });
+
   return { success: true, points: user?.points ?? 0 };
 });

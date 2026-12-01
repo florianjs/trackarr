@@ -266,8 +266,10 @@ const error = ref<string | null>(null);
 
 const { data: categories } = await useFetch<Category[]>('/api/categories');
 
+// Links and images to other sites: admin setting (Security tab)
+const descriptionPolicy = useDescriptionPolicy();
 const renderedDescription = computed(() => {
-  return renderDescription(description.value);
+  return renderDescription(description.value, descriptionPolicy.value);
 });
 
 // Initialize form data when torrent prop changes

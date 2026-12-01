@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { uuidSchema, validateBody } from '~~/server/utils/schemas';
 import { isStaff, muteEnd, MAX_MUTE_MINUTES } from '~~/server/utils/shoutboxRules';
 
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
 
   const target = await db.query.users.findFirst({
     where: eq(schema.users.id, body.userId),
-    columns: { id: true, isAdmin: true, isModerator: true },
+    columns: { id: true, isAdmin: true, isModerator: true, username: true },
   });
   if (!target) {
     throw createError({ statusCode: 404, message: 'User not found' });
@@ -36,6 +37,14 @@ export default defineEventHandler(async (event) => {
     .insert(schema.shoutMutes)
     .values({ userId: target.id, ...values })
     .onConflictDoUpdate({ target: schema.shoutMutes.userId, set: values });
+
+  await logAdminAction(event, user, {
+    action: 'shoutbox.mute',
+    targetType: 'user',
+    targetId: target.id,
+    summary: `Muted ${target.username} in the shoutbox for ${body.minutes} minute${body.minutes === 1 ? '' : 's'}`,
+    metadata: { minutes: body.minutes, reason: body.reason || null },
+  });
 
   return { userId: target.id, until };
 });

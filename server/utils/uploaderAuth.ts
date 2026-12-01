@@ -4,6 +4,8 @@ import { db } from '../db';
 import { users } from '../db/schema';
 import { requireAuthSession, type AuthUserState } from './adminAuth';
 import { parseTorznabCredential } from './apiKey';
+import { isStaffTwoFactorRequired } from './settings';
+import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
 
 export interface Uploader {
   id: string;
@@ -16,7 +18,7 @@ export interface Uploader {
  * Who uploads: the signed-in user, or the owner of the API key sent as
  * `Authorization: Bearer tk_...` (upload CLI). The key is the one of the
  * Integrations page; a header is never sent by a browser on its own, so this
- * opens no CSRF path. Banned and unpaid accounts are refused either way.
+ * opens no CSRF path. Banned, unpaid and held accounts are refused either way.
  */
 export async function requireUploader(event: H3Event): Promise<Uploader> {
   const header = getHeader(event, 'authorization');
@@ -33,6 +35,8 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
         isModerator: users.isModerator,
         isBanned: users.isBanned,
         paymentPending: users.paymentPending,
+        ipHold: users.ipHold,
+        totpEnabled: users.totpEnabled,
         passkey: users.passkey,
       })
       .from(users)
@@ -43,15 +47,28 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
     if (user.paymentPending) {
       throw createError({ statusCode: 402, message: 'Payment required to activate your account' });
     }
-    return { id: user.id, isAdmin: user.isAdmin, isModerator: user.isModerator, passkey: user.passkey };
+    // Held by the multi-account guard: same refusal as with a session
+    if (user.ipHold) {
+      throw createError({ statusCode: 423, message: 'Account on hold: this IP address is shared with another account' });
+    }
+    // Same rule as with a session: no staff power without the required two-factor
+    const staff = !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired());
+    return {
+      id: user.id,
+      isAdmin: user.isAdmin && staff,
+      isModerator: user.isModerator && staff,
+      passkey: user.passkey,
+    };
   }
 
   const session = await requireAuthSession(event);
   const state = event.context.authUser as AuthUserState;
   return {
     id: session.user.id,
-    isAdmin: state.isAdmin,
-    isModerator: state.isModerator,
+    // The session flags, not the stored ones: requireAuthSession withholds
+    // staff powers from staff who owe a two-factor setup
+    isAdmin: Boolean(session.user.isAdmin),
+    isModerator: Boolean(session.user.isModerator),
     passkey: state.passkey,
   };
 }

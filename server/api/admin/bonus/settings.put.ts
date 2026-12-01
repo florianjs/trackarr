@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { describeFields, logAdminAction } from '../../../utils/adminLog';
 import { validateBody } from '../../../utils/schemas';
 import { SETTINGS_KEYS, getBonusSettings, setSetting } from '../../../utils/settings';
 
@@ -15,7 +16,7 @@ const bonusSettingsSchema = z.object({
  * PUT /api/admin/bonus/settings
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
   const body = await validateBody(event, bonusSettingsSchema);
 
   const map: Record<keyof typeof body, string> = {
@@ -30,6 +31,14 @@ export default defineEventHandler(async (event) => {
     const value = body[field];
     if (value !== undefined) await setSetting(key, String(value));
   }
+
+  const changed = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
+  await logAdminAction(event, session.user, {
+    action: 'settings.bonus.update',
+    targetType: 'settings',
+    summary: describeFields('Updated bonus settings', Object.keys(changed).sort()),
+    metadata: changed,
+  });
 
   return getBonusSettings();
 });

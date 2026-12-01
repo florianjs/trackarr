@@ -1,5 +1,6 @@
 import { db, schema } from '../../../db';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 
@@ -18,7 +19,7 @@ const createTagSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const body = await readBody(event);
   const data = createTagSchema.parse(body);
@@ -32,6 +33,14 @@ export default defineEventHandler(async (event) => {
       color: data.color,
     })
     .returning();
+
+  await logAdminAction(event, session.user, {
+    action: 'tag.create',
+    targetType: 'tag',
+    targetId: tag[0]?.id ?? null,
+    summary: `Created the tag "${data.name}"`,
+    metadata: { slug: data.slug.toLowerCase() },
+  });
 
   return tag[0];
 });

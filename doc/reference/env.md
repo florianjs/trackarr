@@ -27,13 +27,17 @@ These must be set for the application to run:
 
 ## Database
 
-| Variable            | Description         | Default     |
-| ------------------- | ------------------- | ----------- |
-| `POSTGRES_USER`     | PostgreSQL username | `tracker`   |
-| `POSTGRES_PASSWORD` | PostgreSQL password | —           |
-| `POSTGRES_DB`       | Database name       | `trackarr`  |
-| `POSTGRES_HOST`     | Database host       | `localhost` |
-| `POSTGRES_PORT`     | Database port       | `5432`      |
+| Variable                | Description                                                         | Default     |
+| ----------------------- | ------------------------------------------------------------------- | ----------- |
+| `DB_USER`               | Role the app, the tracker and PgBouncer connect with (no superuser) | `tracker`   |
+| `DB_PASSWORD`           | Its password                                                        | -           |
+| `DB_NAME`               | Database name                                                       | `trackarr`  |
+| `PG_SUPERUSER`          | PostgreSQL administration role: backups and maintenance only        | `postgres`  |
+| `PG_SUPERUSER_PASSWORD` | Its password, never given to the app, the tracker or PgBouncer      | -           |
+| `DB_HOST`               | Database host                                                       | `localhost` |
+| `DB_PORT`               | Database port                                                       | `5432`      |
+
+Without `PG_SUPERUSER` and `PG_SUPERUSER_PASSWORD` (installs from before the role split), `DB_USER` is the PostgreSQL superuser itself: run `sudo ./scripts/db-split-role.sh` once, see [Configuration](/guide/configuration#database).
 
 ## Redis
 
@@ -63,6 +67,7 @@ Brute force (per account and from the tracker), honeypot hits, blocked IPs and i
 | `SECURITY_WEBHOOK_URL` | Any endpoint: receives the alert as JSON (`type`, `severity`, `title`, `ip`, …)    | —       |
 | `ENABLE_DEV_ALERTS`    | Send webhooks outside production too                                               | `false` |
 | `HONEYPOT_BAN`         | `false`: honeypot paths (`/wp-admin`, `/.env`, `*.php`…) only alert, without blocking the IP (otherwise each probe blocks it for 5 min) | `true` |
+| `UPDATE_CHECK`         | `false`: never read the release list on GitHub. The admin panel then shows no update notice, security updates included | `true` |
 
 ## Tracker
 
@@ -140,10 +145,11 @@ NUXT_PUBLIC_ANNOUNCE_URL="https://announce.example.com/announce"
 NODE_ENV=production
 
 # Database
-DATABASE_URL="postgresql://tracker:secretpassword@db:5432/trackarr"
-POSTGRES_USER=tracker
-POSTGRES_PASSWORD=secretpassword
-POSTGRES_DB=trackarr
+DB_USER=tracker
+DB_PASSWORD=secretpassword
+DB_NAME=trackarr
+PG_SUPERUSER=postgres
+PG_SUPERUSER_PASSWORD=anothersecretpassword
 
 # Redis
 REDIS_URL="redis://:redispassword@redis:6379"

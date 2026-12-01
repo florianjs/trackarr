@@ -1,0 +1,78 @@
+{
+  "twofactor": {
+    "nav": "Account security",
+    "title": "Account security",
+    "subtitle": "A second step at sign-in, so that a stolen password is not enough.",
+    "failed": "Something went wrong, please try again.",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Could not copy to the clipboard",
+    "codeLabel": "6-digit code",
+    "wrongCode": "This code is not valid. Check that the clock of your phone is right and enter the code shown right now.",
+    "enabled": "Two-factor authentication is on",
+    "card": {
+      "title": "Two-factor authentication",
+      "on": "On",
+      "off": "Off",
+      "intro": "When it is on, signing in asks for your password, then for a 6-digit code from an authenticator app on your phone (Aegis, Google Authenticator, a password manager).",
+      "noEmail": "This site knows no e-mail address for you. If you lose your phone, only your recovery codes or an admin can let you back in.",
+      "start": "Set up two-factor authentication",
+      "onHint": "Signing in asks for a code from your authenticator app after your password.",
+      "staffRequired": "This site requires two-factor authentication for moderators and admins. The admin and moderation tools stay closed to you until it is on.",
+      "staffKeep": "This site requires two-factor authentication for moderators and admins: if you turn it off, the admin and moderation tools close until you set it up again.",
+      "passwordLabel": "Your password",
+      "passwordHint": "Asked again so that someone holding only your open session cannot set this up in your place.",
+      "wrongPassword": "Wrong password."
+    },
+    "setup": {
+      "step1": "1. Add this key to your authenticator app",
+      "step1Hint": "In the app, choose to enter a setup key by hand (time-based, 6 digits). On the device where the app is installed, the link below adds the account in one tap.",
+      "secretLabel": "Setup key",
+      "openApp": "Open in an authenticator app (otpauth link)",
+      "copyLink": "Copy the link",
+      "step2": "2. Enter the code the app shows",
+      "confirm": "Turn on"
+    },
+    "recovery": {
+      "title": "Recovery codes",
+      "shownOnce": "Recovery codes: shown once, store them now",
+      "hint": "If you lose your phone, each of these codes signs you in once, in place of a code from the app. They cannot be shown again: keep them in a password manager or on paper, not only on the phone.",
+      "replaced": "Your previous recovery codes no longer work.",
+      "copyAll": "Copy the codes",
+      "stored": "I have stored them",
+      "left": "Recovery codes left: {n}.",
+      "low": "Generate new ones before they run out.",
+      "regenerate": "New recovery codes",
+      "regenerateHint": "Enter a code from your authenticator app. The previous recovery codes stop working.",
+      "regenerateConfirm": "Generate"
+    },
+    "disable": {
+      "action": "Turn off",
+      "hint": "Enter a code from your authenticator app, or a recovery code. Your password alone will sign you in again.",
+      "codeLabel": "Code or recovery code",
+      "confirm": "Turn off",
+      "done": "Two-factor authentication is off"
+    },
+    "login": {
+      "codeLabel": "Authentication code",
+      "hint": "Enter the 6-digit code from your authenticator app. Phone lost? Enter one of your recovery codes.",
+      "verify": "Verify",
+      "back": "Back",
+      "wrongCode": "This code is not valid or was already used. Wait for the next one."
+    },
+    "admin": {
+      "title": "Two-factor authentication for staff",
+      "intro": "A stolen moderator or admin password opens the whole site. With this requirement, the admin and moderation tools refuse moderators and admins who have not turned two-factor authentication on, and send them to set it up.",
+      "require": "Require two-factor authentication for moderators and admins",
+      "requireHint": "Off by default. Members are not concerned: they turn it on if they wish.",
+      "staffCount": "On for {enabled} of {total} staff members",
+      "ownFirst": "Turn it on for your own account before requiring it:",
+      "missingWarn": "Staff members without it: {n}. They will lose the admin and moderation tools until they set it up.",
+      "missingClosed": "Staff members without it: {n}. The admin and moderation tools are closed to them until they set it up.",
+      "lost": "Phone and recovery codes lost: an admin resets the two-factor authentication of a member from their profile. The only admin, locked out: run scripts/reset-2fa.sh USERNAME on the server.",
+      "saved": "Saved"
+    }
+  }
+}

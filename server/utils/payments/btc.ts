@@ -45,6 +45,31 @@ export function deriveBtcAddress(extendedKey: string, index: number): string {
   return bech32.encode(hrp, [0, ...bech32.toWords(program)]);
 }
 
+// Non-hardened children stop at 2^31 - 1
+const MAX_RECEIVE_INDEX = 0x7fffffff;
+
+/**
+ * Receive index for the next invoice. `counter` is the mark of the indexes
+ * already handed out, kept apart from the invoices: an unpaid account is
+ * deleted with its invoices, and its address must never come back for someone
+ * else (a late payment to it would unlock a stranger). `highestUsed` (highest
+ * index among the invoices left) covers a database from before the counter
+ * existed, or one where it was lost. Indexes only go up.
+ */
+export function nextReceiveIndex(
+  counter: string | null | undefined,
+  highestUsed: number | null | undefined
+): number {
+  const marked = counter && /^\d+$/.test(counter.trim()) ? Number(counter.trim()) : 0;
+  const afterUsed =
+    typeof highestUsed === 'number' && Number.isInteger(highestUsed) && highestUsed >= 0
+      ? highestUsed + 1
+      : 0;
+  const index = Math.max(marked, afterUsed);
+  if (index > MAX_RECEIVE_INDEX) throw new Error('No Bitcoin receive index left');
+  return index;
+}
+
 export interface EsploraTx {
   txid: string;
   status: { confirmed: boolean; block_height?: number; block_time?: number };

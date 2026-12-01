@@ -14,12 +14,25 @@ Trackarr is configured primarily through environment variables. This page covers
 
 ### Database
 
-| Variable            | Description                  | Default    |
-| ------------------- | ---------------------------- | ---------- |
-| `DATABASE_URL`      | PostgreSQL connection string | —          |
-| `POSTGRES_USER`     | Database username            | `tracker`  |
-| `POSTGRES_PASSWORD` | Database password            | —          |
-| `POSTGRES_DB`       | Database name                | `trackarr` |
+| Variable                | Description                                                              | Default    |
+| ----------------------- | ------------------------------------------------------------------------ | ---------- |
+| `DB_USER`               | Role the app, the tracker and PgBouncer connect with                     | `tracker`  |
+| `DB_PASSWORD`           | Its password (letters and digits: it goes into connection URLs)          | -          |
+| `DB_NAME`               | Database name                                                            | `trackarr` |
+| `PG_SUPERUSER`          | PostgreSQL administration role, for backups and maintenance only         | `postgres` |
+| `PG_SUPERUSER_PASSWORD` | Its password. Never given to the app, the tracker or PgBouncer           | -          |
+| `DATABASE_URL`          | Connection string, outside Docker only (compose builds it from the above) | -          |
+
+In production the app does not connect as the PostgreSQL superuser. `DB_USER` owns the application database, creates and alters its own tables (migrations run at every start), and can do nothing outside it: no `COPY ... FROM PROGRAM`, no server files, no other database, no new roles. A SQL injection in the app stops at the application data.
+
+`scripts/install.sh` sets both roles up on a new install. An install made before this split has no `PG_SUPERUSER` in its `.env` and keeps working as it is, with `DB_USER` still the superuser; move it over once with:
+
+```bash
+cd /opt/trackarr
+sudo ./scripts/db-split-role.sh
+```
+
+It creates the application role with a generated password, gives it the database and everything in it, rewrites `.env` (a copy of the previous one is kept next to it) and restarts the database, PgBouncer, the app and the tracker: about a minute offline. It can be run again at any time: it then only checks, and gives back to the application role whatever a superuser created since.
 
 ### Redis
 

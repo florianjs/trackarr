@@ -47,7 +47,7 @@ Without the Panic Password, encrypted data is **permanently lost**. There is no 
 
 To activate Panic Mode:
 
-1. Go to **Admin Settings** → **Panic Mode**
+1. Go to **Admin → Security → Panic Mode**
 2. Confirm with the Panic Password
 
 Encryption begins immediately and cannot be interrupted.
@@ -69,6 +69,10 @@ Everything below is encrypted in a single database transaction: a crash midway l
 | Reports | Reason, details, resolution |
 | Bounties | Title, description, IMDb id |
 | Bonus ledger | Transaction descriptions (they hold torrent names and bounty titles) |
+| Sign-up payments | Receiving address, transaction ids, Solana reference (amounts, statuses and dates stay) |
+| IP appeals | Member's message, staff note |
+| Shoutbox mutes | Reason |
+| Audit log | Summary and details of every staff action (action code, actor and time stay) |
 
 ### What Gets Deleted
 
@@ -86,20 +90,23 @@ Logs that hold passkeys or IPs are deleted from Redis, not encrypted, and are **
 
 - Usernames, roles, ratios, bonus points and timestamps
 - Info hashes: the tracker and torrent stats reference them
-- Relations (who wrote what, who talks to whom, invitations)
-- Settings, uploaded images, tags and categories
+- Relations (who wrote what, who talks to whom, invitations, who was held or muted, which staff member acted and when)
+- Settings, uploaded images, tags and categories. Settings include the payment configuration: the Bitcoin extended public key and the Solana receiving address
+- Sign-up payments: currency, amounts, status, dates and the wallet index of each invoice. Limits: the Bitcoin index and the extended public key kept in the settings give the Bitcoin address back, and payment dates can be matched against the public chains. Panic mode hides the direct link (addresses, transaction ids, Solana references), not a determined chain analysis
+- Audit log entries written after the encryption (the encryption itself, restore attempts, what staff do meanwhile)
+- The process log (container output): security alerts are written there without the client address, but it is not purged. Alerts already sent to a webhook keep the address
 - Rate-limit and DDoS keys in Redis (`ratelimit:*`, `ddos:*`): they expire within 24 hours and protect the restore endpoint against brute force
 - The tracker service's memory: peers (with their IPs) expire after their announce interval; a snapshot file holding them is written only on shutdown
 
 ### While Encrypted
 
-The site keeps running, but nobody can log in (verifiers are encrypted) and the tracker refuses every announce (passkeys are encrypted). IP bans are inactive since banned IPs are encrypted too. Members already logged in may keep posting: posts, comments, messages and shouts written meanwhile stay in clear and are kept as is on restore, like accounts registered meanwhile. Uploads are refused until restore.
+The site keeps running, but nobody can log in (verifiers are encrypted) and the tracker refuses every announce (passkeys are encrypted). IP bans are inactive since banned IPs are encrypted too. Members already logged in may keep posting: posts, comments, messages and shouts written meanwhile stay in clear and are kept as is on restore, like accounts registered meanwhile. Uploads are refused until restore, torrents cannot be edited and categories cannot be deleted. The payment watcher is paused: invoices are not checked and unpaid accounts are not purged until restore.
 
 ## Restoration
 
 To restore from Panic Mode:
 
-1. Go to **Admin Settings** → **Panic Mode**
+1. Go to **Admin → Security → Panic Mode**
 2. Enter the original Panic Password
 3. Click **Restore**
 

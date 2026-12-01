@@ -11,7 +11,40 @@
       "multiAccount": "Mehrere Konten auf einer IP blockieren",
       "multiAccountHint": "Ein Konto, das sich von einer bereits von einem anderen Konto genutzten IP registriert oder anmeldet, wird gesperrt. Es kann Einspruch einlegen (Familie, WG) und das Team entscheidet.",
       "openAppeals": "Gesperrte Konten prüfen",
-      "saved": "Gespeichert"
+      "saved": "Gespeichert",
+      "descriptions": {
+        "title": "Torrent-Beschreibungen",
+        "intro": "Beschreibungen werden von Mitgliedern verfasst. Skripte, Formulare und Seitenstile werden immer entfernt. Diese Einstellungen legen fest, was nach außen zeigen darf.",
+        "blockLinks": "Links zu anderen Seiten blockieren",
+        "blockLinksHint": "Der Link wird als Text mit seiner Adresse angezeigt und ist nicht anklickbar: keine Nachbildung der Anmeldeseite einen Klick entfernt.",
+        "blockImages": "Auf anderen Seiten gehostete Bilder blockieren",
+        "blockImagesHint": "Ein Bild wird von jedem geladen, der die Seite öffnet: Sein Hoster erfährt dessen IP-Adresse. Ein blockiertes Bild wird durch den Namen seines Hosters ersetzt.",
+        "trustedHosts": "Vertrauenswürdige Hosts (einer pro Zeile, Subdomains eingeschlossen)",
+        "trustedHostsHint": "Links und Bilder zu diesen Hosts bleiben erlaubt. Pixhost steht in der Liste, weil der Upload-Assistent dort Screenshots ablegt.",
+        "saveHosts": "Hosts speichern"
+      },
+      "audit": {
+        "title": "Audit-Protokoll",
+        "hint": "Jede Änderung durch Admins und Moderatoren: wer, was und bei wem. Geheimnisse werden nie aufgezeichnet, und der Panikmodus verschlüsselt diese Einträge.",
+        "filter": "Filtern",
+        "filterPlaceholder": "Aktion, z. B. user oder settings.payments",
+        "byActor": "Aktionen von {name}",
+        "allStaff": "Alle anzeigen",
+        "noSession": "Keine Sitzung",
+        "removedAccount": "Entferntes Konto",
+        "roles": {
+          "admin": "Admin",
+          "moderator": "Moderator",
+          "member": "Mitglied"
+        },
+        "empty": "Noch keine Aktion aufgezeichnet.",
+        "emptyFiltered": "Keine Aktion entspricht diesem Filter.",
+        "more": "Mehr laden"
+      }
+    },
+    "adminNav": {
+      "label": "Sicherheit",
+      "description": "Updates, Warnungen, Inhaltsregeln, Schutzmaßnahmen und Panikmodus"
     },
     "modNav": {
       "label": "IP-Einsprüche",

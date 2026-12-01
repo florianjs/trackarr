@@ -128,11 +128,12 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // Check for existing username
+  // Check for existing username. Case-insensitive: "Admin" next to "admin"
+  // reads as the same member (impersonation)
   const existingUsername = await db
     .select({ username: users.username })
     .from(users)
-    .where(eq(users.username, body.username))
+    .where(sql`lower(${users.username}) = lower(${body.username})`)
     .limit(1);
 
   if (existingUsername.length > 0) {
@@ -194,6 +195,17 @@ export default defineEventHandler(async (event) => {
         statusCode: 409,
         message: 'Registration state changed. Please try again.',
       });
+    }
+
+    // Same check under the lock: two sign-ups racing for "Bob" and "bob"
+    // both passed the one above
+    const [taken] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.username}) = lower(${body.username})`)
+      .limit(1);
+    if (taken) {
+      throw createError({ statusCode: 409, message: 'Username already taken' });
     }
 
     await tx.insert(users).values({

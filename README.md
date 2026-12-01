@@ -153,7 +153,7 @@ stateDiagram-v2
 **How it works**
 
 1. The **first admin** sets a panic password at registration (12 characters minimum). Only its hash is stored.
-2. **Activate**: Admin → Settings → Panic → confirm with the panic password.
+2. **Activate**: Admin → Security → Panic → confirm with the panic password.
 3. **Restore**: enter the panic password. Works signed out, rate limited against brute force.
 
 The encryption key is derived from the panic password itself, so the database alone is never enough to decrypt. Encryption and restoration each run in a single transaction: a failure leaves the database unchanged.
@@ -243,43 +243,78 @@ docker compose logs -f app
 
 ## 🔒 Security
 
-> **For production, always use the install script** to ensure proper secret generation and security configuration.
+> **For production, always use the install script**: it generates the secrets, sets up HTTPS and offers to harden the server around the tracker.
 
 ### Key Security Features
 
 | Layer              | Protection                                                 |
 | ------------------ | ---------------------------------------------------------- |
-| **Authentication** | ZKE, PoW anti-abuse, sealed sessions (7 days), SameSite cookies, roles checked in DB on every request |
-| **Database**       | SCRAM-SHA-256 auth, TLS, prepared statements, pool limits  |
+| **Authentication** | ZKE, optional two-factor (TOTP, no e-mail needed) that can be required for staff, PoW anti-abuse, sealed sessions (7 days) revocable at once, roles checked in DB on every request, known device tokens so an attacker cannot lock a member out |
+| **Requests**       | Requests from other origins refused (Fetch Metadata, Origin), bodies bounded before they are read, rate limits per address and per account |
+| **Content**        | Descriptions reduced to formatting, links and images to other sites blocked by default (trusted hosts set by the admin), sandboxed uploads, passkey-protected RSS & scrape |
+| **Database**       | SCRAM-SHA-256 auth, prepared statements, pool limits, not reachable from outside, application role without superuser rights |
+| **Staff**          | Every moderator and admin action in an audit log, alerts when admin rights or payment details change |
 | **Redis**          | Password auth, command restrictions, memory limits         |
-| **Network**        | Rate limiting, auto IP bans, proxy headers trusted only from `TRUSTED_PROXIES` |
-| **Content**        | Sanitized Markdown & rich text, sandboxed uploads, passkey-protected RSS & scrape |
-| **Privacy**        | Hashed IPs in peer stats & logs, passkeys stripped from access logs. The last login IP is kept per user for IP bans, and peer IPs live in Redis while a peer is active. |
+| **Network**        | Only Caddy is published, proxy headers trusted only from `TRUSTED_PROXIES`, trap paths for scanners |
+| **Privacy**        | Hashed IPs in peer stats and alerts, no client address and no passkey in access logs. The last login IP is kept per user for IP bans, and peer IPs live in the tracker's memory while a peer is active. |
 
 ### Rate Limits
 
-| Endpoint   | Limit   | Ban on Abuse                    |
+| Endpoint   | Limit   | On Abuse                        |
 | ---------- | ------- | ------------------------------- |
-| Public API   | 100/min  | 100+ req/10s → auto-block       |
-| Mutations    | 10/min   | Progressive penalties           |
-| Login        | 10/5min  | Temporary block, no blacklist   |
-| Registration | 5/5min   | IP blacklisted after violations |
-| Panic restore| 5/5min   | IP blacklisted after violations |
+| Public API   | 100/min  | 100+ req/10s → address blocked  |
+| Mutations    | 10/min   | `429`, block after repeated violations |
+| Login        | 10/5min  | `429`, no block. Failures also counted per account |
+| Registration | 5/5min   | `429`, block after repeated violations |
+| Panic restore| 5/5min   | `429`, block after repeated violations |
 | Tracker      | 200/min  | Distributed sliding window      |
+
+A block lasts 5 minutes and doubles for repeat offenders, up to a day.
+
+### 🧪 Security Testing
+
+Trackarr is attacked on purpose before each major release: code review first, then every finding is reproduced against a running production build, fixed, and replayed. The last round (December 2026, on v1.4.0) used a local attack bench, a real browser, and a public demo server.
+
+| Attack | Before | After |
+| ------ | ------ | ----- |
+| One anonymous request with a crafted 8 KB query string | Site frozen for 45 s | `400` in 3 ms |
+| Three anonymous 250 MB request bodies | Memory from 86 MB to 1.7 GB | `413` in 4 ms, memory flat |
+| Torrent description with a `<style>`, a fake sign-in banner and a booby-trapped image | Page restyled, viewer's address blocked for 5 min | Markup removed, viewer unaffected |
+| Form posted from a sibling subdomain with the admin's cookie | A member was banned | `403` |
+| Ten wrong passwords for the admin's username | Admin locked out with the right password | Only the attacker is refused |
+| Member edits a torrent while panic mode is on | Restore failed, database stayed encrypted | Edit refused, restore works |
+| Tracker: `event=completed` without downloading anything | Snatch and seeding bonus | Ignored |
+| Full TCP port scan, forged `X-Forwarded-For` | Ports 22, 80, 443 only; header ignored | Same |
+
+Everything tested, the measurements, what held, and what is still open: **[Security Audits and Tests](https://florianjs.github.io/trackarr/guide/security-audits)**.
+
+```bash
+npm run test:security                    # request guards, content policy, rate limits, panic mode...
+cd tracker && cargo test                 # announce parsing, credit rules, limiter
+sudo ./scripts/harden-host.sh --check    # SSH, fail2ban, firewall, security updates
+```
+
+Found a vulnerability? Please report it privately: see [SECURITY.md](SECURITY.md).
+
+When a release fixes a vulnerability, every instance that has not installed it shows a red banner to its admins until they update.
 
 ### Production Security Checklist
 
-**Use `install.sh`** — it handles security automatically:
+**Use `install.sh`**: it handles the application side:
 
 - Generates cryptographic secrets (32-64 chars)
-- Configures TLS for all connections
-- Sets up Caddy reverse proxy with HTTPS
-- Configures firewall (ports 80, 443 only)
+- Sets up Caddy with automatic HTTPS, request size caps and address-free access logs
 - Network isolation (databases not exposed)
+- Offers to check and harden the host (`scripts/harden-host.sh`)
 
-**Manual steps after install:**
+**After install:**
 
-- [ ] Set up automated PostgreSQL backups
+- [ ] Run `sudo ./scripts/harden-host.sh`: SSH keys only, fail2ban, firewall, automatic security updates
+- [ ] Schedule `scripts/backup.sh` and copy the backups off the server ([Backup & Restore](https://florianjs.github.io/trackarr/guide/backup-restore))
+- [ ] Turn on two-factor authentication for your admin account (user menu → Account security), then require it for staff in **Admin → Security**
+- [ ] Review **Admin → Security**: trusted hosts for descriptions, safeguards, panic mode
+- [ ] Restrict the monitoring host to your own addresses (`MONITORING_ALLOWED_IPS` in `.env`)
+- [ ] Installed before this release? Run `sudo ./scripts/db-split-role.sh` once to take the app off the PostgreSQL superuser
 
 ---
 

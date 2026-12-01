@@ -1,0 +1,78 @@
+{
+  "twofactor": {
+    "nav": "Kontosicherheit",
+    "title": "Kontosicherheit",
+    "subtitle": "Ein zweiter Schritt bei der Anmeldung, damit ein gestohlenes Passwort nicht ausreicht.",
+    "failed": "Etwas ist schiefgelaufen, bitte erneut versuchen.",
+    "retry": "Erneut versuchen",
+    "cancel": "Abbrechen",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
+    "codeLabel": "6-stelliger Code",
+    "wrongCode": "Dieser Code ist ungültig. Prüfe, ob die Uhr deines Telefons richtig geht, und gib den Code ein, der gerade angezeigt wird.",
+    "enabled": "Die Zwei-Faktor-Authentifizierung ist aktiviert",
+    "card": {
+      "title": "Zwei-Faktor-Authentifizierung",
+      "on": "Aktiviert",
+      "off": "Deaktiviert",
+      "intro": "Ist sie aktiviert, verlangt die Anmeldung dein Passwort und danach einen 6-stelligen Code aus einer Authenticator-App auf deinem Telefon (Aegis, Google Authenticator, ein Passwortmanager).",
+      "noEmail": "Diese Seite kennt keine E-Mail-Adresse von dir. Wenn du dein Telefon verlierst, können dir nur deine Wiederherstellungscodes oder ein Admin wieder Zugang verschaffen.",
+      "start": "Zwei-Faktor-Authentifizierung einrichten",
+      "onHint": "Die Anmeldung verlangt nach deinem Passwort einen Code aus deiner Authenticator-App.",
+      "staffRequired": "Diese Seite verlangt von Moderatoren und Admins die Zwei-Faktor-Authentifizierung. Die Verwaltungs- und Moderationswerkzeuge bleiben für dich gesperrt, bis sie aktiviert ist.",
+      "staffKeep": "Diese Seite verlangt von Moderatoren und Admins die Zwei-Faktor-Authentifizierung: Wenn du sie deaktivierst, sind die Verwaltungs- und Moderationswerkzeuge gesperrt, bis du sie wieder einrichtest.",
+      "passwordLabel": "Dein Passwort",
+      "passwordHint": "Wird erneut abgefragt, damit jemand, der nur deine offene Sitzung hat, dies nicht an deiner Stelle einrichten kann.",
+      "wrongPassword": "Falsches Passwort."
+    },
+    "setup": {
+      "step1": "1. Füge diesen Schlüssel zu deiner Authenticator-App hinzu",
+      "step1Hint": "Wähle in der App die manuelle Eingabe eines Einrichtungsschlüssels (zeitbasiert, 6 Ziffern). Auf dem Gerät, auf dem die App installiert ist, fügt der Link unten das Konto mit einem Tippen hinzu.",
+      "secretLabel": "Einrichtungsschlüssel",
+      "openApp": "In einer Authenticator-App öffnen (otpauth-Link)",
+      "copyLink": "Link kopieren",
+      "step2": "2. Gib den Code ein, den die App anzeigt",
+      "confirm": "Aktivieren"
+    },
+    "recovery": {
+      "title": "Wiederherstellungscodes",
+      "shownOnce": "Wiederherstellungscodes: nur einmal sichtbar, jetzt sichern",
+      "hint": "Wenn du dein Telefon verlierst, meldet dich jeder dieser Codes einmal an, anstelle eines Codes aus der App. Sie können nicht noch einmal angezeigt werden: Bewahre sie in einem Passwortmanager oder auf Papier auf, nicht nur auf dem Telefon.",
+      "replaced": "Deine bisherigen Wiederherstellungscodes funktionieren nicht mehr.",
+      "copyAll": "Codes kopieren",
+      "stored": "Ich habe sie gesichert",
+      "left": "Verbleibende Wiederherstellungscodes: {n}.",
+      "low": "Erzeuge neue, bevor sie aufgebraucht sind.",
+      "regenerate": "Neue Wiederherstellungscodes",
+      "regenerateHint": "Gib einen Code aus deiner Authenticator-App ein. Die bisherigen Wiederherstellungscodes funktionieren dann nicht mehr.",
+      "regenerateConfirm": "Erzeugen"
+    },
+    "disable": {
+      "action": "Deaktivieren",
+      "hint": "Gib einen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein. Danach reicht wieder dein Passwort allein zur Anmeldung.",
+      "codeLabel": "Code oder Wiederherstellungscode",
+      "confirm": "Deaktivieren",
+      "done": "Die Zwei-Faktor-Authentifizierung ist deaktiviert"
+    },
+    "login": {
+      "codeLabel": "Authentifizierungscode",
+      "hint": "Gib den 6-stelligen Code aus deiner Authenticator-App ein. Telefon verloren? Gib einen deiner Wiederherstellungscodes ein.",
+      "verify": "Bestätigen",
+      "back": "Zurück",
+      "wrongCode": "Dieser Code ist ungültig oder wurde bereits verwendet. Warte auf den nächsten."
+    },
+    "admin": {
+      "title": "Zwei-Faktor-Authentifizierung für das Team",
+      "intro": "Das gestohlene Passwort eines Moderators oder Admins öffnet die ganze Seite. Mit dieser Pflicht verweigern die Verwaltungs- und Moderationswerkzeuge Moderatoren und Admins, die die Zwei-Faktor-Authentifizierung nicht aktiviert haben, den Zugriff und schicken sie zur Einrichtung.",
+      "require": "Zwei-Faktor-Authentifizierung für Moderatoren und Admins verlangen",
+      "requireHint": "Standardmäßig aus. Mitglieder sind nicht betroffen: Sie aktivieren sie, wenn sie möchten.",
+      "staffCount": "Aktiviert bei {enabled} von {total} Teammitgliedern",
+      "ownFirst": "Aktiviere sie zuerst für dein eigenes Konto, bevor du sie verlangst:",
+      "missingWarn": "Teammitglieder ohne sie: {n}. Sie verlieren die Verwaltungs- und Moderationswerkzeuge, bis sie sie einrichten.",
+      "missingClosed": "Teammitglieder ohne sie: {n}. Die Verwaltungs- und Moderationswerkzeuge sind für sie gesperrt, bis sie sie einrichten.",
+      "lost": "Telefon und Wiederherstellungscodes verloren: Ein Admin setzt die Zwei-Faktor-Authentifizierung eines Mitglieds über dessen Profil zurück. Einziger Admin und ausgesperrt: Führe scripts/reset-2fa.sh BENUTZERNAME auf dem Server aus.",
+      "saved": "Gespeichert"
+    }
+  }
+}

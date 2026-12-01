@@ -9,12 +9,13 @@ The BitTorrent tracker of Trackarr: a standalone Rust service (binary `trackarr-
 
 Same rules as the former Node tracker:
 
-- Passkey required, banned users rejected
+- Passkey required; banned accounts, accounts held by the multi-account guard (`ip_hold`) and accounts awaiting payment (`payment_pending`) are rejected
 - Pending torrents only for the uploader and staff
 - Minimum ratio enforced, except for the uploader, global freeleech, or a proven snatch (`left=0`). Ratio checks include credit not yet flushed to the database.
 - Credited upload/download capped by elapsed time × `TRACKER_MAX_RATE_MIBPS`; no upload credited when there is no other leecher
 - Duplicate announces within 2 s ignored
-- Bonus points and Hit & Run seed time
+- Bonus points and Hit & Run seed time, accrued once per user and torrent whatever the number of peers
+- A snatch (completed count, HnR entry) is recorded when a peer the tracker knew with data left reports `left=0`, once per user and torrent. `event=completed` alone is not enough
 - Scrape restricted: passkey required, 1–100 info hashes, approved torrents only
 
 ## Architecture
@@ -37,6 +38,7 @@ Without a snapshot (crash, HA failover, first start), swarms refill as clients r
 
 - During the warm-up (`TRACKER_WARMUP`, default interval + 60 s) the tracker publishes nothing: the site keeps showing the last counters.
 - The first announce of each peer only sets a baseline. Upload/download transferred between the last announce before and the first one after is **not credited** (up to one interval per peer).
+- A download that finishes before its peer announced again records no snatch (no HnR entry, no completed count): the tracker never saw it leeching.
 - A passive HA node (receiving no announces) publishes nothing.
 
 The snapshot holds raw peer IPs, like the tracker's memory: keep it on a local volume.
@@ -108,7 +110,7 @@ All keys are prefixed with `REDIS_KEY_PREFIX` (default `ot:`).
 | `tracker:stats` | hash | `torrents`, `peers`, `seeders`, `leechers`, `seededTorrents`, `uniquePeers`, `uniqueSeeders`, `updatedAt` |
 | `stats:<hash>` | hash | field `completed` |
 | `tracker:invalidate` | pub/sub channel | Cache invalidation from the app |
-| `tracker:abuse_events` | list (last 1000) | Abuse for admin alerts, drained by the app every minute: `blocked_client` (failed-lookup budget exceeded), `impossible_upload` (upload claimed beyond `TRACKER_MAX_RATE_MIBPS` × elapsed time: possible ratio cheat) |
+| `tracker:abuse_events` | list (last 1000) | Abuse for admin alerts, drained by the app every minute: `blocked_client` (failed-lookup budget exceeded), `impossible_upload` (upload claimed beyond `TRACKER_MAX_RATE_MIBPS` × elapsed time: possible ratio cheat), `oversized_upload` (upload credited in one announce beyond torrent size × (other leechers + 1)). Their `ip` field is the hashed address, never the raw one |
 
 ## Development
 

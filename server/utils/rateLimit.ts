@@ -45,6 +45,11 @@ setInterval(
         memoryBlacklist.delete(key);
       }
     }
+    for (const [key, entry] of memoryOffences.entries()) {
+      if (entry.resetAt < now) {
+        memoryOffences.delete(key);
+      }
+    }
   },
   5 * 60 * 1000
 );
@@ -169,20 +174,64 @@ export async function blacklistIP(
   }).catch(() => {});
 }
 
+// How long a blacklisting is remembered: the next one within this time lasts
+// twice as long. Kept apart from the blacklist entry, which is dropped as
+// soon as it expires and so never held more than one violation.
+const OFFENCE_MEMORY_SEC = 86400;
+const memoryOffences = new Map<string, RateLimitEntry>();
+
 /**
- * Get violation count for an IP
+ * Count this blacklisting and return how many the address already had in the
+ * last 24 hours
  */
-async function getViolationCount(ip: string): Promise<number> {
-  const normalizedIP = rateLimitSubject(ip);
+async function previousOffences(ip: string): Promise<number> {
+  const subject = rateLimitSubject(ip);
+  const key = `ddos:offences:${subject}`;
 
   try {
-    const data = await redis.hget(BLACKLIST_KEY, normalizedIP);
-    if (!data) return 0;
-    const entry: BlacklistEntry = JSON.parse(data);
-    return entry.violations;
+    const count = await redis.incr(key);
+    if (count === 1) await redis.expire(key, OFFENCE_MEMORY_SEC);
+    return count - 1;
   } catch {
-    const entry = memoryBlacklist.get(normalizedIP);
-    return entry?.violations || 0;
+    const now = Date.now();
+    const entry = memoryOffences.get(subject);
+    if (!entry || entry.resetAt < now) {
+      memoryOffences.set(subject, { count: 1, resetAt: now + OFFENCE_MEMORY_SEC * 1000 });
+      return 0;
+    }
+    return entry.count++;
+  }
+}
+
+// Exceeding a limit answers 429. Only an address that keeps exceeding limits
+// gets blacklisted: a member posting quickly, or people sharing an address
+// (VPN exit, carrier NAT), must not lose the whole site over one burst.
+const STRIKES_BEFORE_BLACKLIST = 3;
+const STRIKE_MEMORY_SEC = 3600;
+
+/**
+ * Record that the address exceeded a limit. One strike per limiter window,
+ * however many requests were refused in it: returns the strikes of the last
+ * hour when this request added one, 0 when the window already had its strike
+ * (the rest of a burst must not each count, or each lengthen a ban) or when
+ * Redis is down (the request is refused, nobody is banned).
+ */
+async function addStrike(subject: string, prefix: string, windowSec: number): Promise<number> {
+  const key = `ddos:strikes:${subject}`;
+  try {
+    const first = await redis.set(
+      `ddos:strike-mark:${prefix}:${subject}`,
+      '1',
+      'EX',
+      windowSec,
+      'NX'
+    );
+    if (first !== 'OK') return 0;
+    const strikes = await redis.incr(key);
+    if (strikes === 1) await redis.expire(key, STRIKE_MEMORY_SEC);
+    return strikes;
+  } catch {
+    return 0;
   }
 }
 
@@ -305,17 +354,15 @@ export async function rateLimit(
     : rateLimitMemory(key, windowSec, maxRequests);
 
   if (result.blocked) {
-    // Progressive penalty: blacklist after multiple rate limit violations
+    // Progressive penalty: blacklist only after repeated rate limit violations
     if (progressive) {
-      const violations = await getViolationCount(normalizedIP);
-      if (violations >= 3) {
+      const strikes = await addStrike(normalizedIP, prefix, windowSec);
+      if (strikes >= STRIKES_BEFORE_BLACKLIST) {
         await blacklistIP(
           normalizedIP,
           'Repeated rate limit violations',
-          violations
+          await previousOffences(normalizedIP)
         );
-      } else {
-        await blacklistIP(normalizedIP, 'Rate limit exceeded', violations);
       }
     }
 
@@ -359,8 +406,11 @@ export async function detectDDoS(event: any): Promise<void> {
     }
 
     if (count > DDOS_THRESHOLD) {
-      const violations = await getViolationCount(normalizedIP);
-      await blacklistIP(normalizedIP, 'DDoS pattern detected', violations);
+      await blacklistIP(
+        normalizedIP,
+        'DDoS pattern detected',
+        await previousOffences(normalizedIP)
+      );
       throw createError({
         statusCode: 403,
         message: 'Access temporarily blocked',
@@ -437,29 +487,57 @@ export async function protectEndpoint(
 // ============================================================================
 // Per-account login failures
 // ============================================================================
-// IP limits do not stop a distributed guesser: failures are also counted per
-// username. Every username is counted, existing or not, so a lockout never
-// tells whether an account exists. Trade-off: anyone can lock an account out
-// of password logins for the window.
+// IP limits do not stop a distributed guesser, so failures are counted per
+// username too. Every username is counted, existing or not, so a lockout
+// never tells whether an account exists.
+//
+// Two counters, because a single one let anyone lock a member out by sending
+// ten wrong passwords for their name:
+// - per username and source address: that source is refused, nobody else is
+// - per username, all sources: logins are paused, except from a browser that
+//   already signed in to the account (server/utils/knownDevice.ts)
 
 const ACCOUNT_FAILURE_WINDOW_SEC = 15 * 60;
 const ACCOUNT_MAX_FAILURES = 10;
+/** Across all addresses, before logins from unknown browsers are paused */
+const ACCOUNT_MAX_FAILURES_ALL_SOURCES = 20;
 
-function accountFailureKey(username: string): string {
-  return `ratelimit:login-fail:${username.trim().toLowerCase()}`;
+function accountFailureKey(username: string, ip?: string): string {
+  const name = username.trim().toLowerCase();
+  return ip
+    ? `ratelimit:login-fail:${name}:${rateLimitSubject(ip)}`
+    : `ratelimit:login-fail:${name}`;
 }
 
-/** Throws 429 once the username has too many recent failed logins */
-export async function assertAccountNotLocked(username: string): Promise<void> {
-  const key = accountFailureKey(username);
-  const since = Date.now() - ACCOUNT_FAILURE_WINDOW_SEC * 1000;
+async function recentFailures(key: string): Promise<number> {
+  await redis.zremrangebyscore(key, 0, Date.now() - ACCOUNT_FAILURE_WINDOW_SEC * 1000);
+  return redis.zcard(key);
+}
+
+/**
+ * Throws 429 when this source, or the account as a whole, has too many recent
+ * failed logins. `knownDevice`: the browser holds the token of an earlier
+ * successful login to this account, which lifts the account-wide pause.
+ */
+export async function assertAccountNotLocked(
+  username: string,
+  ip?: string,
+  knownDevice = false
+): Promise<void> {
+  const tooMany = () =>
+    createError({
+      statusCode: 429,
+      message: 'Too many failed attempts for this account, try again later',
+    });
   try {
-    await redis.zremrangebyscore(key, 0, since);
-    if ((await redis.zcard(key)) >= ACCOUNT_MAX_FAILURES) {
-      throw createError({
-        statusCode: 429,
-        message: 'Too many failed attempts for this account, try again later',
-      });
+    if (ip && (await recentFailures(accountFailureKey(username, ip))) >= ACCOUNT_MAX_FAILURES) {
+      throw tooMany();
+    }
+    if (
+      !knownDevice &&
+      (await recentFailures(accountFailureKey(username))) >= ACCOUNT_MAX_FAILURES_ALL_SOURCES
+    ) {
+      throw tooMany();
     }
   } catch (err) {
     if ((err as { statusCode?: number }).statusCode === 429) throw err;
@@ -469,26 +547,30 @@ export async function assertAccountNotLocked(username: string): Promise<void> {
 }
 
 export async function recordAccountFailure(username: string, ip?: string): Promise<void> {
-  const key = accountFailureKey(username);
   const now = Date.now();
-  const result = await redis
+  const member = `${now}:${Math.random()}`;
+  const allSources = accountFailureKey(username);
+  const multi = redis
     .multi()
-    .zadd(key, now, `${now}:${Math.random()}`)
-    .zcard(key)
-    .expire(key, ACCOUNT_FAILURE_WINDOW_SEC)
-    .exec()
-    .catch((err) => {
-      console.warn('[RateLimit] Account failure not recorded:', err.message);
-      return null;
-    });
+    .zadd(allSources, now, member)
+    .zcard(allSources)
+    .expire(allSources, ACCOUNT_FAILURE_WINDOW_SEC);
+  if (ip) {
+    const source = accountFailureKey(username, ip);
+    multi.zadd(source, now, member).expire(source, ACCOUNT_FAILURE_WINDOW_SEC);
+  }
+  const result = await multi.exec().catch((err) => {
+    console.warn('[RateLimit] Account failure not recorded:', err.message);
+    return null;
+  });
 
-  // Alert once, when the account gets locked (not on every later attempt)
-  if (Number(result?.[1]?.[1] ?? 0) === ACCOUNT_MAX_FAILURES) {
+  // Alert once, when logins get paused (not on every later attempt)
+  if (Number(result?.[1]?.[1] ?? 0) === ACCOUNT_MAX_FAILURES_ALL_SOURCES) {
     void sendSecurityAlert(
       SecurityAlertType.BRUTE_FORCE_DETECTED,
       {
         title: 'Login brute force on one account',
-        description: `${ACCOUNT_MAX_FAILURES} failed logins in ${ACCOUNT_FAILURE_WINDOW_SEC / 60} min: logins to this account are paused`,
+        description: `${ACCOUNT_MAX_FAILURES_ALL_SOURCES} failed logins in ${ACCOUNT_FAILURE_WINDOW_SEC / 60} min: logins to this account are paused, except from browsers that already signed in to it`,
         ip,
         details: { username: username.trim() },
       },

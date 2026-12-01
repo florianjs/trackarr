@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
+import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
+import { getClientIP } from '../../../utils/rateLimit';
 import { validateBody } from '../../../utils/schemas';
 import {
   createViewWallet,
@@ -25,7 +28,7 @@ const bodySchema = z.object({
  * wallet file only: it is not stored in the database, nor logged.
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
   if (!moneroRpcUrl()) {
     throw createError({ statusCode: 400, message: 'MONERO_WALLET_RPC_URL is not set' });
   }
@@ -44,5 +47,24 @@ export default defineEventHandler(async (event) => {
       message: `Wallet RPC refused: ${(err as Error).message}`,
     });
   }
+
+  // Neither the address nor the view key: only that a wallet now receives
+  await logAdminAction(event, session.user, {
+    action: 'settings.payments.monero.setup',
+    targetType: 'settings',
+    summary: 'Set up the Monero view-only wallet',
+    metadata: { restoreHeight: body.restoreHeight },
+  });
+  void sendSecurityAlert(
+    SecurityAlertType.PAYMENT_SETTINGS_CHANGED,
+    {
+      title: 'Monero wallet set up',
+      description: `${session.user.username} set up the Monero wallet that receives sign-up payments`,
+      ip: getClientIP(event),
+      details: { by: session.user.username },
+    },
+    `payments:monero:${session.user.id}`
+  ).catch(() => {});
+
   return moneroWalletStatus();
 });

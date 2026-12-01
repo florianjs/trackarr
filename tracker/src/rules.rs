@@ -12,6 +12,20 @@ pub enum Access {
     NeedsSnatch(String),
 }
 
+/// Why the account may not use the tracker at all, if it may not. The web
+/// app locks the same accounts out of the site and the feeds.
+pub fn account_denial(user: &TrackerUser) -> Option<&'static str> {
+    if user.is_banned {
+        Some("User is banned")
+    } else if user.payment_pending {
+        Some("Payment pending")
+    } else if user.ip_hold {
+        Some("Account on hold")
+    } else {
+        None
+    }
+}
+
 pub fn check(
     user: Option<&TrackerUser>,
     torrent: Option<&TrackerTorrent>,
@@ -21,8 +35,8 @@ pub fn check(
     let Some(user) = user else {
         return Access::Denied("Invalid passkey".into());
     };
-    if user.is_banned {
-        return Access::Denied("User is banned".into());
+    if let Some(reason) = account_denial(user) {
+        return Access::Denied(reason.into());
     }
 
     let torrent = torrent.filter(|t| t.is_active);
@@ -58,6 +72,8 @@ mod tests {
             id: Arc::from("u1"),
             owner: 0,
             is_banned: false,
+            ip_hold: false,
+            payment_pending: false,
             is_staff: false,
             uploaded,
             downloaded,
@@ -70,6 +86,7 @@ mod tests {
             is_active: true,
             is_approved: approved,
             uploader_id: Some(Arc::from(uploader)),
+            size: 1 << 30,
         }
     }
 
@@ -86,6 +103,31 @@ mod tests {
             check(Some(&banned), Some(&torrent(true, "x")), 0.0, false),
             denied("User is banned")
         );
+    }
+
+    #[test]
+    fn held_or_unpaid_account() {
+        let t = torrent(true, "x");
+        let mut held = user(0, 0);
+        held.ip_hold = true;
+        assert_eq!(
+            check(Some(&held), Some(&t), 0.0, false),
+            denied("Account on hold")
+        );
+        let mut unpaid = user(0, 0);
+        unpaid.payment_pending = true;
+        assert_eq!(
+            check(Some(&unpaid), Some(&t), 0.0, false),
+            denied("Payment pending")
+        );
+        // Not even on their own uploads, nor as staff
+        unpaid.is_staff = true;
+        assert_eq!(
+            check(Some(&unpaid), Some(&torrent(true, "u1")), 0.0, false),
+            denied("Payment pending")
+        );
+        assert_eq!(account_denial(&held), Some("Account on hold"));
+        assert_eq!(account_denial(&user(0, 0)), None);
     }
 
     #[test]

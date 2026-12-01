@@ -11,7 +11,8 @@ use deadpool_postgres::Pool;
 
 use crate::abuse::{self, FailureLimiter};
 use crate::config::Config;
-use crate::credit::{self, SeedingSets};
+use crate::credit::{self, SeedClock, SeedingSets};
+use crate::crypto::hash_ip;
 use crate::dedupe::Dedupe;
 use crate::events::{AbuseEvent, AbuseEvents};
 use crate::invalidate::Invalidation;
@@ -48,6 +49,8 @@ pub struct Tracker {
     pub limiter: FailureLimiter,
     pub events: AbuseEvents,
     seeding: SeedingSets,
+    seed_clock: SeedClock,
+    ip_secret: String,
     settings: RwLock<Arc<Settings>>,
     /// Successful announces since start
     pub announces: AtomicU64,
@@ -64,7 +67,7 @@ pub struct Tracker {
 }
 
 impl Tracker {
-    pub fn new(config: Config, pool: Pool, redis: RedisStore) -> Self {
+    pub fn new(config: Config, pool: Pool, redis: RedisStore, ip_secret: String) -> Self {
         let owners = Arc::new(Owners::default());
         Tracker {
             lookups: Lookups::new(pool.clone(), owners.clone(), config.cache_capacity),
@@ -86,8 +89,15 @@ impl Tracker {
             ledger: Ledger::default(),
             dedupe: Dedupe::default(),
             seeding: SeedingSets::default(),
+            seed_clock: SeedClock::default(),
+            ip_secret,
             settings: RwLock::new(Arc::new(Settings::default())),
         }
+    }
+
+    /// What abuse events carry instead of the address
+    fn hash_ip(&self, ip: IpAddr) -> String {
+        hash_ip(&self.ip_secret, ip, Utc::now())
     }
 
     pub fn settings(&self) -> Arc<Settings> {
@@ -243,7 +253,7 @@ impl Tracker {
             self.config.max_rate_bytes,
         ) {
             self.events.report(AbuseEvent::ImpossibleUpload {
-                ip: ip.to_string(),
+                ip: self.hash_ip(ip),
                 user_id: user.id.to_string(),
                 info_hash: to_hex(&request.info_hash),
                 claimed,
@@ -258,11 +268,27 @@ impl Tracker {
             outcome.other_leechers,
             self.config.max_rate_bytes,
         );
+        if credit::oversized_upload(credit.uploaded, torrent.size, outcome.other_leechers) {
+            self.events.report(AbuseEvent::OversizedUpload {
+                ip: self.hash_ip(ip),
+                user_id: user.id.to_string(),
+                info_hash: to_hex(&request.info_hash),
+                credited: credit.uploaded,
+                size: torrent.size,
+                leechers: outcome.other_leechers,
+                at: now,
+            });
+        }
         let seeding = request.is_seeder();
-        let elapsed_seconds = outcome
-            .previous
-            .as_ref()
-            .map_or(0, |p| now.saturating_sub(p.updated_at) / 1000);
+        // Seed time and bonus accrue once per user and torrent, however many
+        // peers the user has on it
+        let elapsed_seconds = match &outcome.previous {
+            Some(previous) if seeding => {
+                self.seed_clock
+                    .claim(user.owner, &request.info_hash, previous.updated_at, now)
+            }
+            _ => 0,
+        };
 
         // Bonus points for seeding; never block the announce on it
         let bonus = if seeding && outcome.previous.is_some() {
@@ -297,9 +323,10 @@ impl Tracker {
             return;
         }
 
-        if request.event == Event::Completed {
-            self.completed.add(&request.info_hash);
-            if let Err(err) = ledger::create_hnr_entry(
+        // A snatch is a download the tracker saw finish, counted once per user
+        // and torrent: `event=completed` alone is client supplied
+        if credit::finished_download(outcome.previous.as_ref(), request.left) {
+            match ledger::create_hnr_entry(
                 &self.pool,
                 &user.id,
                 &torrent.id,
@@ -308,9 +335,13 @@ impl Tracker {
             )
             .await
             {
-                tracing::error!("HnR entry failed: {err}");
-            } else {
-                self.lookups.mark_snatched(&user.id, &torrent.id).await;
+                Ok(created) => {
+                    if created {
+                        self.completed.add(&request.info_hash);
+                    }
+                    self.lookups.mark_snatched(&user.id, &torrent.id).await;
+                }
+                Err(err) => tracing::error!("HnR entry failed: {err}"),
             }
         }
 
@@ -376,7 +407,7 @@ impl Tracker {
             return Err("Passkey required".into());
         };
         match self.lookup_user(passkey, ip, now_ms()).await? {
-            Some(user) if !user.is_banned => {}
+            Some(user) if rules::account_denial(&user).is_none() => {}
             _ => return Err("Invalid passkey".into()),
         }
         let allowed = self
@@ -411,7 +442,7 @@ impl Tracker {
     fn record_failure(&self, ip: IpAddr, now: u64) {
         if self.limiter.record_failure(ip, now) {
             self.events.report(AbuseEvent::BlockedClient {
-                ip: ip.to_string(),
+                ip: self.hash_ip(ip),
                 failures: self.limiter.max_failures(),
                 at: now,
             });
@@ -457,6 +488,7 @@ impl Tracker {
         }
         let expired = self.swarms.expire(now);
         self.seeding.purge(now);
+        self.seed_clock.purge(now);
         if !expired.is_empty() {
             tracing::debug!("expired {} peers", expired.len());
         }

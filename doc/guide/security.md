@@ -1,16 +1,34 @@
 # Security Overview
 
-Trackarr is built with security as a foundational principle, not an afterthought. This page provides an overview of the security architecture.
+Trackarr is built with security as a foundational principle, not an afterthought. This page describes each layer. For what was attacked, what broke and what changed, see [Audits and Tests](/guide/security-audits).
 
 ## Security Layers
 
 | Layer | Protection |
 |-------|------------|
-| **Authentication** | Zero-Knowledge proofs, PoW anti-abuse, session encryption, CSRF protection |
-| **Database** | SCRAM-SHA-256 auth, TLS, prepared statements, connection pool limits |
+| **Authentication** | Zero-knowledge login, optional two-factor (TOTP) that admins can require for staff, PoW anti-abuse, sealed sessions revocable at once, known device tokens against lockout attacks |
+| **Requests** | Requests from other origins refused, body size and type checked before reading, rate limits per address and per account |
+| **Content** | Descriptions reduced to formatting, links and images to other sites blocked by default, uploads served sandboxed |
+| **Database** | SCRAM-SHA-256 auth, prepared statements, connection pool limits, application role without superuser rights |
+| **Staff** | Every staff action in an audit log, alerts on the sensitive ones |
 | **Redis** | Password auth, command restrictions, memory limits |
-| **Network** | Rate limiting, auto IP bans, attack pattern detection |
-| **Privacy** | SHA-256 hashed IPs, no raw IP persistence, minimal logging |
+| **Network** | Only the reverse proxy is published, proxy headers trusted from it alone, trap paths for scanners |
+| **Privacy** | Hashed IPs in peer lists and alerts, no client address in access logs, panic mode |
+
+## Requests From Other Sites
+
+The session cookie is `SameSite=Lax`, which stops other sites but not other origins of the same site: a page on a sibling subdomain could post a form with a visitor's cookie. Browsers state where a request comes from (the `Sec-Fetch-*` headers), so the server refuses anything a page of another origin made the browser send, apart from a visitor following a link. Browsers without these headers are checked on `Origin` for writes.
+
+Clients that are not browsers (the upload CLI, feed readers, Prowlarr, Sonarr) send none of these headers and are not affected.
+
+## Request Bodies
+
+Handlers buffer a body before validating it, so its size has to be bounded first:
+
+- JSON bodies up to 1 MB, file uploads up to 11 MB, each route applying its own smaller limit
+- a body without `Content-Length` is refused (`411`)
+- only JSON and multipart are accepted (`415` otherwise): an HTML form from another origin can send neither with the right type
+- Caddy applies a 16 MB cap in front, and 64 KB on the tracker host
 
 ## Rate Limits
 
@@ -18,10 +36,26 @@ Trackarr implements distributed rate limiting to prevent abuse:
 
 | Endpoint | Limit | Action on Abuse |
 |----------|-------|-----------------|
-| Public API | 100/min | 100+ req/10s → auto-block |
-| Mutations | 10/min | Progressive penalties |
-| Auth | 5/5min | IP blacklisted after violations |
+| Public API | 100/min | 100+ req/10s → address blocked |
+| Mutations | 10/min | `429`, then a block after repeated violations |
+| Login | 10/5min per address | `429`, no block |
+| Registration | 5/5min | `429`, then a block after repeated violations |
 | Tracker | 200/min | Distributed sliding window |
+
+Exceeding a limit answers `429`. An address is blocked only when it exceeds limits in three separate windows within an hour, for 5 minutes at first, doubling each time within 24 hours up to a day. This keeps one fast member, or people sharing an address (VPN exit, carrier NAT), from losing the whole site over a burst.
+
+## Login Protection
+
+Failed logins are counted twice:
+
+- **per account and source address**: after 10 failures in 15 minutes that address is refused for that account, and nobody else is
+- **per account, all addresses**: after 20 failures in 15 minutes password logins are paused, except from browsers that already signed in to the account
+
+The exception relies on a known device token: a cookie set at each successful login, derived from the username and the session secret. It proves nothing by itself and only lifts the pause, so an attacker sending wrong passwords for an admin's name cannot keep that admin out. Every username is counted, existing or not, so a refusal never tells whether an account exists.
+
+## Two-Factor Authentication
+
+Any member can add a code from an authenticator app (TOTP) to their sign-in, and admins can require it for moderators and admins. There is no e-mail in Trackarr, so recovery relies on single-use recovery codes, on an admin, or on a command run on the server. Enrolling asks for the password again, a code cannot be replayed, and turning it on signs every other session out. See [Two-Factor Authentication](/guide/two-factor).
 
 ## Sessions
 
@@ -37,29 +71,84 @@ The version is bumped when:
 
 Panic mode does not sign anyone out: the admin needs their session to reach the restore form, since nobody can log in while verifiers are encrypted.
 
+## Member Content
+
+Torrent descriptions accept Markdown and BBCode, rendered in the browser and reduced to formatting:
+
+- an explicit list of tags and attributes: no `<style>`, no form or input, no `class` or `id`
+- three style properties (`text-align`, `font-size`, `color`), which is what BBCode needs
+- no image from the site's own pages or API: every viewer's browser would request it with their session
+- **links and images to other sites are blocked by default**. A blocked link is shown as text with its address, a blocked image is replaced by the name of its host
+
+Admins change this in **Admin → Security → Torrent descriptions**: allow links, allow images, or keep both blocked and add **trusted hosts** (subdomains included) for both. Pixhost is trusted out of the box because the upload assistant stores screenshots there. The setting applies when a description is displayed, so changing it affects existing torrents too.
+
+An image from a trusted host is still loaded by every viewer, whose address that host sees. Keep the list short.
+
+Forum posts, comments, private messages and shoutbox messages are rendered as plain text.
+
 ## IP Privacy
 
-User IP addresses are **never stored in plaintext**. Instead:
-
-1. IPs are hashed using SHA-256 with a secret salt
-2. Only the hash is stored for rate limiting and abuse detection
-3. Hashes cannot be reversed to obtain the original IP
-4. Logs are minimal and do not contain identifying information
+- Peer lists, statistics and security alerts carry a SHA-256 hash of the address, salted with `IP_HASH_SECRET` and the date
+- Caddy access logs keep no client address, and query strings lose `passkey` and `apikey`
+- The last sign-in address is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it
+- Peer addresses live in the tracker's memory while a peer is active, since other peers need them to connect
 
 ## Attack Detection
 
-The system automatically detects and blocks:
+Admins are alerted (admin panel, and Discord or Slack when a webhook is set) on:
 
-- SQL injection attempts
-- XSS (Cross-Site Scripting) attacks
-- Path traversal attempts
-- Brute force authentication attempts
-- Automated scraping and enumeration
-- Scanners probing trap paths (`/.env`, `/wp-admin`, `*.php`…) and bots filling hidden form fields: see [Honeypots](/guide/honeypots)
+- brute force on one account, and on the tracker (invalid passkeys)
+- scanners probing trap paths (`/.env`, `/wp-admin`, `*.php`…) and bots filling hidden form fields: see [Honeypots](/guide/honeypots)
+- addresses blocked for flooding
+- upload claims no connection could carry, or larger than a swarm could take
+
+A trap path requested by a visitor's browser because a page embedded it (an image, a redirect) is answered `404` without a block: otherwise anyone able to show a member an image could lock them out.
+
+## Security Updates
+
+When a release fixes a vulnerability, its notes carry a **Security** heading. An instance that has not installed it yet shows it to its admins, and only to them:
+
+- a red banner at the top of every page, linking to the update instructions
+- in **Admin → Security → Version & Updates**, the update in red with an **Important** badge and the list of security releases still missing, even when a later ordinary release is the newest one
+
+The server reads the public release list on GitHub at most once every 6 hours, and only when an admin is browsing. Set `UPDATE_CHECK=false` to never contact GitHub: the panel then shows no update notice at all, so follow the releases another way.
+
+## Staff Audit Log
+
+Every action a moderator or an admin takes is recorded: who, when, what, on whom, with a one-line summary. Passkeys, API keys, wallet keys and URLs are redacted before anything is stored. Admins read the log in **Admin → Security → Audit log**, newest first, filtered by action or by staff member.
+
+Three kinds of event also raise a [security alert](#attack-detection): an account made admin, a change to where payments are received, and anything about panic mode, failed panic passwords included. A stolen admin session that redirects sign-up payments or promotes an accomplice does not go unnoticed.
+
+Members acting on their own content are not logged. In panic mode the summaries are encrypted with the rest.
+
+## Database Role
+
+The application and the tracker connect to PostgreSQL with a role that owns the application tables and nothing else: no superuser rights, no role or database creation, no access to server files or programs. The superuser is kept for administration and backups, with its own password that the application never sees.
+
+New installs get this from the start. An install made before this release keeps working unchanged, and is migrated once with:
+
+```bash
+sudo ./scripts/backup.sh
+sudo ./scripts/db-split-role.sh
+```
+
+## Host Hardening
+
+The server around Trackarr matters as much as the application: a tracker with SSH open to password guessing is one weak password away from a full compromise. The installer offers to run this check, and it can be run at any time:
+
+```bash
+sudo ./scripts/harden-host.sh --check   # report only, exit status 1 when something is weak
+sudo ./scripts/harden-host.sh           # explain each point and ask before fixing it
+```
+
+It covers SSH (keys only, no password for `root`), fail2ban, automatic security updates and the firewall. It never disables password login unless a public key is already in place for the account you sign in with.
 
 ## Learn More
 
-- [Zero-Knowledge Authentication](/guide/zero-knowledge-auth) — How passwords are never transmitted
-- [Panic Mode](/guide/panic-mode) — Emergency data encryption
+- [Audits and Tests](/guide/security-audits): What was attacked and what changed
+- [Zero-Knowledge Authentication](/guide/zero-knowledge-auth): How passwords are never transmitted
+- [Two-Factor Authentication](/guide/two-factor): Authenticator codes, recovery, staff requirement
+- [Panic Mode](/guide/panic-mode): Emergency data encryption
 - [Honeypots](/guide/honeypots): Traps for scanners and bots
 - [Community Safeguards](/guide/safeguards): Hateful words filter and multi-account guard
+- [Backup & Restore](/guide/backup-restore): Encrypted backups and restore tests

@@ -180,6 +180,30 @@
         </div>
       </div>
 
+      <!-- Pagination -->
+      <div
+        v-if="topic.pagination.pages > 1"
+        class="flex justify-center gap-2"
+      >
+        <button
+          class="btn btn-secondary text-xs"
+          :disabled="page <= 1"
+          @click="page--"
+        >
+          {{ t('common.previous') }}
+        </button>
+        <span class="flex items-center px-3 text-sm text-text-muted num">
+          {{ t('common.pageOf', { page: topic.pagination.page, pages: topic.pagination.pages }) }}
+        </span>
+        <button
+          class="btn btn-secondary text-xs"
+          :disabled="page >= topic.pagination.pages"
+          @click="page++"
+        >
+          {{ t('common.next') }}
+        </button>
+      </div>
+
       <!-- Reply Section -->
       <div
         v-if="!topic.isLocked || user?.isAdmin || user?.isModerator"
@@ -217,16 +241,32 @@
 
 <script setup lang="ts">
 import { canEditContent, canMoveTopic } from '~~/shared/utils/contentRights';
+import { lastPage } from '~~/shared/utils/forum';
 
 const { t, locale } = useI18n();
 const notifications = useNotificationStore();
 const route = useRoute();
 const { user } = useUserSession();
+
+// Posts come by pages (?page=N opens a given one)
+const page = ref(Math.max(1, Math.floor(Number(route.query.page)) || 1));
 const {
   data: topic,
   pending,
   refresh,
-} = await useFetch(`/api/forum/topics/${route.params.id}`);
+} = await useFetch(`/api/forum/topics/${route.params.id}`, {
+  query: { page },
+  watch: [page],
+});
+
+// The last page shrank (a post was deleted): fall back to the new last one
+watch(
+  () => topic.value?.pagination.pages,
+  (pages) => {
+    if (pages && page.value > pages) page.value = pages;
+  },
+  { immediate: true }
+);
 
 const replyContent = ref('');
 const posting = ref(false);
@@ -244,7 +284,11 @@ async function handlePostReply() {
       },
     });
     replyContent.value = '';
-    await refresh();
+    // Show the reply: it is on the last page, which may be a new one
+    const { total, limit } = topic.value.pagination;
+    const last = lastPage(total, limit, 1);
+    if (last !== page.value) page.value = last;
+    else await refresh();
   } catch (e) {
     console.error(e);
   } finally {

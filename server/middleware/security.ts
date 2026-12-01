@@ -20,31 +20,17 @@ import { getIpBan } from '../utils/bannedIps';
 import { authUserColumns, sessionRejection } from '../utils/adminAuth';
 import { buildCsp } from '../utils/csp';
 import { checkSession } from '../utils/sessionRules';
+import {
+  bodyProblem,
+  hasOversizedQueryValue,
+  isForeignBrowserRequest,
+  isPageInitiated,
+  isUploadRoute,
+} from '../utils/requestGuards';
 
 // ============================================================================
 // Security Configuration
 // ============================================================================
-
-const SUSPICIOUS_PATTERNS = [
-  // SQL Injection patterns
-  /(\bunion\b.*\bselect\b|\bselect\b.*\bfrom\b.*\bwhere\b)/i,
-  /(\bdrop\b.*\btable\b|\bdelete\b.*\bfrom\b)/i,
-  /('|"|;|--|\bor\b.*=.*\bor\b)/i,
-
-  // XSS patterns
-  /<script[^>]*>/i,
-  /javascript:/i,
-  /on\w+\s*=/i,
-
-  // Path traversal
-  /\.\.\//,
-  /\.\.%2f/i,
-
-  // Common attack tools
-  /sqlmap/i,
-  /nikto/i,
-  /nmap/i,
-];
 
 const BLOCKED_USER_AGENTS = [
   'sqlmap',
@@ -63,13 +49,6 @@ const BLOCKED_USER_AGENTS = [
 // ============================================================================
 
 /**
- * Check for suspicious patterns in request
- */
-function hasSuspiciousPatterns(value: string): boolean {
-  return SUSPICIOUS_PATTERNS.some((pattern) => pattern.test(value));
-}
-
-/**
  * Check for blocked user agents
  */
 function hasBlockedUserAgent(userAgent: string): boolean {
@@ -78,25 +57,11 @@ function hasBlockedUserAgent(userAgent: string): boolean {
 }
 
 /**
- * Validate request path
+ * Validate request path (without its query string)
  */
-function isValidPath(path: string): boolean {
+function isValidPath(pathname: string): boolean {
   // Block path traversal attempts (scanner targets: see honeypot below)
-  return !path.includes('..') && !path.includes('//');
-}
-
-/**
- * Validate query parameters
- */
-function validateQueryParams(query: Record<string, unknown>): boolean {
-  for (const [key, value] of Object.entries(query)) {
-    if (typeof value === 'string') {
-      if (hasSuspiciousPatterns(value)) return false;
-      if (value.length > 10000) return false; // Prevent oversized params
-    }
-    if (hasSuspiciousPatterns(key)) return false;
-  }
-  return true;
+  return !pathname.includes('..') && !pathname.includes('//');
 }
 
 // ============================================================================
@@ -135,6 +100,9 @@ function applySecurityHeaders(event: any): void {
 
 export default defineEventHandler(async (event) => {
   const path = event.path || '';
+  // Logged and matched without the query string: it can hold a passkey or an
+  // API key (feeds, Torznab)
+  const pathname = path.split('?')[0] ?? '';
   const method = event.method;
 
   // Skip security checks for static assets
@@ -187,28 +155,52 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  // Requests a page of another origin made the browser send (forms, scripts,
+  // images): refused before they count against the visitor or reach a handler
+  if (
+    !internal &&
+    isForeignBrowserRequest({
+      method,
+      site: getHeader(event, 'sec-fetch-site'),
+      mode: getHeader(event, 'sec-fetch-mode'),
+      dest: getHeader(event, 'sec-fetch-dest'),
+      origin: getHeader(event, 'origin'),
+      hosts: [getHeader(event, 'host'), getHeader(event, 'x-forwarded-host')],
+    })
+  ) {
+    throw createError({ statusCode: 403, message: 'Cross-site request refused' });
+  }
+
   // Honeypot paths: nobody but a scanner asks for them. Look like any other
   // missing page, alert the admins and block the IP for a while.
-  if (isHoneypotPath(path)) {
-    console.warn(`[Security] Honeypot path probed: ${path.slice(0, 100)}`);
-    void sendSecurityAlert(SecurityAlertType.HONEYPOT_TRIGGERED, {
-      title: 'Honeypot path probed',
-      description: process.env.HONEYPOT_BAN === 'false'
-        ? 'A scanner requested a trap path'
-        : 'A scanner requested a trap path: IP temporarily blocked',
-      ip,
-      endpoint: path.slice(0, 200),
-      userAgent: userAgent.slice(0, 200),
-    }).catch(() => {});
-    if (ip && process.env.HONEYPOT_BAN !== 'false') {
-      await blacklistIP(ip, `Honeypot: ${path.slice(0, 100)}`, 0, false);
+  if (isHoneypotPath(pathname)) {
+    // A page can make a visitor's browser request any URL (an <img> in a
+    // torrent description is enough): that is not a scan, so no ban
+    const pageInitiated = isPageInitiated({
+      site: getHeader(event, 'sec-fetch-site'),
+      referer: getHeader(event, 'referer'),
+    });
+    if (!pageInitiated) {
+      console.warn(`[Security] Honeypot path probed: ${pathname.slice(0, 100)}`);
+      void sendSecurityAlert(SecurityAlertType.HONEYPOT_TRIGGERED, {
+        title: 'Honeypot path probed',
+        description: process.env.HONEYPOT_BAN === 'false'
+          ? 'A scanner requested a trap path'
+          : 'A scanner requested a trap path: IP temporarily blocked',
+        ip,
+        endpoint: pathname.slice(0, 200),
+        userAgent: userAgent.slice(0, 200),
+      }).catch(() => {});
+      if (ip && process.env.HONEYPOT_BAN !== 'false') {
+        await blacklistIP(ip, `Honeypot: ${pathname.slice(0, 100)}`, 0, false);
+      }
     }
     throw createError({ statusCode: 404, message: 'Page not found' });
   }
 
   // Validate request path
-  if (!isValidPath(path)) {
-    console.warn(`[Security] Blocked suspicious path: ${path}`);
+  if (!isValidPath(pathname)) {
+    console.warn(`[Security] Blocked suspicious path: ${pathname.slice(0, 200)}`);
     throw createError({
       statusCode: 400,
       message: 'Invalid request',
@@ -216,14 +208,27 @@ export default defineEventHandler(async (event) => {
   }
 
   // Validate query parameters for API routes
-  if (path.startsWith('/api/')) {
+  if (pathname.startsWith('/api/')) {
     const query = getQuery(event) as Record<string, unknown>;
-    if (!validateQueryParams(query)) {
-      console.warn(`[Security] Blocked suspicious query params on ${path}`);
+    if (hasOversizedQueryValue(query)) {
+      console.warn(`[Security] Blocked oversized query params on ${pathname}`);
       throw createError({
         statusCode: 400,
         message: 'Invalid request parameters',
       });
+    }
+
+    // Handlers buffer the body: refuse it here when too large, of unknown
+    // size, or of a type only a foreign form would send
+    if (!internal) {
+      const problem = bodyProblem({
+        method,
+        upload: isUploadRoute(method, pathname),
+        contentType: getHeader(event, 'content-type'),
+        contentLength: getHeader(event, 'content-length'),
+        transferEncoding: getHeader(event, 'transfer-encoding'),
+      });
+      if (problem) throw createError(problem);
     }
 
     // DDoS detection for API routes
@@ -231,13 +236,13 @@ export default defineEventHandler(async (event) => {
   }
 
   // Rate limit check for tracker endpoints (high volume)
-  if (!internal && (path.includes('/announce') || path.includes('/scrape'))) {
+  if (!internal && (pathname.includes('/announce') || pathname.includes('/scrape'))) {
     await detectDDoS(event);
   }
 
   // 2. Check User Ban and session revocation (for authenticated sessions)
   // Skip for auth routes and Torznab API (has its own passkey auth)
-  if (!path.startsWith('/api/auth/') && !path.startsWith('/api/torznab')) {
+  if (!pathname.startsWith('/api/auth/') && !pathname.startsWith('/api/torznab')) {
     const session = await getUserSession(event);
 
     if (session.user) {
@@ -257,7 +262,7 @@ export default defineEventHandler(async (event) => {
         await clearUserSession(event);
 
         // API requests fail (403 banned, 401 revoked); pages render signed out
-        if (path.startsWith('/api/')) {
+        if (pathname.startsWith('/api/')) {
           throw sessionRejection(check);
         }
       } else {

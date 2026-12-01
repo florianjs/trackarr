@@ -2,9 +2,10 @@ import { db } from '~~/server/db';
 import { forumTopics } from '~~/server/db/schema';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { eq } from 'drizzle-orm';
+import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
-  await requireModeratorSession(event);
+  const session = await requireModeratorSession(event);
   const id = getRouterParam(event, 'id');
   const body = await readBody(event);
 
@@ -20,6 +21,15 @@ export default defineEventHandler(async (event) => {
     .set({ isPinned: !!body.isPinned })
     .where(eq(forumTopics.id, id))
     .returning();
+
+  if (topic[0]) {
+    await logAdminAction(event, session.user, {
+      action: 'forum.topic.pin',
+      targetType: 'forum_topic',
+      targetId: id,
+      summary: `${topic[0].isPinned ? 'Pinned' : 'Unpinned'} forum topic "${topic[0].title}"`,
+    });
+  }
 
   return topic[0];
 });

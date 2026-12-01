@@ -108,13 +108,37 @@
             {{ topic.replyCount }}
           </div>
           <div class="col-span-3 text-right">
-            <div v-if="topic.posts?.[0]" class="text-xs">
+            <div v-if="topic.lastPost" class="text-xs" :title="topic.lastPost.excerpt">
               <div class="text-text-secondary">
                 {{ formatDate(topic.updatedAt) }}
               </div>
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Pagination -->
+      <div
+        v-if="category.pagination.pages > 1"
+        class="flex justify-center gap-2"
+      >
+        <button
+          class="btn btn-secondary text-xs"
+          :disabled="page <= 1"
+          @click="page--"
+        >
+          {{ t('common.previous') }}
+        </button>
+        <span class="flex items-center px-3 text-sm text-text-muted num">
+          {{ t('common.pageOf', { page: category.pagination.page, pages: category.pagination.pages }) }}
+        </span>
+        <button
+          class="btn btn-secondary text-xs"
+          :disabled="page >= category.pagination.pages"
+          @click="page++"
+        >
+          {{ t('common.next') }}
+        </button>
       </div>
     </div>
   </div>
@@ -124,11 +148,26 @@
 const { t, locale } = useI18n();
 const route = useRoute();
 const { user } = useUserSession();
+
+// Topics come by pages (?page=N opens a given one)
+const page = ref(Math.max(1, Math.floor(Number(route.query.page)) || 1));
 const {
   data: category,
   pending,
   refresh,
-} = await useFetch(`/api/forum/categories/${route.params.id}`);
+} = await useFetch(`/api/forum/categories/${route.params.id}`, {
+  query: { page },
+  watch: [page],
+});
+
+// The last page emptied (its topics were deleted): fall back to the new last one
+watch(
+  () => category.value?.pagination.pages,
+  (pages) => {
+    if (pages && page.value > pages) page.value = pages;
+  },
+  { immediate: true }
+);
 
 async function handleDeleteTopic(topicId: string) {
   if (!confirm(t('forum.confirmDeleteTopic'))) return;

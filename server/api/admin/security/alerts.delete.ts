@@ -1,4 +1,5 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { clearSecurityAlerts } from '../../../utils/alerts';
 
 /**
@@ -6,7 +7,13 @@ import { clearSecurityAlerts } from '../../../utils/alerts';
  * Clear the alert list (webhooks already received theirs)
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
   await clearSecurityAlerts();
+  // Emptying the inbox is itself worth a trace: it is what an intruder would do
+  await logAdminAction(event, session.user, {
+    action: 'security.alerts.clear',
+    targetType: 'settings',
+    summary: 'Cleared the security alert inbox',
+  });
   return { success: true };
 });

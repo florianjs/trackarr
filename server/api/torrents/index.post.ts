@@ -145,6 +145,14 @@ export default defineEventHandler(async (event) => {
 
   const infoHash = normalized.infoHash;
   const name = customName || parsed.name || file.filename || 'Unknown';
+  // The name inside the file is as untrusted as the custom one: it is listed
+  // on every page and searched on every query
+  if (name.length > MAX_NAME_LENGTH) {
+    throw createError({
+      statusCode: 400,
+      message: `Torrent name too long (max ${MAX_NAME_LENGTH} characters): set a shorter name`,
+    });
+  }
 
   // Calculate total size
   let totalSize = 0;

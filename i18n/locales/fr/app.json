@@ -496,6 +496,12 @@
         "confirm": "Réinitialiser",
         "done": "Passkey de {name} réinitialisée"
       },
+      "twofactor": {
+        "action": "Réinitialiser la double authentification",
+        "hint": "Pour un membre qui a perdu son application d'authentification et ses codes de récupération. Le mot de passe de {name} suffit de nouveau pour se connecter, jusqu'à ce que la double authentification soit reconfigurée, et le membre est déconnecté partout. Vérifiez que la demande vient bien de lui.",
+        "confirm": "Réinitialiser",
+        "done": "Double authentification de {name} réinitialisée"
+      },
       "delete": {
         "action": "Supprimer le compte",
         "hint": "Le compte ne peut plus se connecter ni utiliser le tracker, et son nom est libéré. Torrents, messages et commentaires restent, sous un nom anonyme. Action irréversible.",

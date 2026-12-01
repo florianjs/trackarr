@@ -1,12 +1,25 @@
-# Never send secrets or local state into the image build context
-.env
-.env.*
-!.env.example
+# Never send secrets or local state into the image build context.
+# A plain pattern only matches at the root of the context: "**/" makes it
+# match at any depth (docker/ha/.env holds every HA password).
+**/.env
+**/.env.*
+!**/.env.example
 secrets/
 CREDENTIALS.txt
 certs/
-*.pem
-*.key
+**/*.pem
+**/*.key
+
+# Database backups and dumps (scripts/backup.sh writes outside the
+# repository; these catch one made by hand)
+**/*.sql.gz
+**/*.sql.gz.age
+**/*.dump
+backup_*
+backups/
+trackarr-db-*
+trackarr-uploads-*
+trackarr-env-*
 
 # Rebuilt inside the image or irrelevant to it
 .git

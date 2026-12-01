@@ -1,5 +1,6 @@
 import { db, schema } from '../../../db';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { z } from 'zod';
 import { generateToken } from '../../../utils/crypto';
 
@@ -37,6 +38,14 @@ export default defineEventHandler(async (event) => {
 
     codes.push(code);
   }
+
+  // The codes themselves are credentials: only how many, and for how long
+  await logAdminAction(event, admin.user, {
+    action: 'invite.generate',
+    targetType: 'invite',
+    summary: `Generated ${count} invite code${count === 1 ? '' : 's'}${expiresInDays ? `, valid ${expiresInDays} day${expiresInDays === 1 ? '' : 's'}` : ''}`,
+    metadata: { count, expiresInDays: expiresInDays ?? null },
+  });
 
   return {
     success: true,
