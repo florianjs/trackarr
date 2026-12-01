@@ -183,6 +183,7 @@ Only needed for a [replicated deployment](../guide/high-availability.md); every 
 | `REDIS_COMMAND_TIMEOUT_MS`       | Fail Redis commands that get no reply after this delay                  | — (no limit)|
 | `DB_CONNECT_TIMEOUT`             | PostgreSQL connect timeout (seconds)                                    | `10`        |
 | `DB_IDLE_TIMEOUT`                | Close idle connections after (seconds), `0` = never                     | `30`        |
+| `DB_QUEUE_TIMEOUT`               | Refuse a query that waited this long for a free connection (seconds)    | `15`        |
 | `DB_KEEP_ALIVE`                  | Seconds before TCP keepalive probes on database connections            | `60`        |
 
 For several PostgreSQL nodes, list them in `DATABASE_URL` and keep only the primary:

@@ -28,7 +28,8 @@ export async function detectSharedIp(
   self: IpSubject,
   executor: Executor = db
 ): Promise<boolean> {
-  if (!ip || !(await isMultiAccountGuardEnabled())) return false;
+  // Read on the caller's connection: see getSetting() about transactions
+  if (!ip || !(await isMultiAccountGuardEnabled(executor))) return false;
   if (!shouldHoldForSharedIp(self, [{ isBanned: false, ipHold: false, ipExempt: false }])) return false;
 
   const [peer] = await executor
