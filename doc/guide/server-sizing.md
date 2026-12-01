@@ -1,0 +1,139 @@
+# Server Sizing
+
+Which server a tracker needs for a given number of members and peers, from a load audit of the production stack.
+
+> [!NOTE]
+> **Baseline: measured on 1 December 2026**, Trackarr 1.5.0 plus the unreleased changes on `main` (commit `547c8ae`: Node 26, postgres.js 4.2, nuxt-auth-utils 0.6). The figures describe this version. They are kept as the reference to compare later versions against: when an optimization lands, the same tests are run again and this page is updated with a new date.
+
+## Quick answer
+
+| Members | Peers | Server | Indicative price (Dec 2026) |
+| --- | --- | --- | --- |
+| up to 1,000 | up to 25,000 | 2 vCPU, 4 GB RAM, 40 GB SSD (entry VPS) | 4 to 8 € / month |
+| up to 10,000 | up to 250,000 | 4 vCPU, 8 GB RAM, 80 GB SSD (mid-range VPS) | 9 to 20 € / month shared vCPU, about 85 € with dedicated vCPU |
+| up to 20,000 | up to 500,000 | 8 dedicated cores, 16 to 32 GB RAM, NVMe | 100 to 190 € / month (dedicated server or dedicated-vCPU cloud) |
+| 30,000 | 750,000 | 12 to 16 dedicated cores, 32 GB RAM, **plus the configuration changes below** | 140 to 280 € / month |
+| 100,000 | 2,500,000 | Not reachable with the default configuration. Estimated 24 to 32 cores and 64 GB RAM on this version | 260 to 600 € / month |
+
+The first three rows work with a plain `install.sh` install. Between 10,000 and 20,000 members the default configuration reaches its limits (see [What limits a large tracker](#what-limits-a-large-tracker)).
+
+A tracker is sized by its **activity**, not by its member count alone. The table assumes the ratios below; with your own numbers, use the [formulas](#estimate-from-your-own-numbers).
+
+## Load model
+
+One "member" in the table stands for this activity, taken from a large private tracker (430,000 members, 11 million peers, 13,000 members online, 310,000 torrents):
+
+| Per member | Value used | Real tracker |
+| --- | --- | --- |
+| Peers (torrents being seeded or downloaded) | 20 to 25 | 25.6 |
+| Members with the site open at peak | 5 % | 3 % |
+| Torrents on the site | 2 | 0.7 |
+| *arr integrations (Torznab) | 20 % of members, one request every 15 minutes | not known |
+
+What the server actually receives:
+
+- **Announces per second** = peers ÷ announce interval. With the default interval (`TRACKER_INTERVAL=600` seconds), 2 million peers send 3,333 announces per second. At 1,800 seconds, a common value on large trackers, the same swarm sends 1,111.
+- **Open tabs**: a visible tab on the home page sends 17 requests per minute without any click, 15 of them for the shoutbox (one every 4 seconds). A member browsing adds a page every 20 to 40 seconds, which is 5 to 10 requests.
+- **Logins**: negligible in normal use. After an update that signs everyone out, 5 % of the members sign in again within minutes (17 logins per second for 100,000 members).
+
+## What was measured
+
+The stack was installed with `install.sh` (Caddy with HTTPS, PgBouncer, PostgreSQL, Redis, the Rust tracker, the app) in a virtual machine, pinned to a fixed number of CPU cores to stand for a server of that size. A load generator on the other cores played the announces (one new HTTPS connection per announce, as BitTorrent clients do), the open tabs (requests recorded from a real browser), logins and Torznab requests. Each simulated member had its own IP address.
+
+Targets: 95 % of web requests under 500 ms, less than 1 % of errors, no container killed.
+
+| Members | Load | Cores | Result | CPU used | RAM used |
+| --- | --- | --- | --- | --- | --- |
+| 100 | 3 announces/s, 5 tabs | 1 | Pass. Pages under 50 ms | 0.03 core | 0.3 GB |
+| 1,000 | 33 announces/s, 50 tabs | 1 | Pass. Pages under 50 ms (p95) | 0.14 core | 0.3 GB |
+| 10,000 | 333 announces/s, 500 tabs | 1 | **Too slow**: p95 between 0.5 and 1 s, server-rendered pages up to 3.5 s | 0.74 core | 0.8 GB |
+| 10,000 | 333 announces/s, 500 tabs | 2 | Pass. Pages 90 to 180 ms (p95) | 1.0 core | 0.8 GB |
+| 30,000 | 1,000 announces/s, 1,500 tabs | 6 | **Saturated** even with the changes below: p95 above 10 s | 5.6 cores | 3.1 GB |
+| 100,000 | 3,333 announces/s, 5,000 tabs | 7 | **Fails.** Not a valid measurement either: the test machine could not generate and serve this load at once | | |
+
+RAM is what the containers use. Add the operating system, the disk cache PostgreSQL relies on, and the image build (the installer builds on the server; the build was not measured, 4 GB is a safe floor).
+
+The rows up to 10,000 members ran on the default configuration. The 30,000 row needed four changes to run at all: a larger PgBouncer pool, more file descriptors and memory for Caddy and the tracker, four indexes on the forum tables, and four instances of the app behind Caddy.
+
+### Reference CPU
+
+"Core" above means one core of the test machine (Apple M1 Pro, 2021). A shared vCPU on an entry VPS is often 1.5 to 3 times slower, and several tenants share it. To compare your server, run this on it:
+
+```bash
+docker run --rm --cpuset-cpus 0 node:26-alpine node -e "
+const c=require('crypto');let t=Date.now(),n=0;
+while(Date.now()-t<4000){c.scryptSync('x','s'+n,32,{N:16384,r:8,p:1});n++}
+console.log((n/4).toFixed(1)+' logins/s per core')"
+```
+
+The test machine scores **33**. A server scoring 16 needs twice the cores of the tables on this page. The "Quick answer" table already doubles the measured need, for slower vCPUs and for peaks.
+
+## Estimate from your own numbers
+
+Costs measured per unit of load, in reference cores:
+
+| Load | CPU | Where it goes |
+| --- | --- | --- |
+| 1,000 announces per second over HTTPS | 1.0 core | Caddy 0.6 (one TLS handshake per announce), tracker 0.15, PostgreSQL 0.1, PgBouncer 0.05 |
+| 1,000 open tabs, small database (20,000 torrents) | 1.5 cores | app 0.9, PostgreSQL 0.4, Caddy 0.2 |
+| 1,000 open tabs, large database (200,000 torrents) | 4 cores | PostgreSQL 2.3, app 1.1. Drops to 2.1 cores with the forum indexes |
+| 1 login per second | 0.04 core | scrypt, about 45 ms each |
+
+```
+announces per second = peers ÷ TRACKER_INTERVAL
+cores  ≈ announces per second ÷ 1,000 + open tabs ÷ 1,000 × (1.5 to 4)
+         then × 2 for peaks and slower processors
+RAM    ≈ 1.5 GB + 300 bytes per peer + 100 KB per open connection + database cache
+disk   ≈ 40 KB per torrent (typical .torrent file) + 0.45 KB per completed download + 1 KB per member
+```
+
+Memory per component:
+
+| Component | Measured | Default limit |
+| --- | --- | --- |
+| Tracker | 300 bytes per peer: 600 MB for 2 million peers | 1 GB (about 3.3 million peers) |
+| Caddy | about 100 KB per open connection | 256 MB (about 2,500 connections) |
+| App | 130 to 270 MB per instance | 1 GB |
+| PostgreSQL | 230 MB at 10,000 members, 735 MB at 100,000 | 2 GB |
+| Redis | 5 MB at 10,000 members, 31 MB at 100,000 | 512 MB |
+
+Database on disk: 110 MB at 10,000 members and 1 GB at 100,000 in the test data, which had small `.torrent` files and 10 completed downloads per member. Real `.torrent` files (stored in the database) and a longer download history dominate: the tracker used as an example above (310,000 torrents, 34.5 million completed downloads) would need about 28 GB.
+
+**Example.** 50,000 members, 1.2 million peers, 1,500 members online, interval of 1,800 seconds: 667 announces per second (0.7 core) plus 1,500 tabs on a large database (3 to 6 cores) gives 4 to 7 cores busy, so 8 to 14 cores with the margin, 32 GB of RAM, and the configuration changes below.
+
+## VPS or dedicated server
+
+| | Shared-vCPU VPS | Dedicated-vCPU cloud | Dedicated server |
+| --- | --- | --- | --- |
+| Fits | up to 10,000 members | 10,000 to 30,000 | 20,000 and more |
+| Price for 4 vCPU, 8 GB | 9 to 20 € / month | about 85 € / month (4 vCPU, 16 GB) | |
+| Price for 8 cores | 20 to 70 € / month (8 vCPU, 16 to 24 GB) | about 140 € / month (8 vCPU, 32 GB) | 100 to 190 € / month (8 cores, 64 GB) |
+| Price for 16 cores | | about 275 € / month (16 vCPU, 64 GB) | 260 to 450 € / month (16 cores, 128 GB) |
+| Processor | shared with other customers: latency varies | reserved | whole machine, fastest cores, local NVMe |
+| Good to know | cheapest way to start; resize when needed | resizes in minutes | setup fee, hardware is yours to watch |
+
+Prices are orders of magnitude read in December 2026 from public price lists and comparisons (Hetzner CX, CPX, CCX and AX lines, OVHcloud VPS range). They changed several times in 2026 and sources disagree: check the provider's page before ordering.
+
+The announce path is the part that grows fastest and it is pure CPU. A dedicated server gives more of it per euro once the shared VPS sizes are outgrown. Below 10,000 members a VPS is enough and far cheaper.
+
+## What limits a large tracker
+
+Found during the audit, in the order they are hit. They are the starting list for the next optimizations.
+
+1. **The stack freezes and does not recover when PostgreSQL connections run out.** PgBouncer gives 20 server connections to the app and the tracker together. A login runs in a transaction that also reads a setting outside of it: under load, the 20 connections end up held by logins waiting for each other. Five minutes after the load stopped, they were still stuck and every instance unhealthy, until a restart. Seen from about 10 logins per second on a busy database.
+2. **Missing indexes on the forum tables** (`forum_topics`, `forum_posts`, `torrent_comments`). At 120,000 posts, "latest topics" costs 79 ms per call. Four indexes halved the CPU for 500 tabs (2 cores to 1) and brought the p95 from 800 ms to 100 ms.
+3. **The torrent list counts every torrent on each page**: 40 to 66 ms at 200,000 torrents, 70 % of the remaining database time.
+4. **Caddy is limited to 256 MB**: it is killed around 2,500 open connections.
+5. **File descriptors**: the tracker and the app run with the container default of 1,024 open files. The tracker refuses connections beyond that, although it is configured for 10,000.
+6. **The app is one Node.js process**, so one core: about 900 to 1,500 open tabs. Four instances behind Caddy worked in the test, the app is already built for it (sessions are stateless, jobs take a lock in Redis). The compose file does not offer it yet.
+7. **Shoutbox polling**: 15 of the 17 background requests per minute of an open home page. Each one reads the session and the account.
+8. **One TLS handshake per announce**: 60 % of the cost of an announce. Raising `TRACKER_INTERVAL` from 600 to 1,800 seconds divides the announce load by three.
+
+Not a limit: the Rust tracker itself (0.15 core per 1,000 announces per second, 300 bytes per peer) and Redis.
+
+## Limits of this audit
+
+- One machine ran both the stack and the load generator (10 cores). Results are solid up to 10,000 members. The 30,000 run saturated the 6 cores given to the stack. The 100,000 figures are extrapolated from the per-unit costs, not measured end to end.
+- The reference core is faster than most VPS processors: use the score above to convert.
+- The share of open tabs that sit on a page with the shoutbox (40 % here) weighs a lot on the web load and is an assumption.
+- Not covered: image and avatar uploads, the upload assistant, admin pages, the high-availability setup, IPv6, attacks.
