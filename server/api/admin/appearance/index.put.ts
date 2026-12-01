@@ -1,4 +1,5 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { changedKeys, describeFields, logAdminAction } from '../../../utils/adminLog';
 import { getAppearance, setAppearance } from '../../../utils/settings';
 import { getLocaleSource } from '../../../utils/localeSource';
 import { validateBody } from '../../../utils/schemas';
@@ -10,7 +11,7 @@ import { appearanceSchema, keepTextOverrides } from '../../../../shared/utils/ap
  * set by POST /api/admin/appearance/image, so the stored ones are kept.
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
   const body = await validateBody(event, appearanceSchema);
 
   const texts: typeof body.texts = {};
@@ -27,6 +28,19 @@ export default defineEventHandler(async (event) => {
     texts,
   };
   await setAppearance(appearance);
+
+  await logAdminAction(event, session.user, {
+    action: 'appearance.update',
+    targetType: 'settings',
+    summary: describeFields('Updated appearance', changedKeys(current, appearance)),
+    metadata: {
+      preset: appearance.preset,
+      // Overridden texts per locale: how many, not what they say
+      textOverrides: Object.fromEntries(
+        Object.entries(texts).map(([locale, overrides]) => [locale, Object.keys(overrides ?? {}).length])
+      ),
+    },
+  });
 
   return appearance;
 });

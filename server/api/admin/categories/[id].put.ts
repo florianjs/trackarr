@@ -1,6 +1,7 @@
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { z } from 'zod';
 import { validateBody } from '../../../utils/schemas';
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
   await rateLimit(event, RATE_LIMITS.admin);
 
   // Require admin authentication
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const id = getRouterParam(event, 'id');
 
@@ -79,6 +80,17 @@ export default defineEventHandler(async (event) => {
       .set(updateData)
       .where(eq(schema.categories.id, id))
       .returning();
+
+    await logAdminAction(event, session.user, {
+      action: 'category.update',
+      targetType: 'category',
+      targetId: id,
+      summary:
+        existingCategory.name === name
+          ? `Updated the category "${name}"`
+          : `Renamed the category "${existingCategory.name}" to "${name}"`,
+      metadata: { slug, ...(body.newznabId !== undefined && { newznabId: body.newznabId }) },
+    });
 
     return category;
   } catch (error: any) {

@@ -77,7 +77,7 @@
         "contribute": "Aggiungi punti",
         "contributePlaceholder": "Punti",
         "fill": "Soddisfa questa taglia",
-        "fillHint": "Incolla l'info hash di un torrent approvato sul tracker. Chi l'ha caricato riceve la ricompensa quando il richiedente accetta.",
+        "fillHint": "Incolla l’info hash di un torrent approvato che hai caricato. Chi l’ha caricato riceve la ricompensa quando il richiedente accetta. Solo il richiedente e lo staff possono proporre il torrent di qualcun altro.",
         "fillPlaceholder": "Info hash (40 caratteri esadecimali)",
         "fillSubmit": "Invia",
         "proposed": "Torrent proposto",

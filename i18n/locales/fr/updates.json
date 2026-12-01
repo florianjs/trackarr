@@ -1,0 +1,15 @@
+{
+  "updates": {
+    "banner": {
+      "title": "Mise à jour de sécurité",
+      "text": "Trackarr {version} corrige des failles de sécurité. Mettez cette instance à jour dès que possible.",
+      "action": "Comment mettre à jour"
+    },
+    "card": {
+      "securityTitle": "Mise à jour de sécurité disponible : {version}",
+      "important": "Important",
+      "securityText": "Cette version corrige des failles de sécurité. Tant qu’elle n’est pas installée, cette instance y reste exposée.",
+      "securityReleases": "Versions de sécurité non installées :"
+    }
+  }
+}

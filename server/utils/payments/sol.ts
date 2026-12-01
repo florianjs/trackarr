@@ -38,25 +38,35 @@ export interface SolanaTransaction {
   transaction: { message: { accountKeys: (string | { pubkey: string })[] } };
 }
 
+/** Every account a transaction names, in balance order: static keys, then loaded writable, then loaded readonly */
+export function solanaAccountKeys(tx: SolanaTransaction): string[] {
+  return [
+    ...tx.transaction.message.accountKeys.map((k) => (typeof k === 'string' ? k : k.pubkey)),
+    ...(tx.meta?.loadedAddresses?.writable ?? []),
+    ...(tx.meta?.loadedAddresses?.readonly ?? []),
+  ];
+}
+
 /** Lamports `recipient` gained in one transaction (0 if failed or absent) */
 export function solanaCredit(tx: SolanaTransaction, recipient: string): bigint {
   if (!tx.meta || tx.meta.err) return 0n;
-  // Account order: static keys, then loaded writable, then loaded readonly
-  const keys = [
-    ...tx.transaction.message.accountKeys.map((k) => (typeof k === 'string' ? k : k.pubkey)),
-    ...(tx.meta.loadedAddresses?.writable ?? []),
-    ...(tx.meta.loadedAddresses?.readonly ?? []),
-  ];
-  const i = keys.indexOf(recipient);
+  const i = solanaAccountKeys(tx).indexOf(recipient);
   if (i < 0) return 0n;
   const delta = BigInt(tx.meta.postBalances[i] ?? 0) - BigInt(tx.meta.preBalances[i] ?? 0);
   return delta > 0n ? delta : 0n;
 }
 
+/**
+ * `namesOtherInvoice` tells whether one of the given keys is the reference of
+ * another invoice. A transfer can carry several references, and each invoice
+ * would count the whole amount: one payment unlocking many accounts. Such a
+ * transaction pays nobody.
+ */
 export async function checkSolReference(
   rpcUrl: string,
   recipient: string,
-  reference: string
+  reference: string,
+  namesOtherInvoice: (keys: string[]) => Promise<boolean>
 ): Promise<ChainReceipt> {
   const signatures = await jsonRpc<SignatureInfo[]>(rpcUrl, 'getSignaturesForAddress', [
     reference,
@@ -74,6 +84,8 @@ export async function checkSolReference(
     if (!tx) continue;
     const credit = solanaCredit(tx, recipient);
     if (credit === 0n) continue;
+    const otherKeys = solanaAccountKeys(tx).filter((k) => k !== reference && k !== recipient);
+    if (await namesOtherInvoice(otherKeys)) continue;
     txids.push(info.signature);
     if (info.confirmationStatus === 'finalized') confirmed += credit;
     else unconfirmed += credit;

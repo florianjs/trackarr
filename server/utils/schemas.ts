@@ -3,6 +3,7 @@
  * Centralized request validation schemas for all API endpoints
  */
 
+import { BlockList, isIP } from 'net';
 import { z } from 'zod/v4';
 import { isReservedUsername } from '../../shared/utils/userModeration';
 
@@ -43,8 +44,22 @@ export const loginSchema = z.object({
   // protocol change get a "reload" message instead of a validation error
   verifier: z.string().min(40, 'Invalid verifier').max(100).optional(),
   proof: z.string().optional(),
+  // Two-factor: sent on the second submit, once the server asked for it
+  // (code of the authenticator, or a recovery code)
+  code: z.string().trim().max(32, 'Invalid code').optional(),
   // Honeypot (server/utils/honeypot.ts): hidden, must stay empty
   hpot_field: z.string().max(500).optional(),
+});
+
+// Code of the authenticator (6 digits) or a recovery code (XXXX-XXXX-XXXX)
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().min(6, 'Invalid code').max(32, 'Invalid code'),
+});
+
+/** Proof of password by a signed-in member (server/utils/passwordProof.ts) */
+export const passwordProofSchema = z.object({
+  challenge: z.string().length(64, 'Invalid challenge'),
+  verifier: z.string().min(40, 'Invalid verifier').max(100),
 });
 
 export const registerSchema = z.object({
@@ -59,11 +74,13 @@ export const registerSchema = z.object({
     // Kept for deleted accounts
     .refine((name) => !isReservedUsername(name), 'This username is reserved'),
   // ZKE fields - server never sees password
-  authSalt: z.string().min(40, 'Invalid salt'),
-  authVerifier: z.string().min(40, 'Invalid verifier'),
+  // Base64 of 32 bytes: 44 chars. Bounded: the salt is stored and handed
+  // back to anyone asking for a login challenge
+  authSalt: z.string().min(40, 'Invalid salt').max(100, 'Invalid salt'),
+  authVerifier: z.string().min(40, 'Invalid verifier').max(100, 'Invalid verifier'),
   // Proof of Work
   powChallenge: z.string().length(64, 'Invalid PoW challenge'),
-  powNonce: z.string().min(1, 'Invalid PoW nonce'),
+  powNonce: z.string().min(1, 'Invalid PoW nonce').max(32, 'Invalid PoW nonce'),
   powHash: z.string().length(64, 'Invalid PoW hash'),
   // Optional
   inviteCode: z
@@ -137,6 +154,84 @@ export const adminCategorySchema = z.object({
   icon: z.string().max(50).optional(),
 });
 
+// Where a server-side request must never be sent: this host, the private
+// networks around it (Docker, LAN), link-local (cloud metadata) and reserved ranges
+const INTERNAL_ADDRESSES = new BlockList();
+for (const [network, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 3],
+] as const) {
+  INTERNAL_ADDRESSES.addSubnet(network, prefix, 'ipv4');
+}
+for (const [network, prefix] of [
+  ['::', 127], // unspecified and loopback
+  ['64:ff9b::', 96], // NAT64: an IPv4 address in disguise
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const) {
+  INTERNAL_ADDRESSES.addSubnet(network, prefix, 'ipv6');
+}
+
+/**
+ * Why the server may not call this URL (chain APIs of the payment settings),
+ * or null when it may: https only, and no literal private, loopback or
+ * link-local address nor internal host name. Checked when the setting is
+ * saved; a public name resolving to a private address is not caught here.
+ */
+export function outboundUrlProblem(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return 'not a valid URL';
+  }
+  if (url.protocol !== 'https:') return 'must start with https://';
+
+  // The URL parser already turned 2130706433 or 0x7f.1 into 127.0.0.1
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+  const family = isIP(host);
+  if (family !== 0) {
+    return INTERNAL_ADDRESSES.check(host, family === 6 ? 'ipv6' : 'ipv4')
+      ? 'must not point at a private, loopback or link-local address'
+      : null;
+  }
+  if (!host.includes('.') || /(^|\.)(localhost|local|internal|lan|home\.arpa)$/.test(host)) {
+    return 'must not point at an internal host name';
+  }
+  return null;
+}
+
+/** '' (use the default) or a URL the server may call */
+export const outboundUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .superRefine((value, ctx) => {
+    const problem = value === '' ? null : outboundUrlProblem(value);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
+
+/** #rrggbb, what the colour pickers of the admin panel send */
+export const hexColorSchema = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Expected a colour like #1a2b3c');
+
+/** Custom roles: `color` ends up in style attributes shown to every member */
+export const adminRoleSchema = z.object({
+  name: z.string().trim().min(1, 'Role name is required').max(50),
+  color: hexColorSchema.optional(),
+  canUploadWithoutModeration: z.boolean().optional(),
+});
+
 export const adminSettingsSchema = z.object({
   registrationOpen: z.boolean().optional(),
   inviteEnabled: z.boolean().optional(),
@@ -156,7 +251,12 @@ export const adminSettingsSchema = z.object({
     .optional()
     .nullable(),
   siteSubtitle: z.string().max(500).optional().nullable(),
-  siteNameColor: z.string().max(50).optional().nullable(),
+  // Lands in a style attribute rendered on the server: a colour, nothing else
+  siteNameColor: z
+    .string()
+    .regex(/^(#[0-9a-fA-F]{6})?$/, 'Expected a colour like #1a2b3c, or nothing')
+    .optional()
+    .nullable(),
   siteNameBold: z.boolean().optional(),
   // Extended branding
   authTitle: z.string().max(500).optional().nullable(),

@@ -11,7 +11,40 @@
       "multiAccount": "Bloquer les comptes multiples sur une même IP",
       "multiAccountHint": "Un compte qui s'inscrit ou se connecte depuis une IP déjà utilisée par un autre compte est mis en attente. Il peut faire appel (famille, colocation) et l'équipe accepte ou refuse.",
       "openAppeals": "Voir les comptes en attente",
-      "saved": "Enregistré"
+      "saved": "Enregistré",
+      "descriptions": {
+        "title": "Descriptions de torrents",
+        "intro": "Les descriptions sont écrites par les membres. Les scripts, formulaires et styles de page sont toujours retirés. Ces réglages décident de ce qui peut pointer hors du site.",
+        "blockLinks": "Bloquer les liens vers d’autres sites",
+        "blockLinksHint": "Le lien est affiché en texte avec son adresse et n’est pas cliquable : pas d’imitation de la page de connexion à un clic.",
+        "blockImages": "Bloquer les images hébergées sur d’autres sites",
+        "blockImagesHint": "Une image est chargée par tous ceux qui ouvrent la page : son hébergeur apprend leur adresse IP. Une image bloquée est remplacée par le nom de son hébergeur.",
+        "trustedHosts": "Hôtes de confiance (un par ligne, sous-domaines inclus)",
+        "trustedHostsHint": "Les liens et images vers ces hôtes restent autorisés. Pixhost y figure car l’assistant d’upload y stocke les captures d’écran.",
+        "saveHosts": "Enregistrer les hôtes"
+      },
+      "audit": {
+        "title": "Journal d’audit",
+        "hint": "Chaque modification faite par les admins et les modérateurs : qui, quoi et sur qui. Les secrets ne sont jamais enregistrés, et le mode panique chiffre ces entrées.",
+        "filter": "Filtrer",
+        "filterPlaceholder": "Action, ex. user ou settings.payments",
+        "byActor": "Actions de {name}",
+        "allStaff": "Afficher tout le monde",
+        "noSession": "Sans session",
+        "removedAccount": "Compte supprimé",
+        "roles": {
+          "admin": "Admin",
+          "moderator": "Modérateur",
+          "member": "Membre"
+        },
+        "empty": "Aucune action enregistrée pour l’instant.",
+        "emptyFiltered": "Aucune action ne correspond à ce filtre.",
+        "more": "Charger plus"
+      }
+    },
+    "adminNav": {
+      "label": "Sécurité",
+      "description": "Mises à jour, alertes, règles de contenu, garde-fous et mode panique"
     },
     "modNav": {
       "label": "Appels IP",

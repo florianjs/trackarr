@@ -41,9 +41,39 @@
           </div>
         </div>
 
+        <!-- Security update: red, and it says so -->
+        <div
+          v-if="versionInfo?.securityUpdate && versionInfo.latestRelease"
+          role="alert"
+          class="p-4 bg-error/10 border border-error/40 rounded-lg space-y-3"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <Icon name="ph:shield-warning-fill" class="text-error" />
+            <p class="text-sm font-semibold text-error">
+              {{ t('updates.card.securityTitle', { version: versionInfo.latestRelease.version }) }}
+            </p>
+            <span class="px-2 py-0.5 rounded-full bg-error text-white text-2xs font-bold uppercase tracking-wide">
+              {{ t('updates.card.important') }}
+            </span>
+          </div>
+          <p class="text-xs text-text-primary">{{ t('updates.card.securityText') }}</p>
+          <div class="text-xs text-text-muted">
+            <p>{{ t('updates.card.securityReleases') }}</p>
+            <ul class="mt-1 space-y-0.5">
+              <li v-for="release in versionInfo.securityReleases" :key="release.version">
+                <a :href="release.url" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-error hover:underline">
+                  {{ release.version }}
+                  <span v-if="release.publishedAt" class="text-text-muted">({{ formatDate(release.publishedAt) }})</span>
+                  <Icon name="ph:arrow-square-out" class="text-xs" />
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
         <!-- Update Available -->
         <div
-          v-if="versionInfo?.updateAvailable && versionInfo.latestRelease"
+          v-else-if="versionInfo?.updateAvailable && versionInfo.latestRelease"
           class="p-4 bg-success/10 border border-success/30 rounded-lg space-y-3"
         >
           <div class="flex items-center gap-2">
@@ -125,19 +155,8 @@
 <script setup lang="ts">
 const { t, locale } = useI18n();
 
-interface VersionInfo {
-  currentVersion: string;
-  latestRelease: {
-    version: string;
-    name: string;
-    publishedAt: string;
-    url: string;
-    notes: string;
-  } | null;
-  updateAvailable: boolean;
-}
-
-const versionInfo = ref<VersionInfo | null>(null);
+// Shared with the security update banner (app/composables/useReleaseStatus.ts)
+const { status: versionInfo, check } = useReleaseStatus();
 const checkingUpdates = ref(false);
 const showUpdateInstructions = ref(false);
 const updateDirectory = ref('');
@@ -149,17 +168,20 @@ const instructionsVisible = computed(
   () => showUpdateInstructions.value || !!versionInfo.value?.updateAvailable
 );
 
-onMounted(async () => {
-  await checkUpdates();
-});
+// The commands are shown as soon as an update is known, without a click
+watch(
+  () => versionInfo.value?.updateAvailable,
+  (available) => {
+    if (available) void loadUpdateScript();
+  },
+  { immediate: true }
+);
 
+// The refresh button: ask GitHub again instead of the cached answer
 async function checkUpdates() {
   checkingUpdates.value = true;
   try {
-    versionInfo.value = await $fetch<VersionInfo>('/api/admin/system/version');
-    if (versionInfo.value.updateAvailable) await loadUpdateScript();
-  } catch (error) {
-    console.error('Failed to check for updates:', error);
+    await check();
   } finally {
     checkingUpdates.value = false;
   }

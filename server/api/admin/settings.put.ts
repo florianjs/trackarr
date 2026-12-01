@@ -1,4 +1,5 @@
 import { requireAdminSession } from '../../utils/adminAuth';
+import { describeFields, logAdminAction } from '../../utils/adminLog';
 import {
   setRegistrationOpen,
   setSetting,
@@ -11,7 +12,7 @@ import { validateBody, adminSettingsSchema } from '../../utils/schemas';
  * Update tracker settings (admin only)
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   // Validate request body with Zod
   const body = await validateBody(event, adminSettingsSchema);
@@ -166,6 +167,19 @@ export default defineEventHandler(async (event) => {
   if (typeof body.feature3Desc === 'string') {
     await setSetting(SETTINGS_KEYS.FEATURE_3_DESC, body.feature3Desc);
   }
+
+  // Field names only: texts are long, and the switches below are worth their value
+  const values = body as Record<string, unknown>;
+  const fields = Object.keys(values).filter((key) => values[key] !== undefined).sort();
+  const switches = ['registrationOpen', 'inviteEnabled', 'defaultInvites', 'minRatio', 'starterUpload', 'announcementEnabled'];
+  // The branding page saves through this endpoint too
+  const branding = fields.length > 0 && fields.every((key) => /^(site|auth|footer|pageTitle|welcome|hero|feature|statusBadge)/.test(key));
+  await logAdminAction(event, session.user, {
+    action: branding ? 'settings.branding.update' : 'settings.update',
+    targetType: 'settings',
+    summary: describeFields(branding ? 'Updated branding' : 'Updated settings', fields),
+    metadata: Object.fromEntries(switches.filter((key) => values[key] !== undefined).map((key) => [key, values[key]])),
+  });
 
   return {
     success: true,

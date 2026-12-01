@@ -11,7 +11,40 @@
       "multiAccount": "Block multiple accounts on one IP",
       "multiAccountHint": "An account signing up or in from an IP already used by another account is put on hold. It can appeal (family, flatmates) and staff approve or reject it.",
       "openAppeals": "Review held accounts",
-      "saved": "Saved"
+      "saved": "Saved",
+      "descriptions": {
+        "title": "Torrent descriptions",
+        "intro": "Descriptions are written by members. Scripts, forms and page styles are always removed. These settings decide what may point outside the site.",
+        "blockLinks": "Block links to other sites",
+        "blockLinksHint": "The link is shown as text with its address and cannot be clicked: no imitation of the sign-in page one click away.",
+        "blockImages": "Block images hosted on other sites",
+        "blockImagesHint": "An image is loaded by everyone who opens the page, so its host learns their IP address. A blocked image is replaced by the name of its host.",
+        "trustedHosts": "Trusted hosts (one per line, subdomains included)",
+        "trustedHostsHint": "Links and images to these hosts stay allowed. Pixhost is listed because the upload assistant stores screenshots there.",
+        "saveHosts": "Save hosts"
+      },
+      "audit": {
+        "title": "Audit log",
+        "hint": "Every change made by admins and moderators: who, what and to whom. Secrets are never recorded, and panic mode encrypts these entries.",
+        "filter": "Filter",
+        "filterPlaceholder": "Action, e.g. user or settings.payments",
+        "byActor": "Actions by {name}",
+        "allStaff": "Show everyone",
+        "noSession": "No session",
+        "removedAccount": "Removed account",
+        "roles": {
+          "admin": "Admin",
+          "moderator": "Moderator",
+          "member": "Member"
+        },
+        "empty": "No action recorded yet.",
+        "emptyFiltered": "No action matches this filter.",
+        "more": "Load more"
+      }
+    },
+    "adminNav": {
+      "label": "Security",
+      "description": "Updates, alerts, content rules, safeguards and panic mode"
     },
     "modNav": {
       "label": "IP appeals",

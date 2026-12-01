@@ -77,7 +77,7 @@
         "contribute": "追加魔力",
         "contributePlaceholder": "魔力值",
         "fill": "应征此悬赏",
-        "fillHint": "粘贴 Tracker 上一个已通过审核的种子的 Info Hash。发起人确认后，该种子的发布者将获得奖励。",
+        "fillHint": "粘贴一个由你上传且已通过审核的种子的 info hash。请求者接受后，上传者获得奖励。只有请求者和管理人员可以提议他人的种子。",
         "fillPlaceholder": "Info Hash（40 位十六进制字符）",
         "fillSubmit": "提交",
         "proposed": "应征的种子",

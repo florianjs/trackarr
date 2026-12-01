@@ -62,6 +62,11 @@
         </div>
       </header>
 
+      <!-- A published security release is not installed yet (admins only) -->
+      <ClientOnly>
+        <ShellSecurityUpdateBanner />
+      </ClientOnly>
+
       <!-- Announcement -->
       <ClientOnly>
         <div

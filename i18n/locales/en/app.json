@@ -496,6 +496,12 @@
         "confirm": "Reset",
         "done": "Passkey of {name} reset"
       },
+      "twofactor": {
+        "action": "Reset two-factor",
+        "hint": "For a member who lost their authenticator app and their recovery codes. The password of {name} signs in alone again until they set two-factor authentication up anew, and they are signed out everywhere. Make sure the request really comes from them.",
+        "confirm": "Reset",
+        "done": "Two-factor authentication of {name} reset"
+      },
       "delete": {
         "action": "Delete account",
         "hint": "The account can no longer sign in or use the tracker, and its username is freed. Torrents, posts and comments stay, under an anonymous name. This cannot be undone.",

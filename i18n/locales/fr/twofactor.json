@@ -1,0 +1,78 @@
+{
+  "twofactor": {
+    "nav": "Sécurité du compte",
+    "title": "Sécurité du compte",
+    "subtitle": "Une deuxième étape à la connexion, pour qu'un mot de passe volé ne suffise pas.",
+    "failed": "Une erreur est survenue, réessayez.",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyFailed": "Impossible de copier dans le presse-papiers",
+    "codeLabel": "Code à 6 chiffres",
+    "wrongCode": "Ce code n'est pas valide. Vérifiez que l'horloge de votre téléphone est à l'heure et saisissez le code affiché en ce moment.",
+    "enabled": "La double authentification est activée",
+    "card": {
+      "title": "Double authentification",
+      "on": "Activée",
+      "off": "Désactivée",
+      "intro": "Une fois activée, la connexion demande votre mot de passe, puis un code à 6 chiffres fourni par une application d'authentification sur votre téléphone (Aegis, Google Authenticator, un gestionnaire de mots de passe).",
+      "noEmail": "Ce site ne connaît aucune adresse e-mail pour vous. Si vous perdez votre téléphone, seuls vos codes de récupération ou un admin peuvent vous redonner l'accès.",
+      "start": "Configurer la double authentification",
+      "onHint": "La connexion demande un code de votre application d'authentification après votre mot de passe.",
+      "staffRequired": "Ce site impose la double authentification aux modérateurs et aux admins. Les outils d'administration et de modération vous restent fermés tant qu'elle n'est pas activée.",
+      "staffKeep": "Ce site impose la double authentification aux modérateurs et aux admins : si vous la désactivez, les outils d'administration et de modération se ferment jusqu'à ce que vous la configuriez de nouveau.",
+      "passwordLabel": "Votre mot de passe",
+      "passwordHint": "Redemandé pour qu’une personne n’ayant que votre session ouverte ne puisse pas le configurer à votre place.",
+      "wrongPassword": "Mot de passe incorrect."
+    },
+    "setup": {
+      "step1": "1. Ajoutez cette clé à votre application d'authentification",
+      "step1Hint": "Dans l'application, choisissez de saisir une clé de configuration à la main (basée sur l'heure, 6 chiffres). Sur l'appareil où l'application est installée, le lien ci-dessous ajoute le compte en un geste.",
+      "secretLabel": "Clé de configuration",
+      "openApp": "Ouvrir dans une application d'authentification (lien otpauth)",
+      "copyLink": "Copier le lien",
+      "step2": "2. Saisissez le code affiché par l'application",
+      "confirm": "Activer"
+    },
+    "recovery": {
+      "title": "Codes de récupération",
+      "shownOnce": "Codes de récupération : affichés une seule fois, conservez-les maintenant",
+      "hint": "Si vous perdez votre téléphone, chacun de ces codes vous connecte une fois, à la place d'un code de l'application. Ils ne pourront plus être affichés : gardez-les dans un gestionnaire de mots de passe ou sur papier, pas seulement sur le téléphone.",
+      "replaced": "Vos anciens codes de récupération ne fonctionnent plus.",
+      "copyAll": "Copier les codes",
+      "stored": "Je les ai conservés",
+      "left": "Codes de récupération restants : {n}.",
+      "low": "Générez-en de nouveaux avant d'en manquer.",
+      "regenerate": "Nouveaux codes de récupération",
+      "regenerateHint": "Saisissez un code de votre application d'authentification. Les anciens codes de récupération cessent de fonctionner.",
+      "regenerateConfirm": "Générer"
+    },
+    "disable": {
+      "action": "Désactiver",
+      "hint": "Saisissez un code de votre application d'authentification, ou un code de récupération. Votre mot de passe suffira de nouveau pour vous connecter.",
+      "codeLabel": "Code ou code de récupération",
+      "confirm": "Désactiver",
+      "done": "La double authentification est désactivée"
+    },
+    "login": {
+      "codeLabel": "Code d'authentification",
+      "hint": "Saisissez le code à 6 chiffres de votre application d'authentification. Téléphone perdu ? Saisissez l'un de vos codes de récupération.",
+      "verify": "Vérifier",
+      "back": "Retour",
+      "wrongCode": "Ce code n'est pas valide ou a déjà servi. Attendez le suivant."
+    },
+    "admin": {
+      "title": "Double authentification de l'équipe",
+      "intro": "Le mot de passe volé d'un modérateur ou d'un admin ouvre tout le site. Avec cette obligation, les outils d'administration et de modération refusent les modérateurs et les admins qui n'ont pas activé la double authentification, et les envoient la configurer.",
+      "require": "Imposer la double authentification aux modérateurs et aux admins",
+      "requireHint": "Désactivé par défaut. Les membres ne sont pas concernés : ils l'activent s'ils le souhaitent.",
+      "staffCount": "Activée pour {enabled} membres de l'équipe sur {total}",
+      "ownFirst": "Activez-la sur votre propre compte avant de l'imposer :",
+      "missingWarn": "Membres de l'équipe sans double authentification : {n}. Ils perdront les outils d'administration et de modération jusqu'à ce qu'ils la configurent.",
+      "missingClosed": "Membres de l'équipe sans double authentification : {n}. Les outils d'administration et de modération leur sont fermés jusqu'à ce qu'ils la configurent.",
+      "lost": "Téléphone et codes de récupération perdus : un admin réinitialise la double authentification d'un membre depuis son profil. Seul admin, et bloqué : lancez scripts/reset-2fa.sh UTILISATEUR sur le serveur.",
+      "saved": "Enregistré"
+    }
+  }
+}

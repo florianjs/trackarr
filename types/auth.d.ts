@@ -10,6 +10,8 @@ declare module '#auth-utils' {
     paymentPending?: boolean;
     // Multi-account guard: held until staff approve an appeal
     ipHold?: boolean;
+    // Staff requirement: staff tools closed until two-factor is turned on
+    twoFactorSetup?: boolean;
   }
 
   interface UserSession {
@@ -30,6 +32,7 @@ export interface PublicUser {
   downloaded: number;
   paymentPending?: boolean;
   ipHold?: boolean;
+  twoFactorSetup?: boolean;
 }
 
 export {};

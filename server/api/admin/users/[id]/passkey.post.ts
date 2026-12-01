@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { generatePasskey } from '~~/server/utils/auth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { requireModerationTarget } from '~~/server/utils/userModeration';
 import { clearTorznabUserStats, copyTorznabBlock, unblockTorznabUser } from '~~/server/utils/torznabStats';
 import { invalidateTrackerUsers } from '~~/server/tracker/client';
@@ -11,7 +12,7 @@ import { invalidateTrackerUsers } from '~~/server/tracker/client';
  * torrents must be downloaded again. Same steps as the self-service reset.
  */
 export default defineEventHandler(async (event) => {
-  const { target } = await requireModerationTarget(event, 'edit');
+  const { session, target } = await requireModerationTarget(event, 'edit');
   const oldPasskey = target.passkey;
   const passkey = generatePasskey();
 
@@ -31,6 +32,13 @@ export default defineEventHandler(async (event) => {
   if (wasBlocked) await unblockTorznabUser(oldPasskey);
   await clearTorznabUserStats(oldPasskey);
   invalidateTrackerUsers();
+
+  await logAdminAction(event, session.user, {
+    action: 'user.passkey.reset',
+    targetType: 'user',
+    targetId: target.id,
+    summary: `Reset the passkey of ${target.username}`,
+  });
 
   return { success: true };
 });

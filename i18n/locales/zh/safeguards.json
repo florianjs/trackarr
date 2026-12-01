@@ -11,7 +11,40 @@
       "multiAccount": "阻止同一 IP 的多个账户",
       "multiAccountHint": "从已被其他账户使用的 IP 注册或登录的账户将被暂停。用户可以申诉（家人、室友），由管理团队批准或拒绝。",
       "openAppeals": "查看被暂停的账户",
-      "saved": "已保存"
+      "saved": "已保存",
+      "descriptions": {
+        "title": "种子描述",
+        "intro": "描述由成员撰写。脚本、表单和页面样式始终会被移除。这些设置决定哪些内容可以指向站外。",
+        "blockLinks": "屏蔽指向其他网站的链接",
+        "blockLinksHint": "链接以文本形式显示其地址，无法点击：仿冒的登录页面不再只需一次点击。",
+        "blockImages": "屏蔽托管在其他网站的图片",
+        "blockImagesHint": "打开页面的每个人都会加载图片，图片主机因此得知他们的 IP 地址。被屏蔽的图片会替换为其主机名。",
+        "trustedHosts": "受信任的主机（每行一个，包含子域名）",
+        "trustedHostsHint": "指向这些主机的链接和图片仍然允许。Pixhost 在列，因为上传助手把截图存放在那里。",
+        "saveHosts": "保存主机"
+      },
+      "audit": {
+        "title": "审计日志",
+        "hint": "管理员和版主所做的每一项更改：谁、做了什么、针对谁。机密信息从不记录，紧急模式会加密这些条目。",
+        "filter": "筛选",
+        "filterPlaceholder": "操作，例如 user 或 settings.payments",
+        "byActor": "{name} 的操作",
+        "allStaff": "显示所有人",
+        "noSession": "无会话",
+        "removedAccount": "已移除的账户",
+        "roles": {
+          "admin": "管理员",
+          "moderator": "版主",
+          "member": "成员"
+        },
+        "empty": "尚未记录任何操作。",
+        "emptyFiltered": "没有符合此筛选条件的操作。",
+        "more": "加载更多"
+      }
+    },
+    "adminNav": {
+      "label": "安全",
+      "description": "更新、警报、内容规则、防护措施和紧急模式"
     },
     "modNav": {
       "label": "IP 申诉",

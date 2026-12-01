@@ -1,10 +1,11 @@
 import { db } from '~~/server/db';
 import { roles, users } from '~~/server/db/schema';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { eq } from 'drizzle-orm';
 
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const id = getRouterParam(event, 'id');
 
@@ -30,6 +31,13 @@ export default defineEventHandler(async (event) => {
       message: 'Role not found',
     });
   }
+
+  await logAdminAction(event, session.user, {
+    action: 'role.delete',
+    targetType: 'role',
+    targetId: id,
+    summary: `Deleted the role "${deletedRole.name}" and removed it from its members`,
+  });
 
   return { success: true, deleted: deletedRole };
 });

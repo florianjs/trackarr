@@ -1,4 +1,4 @@
-import { eq, asc } from 'drizzle-orm';
+import { eq, asc, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../../db';
 import {
@@ -15,15 +15,24 @@ import {
   bonusTransactions,
   statAdjustments,
   bounties,
+  registrationPayments,
+  ipAppeals,
+  shoutMutes,
+  adminActions,
 } from '../../../db/schema';
 import { requireAdminSession } from '../../../utils/adminAuth';
-import { protectEndpoint } from '../../../utils/rateLimit';
+import { logAdminAction } from '../../../utils/adminLog';
+import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
+import { getClientIP, protectEndpoint } from '../../../utils/rateLimit';
 import {
   deriveKey,
   generateSalt,
   encryptField,
+  encryptJson,
+  encryptList,
   encrypt,
 } from '../../../utils/panic';
+import { PANIC_LOCK_ID } from '../../../utils/panic';
 import { purgePanicRedisData } from '../../../utils/panicPurge';
 import { invalidateBannedIps } from '../../../utils/bannedIps';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../../../tracker/client';
@@ -39,7 +48,7 @@ const bodySchema = z.object({
  * This is an emergency action that renders data unreadable
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
   await protectEndpoint(event, 'auth');
 
   const parsed = bodySchema.safeParse(await readBody(event));
@@ -61,9 +70,11 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Get first admin with panic password hash
+  // The account holding the panic password hash (set once, at setup). Looked
+  // up by the hash, not by "oldest admin": demoting that account must not
+  // disable panic mode
   const admin = await db.query.users.findFirst({
-    where: eq(users.isAdmin, true),
+    where: isNotNull(users.panicPasswordHash),
     orderBy: asc(users.createdAt),
   });
 
@@ -78,6 +89,16 @@ export default defineEventHandler(async (event) => {
   // by anyone holding the database, so deriving from it would protect nothing.
   const isValid = await verifyPassword(admin.panicPasswordHash, panicPassword);
   if (!isValid) {
+    await logAdminAction(event, session.user, {
+      action: 'panic.encrypt.failed',
+      summary: `${session.user.username} entered a wrong panic password (encrypt)`,
+    });
+    void sendSecurityAlert(SecurityAlertType.PANIC_PASSWORD_FAILURE, {
+      title: 'Wrong panic password',
+      description: `${session.user.username} tried to start panic mode with a wrong panic password`,
+      ip: getClientIP(event),
+      endpoint: '/api/admin/panic/encrypt',
+    }).catch(() => {});
     throw createError({
       statusCode: 401,
       message: 'Invalid panic password',
@@ -90,6 +111,17 @@ export default defineEventHandler(async (event) => {
   // Single transaction: a crash halfway must not leave the DB half encrypted
   // without the salt saved.
   await db.transaction(async (tx) => {
+    // One run at a time: a second request (a retry after a proxy timeout)
+    // would encrypt the ciphertext again and overwrite the salt of the first
+    await tx.execute(sql`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`);
+    const [state] = await tx.select().from(panicState).limit(1);
+    if (state?.isEncrypted) {
+      throw createError({
+        statusCode: 400,
+        message: 'Database is already encrypted',
+      });
+    }
+
     // =====================================================================
     // Encrypt sensitive user data
     // =====================================================================
@@ -100,6 +132,8 @@ export default defineEventHandler(async (event) => {
         .set({
           authSalt: encryptField(user.authSalt, key),
           authVerifier: encryptField(user.authVerifier, key),
+          totpSecret: encryptField(user.totpSecret, key),
+          totpRecoveryCodes: encryptList(user.totpRecoveryCodes, key),
           passkey: encryptField(user.passkey, key)!,
           apiKey: encryptField(user.apiKey, key),
           lastIp: encryptField(user.lastIp, key) ?? undefined,
@@ -267,6 +301,61 @@ export default defineEventHandler(async (event) => {
     }
 
     // =====================================================================
+    // Encrypt sign-up payments: addresses, transaction ids and Solana
+    // references tie a member to an on-chain payment. Amounts, indexes and
+    // statuses stay (the watcher is paused, see plugins/payment-watcher.ts).
+    // =====================================================================
+    const allPayments = await tx.select().from(registrationPayments);
+    for (const payment of allPayments) {
+      await tx
+        .update(registrationPayments)
+        .set({
+          address: encryptField(payment.address, key)!,
+          txids: encryptList(payment.txids, key),
+          solReference: encryptField(payment.solReference, key),
+        })
+        .where(eq(registrationPayments.id, payment.id));
+    }
+
+    // =====================================================================
+    // Encrypt IP appeals (members explain who shares their connection) and
+    // shoutbox mute reasons
+    // =====================================================================
+    const allAppeals = await tx.select().from(ipAppeals);
+    for (const appeal of allAppeals) {
+      await tx
+        .update(ipAppeals)
+        .set({
+          message: encryptField(appeal.message, key)!,
+          staffNote: encryptField(appeal.staffNote, key),
+        })
+        .where(eq(ipAppeals.id, appeal.id));
+    }
+
+    const allMutes = await tx.select().from(shoutMutes);
+    for (const mute of allMutes) {
+      if (mute.reason === null) continue;
+      await tx
+        .update(shoutMutes)
+        .set({ reason: encryptField(mute.reason, key) })
+        .where(eq(shoutMutes.userId, mute.userId));
+    }
+
+    // =====================================================================
+    // Encrypt the audit trail: summaries name members, torrents and settings
+    // =====================================================================
+    const allActions = await tx.select().from(adminActions);
+    for (const action of allActions) {
+      await tx
+        .update(adminActions)
+        .set({
+          summary: encryptField(action.summary, key)!,
+          metadata: encryptJson(action.metadata, key),
+        })
+        .where(eq(adminActions.id, action.id));
+    }
+
+    // =====================================================================
     // Save panic state
     // encryptionIv stays null: each value carries its own IV (iv:ct:tag).
     // A non-null IV marks data encrypted by the legacy shared-IV scheme.
@@ -303,6 +392,18 @@ export default defineEventHandler(async (event) => {
   } catch (err) {
     console.error('[Panic] Redis logs not purged:', err);
   }
+
+  // Written after the encryption, so in clear: it names nobody but the actor
+  await logAdminAction(event, session.user, {
+    action: 'panic.encrypt',
+    summary: 'Panic mode started: database encrypted',
+  });
+  // After the purge (the inbox was just emptied), and without the address
+  void sendSecurityAlert(SecurityAlertType.PANIC_MODE, {
+    title: 'Panic mode started',
+    description: 'The database was encrypted with the panic password. Restore it from the panic page.',
+    endpoint: '/api/admin/panic/encrypt',
+  }, 'encrypt').catch(() => {});
 
   return {
     success: true,

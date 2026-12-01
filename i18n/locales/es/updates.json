@@ -1,0 +1,15 @@
+{
+  "updates": {
+    "banner": {
+      "title": "Actualización de seguridad",
+      "text": "Trackarr {version} corrige fallos de seguridad. Actualiza esta instancia cuanto antes.",
+      "action": "Cómo actualizar"
+    },
+    "card": {
+      "securityTitle": "Actualización de seguridad disponible: {version}",
+      "important": "Importante",
+      "securityText": "Esta versión corrige fallos de seguridad. Mientras no se instale, esta instancia sigue expuesta a ellos.",
+      "securityReleases": "Versiones de seguridad sin instalar:"
+    }
+  }
+}

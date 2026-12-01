@@ -1,4 +1,5 @@
 import { db } from '~~/server/db';
+import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
 import { forumPosts, forumTopics } from '~~/server/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
@@ -7,6 +8,7 @@ import { filterPublicText } from '~~/server/utils/slurFilter';
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event);
+  await rateLimit(event, RATE_LIMITS.mutation);
 
   // Validate request body with Zod
   const body = await validateBody(event, forumPostSchema);

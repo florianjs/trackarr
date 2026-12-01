@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { requireAdminSession } from '../../utils/adminAuth';
+import { describeFields, logAdminAction } from '../../utils/adminLog';
 import { validateBody } from '../../utils/schemas';
 import {
   SETTINGS_KEYS,
@@ -21,7 +22,7 @@ const footerSchema = z.object({
  * Footer links (icon, label, url) and tagline
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
   const body = await validateBody(event, footerSchema);
 
   if (body.links !== undefined) {
@@ -45,5 +46,19 @@ export default defineEventHandler(async (event) => {
   }
 
   const [links, tagline] = await Promise.all([getFooterLinks(), getFooterTagline()]);
+
+  await logAdminAction(event, session.user, {
+    action: 'footer.update',
+    targetType: 'settings',
+    summary: describeFields(
+      'Updated the footer',
+      [body.links !== undefined && 'links', body.tagline !== undefined && 'tagline'].filter(
+        (field): field is string => Boolean(field)
+      )
+    ),
+    // Labels only: the addresses are public, but URLs stay out of the trail
+    metadata: { links: links.map((link) => link.label) },
+  });
+
   return { links, tagline };
 });

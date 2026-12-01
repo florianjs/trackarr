@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '../../../db';
 import { requireBonusEnabled } from '../../../utils/bonus';
 import { loadBountyFor, refundContributions, stateChanged } from '../../../utils/bounties';
+import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 
 /**
  * POST /api/bounties/:id/cancel
@@ -11,6 +12,7 @@ import { loadBountyFor, refundContributions, stateChanged } from '../../../utils
 export default defineEventHandler(async (event) => {
   await requireBonusEnabled();
   const { bounty } = await loadBountyFor(event, 'cancel');
+  await rateLimit(event, RATE_LIMITS.mutation);
 
   await db.transaction(async (tx) => {
     const updated = await tx

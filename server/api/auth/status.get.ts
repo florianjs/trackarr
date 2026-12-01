@@ -3,6 +3,7 @@ import { db } from '../../db';
 import { users } from '../../db/schema';
 import { getSetting, SETTINGS_KEYS, isInviteEnabled } from '../../utils/settings';
 import { checkSession } from '../../utils/sessionRules';
+import { staffTwoFactorPending } from '../../utils/twoFactor';
 import type { PublicUser } from '~~/types/auth';
 
 /**
@@ -35,6 +36,7 @@ export default defineEventHandler(async (event) => {
         isAdmin: users.isAdmin,
         isModerator: users.isModerator,
         sessionVersion: users.sessionVersion,
+        totpEnabled: users.totpEnabled,
       })
       .from(users)
       .where(eq(users.id, session.user.id))
@@ -46,6 +48,10 @@ export default defineEventHandler(async (event) => {
         await clearUserSession(event);
         publicUser = null;
       } else {
+        // Staff requirement: follows a promotion, the admin switching the
+        // requirement, and a two-factor reset by an admin
+        const twoFactorSetup = await staffTwoFactorPending(dbUser, dbUser.totpEnabled);
+
         // Update session if stats or roles changed
         if (
           dbUser.uploaded !== session.user.uploaded ||
@@ -53,7 +59,8 @@ export default defineEventHandler(async (event) => {
           dbUser.isAdmin !== session.user.isAdmin ||
           dbUser.isModerator !== session.user.isModerator ||
           dbUser.paymentPending !== Boolean(session.user.paymentPending) ||
-          dbUser.ipHold !== Boolean(session.user.ipHold)
+          dbUser.ipHold !== Boolean(session.user.ipHold) ||
+          twoFactorSetup !== Boolean(session.user.twoFactorSetup)
         ) {
           await setUserSession(event, {
             ...session,
@@ -65,6 +72,7 @@ export default defineEventHandler(async (event) => {
               isModerator: dbUser.isModerator,
               paymentPending: dbUser.paymentPending,
               ipHold: dbUser.ipHold,
+              twoFactorSetup,
             },
           });
         }
@@ -78,6 +86,7 @@ export default defineEventHandler(async (event) => {
           downloaded: dbUser.downloaded,
           paymentPending: dbUser.paymentPending,
           ipHold: dbUser.ipHold,
+          twoFactorSetup,
         };
       }
     } else {

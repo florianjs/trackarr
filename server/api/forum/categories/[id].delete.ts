@@ -2,9 +2,10 @@ import { db } from '~~/server/db';
 import { forumCategories } from '~~/server/db/schema';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
 import { eq } from 'drizzle-orm';
+import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const id = getRouterParam(event, 'id');
   if (!id) {
@@ -28,6 +29,13 @@ export default defineEventHandler(async (event) => {
 
   // Delete category (topics will cascade-delete)
   await db.delete(forumCategories).where(eq(forumCategories.id, id));
+
+  await logAdminAction(event, session.user, {
+    action: 'forum.category.delete',
+    targetType: 'forum_category',
+    targetId: id,
+    summary: `Deleted forum category "${existing.name}" and its topics`,
+  });
 
   return { success: true };
 });

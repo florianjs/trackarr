@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '~~/server/db';
 import { forumCategories, forumTopics } from '~~/server/db/schema';
+import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
 import { validateBody, validateParam, uuidSchema } from '~~/server/utils/schemas';
 import { filterPublicText } from '~~/server/utils/slurFilter';
 import { canEditContent, canMoveTopic } from '~~/shared/utils/contentRights';
@@ -20,6 +21,8 @@ const editSchema = z
  */
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
+  // Same limit as creating a topic
+  await rateLimit(event, RATE_LIMITS.mutation);
   const id = validateParam(event, 'id', uuidSchema);
   const body = await validateBody(event, editSchema);
 

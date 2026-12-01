@@ -1,0 +1,15 @@
+{
+  "updates": {
+    "banner": {
+      "title": "Sicherheitsupdate",
+      "text": "Trackarr {version} behebt Sicherheitslücken. Aktualisiere diese Instanz so bald wie möglich.",
+      "action": "So wird aktualisiert"
+    },
+    "card": {
+      "securityTitle": "Sicherheitsupdate verfügbar: {version}",
+      "important": "Wichtig",
+      "securityText": "Diese Version behebt Sicherheitslücken. Solange sie nicht installiert ist, bleibt diese Instanz dafür anfällig.",
+      "securityReleases": "Noch nicht installierte Sicherheitsversionen:"
+    }
+  }
+}

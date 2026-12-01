@@ -3,7 +3,7 @@
  * Protects all routes except auth pages
  * Redirects to setup if no users exist
  */
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware(async (to, from) => {
   const { loggedIn, user, fetch: fetchSession } = useUserSession();
 
   // Public routes that don't require auth
@@ -17,9 +17,16 @@ export default defineNuxtRouteMiddleware(async (to) => {
     'auth-status',
     () => null
   );
+  // Entering the admin or moderation panel refreshes too: a staff member who
+  // must set two-factor up first (or was demoted) is turned away at the door
+  // by the admin and moderator middleware, not left in a panel of refused
+  // requests for up to a minute
+  const isStaffArea = (path: string) => /^\/(admin|mod)(\/|$)/.test(path);
+  const enteringStaffArea = isStaffArea(to.path) && !isStaffArea(from.path);
   const stale =
     !lastStatus.value ||
     lastStatus.value.needsSetup ||
+    enteringStaffArea ||
     Date.now() - lastStatus.value.at > 60_000;
 
   let status = lastStatus.value;

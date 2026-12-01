@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { generatePasskey } from '~~/server/utils/auth';
 import { bumpedSessionVersion } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { removeAvatarFile } from '~~/server/utils/uploads';
 import { requireModerationTarget } from '~~/server/utils/userModeration';
 import { clearTorznabUserStats, unblockTorznabUser } from '~~/server/utils/torznabStats';
@@ -16,7 +17,16 @@ import { isUniqueViolation } from '~~/server/utils/dbErrors';
  * longer sign in or announce, and the username is freed.
  */
 export default defineEventHandler(async (event) => {
-  const { target } = await requireModerationTarget(event, 'delete');
+  const { session, target } = await requireModerationTarget(event, 'delete');
+
+  // Deleting clears the credentials, and this hash is the only copy: without
+  // it panic mode can neither be triggered nor restored
+  if (target.panicPasswordHash) {
+    throw createError({
+      statusCode: 400,
+      message: 'This account holds the panic password and cannot be deleted',
+    });
+  }
 
   // Derived name first; if someone holds it already, random ones
   const anonymise = (username: string) =>
@@ -30,6 +40,11 @@ export default defineEventHandler(async (event) => {
           panicPasswordHash: null,
           passkey: generatePasskey(),
           apiKey: null,
+          // Two-factor secret and recovery codes leave with the other credentials
+          totpSecret: null,
+          totpEnabled: false,
+          totpLastStep: 0,
+          totpRecoveryCodes: [],
           isAdmin: false,
           isModerator: false,
           isBanned: true,
@@ -58,6 +73,15 @@ export default defineEventHandler(async (event) => {
   await unblockTorznabUser(target.passkey);
   await clearTorznabUserStats(target.passkey);
   invalidateTrackerUsers();
+
+  // The old username is not kept: deleting an account frees and forgets it
+  await logAdminAction(event, session.user, {
+    action: 'user.delete',
+    targetType: 'user',
+    targetId: target.id,
+    summary: `Deleted an account, now ${username}`,
+    metadata: { wasModerator: target.isModerator },
+  });
 
   return { success: true, username };
 });

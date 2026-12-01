@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { eq, sql } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { uuidSchema, validateBody, validateParam } from '~~/server/utils/schemas';
 import { invalidateTrackerUsers } from '~~/server/tracker/client';
 import { statAdjustmentSchema } from '~~/shared/utils/statAdjust';
@@ -16,15 +17,21 @@ export default defineEventHandler(async (event) => {
   const userId = validateParam(event, 'id', uuidSchema);
   const { uploadedDelta, downloadedDelta, reason } = await validateBody(event, statAdjustmentSchema);
 
+  let username = 'a member';
   const result = await db.transaction(async (tx) => {
     // Lock the row: the tracker adds its traffic as deltas too, so neither
     // write is lost, and the logged deltas are the ones really applied
     const [before] = await tx
-      .select({ uploaded: schema.users.uploaded, downloaded: schema.users.downloaded })
+      .select({
+        uploaded: schema.users.uploaded,
+        downloaded: schema.users.downloaded,
+        username: schema.users.username,
+      })
       .from(schema.users)
       .where(eq(schema.users.id, userId))
       .for('update');
     if (!before) throw createError({ statusCode: 404, message: 'User not found' });
+    username = before.username;
 
     const [after] = await tx
       .update(schema.users)
@@ -56,6 +63,19 @@ export default defineEventHandler(async (event) => {
 
   // The tracker caches user rows (ratio checks) for a few seconds
   invalidateTrackerUsers();
+
+  // stat_adjustments keeps the per-member history; this is the staff trail
+  await logAdminAction(event, session.user, {
+    action: 'user.stats',
+    targetType: 'user',
+    targetId: userId,
+    summary: `Adjusted the upload and download totals of ${username}`,
+    metadata: {
+      uploadedDelta: result.uploadedDelta,
+      downloadedDelta: result.downloadedDelta,
+      reason,
+    },
+  });
 
   return result;
 });

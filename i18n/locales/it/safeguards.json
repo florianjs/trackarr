@@ -11,7 +11,40 @@
       "multiAccount": "Blocca più account sullo stesso IP",
       "multiAccountHint": "Un account che si registra o accede da un IP già usato da un altro account viene sospeso. Può fare ricorso (famiglia, coinquilini) e lo staff decide.",
       "openAppeals": "Esamina gli account sospesi",
-      "saved": "Salvato"
+      "saved": "Salvato",
+      "descriptions": {
+        "title": "Descrizioni dei torrent",
+        "intro": "Le descrizioni sono scritte dai membri. Script, moduli e stili di pagina vengono sempre rimossi. Queste impostazioni decidono cosa può puntare fuori dal sito.",
+        "blockLinks": "Blocca i link verso altri siti",
+        "blockLinksHint": "Il link è mostrato come testo con il suo indirizzo e non è cliccabile: nessuna imitazione della pagina di accesso a un clic.",
+        "blockImages": "Blocca le immagini ospitate su altri siti",
+        "blockImagesHint": "Un’immagine viene caricata da chiunque apra la pagina: il suo host ne conosce l’indirizzo IP. Un’immagine bloccata è sostituita dal nome del suo host.",
+        "trustedHosts": "Host attendibili (uno per riga, sottodomini inclusi)",
+        "trustedHostsHint": "Link e immagini verso questi host restano consentiti. Pixhost è in elenco perché l’assistente di upload vi salva gli screenshot.",
+        "saveHosts": "Salva host"
+      },
+      "audit": {
+        "title": "Registro di audit",
+        "hint": "Ogni modifica fatta da admin e moderatori: chi, cosa e a chi. I segreti non vengono mai registrati, e la modalità panico cifra queste voci.",
+        "filter": "Filtra",
+        "filterPlaceholder": "Azione, es. user o settings.payments",
+        "byActor": "Azioni di {name}",
+        "allStaff": "Mostra tutti",
+        "noSession": "Nessuna sessione",
+        "removedAccount": "Account rimosso",
+        "roles": {
+          "admin": "Admin",
+          "moderator": "Moderatore",
+          "member": "Membro"
+        },
+        "empty": "Nessuna azione registrata finora.",
+        "emptyFiltered": "Nessuna azione corrisponde a questo filtro.",
+        "more": "Carica altro"
+      }
+    },
+    "adminNav": {
+      "label": "Sicurezza",
+      "description": "Aggiornamenti, avvisi, regole sui contenuti, protezioni e modalità panico"
     },
     "modNav": {
       "label": "Ricorsi IP",

@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { redis } from '~~/server/redis/client';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { creditUploadBonus } from '~~/server/utils/bonus';
 import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
 import { validateBody } from '~~/server/utils/schemas';
@@ -16,7 +17,7 @@ import { torrentBulkSchema } from '~~/shared/utils/bulk';
  */
 export default defineEventHandler(async (event) => {
   await rateLimit(event, RATE_LIMITS.mutation);
-  await requireModeratorSession(event);
+  const session = await requireModeratorSession(event);
   const body = await validateBody(event, torrentBulkSchema);
   const inSelection = inArray(schema.torrents.infoHash, body.infoHashes);
 
@@ -49,6 +50,14 @@ export default defineEventHandler(async (event) => {
         }
       }
       invalidateTrackerTorrents();
+      if (count > 0 || failed > 0) {
+        await logAdminAction(event, session.user, {
+          action: 'torrent.bulk.approve',
+          targetType: 'torrent',
+          summary: `Approved ${count} torrent${count === 1 ? '' : 's'} at once${failed ? ` (${failed} failed)` : ''}`,
+          metadata: { count, failed, infoHashes: body.infoHashes },
+        });
+      }
       return { action: body.action, count, failed };
     }
 
@@ -67,6 +76,14 @@ export default defineEventHandler(async (event) => {
       }
       // The tracker caches rows for a few seconds and holds swarms in memory
       for (const t of deleted) invalidateTrackerTorrent(t.infoHash);
+      if (deleted.length > 0) {
+        await logAdminAction(event, session.user, {
+          action: 'torrent.bulk.delete',
+          targetType: 'torrent',
+          summary: `Deleted ${deleted.length} torrent${deleted.length === 1 ? '' : 's'} at once`,
+          metadata: { count: deleted.length, infoHashes: deleted.map((t) => t.infoHash) },
+        });
+      }
       return { action: body.action, count: deleted.length };
     }
 
@@ -85,6 +102,14 @@ export default defineEventHandler(async (event) => {
         .where(inSelection)
         .returning({ id: schema.torrents.id });
       invalidateTrackerTorrents();
+      if (updated.length > 0) {
+        await logAdminAction(event, session.user, {
+          action: 'torrent.bulk.category',
+          targetType: 'torrent',
+          summary: `Moved ${updated.length} torrent${updated.length === 1 ? '' : 's'} to ${body.categoryId ? 'another category' : 'no category'}`,
+          metadata: { count: updated.length, categoryId: body.categoryId ?? null, infoHashes: body.infoHashes },
+        });
+      }
       return { action: body.action, count: updated.length };
     }
   }

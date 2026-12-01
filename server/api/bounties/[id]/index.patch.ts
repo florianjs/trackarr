@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db, schema } from '../../../db';
 import { requireBonusEnabled } from '../../../utils/bonus';
 import { loadBountyFor, stateChanged } from '../../../utils/bounties';
+import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { validateBody } from '../../../utils/schemas';
 import { filterPublicText } from '../../../utils/slurFilter';
 import { parseImdbId } from '../../../../shared/utils/mediaIds';
@@ -24,6 +25,7 @@ const editSchema = z
 export default defineEventHandler(async (event) => {
   await requireBonusEnabled();
   const { bounty, user } = await loadBountyFor(event, 'edit');
+  await rateLimit(event, RATE_LIMITS.mutation);
   const isStaff = !!(user.isAdmin || user.isModerator);
   const body = await validateBody(event, editSchema);
 

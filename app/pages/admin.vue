@@ -80,6 +80,12 @@ const menuItems = computed(() => [
     description: t('admin.nav.dashboard.description'),
   },
   {
+    label: t('safeguards.adminNav.label'),
+    path: '/admin/security',
+    icon: 'ph:shield-check',
+    description: t('safeguards.adminNav.description'),
+  },
+  {
     label: t('admin.nav.users.label'),
     path: '/admin/users',
     icon: 'ph:users',

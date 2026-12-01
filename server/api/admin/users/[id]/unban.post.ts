@@ -5,6 +5,7 @@ import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { validateParam, uuidSchema } from '~~/server/utils/schemas';
 import { invalidateTrackerUsers } from '~~/server/tracker/client';
 import { invalidateBannedIps } from '~~/server/utils/bannedIps';
+import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
   const session = await requireModeratorSession(event);
@@ -41,6 +42,14 @@ export default defineEventHandler(async (event) => {
   // Tracker caches the row for a few seconds
   invalidateTrackerUsers();
   invalidateBannedIps();
+
+  await logAdminAction(event, session.user, {
+    action: 'user.unban',
+    targetType: 'user',
+    targetId: user.id,
+    summary: `Unbanned ${user.username}${user.lastIp ? ' and their last IP address' : ''}`,
+    metadata: { ipUnbanned: Boolean(user.lastIp) },
+  });
 
   return { success: true };
 });

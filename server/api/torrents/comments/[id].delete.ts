@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../../db';
 import { torrentComments } from '../../../db/schema';
 import { requireAuthSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event);
@@ -39,6 +40,17 @@ export default defineEventHandler(async (event) => {
   }
 
   await db.delete(torrentComments).where(eq(torrentComments.id, commentId));
+
+  // A staff member removing someone else's comment goes to the audit log
+  if (!isAuthor) {
+    await logAdminAction(event, session.user, {
+      action: 'comment.delete',
+      targetType: 'comment',
+      targetId: commentId,
+      summary: 'Deleted a torrent comment',
+      metadata: { authorId: comment.authorId },
+    });
+  }
 
   return { success: true };
 });

@@ -24,6 +24,14 @@ export async function loadBountyFor(event: H3Event, action: BountyAction) {
     userId: session.user.id,
     isStaff: session.user.isAdmin || session.user.isModerator,
   };
+  // Said plainly rather than as a state conflict: the fill is fine, the
+  // person accepting it is not
+  if (action === 'accept' && bounty.status === 'claimed' && bounty.filledById === actor.userId) {
+    throw createError({
+      statusCode: 403,
+      message: 'You cannot accept a fill that pays you: the requester or another staff member must',
+    });
+  }
   if (!canBountyAction(bounty, action, actor)) {
     throw createError({
       statusCode: 409,
@@ -31,7 +39,7 @@ export async function loadBountyFor(event: H3Event, action: BountyAction) {
     });
   }
 
-  return { bounty, user: session.user };
+  return { bounty, user: session.user, actor };
 }
 
 export function stateChanged(): never {

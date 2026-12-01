@@ -8,6 +8,12 @@
       <Icon v-if="pending" name="ph:circle-notch" class="animate-spin text-text-muted" />
     </div>
 
+    <!-- Staff requirement: the panel stays closed until two-factor is on -->
+    <p v-if="needsTwoFactor" class="card-body text-xs text-warning">
+      {{ t('twofactor.card.staffRequired') }}
+      <NuxtLink :to="TWO_FACTOR_PAGE" class="underline">{{ t('twofactor.nav') }}</NuxtLink>
+    </p>
+
     <div v-if="state" class="card-body space-y-4">
       <!-- Account state -->
       <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -193,6 +199,7 @@
 
 <script setup lang="ts">
 import type { ModerationRights } from '~~/shared/utils/userModeration';
+import { TWO_FACTOR_PAGE, isTwoFactorSetupRequired } from '~~/shared/utils/twoFactor';
 import { formatDate } from '~/utils/format';
 
 interface ModerationState {
@@ -212,6 +219,8 @@ interface ModerationState {
   lastIp: string | null;
   bonusPoints: number | null;
   invitesRemaining: number | null;
+  // Two-factor on (admins only, null for moderators)
+  twoFactor: boolean | null;
   rights: ModerationRights;
 }
 
@@ -233,6 +242,7 @@ type ActionKey =
   | 'ratio'
   | 'bonus'
   | 'passkey'
+  | 'twofactor'
   | 'delete';
 
 const props = defineProps<{ userId: string; username: string }>();
@@ -240,9 +250,11 @@ const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const notifications = useNotificationStore();
 
-const { data: state, pending, refresh } = await useFetch<ModerationState>(() => `/api/mod/users/${props.userId}`, {
+const { data: state, pending, refresh, error: stateError } = await useFetch<ModerationState>(() => `/api/mod/users/${props.userId}`, {
   lazy: true,
 });
+// Refused because the site requires two-factor for staff and this account has it off
+const needsTwoFactor = computed(() => isTwoFactorSetupRequired(stateError.value));
 
 const roles = ref<Role[]>([]);
 watch(
@@ -259,7 +271,7 @@ watch(
 );
 
 // Actions that only need a confirm button
-const confirmOnly: ActionKey[] = ['unban', 'unmute', 'avatar', 'sessions', 'passkey'];
+const confirmOnly: ActionKey[] = ['unban', 'unmute', 'avatar', 'sessions', 'passkey', 'twofactor'];
 
 const open = ref<ActionKey | null>(null);
 const busy = ref(false);
@@ -359,6 +371,8 @@ const actions = computed(() => {
   add(r.edit, 'ratio', 'ph:scales');
   add(r.edit, 'bonus', 'ph:coins');
   add(r.edit, 'passkey', 'ph:key');
+  // Lost authenticator and recovery codes: only an admin can let them back in
+  add(r.edit && !!s.twoFactor, 'twofactor', 'ph:lock-open');
   add(r.delete, 'delete', 'ph:trash', true);
   return list;
 });
@@ -403,6 +417,8 @@ function request(key: ActionKey): Promise<unknown> {
       return call(`/api/admin/users/${id}/bonus`, 'POST', { amount: form.bonusAmount, reason: form.bonusReason.trim() });
     case 'passkey':
       return call(`/api/admin/users/${id}/passkey`, 'POST');
+    case 'twofactor':
+      return call(`/api/admin/users/${id}/2fa`, 'DELETE');
     case 'delete':
       return call(`/api/admin/users/${id}`, 'DELETE');
     case 'ratio':

@@ -26,7 +26,7 @@ export default defineNitroPlugin(() => {
 
       // Usernames read better than ids in an alert
       const userIds = [
-        ...new Set(events.flatMap((e) => (e?.kind === 'impossible_upload' ? [e.user_id] : []))),
+        ...new Set(events.flatMap((e) => (e && 'user_id' in e ? [e.user_id] : []))),
       ];
       const names = new Map<string, string>();
       if (userIds.length > 0) {
@@ -40,7 +40,7 @@ export default defineNitroPlugin(() => {
 
       for (const event of events) {
         if (event) {
-          const username = event.kind === 'impossible_upload' ? names.get(event.user_id) : null;
+          const username = 'user_id' in event ? names.get(event.user_id) : null;
           const { type, subject, ...details } = trackerEventAlert(event, username);
           await sendSecurityAlert(type, details, subject);
         }

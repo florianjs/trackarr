@@ -326,7 +326,9 @@ function languageLabel(code: string) {
   }
 }
 
-const preview = computed(() => renderDescription(description.value));
+// Links and images to other sites: admin setting (Security tab)
+const descriptionPolicy = useDescriptionPolicy();
+const preview = computed(() => renderDescription(description.value, descriptionPolicy.value));
 
 const cliCommand = computed(
   () =>

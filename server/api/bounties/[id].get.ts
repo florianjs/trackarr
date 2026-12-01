@@ -13,6 +13,8 @@ export default defineEventHandler(async (event) => {
 
   const bounty = await db.query.bounties.findFirst({
     where: eq(schema.bounties.id, id),
+    // Internal bookkeeping of the fill rule, of no use to the page
+    columns: { rejectedTorrentIds: false },
     with: {
       requester: { columns: { id: true, username: true } },
       filledBy: { columns: { id: true, username: true } },

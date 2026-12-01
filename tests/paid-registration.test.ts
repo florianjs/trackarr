@@ -10,9 +10,9 @@ import {
   toAtomic,
   DEFAULT_PAID_REGISTRATION,
 } from '../shared/utils/paidRegistration';
-import { deriveBtcAddress, parseExtendedPublicKey, sumEsploraTxs } from '../server/utils/payments/btc';
-import { sumMoneroTransfers } from '../server/utils/payments/xmr';
-import { isSolanaAddress, newSolReference, solanaCredit } from '../server/utils/payments/sol';
+import { deriveBtcAddress, nextReceiveIndex, parseExtendedPublicKey, sumEsploraTxs } from '../server/utils/payments/btc';
+import { isMoneroTimeLocked, sumMoneroTransfers } from '../server/utils/payments/xmr';
+import { isSolanaAddress, newSolReference, solanaAccountKeys, solanaCredit } from '../server/utils/payments/sol';
 
 // BIP84 test vector: "abandon abandon ... about", account m/84'/0'/0'
 const ZPUB =
@@ -110,6 +110,22 @@ describe('bitcoin', () => {
     );
     expect(receipt).toEqual({ confirmed: 30_000n, unconfirmed: 15_000n, txids: ['a', 'b', 'c'] });
   });
+
+  it('never hands out a receive index twice', () => {
+    // First invoice ever
+    expect(nextReceiveIndex(null, null)).toBe(0);
+    // Database from before the counter: continue after the invoices in place
+    expect(nextReceiveIndex(undefined, 6)).toBe(7);
+    expect(nextReceiveIndex('junk', 6)).toBe(7);
+    // The accounts holding 7..11 were purged with their invoices: the counter
+    // remembers them, their addresses do not come back
+    expect(nextReceiveIndex('12', 6)).toBe(12);
+    expect(nextReceiveIndex('12', null)).toBe(12);
+    // Counter lost or behind (restored backup): never below what is in use
+    expect(nextReceiveIndex('3', 6)).toBe(7);
+    // Past the last non-hardened child
+    expect(() => nextReceiveIndex('2147483648', null)).toThrow(/index/);
+  });
 });
 
 describe('monero', () => {
@@ -125,6 +141,68 @@ describe('monero', () => {
       10
     );
     expect(receipt).toEqual({ confirmed: 7n, unconfirmed: 3n, txids: ['a', 'b', 'd'] });
+  });
+
+  // A sender can lock an output for years (unlock_time): it shows up fully
+  // confirmed and cannot be spent
+  describe('outputs locked by the sender', () => {
+    const NOW = 1_800_000_000;
+    const base = { amount: 5, subaddr_index: { major: 0, minor: 3 } };
+
+    it('tells a sender lock from the standard 10-block age', () => {
+      // No lock chosen: only the confirmations matter
+      expect(isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 3, locked: true, unlock_time: 0 }, NOW)).toBe(false);
+      expect(isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 3 }, NOW)).toBe(false);
+      // Locked until a block far ahead (chain is at 3,000,050)
+      expect(
+        isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 50, height: 3_000_000, unlock_time: 9_000_000 }, NOW)
+      ).toBe(true);
+      // Locked until a date
+      expect(isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 50, unlock_time: NOW + 86_400 }, NOW)).toBe(true);
+      expect(isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 50, unlock_time: 1.8446744073709552e19 }, NOW)).toBe(true);
+      // Old wallet RPC without unlock_time: its verdict past the standard age
+      expect(isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 50, locked: true }, NOW)).toBe(true);
+      // Block height unknown: not assumed reached
+      expect(isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 50, unlock_time: 9_000_000 }, NOW)).toBe(true);
+    });
+
+    it('lets a lock that is over count', () => {
+      expect(
+        isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 60, height: 3_000_000, unlock_time: 3_000_060 }, NOW)
+      ).toBe(false);
+      expect(isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 50, unlock_time: NOW - 1 }, NOW)).toBe(false);
+      // The wallet says spendable: trusted over our own reading
+      expect(
+        isMoneroTimeLocked({ txid: 'a', ...base, confirmations: 50, locked: false, unlock_time: NOW + 10 }, NOW)
+      ).toBe(false);
+    });
+
+    it('does not count a locked transfer as paid', () => {
+      const receipt = sumMoneroTransfers(
+        [
+          { txid: 'ok', ...base, confirmations: 12, locked: false, unlock_time: 0 },
+          { txid: 'locked', ...base, amount: 100, confirmations: 500, height: 3_000_000, locked: true, unlock_time: 9_000_000 },
+        ],
+        [],
+        3,
+        10,
+        0,
+        NOW
+      );
+      expect(receipt).toEqual({ confirmed: 5n, unconfirmed: 100n, txids: ['ok', 'locked'] });
+    });
+
+    it('keeps the configured confirmations below the standard age', () => {
+      const receipt = sumMoneroTransfers(
+        [{ txid: 'fast', ...base, confirmations: 3, locked: true, unlock_time: 0 }],
+        [],
+        3,
+        2,
+        0,
+        NOW
+      );
+      expect(receipt.confirmed).toBe(5n);
+    });
   });
 });
 
@@ -142,6 +220,22 @@ describe('solana', () => {
     expect(solanaCredit(tx, 'shop')).toBe(500_000_000n);
     expect(solanaCredit(tx, 'payer')).toBe(0n);
     expect(solanaCredit({ ...tx, meta: { ...tx.meta, err: { InstructionError: [] } } }, 'shop')).toBe(0n);
+  });
+
+  it('lists every account of a transaction, references of other invoices included', () => {
+    // One transfer naming two invoice references: checkSolReference refuses
+    // it for both, or it would unlock two accounts for one payment
+    const tx = {
+      meta: {
+        err: null,
+        preBalances: [0, 0, 0, 0, 0],
+        postBalances: [0, 0, 0, 0, 0],
+        loadedAddresses: { writable: ['lookup-writable'], readonly: ['reference-b'] },
+      },
+      transaction: { message: { accountKeys: ['payer', { pubkey: 'shop' }, 'reference-a'] } },
+    };
+    expect(solanaAccountKeys(tx)).toEqual(['payer', 'shop', 'reference-a', 'lookup-writable', 'reference-b']);
+    expect(solanaAccountKeys({ ...tx, meta: null })).toEqual(['payer', 'shop', 'reference-a']);
   });
 
   it('makes valid unique references', () => {

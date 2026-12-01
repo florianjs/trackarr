@@ -353,7 +353,9 @@ const externalLinks = computed(() => {
   return links;
 });
 
-const renderedDescription = computed(() => renderDescription(torrent.value?.description));
+// Links and images to other sites: admin setting (Security tab)
+const descriptionPolicy = useDescriptionPolicy();
+const renderedDescription = computed(() => renderDescription(torrent.value?.description, descriptionPolicy.value));
 
 async function copyHash() {
   await navigator.clipboard.writeText(torrent.value!.infoHash).catch(() => {});
@@ -480,6 +482,11 @@ async function deleteTorrent() {
   color: rgb(var(--ink));
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* Link to another site, blocked by the admin setting: plain text */
+.description-content :deep(a:not([href])) {
+  color: inherit;
+  text-decoration: none;
 }
 .description-content :deep(strong) {
   color: rgb(var(--ink));

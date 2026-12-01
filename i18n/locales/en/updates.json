@@ -1,0 +1,15 @@
+{
+  "updates": {
+    "banner": {
+      "title": "Security update",
+      "text": "Trackarr {version} fixes security issues. Update this instance as soon as possible.",
+      "action": "How to update"
+    },
+    "card": {
+      "securityTitle": "Security update available: {version}",
+      "important": "Important",
+      "securityText": "This release fixes security issues. Until it is installed, this instance stays exposed to them.",
+      "securityReleases": "Security releases not installed yet:"
+    }
+  }
+}

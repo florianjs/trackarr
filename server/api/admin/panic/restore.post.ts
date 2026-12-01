@@ -1,4 +1,4 @@
-import { eq, asc } from 'drizzle-orm';
+import { eq, asc, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../../db';
 import {
@@ -15,13 +15,22 @@ import {
   bonusTransactions,
   statAdjustments,
   bounties,
+  registrationPayments,
+  ipAppeals,
+  shoutMutes,
+  adminActions,
 } from '../../../db/schema';
-import { protectEndpoint } from '../../../utils/rateLimit';
+import { logAdminAction } from '../../../utils/adminLog';
+import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
+import { getClientIP, protectEndpoint } from '../../../utils/rateLimit';
 import {
   deriveKey,
   decryptField,
   decryptOrKeep,
+  decryptJsonOrKeep,
+  decryptListOrKeep,
   decrypt,
+  PANIC_LOCK_ID,
 } from '../../../utils/panic';
 import { invalidateBannedIps } from '../../../utils/bannedIps';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../../../tracker/client';
@@ -74,9 +83,9 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Get first admin to verify panic password
+  // The account holding the panic password hash (see encrypt.post.ts)
   const admin = await db.query.users.findFirst({
-    where: eq(users.isAdmin, true),
+    where: isNotNull(users.panicPasswordHash),
     orderBy: asc(users.createdAt),
   });
 
@@ -90,6 +99,17 @@ export default defineEventHandler(async (event) => {
   // Verify panic password matches stored hash
   const isValid = await verifyPassword(admin.panicPasswordHash, panicPassword);
   if (!isValid) {
+    // No session here: the trail keeps the hashed address, the alert the address
+    await logAdminAction(event, null, {
+      action: 'panic.restore.failed',
+      summary: 'Wrong panic password on the restore page',
+    });
+    void sendSecurityAlert(SecurityAlertType.PANIC_PASSWORD_FAILURE, {
+      title: 'Wrong panic password',
+      description: 'Someone tried to restore the encrypted database with a wrong panic password',
+      ip: getClientIP(event),
+      endpoint: '/api/admin/panic/restore',
+    }).catch(() => {});
     throw createError({
       statusCode: 401,
       message: 'Invalid panic password',
@@ -111,6 +131,21 @@ export default defineEventHandler(async (event) => {
   // data stays recoverable instead of being half restored.
   try {
     await db.transaction(async (tx) => {
+      // One run at a time, and never while an encryption is still running
+      await tx.execute(sql`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`);
+      const [state] = await tx.select().from(panicState).limit(1);
+      if (!state?.isEncrypted) {
+        throw new Error('Database is not encrypted any more');
+      }
+      // Restored and encrypted again while this request waited: the key
+      // derived above belongs to the previous run and would decrypt nothing
+      if (
+        state.encryptionSalt !== currentState.encryptionSalt ||
+        state.encryptionIv !== currentState.encryptionIv
+      ) {
+        throw new Error('Database was encrypted again meanwhile');
+      }
+
       // ===================================================================
       // Decrypt user data
       // ===================================================================
@@ -123,6 +158,8 @@ export default defineEventHandler(async (event) => {
           .set({
             authSalt: decryptOrKeep(user.authSalt, key, legacyIv),
             authVerifier: decryptOrKeep(user.authVerifier, key, legacyIv),
+            totpSecret: decryptOrKeep(user.totpSecret, key, legacyIv),
+            totpRecoveryCodes: decryptListOrKeep(user.totpRecoveryCodes, key, legacyIv),
             passkey: decryptOrKeep(user.passkey, key, legacyIv)!,
             apiKey: decryptOrKeep(user.apiKey, key, legacyIv),
             lastIp: decryptOrKeep(user.lastIp, key, legacyIv) ?? undefined,
@@ -168,7 +205,7 @@ export default defineEventHandler(async (event) => {
             : null;
         } else {
           // Fallback: try to decrypt the whole description
-          decryptedDesc = decryptField(torrent.description, key, legacyIv);
+          decryptedDesc = decryptOrKeep(torrent.description, key, legacyIv);
         }
 
         // Decrypt the .torrent file (Buffer -> utf8 string -> decrypt -> base64 -> Buffer)
@@ -182,7 +219,9 @@ export default defineEventHandler(async (event) => {
         await tx
           .update(torrents)
           .set({
-            name: decryptField(torrent.name, key, legacyIv) ?? torrent.name,
+            // Kept as is when not ciphertext (edited while encrypted by an
+            // older version): one such row must not make the restore fail
+            name: decryptOrKeep(torrent.name, key, legacyIv) ?? torrent.name,
             description: decryptedDesc,
             torrentData: decryptedTorrentData,
             size: originalSize,
@@ -328,6 +367,53 @@ export default defineEventHandler(async (event) => {
       }
 
       // ===================================================================
+      // Decrypt sign-up payments, IP appeals, mute reasons and the audit
+      // trail. In clear when encrypted by an older version, or written since.
+      // ===================================================================
+      const allPayments = await tx.select().from(registrationPayments);
+      for (const payment of allPayments) {
+        await tx
+          .update(registrationPayments)
+          .set({
+            address: decryptOrKeep(payment.address, key, legacyIv) ?? payment.address,
+            txids: decryptListOrKeep(payment.txids, key, legacyIv),
+            solReference: decryptOrKeep(payment.solReference, key, legacyIv),
+          })
+          .where(eq(registrationPayments.id, payment.id));
+      }
+
+      const allAppeals = await tx.select().from(ipAppeals);
+      for (const appeal of allAppeals) {
+        await tx
+          .update(ipAppeals)
+          .set({
+            message: decryptOrKeep(appeal.message, key, legacyIv) ?? appeal.message,
+            staffNote: decryptOrKeep(appeal.staffNote, key, legacyIv),
+          })
+          .where(eq(ipAppeals.id, appeal.id));
+      }
+
+      const allMutes = await tx.select().from(shoutMutes);
+      for (const mute of allMutes) {
+        if (mute.reason === null) continue;
+        await tx
+          .update(shoutMutes)
+          .set({ reason: decryptOrKeep(mute.reason, key, legacyIv) })
+          .where(eq(shoutMutes.userId, mute.userId));
+      }
+
+      const allActions = await tx.select().from(adminActions);
+      for (const action of allActions) {
+        await tx
+          .update(adminActions)
+          .set({
+            summary: decryptOrKeep(action.summary, key, legacyIv) ?? action.summary,
+            metadata: decryptJsonOrKeep(action.metadata, key, legacyIv),
+          })
+          .where(eq(adminActions.id, action.id));
+      }
+
+      // ===================================================================
       // Update panic state
       // ===================================================================
       await tx
@@ -352,6 +438,17 @@ export default defineEventHandler(async (event) => {
   invalidateTrackerUsers();
   invalidateTrackerTorrents();
   invalidateBannedIps();
+
+  await logAdminAction(event, null, {
+    action: 'panic.restore',
+    summary: 'Panic mode ended: database restored with the panic password',
+  });
+  void sendSecurityAlert(SecurityAlertType.PANIC_MODE, {
+    title: 'Panic mode ended',
+    description: 'The database was restored with the panic password',
+    ip: getClientIP(event),
+    endpoint: '/api/admin/panic/restore',
+  }, 'restore').catch(() => {});
 
   return {
     success: true,

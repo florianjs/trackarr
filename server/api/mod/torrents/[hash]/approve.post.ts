@@ -1,11 +1,12 @@
 import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
+import { logAdminAction } from '~~/server/utils/adminLog';
 import { creditUploadBonus } from '~~/server/utils/bonus';
 import { eq } from 'drizzle-orm';
 import { invalidateTrackerTorrents } from '~~/server/tracker/client';
 
 export default defineEventHandler(async (event) => {
-  await requireModeratorSession(event);
+  const session = await requireModeratorSession(event);
 
   const hash = getRouterParam(event, 'hash');
 
@@ -43,6 +44,14 @@ export default defineEventHandler(async (event) => {
 
   // Tracker caches the row for a few seconds
   invalidateTrackerTorrents();
+
+  await logAdminAction(event, session.user, {
+    action: 'torrent.approve',
+    targetType: 'torrent',
+    targetId: approvedTorrent.infoHash,
+    summary: `Approved the torrent "${approvedTorrent.name}"`,
+    metadata: { uploaderId: approvedTorrent.uploaderId },
+  });
 
   return {
     success: true,

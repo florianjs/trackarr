@@ -1,5 +1,6 @@
 import { db, schema } from '../../../db';
 import { requireModeratorSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -37,6 +38,19 @@ export default defineEventHandler(async (event) => {
     })
     .where(eq(schema.reports.id, id))
     .returning();
+
+  await logAdminAction(event, user, {
+    action: data.status === 'resolved' ? 'report.resolve' : 'report.dismiss',
+    targetType: 'report',
+    targetId: id,
+    summary: `${data.status === 'resolved' ? 'Resolved' : 'Dismissed'} a report on a ${report.targetType}`,
+    metadata: {
+      targetType: report.targetType,
+      targetId: report.targetId,
+      previousStatus: report.status,
+      resolution: data.resolution ?? null,
+    },
+  });
 
   return updated[0];
 });

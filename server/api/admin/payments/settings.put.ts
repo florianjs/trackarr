@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { requireAdminSession } from '../../../utils/adminAuth';
-import { validateBody } from '../../../utils/schemas';
+import { changedKeys, describeFields, flattenFields, logAdminAction } from '../../../utils/adminLog';
+import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
+import { getClientIP } from '../../../utils/rateLimit';
+import { outboundUrlSchema, validateBody } from '../../../utils/schemas';
 import { getPaidRegistration, setPaidRegistration } from '../../../utils/settings';
 import { deriveBtcAddress } from '../../../utils/payments/btc';
 import { isSolanaAddress } from '../../../utils/payments/sol';
@@ -12,7 +15,11 @@ import {
 } from '../../../../shared/utils/paidRegistration';
 
 const price = z.string().trim().max(32);
-const url = z.union([z.literal(''), z.url().max(500)]);
+// The server calls these: https, and never an internal address (see schemas.ts)
+const url = outboundUrlSchema;
+
+/** Where the money goes, and who says it arrived: a change raises an alert */
+const RECEIVING_FIELDS = ['btc.xpub', 'btc.esploraUrl', 'sol.address', 'sol.rpcUrl'];
 
 const bodySchema = z.object({
   enabled: z.boolean(),
@@ -47,7 +54,7 @@ function invalid(message: string): never {
  * A coin switched on must be fully usable: valid price and receiving side
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
   const body = await validateBody(event, bodySchema);
 
   for (const currency of ['btc', 'xmr', 'sol'] as PaymentCurrency[]) {
@@ -73,6 +80,35 @@ export default defineEventHandler(async (event) => {
     if (!wallet.ready) invalid('Monero: create the view-only wallet first');
   }
 
+  const before = flattenFields(await getPaidRegistration());
   await setPaidRegistration(parsePaidRegistration(body));
-  return { config: await getPaidRegistration() };
+  const config = await getPaidRegistration();
+  const after = flattenFields(config);
+
+  // Names of what changed, never the keys, addresses or URLs themselves
+  const changed = changedKeys(before, after);
+  await logAdminAction(event, session.user, {
+    action: 'settings.payments.update',
+    targetType: 'settings',
+    summary: describeFields('Updated payment settings', changed),
+    metadata: Object.fromEntries(
+      changed.filter((field) => !RECEIVING_FIELDS.includes(field)).map((field) => [field, after[field]])
+    ),
+  });
+
+  const receiving = changed.filter((field) => RECEIVING_FIELDS.includes(field));
+  if (receiving.length > 0) {
+    void sendSecurityAlert(
+      SecurityAlertType.PAYMENT_SETTINGS_CHANGED,
+      {
+        title: 'Payment receiving details changed',
+        description: `${session.user.username} changed where sign-up payments go or how they are checked: ${receiving.join(', ')}. If this was not planned, restore the previous values and sign every admin out.`,
+        ip: getClientIP(event),
+        details: { by: session.user.username, fields: receiving },
+      },
+      `payments:${session.user.id}:${receiving.join(',')}`
+    ).catch(() => {});
+  }
+
+  return { config };
 });

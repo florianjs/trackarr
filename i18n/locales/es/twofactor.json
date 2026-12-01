@@ -1,0 +1,78 @@
+{
+  "twofactor": {
+    "nav": "Seguridad de la cuenta",
+    "title": "Seguridad de la cuenta",
+    "subtitle": "Un segundo paso al iniciar sesión, para que una contraseña robada no baste.",
+    "failed": "Algo salió mal, inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar al portapapeles",
+    "codeLabel": "Código de 6 dígitos",
+    "wrongCode": "Este código no es válido. Comprueba que el reloj de tu teléfono está en hora e introduce el código que se muestra ahora mismo.",
+    "enabled": "La autenticación en dos pasos está activada",
+    "card": {
+      "title": "Autenticación en dos pasos",
+      "on": "Activada",
+      "off": "Desactivada",
+      "intro": "Cuando está activada, iniciar sesión pide tu contraseña y después un código de 6 dígitos de una aplicación de autenticación en tu teléfono (Aegis, Google Authenticator, un gestor de contraseñas).",
+      "noEmail": "Este sitio no conoce ninguna dirección de correo tuya. Si pierdes el teléfono, solo tus códigos de recuperación o un admin pueden devolverte el acceso.",
+      "start": "Configurar la autenticación en dos pasos",
+      "onHint": "Iniciar sesión pide un código de tu aplicación de autenticación después de la contraseña.",
+      "staffRequired": "Este sitio exige la autenticación en dos pasos a moderadores y admins. Las herramientas de administración y moderación seguirán cerradas para ti hasta que la actives.",
+      "staffKeep": "Este sitio exige la autenticación en dos pasos a moderadores y admins: si la desactivas, las herramientas de administración y moderación se cierran hasta que la configures de nuevo.",
+      "passwordLabel": "Tu contraseña",
+      "passwordHint": "Se pide de nuevo para que alguien que solo tenga tu sesión abierta no pueda configurarlo en tu lugar.",
+      "wrongPassword": "Contraseña incorrecta."
+    },
+    "setup": {
+      "step1": "1. Añade esta clave a tu aplicación de autenticación",
+      "step1Hint": "En la aplicación, elige introducir una clave de configuración a mano (basada en la hora, 6 dígitos). En el dispositivo donde está instalada la aplicación, el enlace de abajo añade la cuenta con un toque.",
+      "secretLabel": "Clave de configuración",
+      "openApp": "Abrir en una aplicación de autenticación (enlace otpauth)",
+      "copyLink": "Copiar el enlace",
+      "step2": "2. Introduce el código que muestra la aplicación",
+      "confirm": "Activar"
+    },
+    "recovery": {
+      "title": "Códigos de recuperación",
+      "shownOnce": "Códigos de recuperación: se muestran una sola vez, guárdalos ahora",
+      "hint": "Si pierdes el teléfono, cada uno de estos códigos te permite entrar una vez, en lugar de un código de la aplicación. No podrán mostrarse de nuevo: guárdalos en un gestor de contraseñas o en papel, no solo en el teléfono.",
+      "replaced": "Tus códigos de recuperación anteriores ya no funcionan.",
+      "copyAll": "Copiar los códigos",
+      "stored": "Ya los he guardado",
+      "left": "Códigos de recuperación restantes: {n}.",
+      "low": "Genera otros nuevos antes de quedarte sin ninguno.",
+      "regenerate": "Nuevos códigos de recuperación",
+      "regenerateHint": "Introduce un código de tu aplicación de autenticación. Los códigos de recuperación anteriores dejan de funcionar.",
+      "regenerateConfirm": "Generar"
+    },
+    "disable": {
+      "action": "Desactivar",
+      "hint": "Introduce un código de tu aplicación de autenticación o un código de recuperación. Tu contraseña volverá a bastar para iniciar sesión.",
+      "codeLabel": "Código o código de recuperación",
+      "confirm": "Desactivar",
+      "done": "La autenticación en dos pasos está desactivada"
+    },
+    "login": {
+      "codeLabel": "Código de autenticación",
+      "hint": "Introduce el código de 6 dígitos de tu aplicación de autenticación. ¿Has perdido el teléfono? Introduce uno de tus códigos de recuperación.",
+      "verify": "Verificar",
+      "back": "Volver",
+      "wrongCode": "Este código no es válido o ya se usó. Espera al siguiente."
+    },
+    "admin": {
+      "title": "Autenticación en dos pasos del equipo",
+      "intro": "La contraseña robada de un moderador o de un admin abre todo el sitio. Con esta exigencia, las herramientas de administración y moderación rechazan a los moderadores y admins que no han activado la autenticación en dos pasos y los envían a configurarla.",
+      "require": "Exigir la autenticación en dos pasos a moderadores y admins",
+      "requireHint": "Desactivado por defecto. A los miembros no les afecta: la activan si quieren.",
+      "staffCount": "Activada en {enabled} de {total} miembros del equipo",
+      "ownFirst": "Actívala en tu propia cuenta antes de exigirla:",
+      "missingWarn": "Miembros del equipo sin ella: {n}. Perderán las herramientas de administración y moderación hasta que la configuren.",
+      "missingClosed": "Miembros del equipo sin ella: {n}. Las herramientas de administración y moderación están cerradas para ellos hasta que la configuren.",
+      "lost": "Teléfono y códigos de recuperación perdidos: un admin restablece la autenticación en dos pasos de un miembro desde su perfil. Si eres el único admin y no puedes entrar: ejecuta scripts/reset-2fa.sh USUARIO en el servidor.",
+      "saved": "Guardado"
+    }
+  }
+}

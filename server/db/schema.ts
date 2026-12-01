@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   customType,
   doublePrecision,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -44,6 +45,15 @@ export const users = pgTable(
     ipExempt: boolean('ip_exempt').default(false).notNull(),
     // Bumped to revoke every sealed session cookie issued before (ban, sign out everywhere)
     sessionVersion: integer('session_version').default(0).notNull(),
+    // Two-factor authentication (server/utils/totp.ts). The secret (base32) is
+    // written at setup and only counts once a first code confirmed it: until
+    // then totp_enabled stays false and the password alone signs in
+    totpSecret: text('totp_secret'),
+    totpEnabled: boolean('totp_enabled').default(false).notNull(),
+    // Last 30 second step a code was accepted for: a code never works twice
+    totpLastStep: integer('totp_last_step').default(0).notNull(),
+    // SHA-256 of the unused recovery codes: one is removed when it is used
+    totpRecoveryCodes: text('totp_recovery_codes').array().default(sql`'{}'::text[]`).notNull(),
     roleId: text('role_id'),
     lastIp: text('last_ip'),
     uploaded: bigint('uploaded', { mode: 'number' }).default(0).notNull(),
@@ -475,6 +485,11 @@ export const registrationPayments = pgTable(
     // Not unique: a wallet restored from scratch numbers subaddresses again
     index('registration_payments_xmr_idx').on(table.xmrIndex),
     uniqueIndex('registration_payments_sol_idx').on(table.solReference),
+    // One open invoice per account and coin (created by migration 0022, which
+    // first closes the duplicates parallel requests could leave)
+    uniqueIndex('registration_payments_open_idx')
+      .on(table.userId, table.currency)
+      .where(sql`${table.status} in ('pending', 'confirming')`),
   ]
 );
 
@@ -659,6 +674,32 @@ export const statAdjustments = pgTable(
   (table) => [index('stat_adjustments_user_idx').on(table.userId, table.createdAt)]
 );
 
+/**
+ * Audit trail of admin and moderator actions (server/utils/adminLog.ts).
+ * `summary` and `metadata` never hold a secret, and panic mode encrypts both.
+ */
+export const adminActions = pgTable(
+  'admin_actions',
+  {
+    id: text('id').primaryKey(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    // Null: no session (panic restore), or the account was removed since
+    actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorRole: text('actor_role').notNull(), // admin | moderator | member | anonymous
+    action: text('action').notNull(), // Dotted code: user.ban, settings.payments.update
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    summary: text('summary').notNull(),
+    ipHash: text('ip_hash'), // hashIP(): comparable within one day only
+    // Object in normal use; a JSON string holding ciphertext while panic mode is on
+    metadata: jsonb('metadata'),
+  },
+  (table) => [
+    index('admin_actions_created_idx').on(table.createdAt),
+    index('admin_actions_actor_idx').on(table.actorId),
+  ]
+);
+
 export const shopItems = pgTable('shop_items', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -695,6 +736,8 @@ export const bounties = pgTable(
     }),
     claimedAt: timestamp('claimed_at'),
     filledAt: timestamp('filled_at'),
+    // Torrents refused for this bounty: their uploader cannot propose them again
+    rejectedTorrentIds: text('rejected_torrent_ids').array().default(sql`'{}'::text[]`).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [index('bounties_status_idx').on(table.status, table.createdAt)]

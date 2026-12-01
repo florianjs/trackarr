@@ -10,6 +10,7 @@ import { redis } from '../../redis/client';
 import { requireAuthSession } from '../../utils/adminAuth';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { invalidateTrackerTorrent } from '~~/server/tracker/client';
+import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
   // Rate limit mutations
@@ -54,6 +55,17 @@ export default defineEventHandler(async (event) => {
 
   // Delete from PostgreSQL
   await db.delete(torrents).where(eq(torrents.infoHash, infoHash));
+
+  // A staff member removing someone else's torrent goes to the audit log
+  if (!isOwner) {
+    await logAdminAction(event, user, {
+      action: 'torrent.delete',
+      targetType: 'torrent',
+      targetId: infoHash,
+      summary: `Deleted torrent "${existing.name}"`,
+      metadata: { uploaderId: existing.uploaderId },
+    });
+  }
 
   // Delete from Redis cache
   try {

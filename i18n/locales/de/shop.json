@@ -77,7 +77,7 @@
         "contribute": "Punkte hinzufügen",
         "contributePlaceholder": "Punkte",
         "fill": "Diese Bounty erfüllen",
-        "fillHint": "Füge den Info-Hash eines freigegebenen Torrents auf dem Tracker ein. Sein Uploader erhält die Belohnung, sobald der Anfragende zustimmt.",
+        "fillHint": "Füge den Info-Hash eines freigegebenen Torrents ein, den du hochgeladen hast. Der Uploader erhält die Belohnung, sobald der Anfragende annimmt. Nur der Anfragende und das Team können den Torrent einer anderen Person vorschlagen.",
         "fillPlaceholder": "Info-Hash (40 Hex-Zeichen)",
         "fillSubmit": "Einreichen",
         "proposed": "Vorgeschlagener Torrent",

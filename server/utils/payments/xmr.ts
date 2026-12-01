@@ -114,20 +114,59 @@ export interface MoneroTransfer {
   amount: number;
   confirmations?: number;
   timestamp?: number;
+  /** Block the transfer was mined in */
+  height?: number;
+  /** The wallet's verdict: not spendable yet (standard age, or `unlock_time`) */
+  locked?: boolean;
+  /** Lock chosen by the sender: 0 for none, a block height, or a unix time */
+  unlock_time?: number;
   subaddr_index?: { major: number; minor: number };
+}
+
+// Every output waits 10 blocks before it can be spent, whoever sent it
+const STANDARD_LOCK_BLOCKS = 10;
+// An unlock_time below this is a block height, above it a unix time
+const MAX_BLOCK_NUMBER = 500_000_000;
+
+/**
+ * True while a transfer is held by a lock its sender chose (`unlock_time`).
+ * Such an output shows up with all its confirmations yet cannot be spent,
+ * for years if the sender wants: it must not pay an invoice before the lock
+ * is over. The standard 10-block age is not a sender's lock: the configured
+ * number of confirmations decides alone there.
+ */
+export function isMoneroTimeLocked(t: MoneroTransfer, nowSeconds: number): boolean {
+  // The wallet says the output can be spent: no lock left of any kind
+  if (t.locked === false) return false;
+
+  const confirmations = t.confirmations ?? 0;
+  const unlock = Number(t.unlock_time ?? 0);
+  if (unlock !== 0) {
+    if (!Number.isFinite(unlock)) return true;
+    if (unlock < MAX_BLOCK_NUMBER) {
+      // Chain height = block of the transfer + its confirmations
+      if (t.height === undefined || t.height + confirmations < unlock) return true;
+    } else if (nowSeconds < unlock) {
+      return true;
+    }
+  }
+  // Past the standard age and the wallet still holds it: a sender's lock
+  return t.locked === true && confirmations >= STANDARD_LOCK_BLOCKS;
 }
 
 /**
  * Sum what subaddress `index` received, split by confirmation depth. Transfers
  * older than `notBefore` (unix seconds) are ignored: a wallet restored from
- * scratch hands out subaddresses that were already paid.
+ * scratch hands out subaddresses that were already paid. A transfer still
+ * locked by its sender counts as seen, not as confirmed, until the lock ends.
  */
 export function sumMoneroTransfers(
   incoming: MoneroTransfer[],
   pool: MoneroTransfer[],
   index: number,
   minConfirmations: number,
-  notBefore = 0
+  notBefore = 0,
+  nowSeconds = Math.floor(Date.now() / 1000)
 ): ChainReceipt {
   let confirmed = 0n;
   let unconfirmed = 0n;
@@ -136,7 +175,8 @@ export function sumMoneroTransfers(
     (!t.subaddr_index || t.subaddr_index.minor === index) && (t.timestamp ?? notBefore) >= notBefore;
   for (const t of incoming.filter(mine)) {
     txids.add(t.txid);
-    if ((t.confirmations ?? 0) >= minConfirmations) confirmed += BigInt(t.amount);
+    const final = (t.confirmations ?? 0) >= minConfirmations && !isMoneroTimeLocked(t, nowSeconds);
+    if (final) confirmed += BigInt(t.amount);
     else unconfirmed += BigInt(t.amount);
   }
   for (const t of pool.filter(mine)) {

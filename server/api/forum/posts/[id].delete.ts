@@ -2,6 +2,8 @@ import { db } from '~~/server/db';
 import { forumPosts, forumTopics } from '~~/server/db/schema';
 import { and, eq, count, ne } from 'drizzle-orm';
 import { requireAuthSession } from '~~/server/utils/adminAuth';
+import { canDeleteForumContent } from '~~/shared/utils/forum';
+import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event);
@@ -36,10 +38,35 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Check if it's the first post of the topic
+  // A locked topic is frozen as it stands: its author cannot remove a post
+  // from it, nor the whole topic through its first post. Staff still can.
+  const topic = await db.query.forumTopics.findFirst({
+    where: eq(forumTopics.id, post.topicId),
+    columns: { isLocked: true },
+  });
+  if (!canDeleteForumContent(session.user, post, { locked: topic?.isLocked })) {
+    throw createError({
+      statusCode: 403,
+      message: 'Cannot delete a post in a locked topic',
+    });
+  }
+
+  // A staff member removing someone else's post goes to the audit log
+  // (written before the deletion: each branch below returns on its own)
+  if (!isAuthor) {
+    await logAdminAction(event, session.user, {
+      action: 'forum.post.delete',
+      targetType: 'forum_post',
+      targetId: id,
+      summary: 'Deleted a forum post',
+      metadata: { authorId: post.authorId, topicId: post.topicId },
+    });
+  }
+
+  // Check if it's the first post of the topic (same order as the topic page)
   const firstPost = await db.query.forumPosts.findFirst({
     where: eq(forumPosts.topicId, post.topicId),
-    orderBy: (posts, { asc }) => [asc(posts.createdAt)],
+    orderBy: (posts, { asc }) => [asc(posts.createdAt), asc(posts.id)],
   });
 
   if (firstPost?.id === id) {

@@ -11,7 +11,8 @@
     </div>
 
     <form @submit.prevent="handleLogin" class="space-y-4">
-      <div>
+      <!-- Hidden during the code step; what was typed stays in `form` -->
+      <div v-if="!codeStep">
         <label
           for="username"
           class="block text-xs font-medium text-text-muted uppercase tracking-wider mb-2"
@@ -29,7 +30,7 @@
         />
       </div>
 
-      <div>
+      <div v-if="!codeStep">
         <label
           for="password"
           class="block text-xs font-medium text-text-muted uppercase tracking-wider mb-2"
@@ -45,6 +46,32 @@
           class="w-full bg-bg-tertiary border border-border rounded px-3 py-2 text-sm focus:outline-none focus:border-white transition-colors"
           :placeholder="t('auth.passwordPlaceholder')"
         />
+      </div>
+
+      <!-- Two-factor: asked by the server once the password is proven -->
+      <div v-if="codeStep">
+        <label
+          for="code"
+          class="block text-xs font-medium text-text-muted uppercase tracking-wider mb-2"
+        >
+          {{ t('twofactor.login.codeLabel') }}
+        </label>
+        <input
+          id="code"
+          ref="codeInput"
+          v-model="code"
+          type="text"
+          required
+          maxlength="32"
+          autocomplete="one-time-code"
+          autocapitalize="characters"
+          spellcheck="false"
+          class="w-full bg-bg-tertiary border border-border rounded px-3 py-2 text-sm font-mono tracking-widest focus:outline-none focus:border-white transition-colors"
+          placeholder="123456"
+        />
+        <p class="text-text-muted text-xs mt-2 leading-relaxed">
+          {{ t('twofactor.login.hint') }}
+        </p>
       </div>
 
       <div v-if="error" class="text-red-400 text-sm">
@@ -66,7 +93,16 @@
         class="w-full bg-white text-black font-medium py-2.5 rounded hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <span v-if="loading">{{ t('auth.login.signingIn') }}</span>
-        <span v-else>{{ t('auth.login.signIn') }}</span>
+        <span v-else>{{ codeStep ? t('twofactor.login.verify') : t('auth.login.signIn') }}</span>
+      </button>
+      <button
+        v-if="codeStep"
+        type="button"
+        :disabled="loading"
+        class="w-full text-text-muted text-sm hover:text-white transition-colors disabled:opacity-50"
+        @click="backToPassword"
+      >
+        {{ t('twofactor.login.back') }}
       </button>
       <!-- Honeypot: invisible to people, filled by bots (server/utils/honeypot.ts) -->
       <div class="sr-only" aria-hidden="true">
@@ -99,6 +135,7 @@
 
 <script setup lang="ts">
 import { deriveLoginVerifier } from '~/utils/crypto';
+import { loginTwoFactorState } from '~~/shared/utils/twoFactor';
 
 definePageMeta({
   layout: false,
@@ -146,6 +183,19 @@ const error = ref('');
 const loading = ref(false);
 const authStatus = ref('');
 
+// Two-factor: the server asks for a code only once the password is proven.
+// The form is then sent again from the start (the challenge is single use),
+// with the code.
+const codeStep = ref(false);
+const code = ref('');
+const codeInput = ref<HTMLInputElement | null>(null);
+
+function backToPassword() {
+  codeStep.value = false;
+  code.value = '';
+  error.value = '';
+}
+
 async function handleLogin() {
   error.value = '';
   loading.value = true;
@@ -171,6 +221,7 @@ async function handleLogin() {
         username: form.username,
         challenge: challengeData.challenge,
         verifier,
+        code: codeStep.value ? code.value.trim() : undefined,
         hpot_field: form.hpot_field,
       },
     });
@@ -179,7 +230,18 @@ async function handleLogin() {
     await fetchSession();
     router.push('/');
   } catch (err: any) {
-    error.value = err.data?.message || t('auth.login.failed');
+    const twoFactor = loginTwoFactorState(err);
+    if (twoFactor) {
+      // 'required': the password was right, show the code field (no error).
+      // 'invalid': wrong or already used code, ask for the next one.
+      error.value = twoFactor === 'invalid' ? t('twofactor.login.wrongCode') : '';
+      codeStep.value = true;
+      code.value = '';
+      await nextTick();
+      codeInput.value?.focus();
+    } else {
+      error.value = err.data?.message || t('auth.login.failed');
+    }
   } finally {
     loading.value = false;
     authStatus.value = '';

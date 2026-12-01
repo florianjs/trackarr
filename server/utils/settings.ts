@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
 import { db } from '../db';
 import { settings } from '../db/schema';
@@ -84,6 +85,10 @@ export const SETTINGS_KEYS = {
   SLUR_FILTER_ENABLED: 'slur_filter_enabled',
   SLUR_FILTER_WORDS: 'slur_filter_words', // extra words, one per line
   MULTI_ACCOUNT_GUARD: 'multi_account_guard',
+  // Links and images to other sites in descriptions: JSON (shared/utils/descriptionPolicy.ts)
+  DESCRIPTION_POLICY: 'description_policy',
+  // Staff tools closed to moderators and admins without two-factor (off by default)
+  STAFF_TWO_FACTOR_REQUIRED: 'staff_two_factor_required',
   // Theme, fonts, login design, images, text overrides (shared/utils/appearance.ts)
   APPEARANCE: 'appearance',
   // Paid sign-up: JSON (shared/utils/paidRegistration.ts)
@@ -206,6 +211,31 @@ export async function getSlurFilterWords(): Promise<string> {
 /** Accounts sharing an IP with another one are held until staff review (on by default) */
 export async function isMultiAccountGuardEnabled(): Promise<boolean> {
   return (await getSetting(SETTINGS_KEYS.MULTI_ACCOUNT_GUARD)) !== 'false';
+}
+
+/**
+ * What descriptions may link to and load from other sites. Blocked by
+ * default, outside the trusted hosts (admin Security tab).
+ */
+export async function getDescriptionPolicy(): Promise<DescriptionPolicy> {
+  return parseDescriptionPolicy(await getSetting(SETTINGS_KEYS.DESCRIPTION_POLICY));
+}
+
+export async function setDescriptionPolicy(policy: DescriptionPolicy): Promise<void> {
+  await setSetting(SETTINGS_KEYS.DESCRIPTION_POLICY, JSON.stringify(policy));
+}
+
+/**
+ * Whether moderators and admins must have two-factor authentication on to use
+ * the staff tools. Off by default: on, it would lock every existing staff
+ * member out of them until they set it up.
+ */
+export async function isStaffTwoFactorRequired(): Promise<boolean> {
+  return (await getSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED)) === 'true';
+}
+
+export async function setStaffTwoFactorRequired(required: boolean): Promise<void> {
+  await setSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED, required ? 'true' : 'false');
 }
 
 /**

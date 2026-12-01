@@ -4,6 +4,7 @@
  */
 
 import { requireAdminSession } from '../../../../../utils/adminAuth';
+import { logAdminAction } from '../../../../../utils/adminLog';
 import {
   blockTorznabUser,
   unblockTorznabUser,
@@ -19,7 +20,7 @@ const bodySchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const userId = getRouterParam(event, 'id');
 
@@ -62,6 +63,14 @@ export default defineEventHandler(async (event) => {
   } else {
     await unblockTorznabUser(passkey);
   }
+
+  await logAdminAction(event, session.user, {
+    action: block ? 'torznab.block' : 'torznab.unblock',
+    targetType: 'user',
+    targetId: userId,
+    summary: `${block ? 'Blocked' : 'Unblocked'} Torznab access for ${username}`,
+    metadata: block ? { reason: reason || 'Blocked by admin' } : null,
+  });
 
   return {
     success: true,

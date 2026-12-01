@@ -1,4 +1,5 @@
 import { requireAdminSession } from '../../utils/adminAuth';
+import { logAdminAction } from '../../utils/adminLog';
 import { setSetting, SETTINGS_KEYS } from '../../utils/settings';
 import { deleteUpload, saveUpload } from '../../utils/uploads';
 import { randomBytes } from 'crypto';
@@ -8,7 +9,7 @@ import { randomBytes } from 'crypto';
  * Upload a custom logo image (admin only)
  */
 export default defineEventHandler(async (event) => {
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   const formData = await readMultipartFormData(event);
   if (!formData || formData.length === 0) {
@@ -88,6 +89,13 @@ export default defineEventHandler(async (event) => {
       // Ignore deletion errors
     });
   }
+
+  await logAdminAction(event, session.user, {
+    action: 'branding.logo.upload',
+    targetType: 'settings',
+    summary: `Uploaded a new site logo (${ext}, ${Math.ceil(file.data.length / 1024)} KB)`,
+    metadata: { file: filename },
+  });
 
   return {
     success: true,

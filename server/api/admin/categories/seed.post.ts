@@ -1,6 +1,7 @@
 import { db, schema } from '../../../db';
 import { randomUUID } from 'crypto';
 import { requireAdminSession } from '../../../utils/adminAuth';
+import { logAdminAction } from '../../../utils/adminLog';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 
 // Recommended Torznab-compatible categories with proper Newznab IDs
@@ -91,7 +92,7 @@ const SEED_CATEGORIES = [
 
 export default defineEventHandler(async (event) => {
   await rateLimit(event, RATE_LIMITS.admin);
-  await requireAdminSession(event);
+  const session = await requireAdminSession(event);
 
   // Check if categories already exist
   const existingCategories = await db.query.categories.findMany();
@@ -132,6 +133,13 @@ export default defineEventHandler(async (event) => {
       created++;
     }
   }
+
+  await logAdminAction(event, session.user, {
+    action: 'category.seed',
+    targetType: 'category',
+    summary: `Created the ${created} default categories`,
+    metadata: { created },
+  });
 
   return { success: true, created };
 });

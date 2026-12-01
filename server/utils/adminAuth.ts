@@ -3,6 +3,8 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { users } from '../db/schema';
 import { checkSession, type SessionCheck } from './sessionRules';
+import { isStaffTwoFactorRequired } from './settings';
+import { TWO_FACTOR_SETUP_REQUIRED, staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
 
 export const authUserColumns = {
   isBanned: users.isBanned,
@@ -13,6 +15,7 @@ export const authUserColumns = {
   passkey: users.passkey,
   roleId: users.roleId,
   sessionVersion: users.sessionVersion,
+  totpEnabled: users.totpEnabled,
 };
 
 export interface AuthUserState {
@@ -24,6 +27,7 @@ export interface AuthUserState {
   passkey: string;
   roleId: string | null;
   sessionVersion: number;
+  totpEnabled: boolean;
 }
 
 /**
@@ -85,9 +89,20 @@ export async function requireAuthSession(
     throw createError({ statusCode: 423, message: 'Account on hold: this IP address is shared with another account' });
   }
 
+  // While the site requires two-factor for staff, a moderator or admin who
+  // has not turned it on is an ordinary member for this request. Decided here
+  // rather than in the staff guards alone: many member endpoints grant staff
+  // powers from these two flags (deleting a post, editing a torrent).
+  const staffSuspended = staffNeedsTwoFactor(
+    dbUser,
+    dbUser.totpEnabled,
+    await isStaffTwoFactorRequired()
+  );
+
   event.context.authUser = dbUser;
-  session.user.isAdmin = dbUser.isAdmin;
-  session.user.isModerator = dbUser.isModerator;
+  event.context.staffTwoFactorMissing = staffSuspended;
+  session.user.isAdmin = dbUser.isAdmin && !staffSuspended;
+  session.user.isModerator = dbUser.isModerator && !staffSuspended;
 
   return session;
 }
@@ -102,11 +117,33 @@ export async function requireUserPasskey(event: H3Event): Promise<string> {
 }
 
 /**
+ * While the site requires two-factor authentication for staff (Admin →
+ * Security), a moderator or admin who has not turned it on is refused the
+ * staff tools. The pages recognise `data.code` and send them to the page
+ * where it is set up (isTwoFactorSetupRequired, shared/utils/twoFactor.ts).
+ * Call it after requireAuthSession: it reads the account state loaded there.
+ */
+function assertStaffTwoFactor(event: H3Event) {
+  // Set by requireAuthSession, which also took the staff flags away
+  if (!event.context.staffTwoFactorMissing) return;
+
+  throw createError({
+    statusCode: 403,
+    message:
+      'Two-factor authentication is required for moderators and admins: turn it on in your account security settings',
+    data: { code: TWO_FACTOR_SETUP_REQUIRED },
+  });
+}
+
+/**
  * Require moderator or admin authentication
  */
 export async function requireModeratorSession(event: H3Event) {
   const session = await requireAuthSession(event);
 
+  // First: a staff member who owes a two-factor setup has lost the staff
+  // flags, and must be told why rather than "moderator access required"
+  assertStaffTwoFactor(event);
   if (!session.user?.isAdmin && !session.user?.isModerator) {
     throw createError({
       statusCode: 403,
@@ -124,6 +161,7 @@ export async function requireModeratorSession(event: H3Event) {
 export async function requireAdminSession(event: H3Event) {
   const session = await requireAuthSession(event);
 
+  assertStaffTwoFactor(event);
   if (!session.user?.isAdmin) {
     throw createError({
       statusCode: 403,

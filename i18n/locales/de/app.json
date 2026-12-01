@@ -496,6 +496,12 @@
         "confirm": "Zurücksetzen",
         "done": "Passkey von {name} zurückgesetzt"
       },
+      "twofactor": {
+        "action": "Zwei-Faktor zurücksetzen",
+        "hint": "Für Mitglieder, die ihre Authenticator-App und ihre Wiederherstellungscodes verloren haben. Das Passwort von {name} reicht wieder allein zur Anmeldung, bis die Zwei-Faktor-Authentifizierung neu eingerichtet ist, und alle Sitzungen werden beendet. Prüfe, ob die Anfrage wirklich von dieser Person kommt.",
+        "confirm": "Zurücksetzen",
+        "done": "Zwei-Faktor-Authentifizierung von {name} zurückgesetzt"
+      },
       "delete": {
         "action": "Konto löschen",
         "hint": "Das Konto kann sich nicht mehr anmelden oder den Tracker nutzen, der Name wird frei. Torrents, Beiträge und Kommentare bleiben unter einem anonymen Namen. Nicht umkehrbar.",
