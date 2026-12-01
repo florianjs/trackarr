@@ -3,13 +3,28 @@
     "banner": {
       "title": "Security update",
       "text": "Trackarr {version} fixes security issues. Update this instance as soon as possible.",
-      "action": "How to update"
+      "action": "How to update",
+      "actionTitle": "Update notes",
+      "actionText": "Updating to {version} needs a manual step: read the notes before you update.",
+      "actionLink": "Read the notes"
     },
     "card": {
       "securityTitle": "Security update available: {version}",
       "important": "Important",
       "securityText": "This release fixes security issues. Until it is installed, this instance stays exposed to them.",
-      "securityReleases": "Security releases not installed yet:"
+      "securityReleases": "Security releases not installed yet:",
+      "actionTitle": "Manual step needed when updating: {versions}",
+      "actionText": "Read the \"Before updating\" notes below before running the update commands."
+    },
+    "missed": {
+      "title": "Releases not installed yet",
+      "intro": "Oldest first: follow them in this order, the steps of a release apply on top of the previous one.",
+      "loading": "Loading the release notes…",
+      "securityBadge": "Security",
+      "actionBadge": "Action required",
+      "beforeUpdating": "Before updating",
+      "empty": "No notes for this release.",
+      "openOnGithub": "Open on GitHub"
     }
   }
 }

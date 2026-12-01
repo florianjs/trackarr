@@ -113,6 +113,25 @@ When a release fixes a vulnerability, its notes carry a **Security** heading. An
 
 The server reads the public release list on GitHub at most once every 6 hours, and only when an admin is browsing. Set `UPDATE_CHECK=false` to never contact GitHub: the panel then shows no update notice at all, so follow the releases another way.
 
+### Release notes and manual steps
+
+**Admin → Security → Version & Updates** also lists every release the instance has not installed, oldest first, with its notes. When one of them needs a step of your own (a renamed variable, a one-off command, everyone logged out once…), its notes carry an **Upgrade notes** heading (or **Breaking changes**, **Migration**, **Action required**):
+
+- the release gets an orange **Action required** badge, and its upgrade section is shown first, under **Before updating**
+- admins see an orange banner at the top of every page until it is installed (the red security banner wins when both apply)
+
+Read those sections in order, then run the update commands shown under the list:
+
+```bash
+cd /opt/trackarr
+git pull origin main
+sudo ./scripts/install.sh
+```
+
+The installer keeps the secrets, the data and the monitoring pairing.
+
+For maintainers: the notes are the body of the `release/vX.Y.Z` pull request. Put security fixes under `## Security` and anything an admin must do under `## Upgrade notes`; nothing else is needed.
+
 ## Staff Audit Log
 
 Every action a moderator or an admin takes is recorded: who, when, what, on whom, with a one-line summary. Passkeys, API keys, wallet keys and URLs are redacted before anything is stored. Admins read the log in **Admin → Security → Audit log**, newest first, filtered by action or by staff member.

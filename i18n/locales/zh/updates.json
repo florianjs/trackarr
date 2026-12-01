@@ -3,13 +3,28 @@
     "banner": {
       "title": "安全更新",
       "text": "Trackarr {version} 修复了安全漏洞。请尽快更新此实例。",
-      "action": "如何更新"
+      "action": "如何更新",
+      "actionTitle": "更新说明",
+      "actionText": "更新到 {version} 需要手动步骤：请在更新前阅读说明。",
+      "actionLink": "阅读说明"
     },
     "card": {
       "securityTitle": "有可用的安全更新：{version}",
       "important": "重要",
       "securityText": "此版本修复了安全漏洞。在安装之前，此实例仍然受其影响。",
-      "securityReleases": "尚未安装的安全版本："
+      "securityReleases": "尚未安装的安全版本：",
+      "actionTitle": "更新时需要手动步骤：{versions}",
+      "actionText": "运行更新命令前，请先阅读下方的“更新前”说明。"
+    },
+    "missed": {
+      "title": "尚未安装的版本",
+      "intro": "从最旧到最新：请按此顺序执行，每个版本的步骤都在上一个版本之后进行。",
+      "loading": "正在加载版本说明…",
+      "securityBadge": "安全",
+      "actionBadge": "需要操作",
+      "beforeUpdating": "更新前",
+      "empty": "此版本没有说明。",
+      "openOnGithub": "在 GitHub 上打开"
     }
   }
 }

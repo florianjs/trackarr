@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { compareVersions, isSecurityRelease, summarizeReleases, type ReleaseInfo } from '../shared/utils/releases';
+import {
+  compareVersions,
+  isSecurityRelease,
+  isUpgradeRelease,
+  missedReleases,
+  summarizeReleases,
+  upgradeNotes,
+  type ReleaseInfo,
+} from '../shared/utils/releases';
 
 const release = (version: string, notes = '## What changed\n- things'): ReleaseInfo => ({
   version,
@@ -69,5 +77,84 @@ describe('what an instance is missing', () => {
   it('copes with no release known (GitHub unreachable, or checks turned off)', () => {
     const status = summarizeReleases('1.4.0', []);
     expect(status).toMatchObject({ latestRelease: null, updateAvailable: false, securityUpdate: false });
+  });
+});
+
+const UPGRADE_NOTES = [
+  '## What changed',
+  '- tiptap 3.35',
+  '',
+  '## Upgrade notes',
+  'Every user is logged out once.',
+  '',
+  '### Custom deployments',
+  'Rename `NUXT_SESSION_PASSWORD` to `NUXT_APP_SECRET`.',
+  '',
+  '## Fixes',
+  '- typo',
+].join('\n');
+
+describe('releases that need a manual step', () => {
+  it('are the ones whose notes have an upgrade heading', () => {
+    expect(isUpgradeRelease(UPGRADE_NOTES)).toBe(true);
+    expect(isUpgradeRelease('### ⚠️ Breaking changes\n- x')).toBe(true);
+    expect(isUpgradeRelease('## Migration\nRun the script')).toBe(true);
+    expect(isUpgradeRelease('## Action required\n- x')).toBe(true);
+    expect(isUpgradeRelease('## Upgrading from 1.5.x\n- x')).toBe(true);
+  });
+
+  it('are not the ones that merely mention an upgrade', () => {
+    expect(isUpgradeRelease('## Features\n- Upgrade assistant for torrents')).toBe(false);
+    expect(isUpgradeRelease('We upgraded tiptap.')).toBe(false);
+    expect(isUpgradeRelease('## Upgraded dependencies\n- x')).toBe(false);
+    expect(isUpgradeRelease('```md\n## Upgrade notes\n```')).toBe(false);
+    expect(isUpgradeRelease('')).toBe(false);
+    expect(isUpgradeRelease(null)).toBe(false);
+  });
+
+  it('extracts the upgrade section with its subsections, up to the next section', () => {
+    expect(upgradeNotes(UPGRADE_NOTES)).toBe(
+      [
+        '## Upgrade notes',
+        'Every user is logged out once.',
+        '',
+        '### Custom deployments',
+        'Rename `NUXT_SESSION_PASSWORD` to `NUXT_APP_SECRET`.',
+      ].join('\n')
+    );
+  });
+
+  it('joins several upgrade sections and keeps a code block whole', () => {
+    const notes = '## Breaking changes\n- a\n\n## Fixes\n- b\n\n## Migration\n```sh\n# not a heading\nsudo ./scripts/install.sh\n```\n## Other\n- c';
+    expect(upgradeNotes(notes)).toBe(
+      '## Breaking changes\n- a\n\n## Migration\n```sh\n# not a heading\nsudo ./scripts/install.sh\n```'
+    );
+  });
+
+  it('lists the missed releases oldest first, flagged', () => {
+    const missed = missedReleases('1.5.0', [
+      release('v1.7.0'),
+      release('v1.5.0'),
+      release('v1.6.0', UPGRADE_NOTES),
+      release('v1.6.1', SECURITY_NOTES),
+    ]);
+    expect(missed.map((r) => [r.version, r.actionRequired, r.security])).toEqual([
+      ['v1.6.0', true, false],
+      ['v1.6.1', false, true],
+      ['v1.7.0', false, false],
+    ]);
+    expect(missed[0]!.upgradeNotes).toContain('NUXT_APP_SECRET');
+    expect(missed[1]!.upgradeNotes).toBe('');
+    // The rest of the notes, without the upgrade section
+    expect(missed[0]!.otherNotes).toBe('## What changed\n- tiptap 3.35\n\n## Fixes\n- typo');
+    expect(missed[1]!.otherNotes).toBe(SECURITY_NOTES);
+  });
+
+  it('flags the status, oldest action first, and forgets installed ones', () => {
+    const releases = [release('v1.6.0', UPGRADE_NOTES), release('v1.7.0', '## Breaking changes\n- x'), release('v1.5.0')];
+    const status = summarizeReleases('1.5.0', releases);
+    expect(status.actionRequired).toBe(true);
+    expect(status.actionReleases.map((r) => r.version)).toEqual(['v1.6.0', 'v1.7.0']);
+    expect(summarizeReleases('1.7.0', releases).actionRequired).toBe(false);
   });
 });
