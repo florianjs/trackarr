@@ -31,6 +31,12 @@ const THINK_MIN = Number(E.THINK_MIN || 20);
 const THINK_MAX = Number(E.THINK_MAX || 40);
 // Share of the think time spent on a page that shows the shoutbox (polls every 4 s)
 const SHOUT_SHARE = Number(E.SHOUT_SHARE || 0.4);
+// SHOUT_PUSH=1: tabs keep an event stream instead of polling (what the page
+// does since the shoutbox pushes its changes)
+const SHOUT_PUSH = E.SHOUT_PUSH === '1';
+// Messages posted in the first channel, per minute, by a few members
+const SHOUT_POST_PER_MIN = Number(E.SHOUT_POST_PER_MIN || 0);
+const POST_PERIOD_MS = SHOUT_POST_PER_MIN > 0 ? 60000 / SHOUT_POST_PER_MIN : 0;
 
 // Nothing is measured during the warm-up (tabs opening, first logins)
 const WARMUP_MS = Number(E.WARMUP || 0) * 1000;
@@ -71,6 +77,9 @@ if (LOGIN_PER_MIN > 0 || LOGIN_STAGES) {
     ? { executor: 'ramping-arrival-rate', exec: 'login', startRate: stages(LOGIN_STAGES)[0].target, timeUnit: '1s', preAllocatedVUs: 200, maxVUs: 3000, stages: stages(LOGIN_STAGES) }
     : { executor: 'constant-arrival-rate', exec: 'login', rate: Math.max(1, Math.round(LOGIN_PER_MIN)), timeUnit: '1m', duration: DURATION, preAllocatedVUs: 20, maxVUs: 2000 };
 }
+if (SHOUT_POST_PER_MIN > 0) {
+  scenarios.shout_post = { executor: 'constant-arrival-rate', exec: 'shoutPost', rate: Math.max(1, Math.round(SHOUT_POST_PER_MIN)), timeUnit: '1m', duration: DURATION, preAllocatedVUs: 3, maxVUs: 20 };
+}
 if (TORZNAB_PER_MIN > 0) {
   scenarios.torznab = { executor: 'constant-arrival-rate', exec: 'torznab', rate: Math.max(1, Math.round(TORZNAB_PER_MIN)), timeUnit: '1m', duration: DURATION, preAllocatedVUs: 20, maxVUs: 1000 };
 }
@@ -104,6 +113,9 @@ const journeyMs = {};
 for (const j of JOURNEYS) journeyMs[j] = new Trend(`page_${j}`, true);
 const ssrMs = new Trend('ssr_home_document', true);
 const pollMs = new Trend('poll_shoutbox', true);
+const streamsOpened = new Counter('shout_streams_opened');
+const streamsRefused = new Counter('shout_streams_refused');
+const shoutsPosted = new Counter('shout_messages_posted');
 const webMs = new Trend('web_req_ms', true);
 const unreadMs = new Trend('poll_unread', true);
 const loginMs = new Trend('login_total', true);
@@ -370,6 +382,60 @@ function pick() {
   return MIX[0][0];
 }
 
+// One refresh of the feed, as the page does after an event or on a poll
+function refreshFeed(h) {
+  const v = channelVersion === null || channelVersion === undefined ? '' : `?v=${channelVersion}`;
+  const res = http.get(`${WEB}/api/shoutbox/channels/${channel}/messages${v}`, { headers: h, tags: { name: 'poll_shoutbox' } });
+  if (measuring()) pollMs.add(res.timings.duration);
+  record(res, 'poll_shoutbox');
+  if (res.status === 200) {
+    try {
+      channelVersion = res.json('version');
+    } catch (_) {
+      /* ignore */
+    }
+  }
+}
+
+function pollUnread(h) {
+  if (Date.now() - lastUnread <= 60000) return;
+  lastUnread = Date.now();
+  const res = http.get(`${WEB}/api/messages/unread`, { headers: h, tags: { name: 'poll_unread' } });
+  if (measuring()) unreadMs.add(res.timings.duration);
+  record(res, 'poll_unread');
+}
+
+// The tab keeps its event stream open and refreshes the feed after each
+// message posted. k6 cannot read a stream as it comes: the request is held
+// until the next message is due, then given up (a new stream each time, more
+// often than a browser, which keeps the same one for minutes)
+function thinkWithStream(h, until) {
+  let lastFeed = Date.now();
+  while (Date.now() < until) {
+    const now = Date.now();
+    // The page waits up to 2 s at random after an event before it refreshes
+    const nextPost = POST_PERIOD_MS ? (Math.floor(now / POST_PERIOD_MS) + 1) * POST_PERIOD_MS + 400 + Math.random() * 2000 : Infinity;
+    const wake = Math.min(until, nextPost, lastFeed + 60000, lastUnread + 60000);
+    const res = http.get(`${WEB}/api/shoutbox/stream`, {
+      headers: { ...h, Accept: 'text/event-stream' },
+      timeout: `${Math.max(250, wake - now)}ms`,
+      tags: { name: 'shout_stream' },
+    });
+    if (measuring()) streamsOpened.add(1);
+    if (res.status !== 0 && res.status !== 200) {
+      // Refused (too many streams for this member): the page falls back to polling
+      if (measuring()) streamsRefused.add(1);
+      sleep(4);
+      refreshFeed(h);
+      lastFeed = Date.now();
+    } else if (Date.now() >= nextPost || Date.now() - lastFeed >= 60000) {
+      refreshFeed(h);
+      lastFeed = Date.now();
+    }
+    pollUnread(h);
+  }
+}
+
 // The tab stays on the page: shoutbox poll every 4 s where it is shown, unread every 60 s
 function think(h, shoutboxVisible) {
   const until = Date.now() + (THINK_MIN + Math.random() * (THINK_MAX - THINK_MIN)) * 1000;
@@ -377,27 +443,14 @@ function think(h, shoutboxVisible) {
   // open tabs sit on a page that shows the shoutbox (home is the landing page)
   // SHOUT_POLL=0: what the load would be without the shoutbox polling
   const polling = E.SHOUT_POLL !== '0' && Boolean(channel) && (shoutboxVisible || Math.random() < SHOUT_SHARE);
+  if (polling && SHOUT_PUSH) {
+    thinkWithStream(h, until);
+    return;
+  }
   while (Date.now() < until) {
     sleep(polling ? 4 : Math.min(10, Math.max(0.5, (until - Date.now()) / 1000)));
-    if (polling) {
-      const v = channelVersion === null || channelVersion === undefined ? '' : `?v=${channelVersion}`;
-      const res = http.get(`${WEB}/api/shoutbox/channels/${channel}/messages${v}`, { headers: h, tags: { name: 'poll_shoutbox' } });
-      if (measuring()) pollMs.add(res.timings.duration);
-      record(res, 'poll_shoutbox');
-      if (res.status === 200) {
-        try {
-          channelVersion = res.json('version');
-        } catch (_) {
-          /* ignore */
-        }
-      }
-    }
-    if (Date.now() - lastUnread > 60000) {
-      lastUnread = Date.now();
-      const res = http.get(`${WEB}/api/messages/unread`, { headers: h, tags: { name: 'poll_unread' } });
-      if (measuring()) unreadMs.add(res.timings.duration);
-      record(res, 'poll_unread');
-    }
+    if (polling) refreshFeed(h);
+    pollUnread(h);
   }
 }
 
@@ -434,6 +487,29 @@ export function login() {
   jar.clear(WEB);
 }
 
+// A few members chatting: their messages are what the other tabs must see
+let poster = 0;
+let posterChannel = null;
+export function shoutPost() {
+  if (!poster) {
+    poster = 1 + ((exec.vu.idInTest * 104729) % USERS);
+    if (!signIn(poster, headersFor(poster))) {
+      poster = 0;
+      return;
+    }
+    const channels = http.get(`${WEB}/api/shoutbox/channels`, { headers: headersFor(poster), tags: { name: 'api_shout_channels' } });
+    posterChannel = channels.status === 200 ? channels.json('channels.0.id') : null;
+  }
+  if (!posterChannel) return;
+  const res = http.post(
+    `${WEB}/api/shoutbox/channels/${posterChannel}/messages`,
+    JSON.stringify({ body: `load ${exec.scenario.iterationInTest}` }),
+    { headers: { ...headersFor(poster), 'Content-Type': 'application/json', Origin: WEB }, tags: { name: 'shout_post' } }
+  );
+  if (measuring() && res.status >= 200 && res.status < 300) shoutsPosted.add(1);
+  else if (measuring()) errors.add(1, { where: 'shout_post', status: String(res.status) });
+}
+
 export function torznab() {
   const user = 1 + rand(USERS);
   const key = `tk_${md5(`ak${user}`)}${md5(`ak2${user}`).slice(0, 8)}`;
@@ -456,7 +532,7 @@ export function torznab() {
 export function handleSummary(data) {
   const out = {};
   for (const [name, metric] of Object.entries(data.metrics)) {
-    if (/^(page_|poll_|ssr_|login_|announce_|torznab_|web_|errors_|http_reqs$|http_req_duration$|http_req_failed$|iterations$|vus_max$|dropped_iterations$|data_received$)/.test(name)) {
+    if (/^(page_|poll_|ssr_|shout_|login_|announce_|torznab_|web_|errors_|http_reqs$|http_req_duration$|http_req_failed$|iterations$|vus_max$|dropped_iterations$|data_received$)/.test(name)) {
       out[name] = metric.values;
     }
   }
@@ -488,6 +564,9 @@ export function handleSummary(data) {
     endpoints.sort((a, b) => b[1].count * b[1].avg - a[1].count * a[1].avg);
   }
   const endpointLines = endpoints.map(([name, v]) => `EP ${name.padEnd(24)} n=${String(v.count).padStart(6)} avg=${v.avg.toFixed(1).padStart(8)} med=${v.med.toFixed(1).padStart(7)} p95=${v['p(95)'].toFixed(1).padStart(8)} share=${(v.count * v.avg / 1000).toFixed(0)}s`);
+  for (const name of ['shout_streams_opened', 'shout_streams_refused', 'shout_messages_posted']) {
+    if (out[name]) rates.push(`${name.padEnd(26)} ${out[name].count}`);
+  }
   const extra = [`http_reqs ${out.http_reqs ? out.http_reqs.count : 0} (${out.http_reqs ? out.http_reqs.rate.toFixed(1) : 0}/s)`, `dropped_iterations ${out.dropped_iterations ? out.dropped_iterations.count : 0}`, `errors ${out.errors_by_status ? out.errors_by_status.count : 0}`];
   const result = { stdout: `${[...lines, ...rates, ...extra, ...steps, ...endpointLines].join('\n')}\n` };
   if (E.OUT) result[E.OUT] = JSON.stringify(out, null, 1);
