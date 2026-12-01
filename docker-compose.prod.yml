@@ -304,10 +304,14 @@ services:
     #   - no-new-privileges:true
     # Password written to a config file, never on a command line (readable
     # by any host user with ps). redis-cli reads REDISCLI_AUTH too.
+    # Removed first: on a restart the file is still there, owned by redis, and
+    # the kernel refuses to let root rewrite it in /tmp (fs.protected_regular):
+    # without the rm, Redis never comes back after a reboot.
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     command: >
-      sh -c 'printf "requirepass %s\n" "$$REDISCLI_AUTH" > /tmp/auth.conf &&
+      sh -c 'rm -f /tmp/auth.conf &&
+      printf "requirepass %s\n" "$$REDISCLI_AUTH" > /tmp/auth.conf &&
       chown redis /tmp/auth.conf &&
       exec docker-entrypoint.sh redis-server /tmp/auth.conf
       --appendonly yes

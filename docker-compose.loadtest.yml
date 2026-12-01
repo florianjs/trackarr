@@ -111,7 +111,8 @@ services:
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD:-loadtest-redis-password}
     command: >
-      sh -c 'printf "requirepass %s\n" "$$REDISCLI_AUTH" > /tmp/auth.conf &&
+      sh -c 'rm -f /tmp/auth.conf &&
+      printf "requirepass %s\n" "$$REDISCLI_AUTH" > /tmp/auth.conf &&
       chown redis /tmp/auth.conf &&
       exec docker-entrypoint.sh redis-server /tmp/auth.conf
       --appendonly no
