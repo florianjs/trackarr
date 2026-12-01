@@ -7,8 +7,8 @@
 
 import { HDKey } from '@scure/bip32';
 import { bech32 } from '@scure/base';
-import { sha256 } from '@noble/hashes/sha2';
-import { ripemd160 } from '@noble/hashes/legacy';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { ripemd160 } from '@noble/hashes/legacy.js';
 import { getJson, getText, trimSlash, type ChainReceipt } from './http';
 
 // SLIP-132 version bytes of the public extended keys we accept
