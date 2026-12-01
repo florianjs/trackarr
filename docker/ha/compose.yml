@@ -176,7 +176,7 @@ services:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
-      NUXT_SESSION_PASSWORD: ${NUXT_SESSION_SECRET:?NUXT_SESSION_SECRET is required}
+      NUXT_APP_SECRET: ${NUXT_SESSION_SECRET:?NUXT_SESSION_SECRET is required}
       # Every Postgres node, this site's first: the driver only keeps the
       # current primary, and new connections try hosts in order. Local first
       # means no connect timeout on a dead remote site after a failover.

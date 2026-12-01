@@ -10,7 +10,7 @@ Trackarr is configured primarily through environment variables. This page covers
 | ----------------------- | ---------------------------------- | ---------- |
 | `NUXT_PUBLIC_SITE_NAME` | Your tracker's display name        | `Trackarr` |
 | `NUXT_PUBLIC_SITE_URL`  | Public URL of your tracker         | —          |
-| `NUXT_SESSION_PASSWORD` | Session encryption key (32+ chars) | —          |
+| `NUXT_APP_SECRET`       | Session encryption key (32+ chars) | —          |
 
 ### Database
 

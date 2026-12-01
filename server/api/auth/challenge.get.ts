@@ -16,7 +16,7 @@ const CHALLENGE_TTL = 300; // 5 minutes
 // the account exists (real salts never change).
 function fakeSaltFor(username: string): string {
   const secret =
-    process.env.NUXT_SESSION_PASSWORD || process.env.IP_HASH_SECRET || '';
+    useRuntimeConfig().appSecret || process.env.IP_HASH_SECRET || '';
   return createHmac('sha256', `fake-salt:${secret}`)
     .update(username.toLowerCase())
     .digest('base64');

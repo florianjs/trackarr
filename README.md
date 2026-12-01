@@ -368,6 +368,8 @@ docker compose -f docker-compose.prod.yml up -d --build
 >
 > **Upgrading: monitoring moved to Beszel.** Prometheus, Grafana and the exporters are gone. After pulling, run `docker compose -f docker-compose.prod.yml up -d --remove-orphans` to remove the old monitoring containers. Once you no longer need the history, delete the old volumes by hand (`docker volume ls`, then `docker volume rm <project>_prometheus_data <project>_grafana_data`). Then pair the Beszel agent as described above. `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` can be removed from `.env`.
 >
+> **Upgrading from 1.5.x?** The session secret is now passed to the app as `NUXT_APP_SECRET` (it was `NUXT_SESSION_PASSWORD`). With the provided compose files nothing changes in `.env`: `NUXT_SESSION_SECRET` is still the value used. A custom deployment must rename the variable. Session cookies change name, so every user is logged out once.
+>
 > **Upgrading from 0.5.x to 0.6.x?** Follow the steps in the [v0.6.0 release notes](https://github.com/florianjs/trackarr/releases/tag/v0.6.0) (rotate `NUXT_SESSION_PASSWORD`, new required secrets, RSS now needs a passkey).
 
 ### Troubleshooting

@@ -61,8 +61,8 @@ services:
       - no-new-privileges:true
     environment:
       NODE_ENV: production
-      # Session secret (required by nuxt-auth-utils)
-      NUXT_SESSION_PASSWORD: ${NUXT_SESSION_SECRET:?NUXT_SESSION_SECRET is required}
+      # App secret: seals the session cookies (nuxt-auth-utils 0.6+)
+      NUXT_APP_SECRET: ${NUXT_SESSION_SECRET:?NUXT_SESSION_SECRET is required}
       # Database connection (SSL disabled for internal Docker network)
       DATABASE_URL: postgres://${DB_USER:-tracker}:${DB_PASSWORD:?DB_PASSWORD is required}@pgbouncer:6432/${DB_NAME:-trackarr}?sslmode=disable
       DB_HOST: pgbouncer
