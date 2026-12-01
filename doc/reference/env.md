@@ -10,7 +10,7 @@ These must be set for the application to run:
 | ----------------------- | ---------------------------------- | ------------------------------------- |
 | `DATABASE_URL`          | PostgreSQL connection string       | `postgresql://user:pass@host:5432/db` |
 | `REDIS_URL`             | Redis connection string            | `redis://:password@host:6379`         |
-| `NUXT_SESSION_PASSWORD` | Session encryption key (32+ chars) | Random string                         |
+| `NUXT_APP_SECRET`       | Session encryption key (32+ chars) | Random string                         |
 | `TRACKER_SECRET`        | Secret for passkey generation      | Random string                         |
 | `IP_HASH_SECRET`        | Secret for IP hashing              | Random string                         |
 | `TRACKER_INTERNAL_TOKEN` | Token between the app and the tracker service | `openssl rand -hex 32`          |
@@ -156,7 +156,7 @@ REDIS_URL="redis://:redispassword@redis:6379"
 REDIS_PASSWORD=redispassword
 
 # Security
-NUXT_SESSION_PASSWORD="your-32-character-session-password-here"
+NUXT_APP_SECRET="your-32-character-app-secret-here"
 TRACKER_SECRET="your-tracker-secret-for-passkeys"
 IP_HASH_SECRET="your-ip-hashing-secret"
 POW_DIFFICULTY=22

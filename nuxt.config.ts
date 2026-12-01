@@ -52,9 +52,9 @@ export default defineNuxtConfig({
     // reads DATABASE_URL / REDIS_URL from the environment at runtime.
     // Sealed session cookies are stateless: bound their lifetime so a stolen
     // or stale cookie does not stay valid forever.
+    // The cookie is sealed with a key derived from appSecret, set at runtime
+    // through NUXT_APP_SECRET
     session: {
-      // Set at runtime through NUXT_SESSION_PASSWORD (same default as nuxt-auth-utils)
-      password: '',
       maxAge: 60 * 60 * 24 * 7,
       cookie: {
         sameSite: 'lax',

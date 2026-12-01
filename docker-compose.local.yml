@@ -21,7 +21,7 @@ services:
     environment:
       NODE_ENV: production
       NITRO_SERVE_STATIC: "true"
-      NUXT_SESSION_PASSWORD: ${NUXT_SESSION_SECRET}
+      NUXT_APP_SECRET: ${NUXT_SESSION_SECRET}
       # Served over plain HTTP locally: secure cookies would never be sent back
       NUXT_SESSION_COOKIE_SECURE: "false"
       # Direct connection to PostgreSQL (no PgBouncer for simplicity)

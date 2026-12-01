@@ -27,7 +27,7 @@ export async function requirePasswordProof(
   await assertAccountNotLocked(
     username,
     clientIp,
-    isKnownDevice(getCookie(event, KNOWN_DEVICE_COOKIE), username, process.env.NUXT_SESSION_PASSWORD)
+    isKnownDevice(getCookie(event, KNOWN_DEVICE_COOKIE), username, useRuntimeConfig().appSecret)
   );
 
   // The challenge was issued for this very account (GET /api/auth/challenge)

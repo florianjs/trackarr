@@ -111,7 +111,7 @@ x-tracker-env: &tracker-env
 
 x-app-env: &app-env
   NODE_ENV: production
-  NUXT_SESSION_PASSWORD: test-session-secret-at-least-32-chars
+  NUXT_APP_SECRET: test-session-secret-at-least-32-chars
   DB_SSL: "false"
   DB_CONNECT_TIMEOUT: "3"
   DB_IDLE_TIMEOUT: "0"

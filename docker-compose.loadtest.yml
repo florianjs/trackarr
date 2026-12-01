@@ -14,7 +14,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      NUXT_SESSION_PASSWORD: ${NUXT_SESSION_SECRET:-loadtest-secret-minimum-32-chars-here}
+      NUXT_APP_SECRET: ${NUXT_SESSION_SECRET:-loadtest-secret-minimum-32-chars-here}
       DATABASE_URL: postgres://${DB_USER:-tracker}:${DB_PASSWORD:-tracker}@postgres:5432/${DB_NAME:-trackarr}
       DB_HOST: postgres
       DB_PORT: 5432

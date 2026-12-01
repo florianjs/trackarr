@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
   // Not tied to the account: resolved before looking it up
   const ip = getClientIP(event);
   const clientIp = ip === 'unknown' ? null : ip;
-  const sessionSecret = process.env.NUXT_SESSION_PASSWORD;
+  const sessionSecret = useRuntimeConfig().appSecret;
   await assertAccountNotLocked(
     body.username,
     clientIp ?? undefined,
