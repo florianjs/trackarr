@@ -357,7 +357,8 @@ function think(h, shoutboxVisible) {
   const until = Date.now() + (THINK_MIN + Math.random() * (THINK_MAX - THINK_MIN)) * 1000;
   // Where the tab rests is independent of the last click: SHOUT_SHARE of the
   // open tabs sit on a page that shows the shoutbox (home is the landing page)
-  const polling = Boolean(channel) && (shoutboxVisible || Math.random() < SHOUT_SHARE);
+  // SHOUT_POLL=0: what the load would be without the shoutbox polling
+  const polling = E.SHOUT_POLL !== '0' && Boolean(channel) && (shoutboxVisible || Math.random() < SHOUT_SHARE);
   while (Date.now() < until) {
     sleep(polling ? 4 : Math.min(10, Math.max(0.5, (until - Date.now()) / 1000)));
     if (polling) {

@@ -51,6 +51,7 @@ sudo ./run.sh t10k 2 USERS=10000 ANN_RATE=333 WEB_VUS=500 WEB_RAMP=120s WARMUP=1
 | `LOGIN_PER_MIN`, `TORZNAB_PER_MIN` | Extra logins and Torznab requests |
 | `WEB_STAGES`, `STEP_S`, `STEPS` | A ramp instead of a plateau, with figures per step |
 | `THINK_MIN`, `THINK_MAX`, `SHOUT_SHARE`, `SESSION_CLICKS` | The browsing model: seconds between clicks, share of tabs showing the shoutbox, clicks before a full page reload |
+| `SHOUT_POLL=0` | Turn the shoutbox polling off, to see what it costs |
 
 ## Load model
 
