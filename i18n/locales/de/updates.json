@@ -3,13 +3,28 @@
     "banner": {
       "title": "Sicherheitsupdate",
       "text": "Trackarr {version} behebt Sicherheitslücken. Aktualisiere diese Instanz so bald wie möglich.",
-      "action": "So wird aktualisiert"
+      "action": "So wird aktualisiert",
+      "actionTitle": "Update-Hinweise",
+      "actionText": "Das Update auf {version} erfordert einen manuellen Schritt: Lies die Hinweise vor dem Update.",
+      "actionLink": "Hinweise lesen"
     },
     "card": {
       "securityTitle": "Sicherheitsupdate verfügbar: {version}",
       "important": "Wichtig",
       "securityText": "Diese Version behebt Sicherheitslücken. Solange sie nicht installiert ist, bleibt diese Instanz dafür anfällig.",
-      "securityReleases": "Noch nicht installierte Sicherheitsversionen:"
+      "securityReleases": "Noch nicht installierte Sicherheitsversionen:",
+      "actionTitle": "Manueller Schritt beim Update nötig: {versions}",
+      "actionText": "Lies die Hinweise „Vor dem Update“ unten, bevor du die Befehle ausführst."
+    },
+    "missed": {
+      "title": "Noch nicht installierte Versionen",
+      "intro": "Älteste zuerst: Folge ihnen in dieser Reihenfolge, die Schritte einer Version bauen auf der vorherigen auf.",
+      "loading": "Versionshinweise werden geladen…",
+      "securityBadge": "Sicherheit",
+      "actionBadge": "Aktion erforderlich",
+      "beforeUpdating": "Vor dem Update",
+      "empty": "Keine Hinweise zu dieser Version.",
+      "openOnGithub": "Auf GitHub öffnen"
     }
   }
 }

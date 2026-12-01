@@ -2,11 +2,11 @@
   <Teleport to="body">
     <div
       v-if="isOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex overflow-y-auto p-4 bg-scrim/60 backdrop-blur-sm"
       @click.self="close"
     >
       <div
-        class="bg-bg-secondary border border-border rounded shadow-2xl w-full max-w-md mx-4 overflow-hidden"
+        class="bg-bg-secondary border border-border rounded shadow-2xl w-full max-w-md m-auto overflow-hidden"
       >
         <!-- Header -->
         <div

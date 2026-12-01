@@ -8,7 +8,13 @@
  */
 
 import pkg from '../../package.json';
-import { type ReleaseInfo, type ReleaseStatus, summarizeReleases } from '../../shared/utils/releases';
+import {
+  type MissedRelease,
+  type ReleaseInfo,
+  type ReleaseStatus,
+  missedReleases,
+  summarizeReleases,
+} from '../../shared/utils/releases';
 
 // UPDATE_CHECK_URL: tests and forks point it at their own release list
 const releasesUrl = () =>
@@ -91,6 +97,31 @@ export async function getReleaseStatus(force = false): Promise<CheckedReleaseSta
     ...status,
     checkedAt: cache ? new Date(cache.at).toISOString() : null,
   };
+}
+
+/** Notes longer than this are cut: the full text stays one click away on GitHub */
+const MAX_NOTES_CHARS = 20_000;
+const cut = (text: string) =>
+  text.length > MAX_NOTES_CHARS ? `${text.slice(0, MAX_NOTES_CHARS)}\n\n…` : text;
+/** An instance years behind still gets a readable list */
+const MAX_MISSED_RELEASES = 30;
+
+/**
+ * The releases this instance has not installed, oldest first, with their
+ * notes: what changed and the manual steps to take when updating. Same cache
+ * as getReleaseStatus().
+ */
+export async function getMissedReleases(): Promise<{ currentVersion: string; releases: MissedRelease[] }> {
+  await getReleaseStatus();
+  const releases = missedReleases(pkg.version, cache?.releases ?? [])
+    .slice(-MAX_MISSED_RELEASES)
+    .map((release) => ({
+      ...release,
+      notes: cut(release.notes),
+      otherNotes: cut(release.otherNotes),
+      upgradeNotes: cut(release.upgradeNotes),
+    }));
+  return { currentVersion: pkg.version, releases };
 }
 
 /**

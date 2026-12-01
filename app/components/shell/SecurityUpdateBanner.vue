@@ -16,6 +16,23 @@
       <Icon name="ph:arrow-right" aria-hidden="true" />
     </span>
   </NuxtLink>
+
+  <!-- No security fix, but an update that needs a manual step: read before updating -->
+  <NuxtLink
+    v-else-if="isAdmin && status?.actionRequired"
+    to="/admin/security"
+    class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 sm:px-6 py-2.5 border-b border-leech/40 bg-leech/10 text-leech text-sm hover:bg-leech/15 transition-colors"
+  >
+    <Icon name="ph:list-checks" class="text-lg shrink-0" aria-hidden="true" />
+    <span class="font-semibold uppercase tracking-wide text-xs">{{ t('updates.banner.actionTitle') }}</span>
+    <span class="text-text-primary">
+      {{ t('updates.banner.actionText', { version: status.actionReleases[0]?.version ?? '' }) }}
+    </span>
+    <span class="ml-auto inline-flex items-center gap-1 font-medium underline underline-offset-2">
+      {{ t('updates.banner.actionLink') }}
+      <Icon name="ph:arrow-right" aria-hidden="true" />
+    </span>
+  </NuxtLink>
 </template>
 
 <script setup lang="ts">
