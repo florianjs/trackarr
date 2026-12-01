@@ -58,7 +58,7 @@ jobs:
 
             - name: Create GitHub Release
               if: steps.check_tag.outputs.exists == 'false'
-              uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v0.1.15
+              uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
               with:
                   tag_name: ${{ steps.version.outputs.version }}
                   name: Release ${{ steps.version.outputs.version }}
