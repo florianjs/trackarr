@@ -426,7 +426,13 @@ async function copyAnnounce() {
   }
 }
 
-const { data: categories } = await useFetch('/api/categories');
+interface CategoryNode {
+  id: string;
+  name: string;
+  subcategories?: CategoryNode[];
+}
+const { data: sharedCategories } = await useSharedFetch<CategoryNode[]>('/api/categories');
+const categories = computed(() => sharedCategories.value ?? []);
 
 // Links and images to other sites: admin setting (Security tab)
 const descriptionPolicy = useDescriptionPolicy();

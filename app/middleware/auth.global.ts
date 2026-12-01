@@ -13,10 +13,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   // Setup state and fresh session stats come from /api/auth/status. On
   // client-side navigation, skip it once setup is done (it never comes back)
   // unless the last refresh is older than a minute.
-  const lastStatus = useState<{ needsSetup: boolean; at: number } | null>(
-    'auth-status',
-    () => null
-  );
+  const lastStatus = useAuthStatus();
   // Entering the admin or moderation panel refreshes too: a staff member who
   // must set two-factor up first (or was demoted) is turned away at the door
   // by the admin and moderator middleware, not left in a panel of refused
@@ -32,7 +29,14 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   let status = lastStatus.value;
   if (import.meta.server || stale) {
     const fresh = await $fetch('/api/auth/status');
-    status = { needsSetup: Boolean(fresh?.needsSetup), at: Date.now() };
+    status = {
+      needsSetup: Boolean(fresh?.needsSetup),
+      at: Date.now(),
+      // Live upload/download, for the meter of the layout
+      transfer: fresh?.user
+        ? { uploaded: fresh.user.uploaded, downloaded: fresh.user.downloaded }
+        : null,
+    };
     lastStatus.value = status;
 
     // Refresh session state to get latest stats from server

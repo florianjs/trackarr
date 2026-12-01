@@ -283,7 +283,7 @@ const priceList = computed(() =>
     .map((o) => `${o.price} ${o.currency.toUpperCase()}`)
     .join(' / ')
 );
-const { data: branding } = await useFetch<{
+const { data: branding } = await useSharedFetch<{
   siteName: string;
   siteLogo: string;
   siteLogoImage: string | null;

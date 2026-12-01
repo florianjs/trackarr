@@ -189,7 +189,7 @@ onUnmounted(() => {
 // ---------------------------------------------------------------------------
 // Branding, title and favicon
 // ---------------------------------------------------------------------------
-const { data: branding } = await useFetch<{
+const { data: branding } = await useSharedFetch<{
   siteName: string;
   siteLogo: string;
   siteLogoImage: string | null;
@@ -294,7 +294,12 @@ onMounted(() => {
 // ---------------------------------------------------------------------------
 // Live upload/download for the meter: the sealed session only holds the
 // values from sign-in, so read them from the database
-const transfer = ref<{ uploaded: number; downloaded: number } | null>(null);
+// The auth middleware reads the same endpoint when a page opens: its answer
+// is reused instead of asking twice (app/composables/useAuthStatus.ts)
+const authStatus = useAuthStatus();
+const transfer = ref<{ uploaded: number; downloaded: number } | null>(
+  authStatus.value?.transfer ?? null
+);
 async function refreshStats() {
   const status = await $fetch<{ user: { uploaded: number; downloaded: number } | null }>(
     '/api/auth/status'
@@ -306,7 +311,8 @@ async function refreshStats() {
 }
 let transferPoll: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
-  refreshStats();
+  const fresh = authStatus.value && Date.now() - authStatus.value.at < 60_000;
+  if (!fresh) refreshStats();
   transferPoll = setInterval(refreshStats, 5 * 60 * 1000);
 });
 onUnmounted(() => clearInterval(transferPoll));
