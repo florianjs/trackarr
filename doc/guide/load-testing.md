@@ -1,135 +1,48 @@
 # Load Testing
 
-Trackarr includes a built-in load testing suite to measure tracker performance under high concurrency.
+Trackarr ships the tooling of its load audits in `tests/load/`. It plays the traffic of a tracker of a given size against a real install: announces, open browser tabs, logins and Torznab requests, each simulated member with its own IP address.
 
-## Quick Start
+> [!WARNING]
+> Only against a disposable test server. The tooling fills the database with fake accounts and makes Caddy take the client address from a header.
 
-```bash
-# Start the load test environment
-docker compose -f docker-compose.loadtest.yml up -d --build
+## What it measures
 
-# Wait for the tracker to be ready
-docker logs -f trackarr-loadtest-tracker
+- Announces, with one new HTTPS connection per announce, as BitTorrent clients do
+- Open tabs replaying what a real browser sends: page data, background polling, full page loads
+- Logins and Torznab requests at a chosen rate
+- CPU and memory of every container, with the stack pinned to a chosen number of cores to stand for a server of that size
 
-# Initialize the database (first time only)
-docker exec trackarr-loadtest npm run db:push
+## Quick start
 
-# Run load tests
-npm run test:load -- --peers 100 --duration 10
-```
-
-## Test Scenarios
-
-| Scenario | Peers | Duration | Purpose              |
-| -------- | ----- | -------- | -------------------- |
-| Smoke    | 100   | 10s      | Validate setup       |
-| Normal   | 1,000 | 30s      | Production-like load |
-| Stress   | 5,000 | 60s      | Find breaking points |
-
-### Smoke Test
-
-Quick validation that everything works:
+On a fresh Ubuntu VM, install Trackarr with a domain ending in `.localhost`, so that Caddy issues its own certificate:
 
 ```bash
-npm run test:load -- --peers 100 --duration 10
+DOMAIN=trackarr.localhost ACME_EMAIL=ops@example.test MONITORING_PASSWORD=change-me-123 \
+  BACKUP_ENABLED=false MONERO_ENABLED=false sudo ./scripts/install.sh --yes
 ```
 
-### Normal Load Test
-
-Simulates typical production traffic:
+Then, in `/opt/trackarr/tests/load`:
 
 ```bash
-npm run test:load -- --peers 1000 --duration 30
+sudo ./prepare-server.sh --yes-this-is-a-test-server
+sudo ./seed.sh 1 10000
+sudo ./k6.sh announce.js populate USERS=10000 TORRENTS=20000 MODE=populate VUS=30
+
+# 10,000 members on a 2-core server
+sudo ./run.sh t10k 2 USERS=10000 ANN_RATE=333 WEB_VUS=500 WEB_RAMP=120s WARMUP=140 \
+  DURATION=320s LOGIN_PER_MIN=100 TORZNAB_PER_MIN=133
 ```
 
-### Stress Test
+The run prints latencies per page, error rates, and CPU and memory per container. Raw results go to `tests/load/out/`.
 
-Pushes the tracker to its limits:
+Every parameter and the load model are described in `tests/load/README.md`.
 
-```bash
-npm run test:load -- --peers 5000 --duration 60 --torrents 100
-```
+## Targets
 
-## Configuration Options
+| Metric | Target |
+| --- | --- |
+| Pages (95th percentile) | under 500 ms |
+| Errors | under 1 % |
+| Containers | none killed for memory |
 
-| Option       | Default                 | Description               |
-| ------------ | ----------------------- | ------------------------- |
-| `--url`      | `http://localhost:8080` | Tracker URL               |
-| `--peers`    | `100`                   | Number of simulated peers |
-| `--torrents` | `10`                    | Number of torrents        |
-| `--duration` | `10`                    | Test duration (seconds)   |
-| `--interval` | `100`                   | Announce interval (ms)    |
-| `--rampup`   | `2000`                  | Ramp-up time (ms)         |
-
-## Understanding Results
-
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  LOAD TEST RESULTS
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  Throughput:
-    Total Requests:     1250
-    Successful:         1250
-    Failed:             0
-    Error Rate:         0.00%
-    Requests/sec:       125.00
-
-  Latency (ms):
-    P50:                12.34
-    P95:                45.67
-    P99:                89.12
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  ✓ PASSED
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-```
-
-### Key Metrics
-
-| Metric       | Target  | Description                   |
-| ------------ | ------- | ----------------------------- |
-| Error Rate   | < 1%    | Percentage of failed requests |
-| P99 Latency  | < 500ms | 99th percentile response time |
-| Requests/sec | > 100   | Throughput capacity           |
-
-## Pass/Fail Criteria
-
-The test automatically passes or fails based on:
-
-- **Error Rate** must be below 1%
-- **P99 Latency** must be below 500ms
-
-## Troubleshooting
-
-### Connection Refused
-
-The tracker service isn't running or port 8080 isn't exposed.
-
-```bash
-docker logs trackarr-loadtest-tracker | grep "listening"
-```
-
-Tracker metrics are available on port 8090 (`http://localhost:8090/metrics`).
-
-### High Error Rate
-
-Check if the database schema is initialized:
-
-```bash
-docker exec trackarr-loadtest npm run db:push
-```
-
-### High Latency
-
-Possible causes:
-
-- Redis memory pressure
-- PostgreSQL connection pool exhaustion
-- Insufficient container resources
-
-Monitor with:
-
-```bash
-docker stats
-```
+A run only counts if the load generator had CPU to spare: its own usage is printed next to the results.

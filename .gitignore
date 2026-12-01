@@ -73,3 +73,7 @@ coverage/
 
 # Upload CLI, bundled at build (scripts/build-cli.mjs)
 public/tools/trackarr-upload.mjs
+
+# Load test runs (tests/load)
+tests/load/out/
+tests/load/creds.json

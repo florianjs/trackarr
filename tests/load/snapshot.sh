@@ -1,0 +1,4 @@
+#!/bin/bash
+# snapshot.sh : point-in-time state of Redis, PgBouncer, Postgres, tracker (run in the VM)
+echo "== redis"; docker exec trackarr-redis redis-cli info memory | grep -E "^used_memory_human|^maxmemory_human|^evicted" ; docker exec trackarr-redis redis-cli info stats | grep -E "^evicted_keys|^instantaneous_ops_per_sec|^total_commands_processed"; docker exec trackarr-redis redis-cli dbsize
+echo "== postgres"; docker exec trackarr-db sh -c 'PGPASSWORD=$POSTGRES_PASSWORD psql -U $POSTGRES_USER -d $POSTGRES_DB -Atc "$0"' "select 'db_size', pg_size_pretty(pg_database_size(current_database())); select 'conns', count(*) from pg_stat_activity where datname=current_database(); select 'active', count(*) from pg_stat_activity where state='active' and datname=current_database();" 2>&1 | head -5
