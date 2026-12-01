@@ -176,13 +176,14 @@ async fn write(pool: &Pool, pending: &Pending) -> Result<(), String> {
 
 /// Record a snatch: also the proof the user holds the torrent (bonus points),
 /// so it is created even when HnR is disabled, as exempt (`createHnrEntry`).
+/// False when the user had snatched this torrent already.
 pub async fn create_hnr_entry(
     pool: &Pool,
     user_id: &str,
     torrent_id: &str,
     hnr_enabled: bool,
     required_seed_time: i32,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let client = pool.get().await.map_err(|e| e.to_string())?;
     let statement = client
         .prepare_cached(
@@ -193,14 +194,14 @@ pub async fn create_hnr_entry(
         )
         .await
         .map_err(|e| e.to_string())?;
-    client
+    let inserted = client
         .execute(
             &statement,
             &[&user_id, &torrent_id, &required_seed_time, &!hnr_enabled],
         )
         .await
         .map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(inserted > 0)
 }
 
 #[cfg(test)]

@@ -83,7 +83,7 @@ async fn main() {
     let redis = redis_store::RedisStore::from_env().unwrap_or_else(|err| exit_with(err));
     let ip_secret = crypto::ip_hash_secret().unwrap_or_else(|err| exit_with(err));
     let internal_token = config::read_secret("TRACKER_INTERNAL_TOKEN");
-    let tracker = Arc::new(Tracker::new(config, pool, redis));
+    let tracker = Arc::new(Tracker::new(config, pool, redis, ip_secret.clone()));
 
     // Ratio and freeleech rules depend on settings: never serve on defaults
     while let Err(err) = tracker.reload_settings().await {

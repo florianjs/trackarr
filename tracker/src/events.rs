@@ -14,6 +14,8 @@ pub const KEY: &str = "tracker:abuse_events";
 /// storm needs no more to be noticed
 const MAX_EVENTS: usize = 1000;
 
+/// `ip` is the hashed address (`crypto::hash_ip`, as in the peer lists the
+/// web app shows): raw IPs never leave the tracker.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AbuseEvent {
@@ -25,6 +27,18 @@ pub enum AbuseEvent {
         user_id: String,
         info_hash: String,
         claimed: u64,
+        at: u64,
+    },
+    /// Upload credited in one announce beyond what the swarm can have taken
+    /// (torrent size × leechers): plausible speed, implausible amount
+    OversizedUpload {
+        ip: String,
+        user_id: String,
+        info_hash: String,
+        credited: u64,
+        size: u64,
+        /// Leechers of other users at that announce
+        leechers: u32,
         at: u64,
     },
 }
@@ -80,13 +94,33 @@ mod tests {
     #[test]
     fn serializes_with_kind_tag() {
         let event = AbuseEvent::BlockedClient {
-            ip: "203.0.113.5".into(),
+            ip: "71c3fe563ea5b0b4".into(),
             failures: 120,
             at: 42,
         };
         assert_eq!(
             serde_json::to_string(&event).unwrap(),
-            r#"{"kind":"blocked_client","ip":"203.0.113.5","failures":120,"at":42}"#
+            r#"{"kind":"blocked_client","ip":"71c3fe563ea5b0b4","failures":120,"at":42}"#
+        );
+    }
+
+    #[test]
+    fn serializes_oversized_upload() {
+        let event = AbuseEvent::OversizedUpload {
+            ip: "71c3fe563ea5b0b4".into(),
+            user_id: "u1".into(),
+            info_hash: "ab".repeat(20),
+            credited: 1_400_000_000,
+            size: 1200,
+            leechers: 1,
+            at: 42,
+        };
+        assert_eq!(
+            serde_json::to_string(&event).unwrap(),
+            format!(
+                r#"{{"kind":"oversized_upload","ip":"71c3fe563ea5b0b4","user_id":"u1","info_hash":"{}","credited":1400000000,"size":1200,"leechers":1,"at":42}}"#,
+                "ab".repeat(20)
+            )
         );
     }
 

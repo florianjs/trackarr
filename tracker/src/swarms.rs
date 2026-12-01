@@ -177,6 +177,8 @@ impl PeerUpdate {
 pub struct Previous {
     pub uploaded: u64,
     pub downloaded: u64,
+    /// As last reported; `None` when it was missing or unreadable
+    pub left: Option<u64>,
     pub updated_at: u64,
     pub seeder: bool,
 }
@@ -270,6 +272,7 @@ impl Swarms {
                     Previous {
                         uploaded: peer.uploaded,
                         downloaded: peer.downloaded,
+                        left: peer.left,
                         updated_at: peer.updated_at,
                         seeder,
                     },
@@ -557,6 +560,7 @@ mod tests {
             Some(Previous {
                 uploaded: 100,
                 downloaded: 0,
+                left: Some(10),
                 updated_at: 1000,
                 seeder: false
             })

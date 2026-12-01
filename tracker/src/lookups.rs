@@ -21,6 +21,10 @@ pub struct TrackerUser {
     pub id: Arc<str>,
     pub owner: Owner,
     pub is_banned: bool,
+    /// Held by the multi-account guard until staff lifts it
+    pub ip_hold: bool,
+    /// Locked until the sign-up payment is confirmed
+    pub payment_pending: bool,
     pub is_staff: bool,
     pub uploaded: i64,
     pub downloaded: i64,
@@ -32,6 +36,8 @@ pub struct TrackerTorrent {
     pub is_active: bool,
     pub is_approved: bool,
     pub uploader_id: Option<Arc<str>>,
+    /// Bytes
+    pub size: u64,
 }
 
 pub type LookupError = Arc<String>;
@@ -80,7 +86,8 @@ impl Lookups {
         let client = self.pool.get().await.map_err(db_error)?;
         let statement = client
             .prepare_cached(
-                "SELECT id, is_banned, is_admin, is_moderator, uploaded, downloaded \
+                "SELECT id, is_banned, is_admin, is_moderator, uploaded, downloaded, \
+                   ip_hold, payment_pending \
                  FROM users WHERE passkey = $1 LIMIT 1",
             )
             .await
@@ -95,6 +102,8 @@ impl Lookups {
                 owner: self.owners.intern(&id),
                 id,
                 is_banned: row.get(1),
+                ip_hold: row.get(6),
+                payment_pending: row.get(7),
                 is_staff: row.get::<_, bool>(2) || row.get::<_, bool>(3),
                 uploaded: row.get(4),
                 downloaded: row.get(5),
@@ -115,7 +124,7 @@ impl Lookups {
         let client = self.pool.get().await.map_err(db_error)?;
         let statement = client
             .prepare_cached(
-                "SELECT id, is_active, is_approved, uploader_id \
+                "SELECT id, is_active, is_approved, uploader_id, size \
                  FROM torrents WHERE info_hash = $1 LIMIT 1",
             )
             .await
@@ -130,6 +139,7 @@ impl Lookups {
                 is_active: row.get(1),
                 is_approved: row.get(2),
                 uploader_id: row.get::<_, Option<String>>(3).map(Arc::from),
+                size: u64::try_from(row.get::<_, i64>(4)).unwrap_or(0),
             })
         }))
     }

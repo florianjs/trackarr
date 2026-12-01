@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use crate::query::Hash;
-use crate::swarms::{Owner, Previous};
+use crate::swarms::{Owner, PEER_TTL_MS, Previous};
 
 /// Default ceiling: 100 MiB/s sustained, far above residential links.
 pub const DEFAULT_MAX_RATE_BYTES: u64 = 100 * 1024 * 1024;
@@ -71,11 +71,51 @@ pub fn impossible_upload(
     (claimed > ceiling(previous, now, max_rate_bytes)).then_some(claimed)
 }
 
+/// Upload credited in one announce beyond what the swarm can have taken: the
+/// whole torrent for every other leecher, and once more for those that left
+/// since the previous announce. Detection only, the credit stands.
+pub fn oversized_upload(credited: u64, size: u64, other_leechers: u32) -> bool {
+    size > 0 && credited > size.saturating_mul(u64::from(other_leechers) + 1)
+}
+
+/// A download the tracker saw finish: the peer was known with data left and
+/// reports none now. `event=completed` and `left` are client supplied, so a
+/// completion without that history proves nothing and records no snatch.
+pub fn finished_download(previous: Option<&Previous>, left: Option<u64>) -> bool {
+    left == Some(0) && previous.is_some_and(|p| p.left.is_some_and(|left| left > 0))
+}
+
 pub fn compute_seed_points(elapsed_seconds: u64, points_per_day: f64) -> f64 {
     if elapsed_seconds == 0 || !points_per_day.is_finite() || points_per_day <= 0.0 {
         return 0.0;
     }
     points_per_day * elapsed_seconds.min(MAX_ACCRUAL_SECONDS) as f64 / 86400.0
+}
+
+/// When each user last earned seed time on each torrent. Several peers of one
+/// user on one torrent (other machines, or made-up peer ids) share this
+/// clock: seed time and bonus points accrue once, not once per peer.
+#[derive(Default)]
+pub struct SeedClock {
+    last: Mutex<HashMap<(Owner, Hash), u64>>,
+}
+
+impl SeedClock {
+    /// Seconds to account for a seeder last heard at `previous_at`: the time
+    /// since then that no other peer of the user has claimed already.
+    pub fn claim(&self, owner: Owner, info_hash: &Hash, previous_at: u64, now: u64) -> u64 {
+        let mut last = self.last.lock().unwrap_or_else(|p| p.into_inner());
+        let since = last
+            .insert((owner, *info_hash), now)
+            .map_or(previous_at, |claimed| claimed.max(previous_at));
+        now.saturating_sub(since) / 1000
+    }
+
+    /// A peer silent for the TTL is gone: its next announce has no baseline
+    pub fn purge(&self, now: u64) {
+        let mut last = self.last.lock().unwrap_or_else(|p| p.into_inner());
+        last.retain(|_, claimed| now.saturating_sub(*claimed) < PEER_TTL_MS);
+    }
 }
 
 /// Torrents each user recently earned seeding points on, to cap how many
@@ -117,6 +157,7 @@ mod tests {
         Previous {
             uploaded,
             downloaded,
+            left: Some(1),
             updated_at,
             seeder: false,
         }
@@ -195,6 +236,59 @@ mod tests {
             Some(11 * MIB)
         );
         assert_eq!(impossible_upload(None, u64::MAX, 10_000, MIB), None);
+    }
+
+    #[test]
+    fn flags_oversized_uploads() {
+        // One other leecher on a 1 MiB torrent: up to two copies are plausible
+        assert!(!oversized_upload(2 * MIB, MIB, 1));
+        assert!(oversized_upload(2 * MIB + 1, MIB, 1));
+        assert!(!oversized_upload(5 * MIB, MIB, 4));
+        assert!(!oversized_upload(u64::MAX, 0, 1), "unknown size");
+        assert!(!oversized_upload(u64::MAX, u64::MAX, 3), "no overflow");
+    }
+
+    #[test]
+    fn snatch_needs_a_witnessed_download() {
+        let leeching = previous(0, 0, 0);
+        assert!(finished_download(Some(&leeching), Some(0)));
+        assert!(
+            !finished_download(Some(&leeching), Some(5)),
+            "still leeching"
+        );
+        assert!(!finished_download(Some(&leeching), None));
+        assert!(!finished_download(None, Some(0)), "bare completed");
+        let seeding = Previous {
+            left: Some(0),
+            seeder: true,
+            ..leeching.clone()
+        };
+        assert!(!finished_download(Some(&seeding), Some(0)), "was a seeder");
+        let unknown = Previous {
+            left: None,
+            ..leeching
+        };
+        assert!(
+            !finished_download(Some(&unknown), Some(0)),
+            "left never seen"
+        );
+    }
+
+    #[test]
+    fn seed_time_accrues_once_per_user_and_torrent() {
+        let clock = SeedClock::default();
+        let (a, b) = ([1; 20], [2; 20]);
+        // Three peers of one user, all last heard at 0
+        assert_eq!(clock.claim(1, &a, 0, 600_000), 600);
+        assert_eq!(clock.claim(1, &a, 0, 600_000), 0, "already claimed");
+        assert_eq!(clock.claim(1, &a, 0, 630_000), 30, "only what is new");
+        assert_eq!(clock.claim(2, &a, 0, 630_000), 630, "per user");
+        assert_eq!(clock.claim(1, &b, 0, 630_000), 630, "per torrent");
+        // A single peer earns exactly as before
+        assert_eq!(clock.claim(1, &a, 630_000, 1_230_500), 600);
+
+        clock.purge(1_230_500 + PEER_TTL_MS);
+        assert!(clock.last.lock().unwrap().is_empty());
     }
 
     #[test]

@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 
-use crate::client_ip::client_ip;
+use crate::client_ip::{client_ip, forwarded_for};
 use crate::query::{self, MAX_SCRAPE_HASHES, Params};
 use crate::response;
 use crate::tracker::Tracker;
@@ -41,8 +41,8 @@ async fn announce(
         Ok(request) => request,
         Err(reason) => return fail(reason),
     };
-    let forwarded = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok());
-    let Some(ip) = client_ip(remote, forwarded, tracker.config.trusted_hops) else {
+    let forwarded = forwarded_for(&headers);
+    let Some(ip) = client_ip(remote, forwarded.as_deref(), tracker.config.trusted_hops) else {
         return fail("invalid ip");
     };
     bencoded(tracker.announce(&request, ip).await)
@@ -68,8 +68,8 @@ async fn scrape(
     if request.info_hashes.len() > MAX_SCRAPE_HASHES {
         return fail("Too many info_hash values");
     }
-    let forwarded = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok());
-    let Some(ip) = client_ip(remote, forwarded, tracker.config.trusted_hops) else {
+    let forwarded = forwarded_for(&headers);
+    let Some(ip) = client_ip(remote, forwarded.as_deref(), tracker.config.trusted_hops) else {
         return fail("invalid ip");
     };
     bencoded(tracker.scrape(&request, ip).await)

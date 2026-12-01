@@ -9,6 +9,21 @@
 
 use std::net::{IpAddr, SocketAddr};
 
+use axum::http::HeaderMap;
+
+/// Every `X-Forwarded-For` line, joined in order. Some proxies add a line of
+/// their own instead of extending the client's: reading only the first line
+/// would then take the address the client wrote.
+pub fn forwarded_for(headers: &HeaderMap) -> Option<String> {
+    let lines: Vec<_> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        // Lossy: dropping an unreadable line would shift the trusted hops
+        .map(|line| String::from_utf8_lossy(line.as_bytes()))
+        .collect();
+    (!lines.is_empty()).then(|| lines.join(","))
+}
+
 pub fn client_ip(
     remote: SocketAddr,
     forwarded_for: Option<&str>,
@@ -58,6 +73,32 @@ mod tests {
         assert_eq!(got, ip("203.0.113.5"));
         assert_eq!(
             client_ip(remote("10.0.0.2:1"), Some("203.0.113.5"), 1),
+            ip("203.0.113.5")
+        );
+    }
+
+    #[test]
+    fn reads_every_forwarded_line() {
+        // The client sends a line, the proxy adds its own after it
+        let mut headers = HeaderMap::new();
+        headers.append("x-forwarded-for", "6.6.6.6".parse().unwrap());
+        headers.append("x-forwarded-for", "203.0.113.5".parse().unwrap());
+        let forwarded = forwarded_for(&headers);
+        assert_eq!(forwarded.as_deref(), Some("6.6.6.6,203.0.113.5"));
+        assert_eq!(
+            client_ip(remote("10.0.0.2:1"), forwarded.as_deref(), 1),
+            ip("203.0.113.5")
+        );
+        assert_eq!(forwarded_for(&HeaderMap::new()), None);
+
+        // A proxy extending the client's last line: unreadable bytes in it
+        // must not make the line, and its trusted entry, disappear
+        let mut headers = HeaderMap::new();
+        headers.append("x-forwarded-for", "6.6.6.6".parse().unwrap());
+        let extended = axum::http::HeaderValue::from_bytes(b"\xff, 203.0.113.5").unwrap();
+        headers.append("x-forwarded-for", extended);
+        assert_eq!(
+            client_ip(remote("10.0.0.2:1"), forwarded_for(&headers).as_deref(), 1),
             ip("203.0.113.5")
         );
     }
