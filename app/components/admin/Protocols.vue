@@ -2,7 +2,7 @@
   <div class="card">
     <div class="card-header">
       <div class="flex items-center gap-2">
-        <Icon name="ph:plug-connect" class="text-text-muted" />
+        <Icon name="ph:plugs-connected" class="text-text-muted" />
         <h3 class="text-xs font-bold">{{ t('admin.protocols.title') }}</h3>
       </div>
     </div>
