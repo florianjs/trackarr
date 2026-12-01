@@ -11,6 +11,7 @@ import { redis } from '../redis/client';
 import { SETTINGS_KEYS, getSetting, isShoutboxEnabled, setSetting } from './settings';
 import { validateParam, uuidSchema } from './schemas';
 import type { AuthUserState } from './adminAuth';
+import { formatShoutChange, shoutChangedChannel } from './shoutStream';
 import {
   canDeleteShout,
   canReactChannel,
@@ -93,15 +94,22 @@ export async function requireReadableMessage(event: H3Event, viewer: ShoutViewer
 }
 
 // ----------------------------------------------------------------------------
-// Channel versions: clients poll with the version they hold and get an empty
+// Channel versions: clients ask with the version they hold and get an empty
 // answer while nothing changed. Kept in Redis so every app node agrees.
 // A random value (not a counter) so a Redis restart never repeats a version.
+// Each change is also published, for the open streams (shoutStream.ts).
 // ----------------------------------------------------------------------------
 
 const versionKey = (channelId: string) => `shout:ver:${channelId}`;
 
 export async function bumpChannelVersion(channelId: string): Promise<void> {
-  await redis.set(versionKey(channelId), randomUUID().slice(0, 8)).catch(() => {});
+  const version = randomUUID().slice(0, 8);
+  try {
+    await redis.set(versionKey(channelId), version);
+    await redis.publish(shoutChangedChannel(), formatShoutChange(channelId, version));
+  } catch {
+    // Redis down: tabs reload on their next poll (version unknown)
+  }
 }
 
 /** Current version, or null when Redis cannot tell (clients then reload) */

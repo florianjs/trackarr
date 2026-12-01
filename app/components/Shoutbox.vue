@@ -420,9 +420,74 @@ const formatFull = (iso: string) =>
   new Date(iso).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' });
 
 // ---------------------------------------------------------------------------
-// Polling: only while the tab is visible; an unchanged channel costs an
-// empty response
+// Live updates, only while the tab is visible. The server tells this tab when
+// a channel changed (event stream): nothing is asked while the chat is quiet.
+// Without a stream (older browser, too many tabs, proxy in the way) the tab
+// asks every few seconds as before; an unchanged channel costs an empty
+// response.
 // ---------------------------------------------------------------------------
+
+// With a stream, a slow check still runs: a lost event is caught up by it
+const SAFETY_POLL_MS = 60_000;
+
+let stream: EventSource | null = null;
+let streaming = false;
+let lastFeedAt = 0;
+let pendingFeed: ReturnType<typeof setTimeout> | undefined;
+
+/** Refresh now, or as soon as POLL_MS has passed since the last refresh */
+function scheduleFeed() {
+  if (pendingFeed) return;
+  pendingFeed = setTimeout(
+    () => {
+      pendingFeed = undefined;
+      lastFeedAt = Date.now();
+      loadFeed(false);
+    },
+    Math.max(0, lastFeedAt + POLL_MS - Date.now())
+  );
+}
+
+function openStream() {
+  if (stream || typeof EventSource === 'undefined' || document.visibilityState !== 'visible') return;
+  const source = new EventSource('/api/shoutbox/stream');
+  stream = source;
+  // Connected, or connected again: catch up with what was missed meanwhile
+  source.addEventListener('ready', () => {
+    streaming = true;
+    scheduleFeed();
+  });
+  source.addEventListener('changed', (event) => {
+    try {
+      const change = JSON.parse((event as MessageEvent<string>).data) as { channel: string; version: string };
+      if (change.channel === activeId.value && change.version !== version.value) scheduleFeed();
+    } catch {
+      // Not ours to understand: the safety poll covers it
+    }
+  });
+  source.addEventListener('error', () => {
+    streaming = false;
+    // Refused for good (too many tabs, shoutbox off): keep polling. Otherwise
+    // the browser reconnects by itself
+    if (source.readyState === EventSource.CLOSED && stream === source) stream = null;
+  });
+}
+
+function closeStream() {
+  stream?.close();
+  stream = null;
+  streaming = false;
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    openStream();
+    scheduleFeed();
+  } else {
+    // A hidden tab holds no connection
+    closeStream();
+  }
+}
 
 let poll: ReturnType<typeof setInterval> | undefined;
 let channelsPoll: ReturnType<typeof setInterval> | undefined;
@@ -430,16 +495,25 @@ onMounted(() => {
   // Timers first: if the member leaves before the channels load, onUnmounted
   // still finds and clears them
   poll = setInterval(() => {
-    if (document.visibilityState === 'visible') loadFeed(false);
+    if (document.visibilityState !== 'visible') return;
+    if (!streaming || Date.now() - lastFeedAt >= SAFETY_POLL_MS) {
+      lastFeedAt = Date.now();
+      loadFeed(false);
+    }
   }, POLL_MS);
   // Rights, new channels and mutes change rarely
   channelsPoll = setInterval(() => {
     if (document.visibilityState === 'visible') loadChannels();
   }, 60_000);
+  document.addEventListener('visibilitychange', onVisibilityChange);
   loadChannels();
+  openStream();
 });
 onUnmounted(() => {
   clearInterval(poll);
   clearInterval(channelsPoll);
+  clearTimeout(pendingFeed);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  closeStream();
 });
 </script>
