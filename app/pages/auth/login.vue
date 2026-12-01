@@ -146,7 +146,7 @@ const { fetch: fetchSession } = useUserSession();
 const router = useRouter();
 
 const { data: status } = await useFetch('/api/auth/status');
-const { data: branding } = await useFetch<{
+const { data: branding } = await useSharedFetch<{
   siteName: string;
   siteLogo: string;
   siteLogoImage: string | null;

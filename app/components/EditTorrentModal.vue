@@ -264,7 +264,7 @@ const isPreview = ref(false);
 const isSaving = ref(false);
 const error = ref<string | null>(null);
 
-const { data: categories } = await useFetch<Category[]>('/api/categories');
+const { data: categories } = await useSharedFetch<Category[]>('/api/categories');
 
 // Links and images to other sites: admin setting (Security tab)
 const descriptionPolicy = useDescriptionPolicy();

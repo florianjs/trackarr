@@ -6,7 +6,7 @@ const N = Number(process.env.N || 200);
 const SECONDS = Number(process.env.SECONDS || 240);
 const FIRST = Number(process.env.FIRST_USER || 50001);
 const ip = (u) => `10.${(u >> 16) & 255}.${(u >> 8) & 255}.${u & 255}`;
-let ready = 0, changed = 0, closed = 0, failed = 0;
+let ready = 0, changed = 0, closed = 0, failed = 0, refreshed = 0;
 
 async function open(user) {
   const headers = { 'X-Test-Client': ip(user) };
@@ -21,11 +21,24 @@ async function open(user) {
   const res = await fetch(`${WEB}/api/shoutbox/stream`, { headers: { ...headers, Cookie: cookie, Accept: 'text/event-stream' } });
   if (!res.ok) { failed++; return; }
   const decoder = new TextDecoder();
+  let version = null;
   try {
     for await (const chunk of res.body) {
       const text = decoder.decode(chunk);
       if (text.includes('event: ready')) ready++;
-      if (text.includes('event: changed')) changed++;
+      if (text.includes('event: changed')) {
+        changed++;
+        // Like the page: wait up to 2 s at random, then refresh the feed
+        const channel = /"channel":"([0-9a-f-]+)"/.exec(text)?.[1];
+        if (channel && process.env.REFRESH !== '0') {
+          setTimeout(() => {
+            fetch(`${WEB}/api/shoutbox/channels/${channel}/messages${version ? `?v=${version}` : ''}`, { headers: { ...headers, Cookie: cookie } })
+              .then((r) => r.json())
+              .then((feed) => { version = feed.version ?? version; refreshed++; })
+              .catch(() => {});
+          }, Math.random() * 2000);
+        }
+      }
     }
   } catch { /* closed at the end of the run */ }
   closed++;
@@ -37,5 +50,5 @@ for (let i = 0; i < N; i++) {
 }
 console.log(`opening done: ${ready} streams ready, ${failed} failed`);
 await new Promise((r) => setTimeout(r, SECONDS * 1000));
-console.log(`held ${SECONDS}s: ready=${ready} changed events=${changed} closed by server=${closed} failed=${failed}`);
+console.log(`held ${SECONDS}s: ready=${ready} changed events=${changed} feed refreshes=${refreshed} closed by server=${closed} failed=${failed}`);
 process.exit(0);

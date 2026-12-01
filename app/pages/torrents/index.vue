@@ -197,7 +197,8 @@ watch([searchDebounced, categoryId, sort, page, pendingOnly], () => {
   });
 });
 
-const { data: categories } = await useFetch<Category[]>('/api/categories', { default: () => [] });
+const { data: sharedCategories } = await useSharedFetch<Category[]>('/api/categories');
+const categories = computed(() => sharedCategories.value ?? []);
 
 const { data, refresh, pending } = await useFetch<{ data: TorrentRow[]; pagination: Pagination }>(
   '/api/torrents',

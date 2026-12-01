@@ -206,8 +206,8 @@ const { t, locale } = useI18n();
 const appearance = useAppearance();
 const { user } = useUserSession();
 const { data, refresh } = await useFetch<Dashboard>('/api/dashboard');
-// Shared with the layout's request (same key): no extra call
-const { data: branding } = await useFetch<{ shoutboxEnabled?: boolean }>('/api/branding');
+// Shared with the layout's request: no extra call
+const { data: branding } = await useSharedFetch<{ shoutboxEnabled?: boolean }>('/api/branding');
 
 interface SiteStats {
   members: number;

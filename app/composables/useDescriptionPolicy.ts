@@ -6,10 +6,9 @@ import { DEFAULT_DESCRIPTION_POLICY, type DescriptionPolicy } from '~~/shared/ut
  * server; until it arrives the default applies, which blocks the most.
  */
 export function useDescriptionPolicy() {
-  const { data } = useLazyFetch<DescriptionPolicy>('/api/description-policy', {
-    key: 'description-policy',
+  const { data } = useSharedFetch<DescriptionPolicy>('/api/description-policy', {
+    lazy: true,
     server: false,
-    default: () => DEFAULT_DESCRIPTION_POLICY,
   });
   return computed(() => data.value ?? DEFAULT_DESCRIPTION_POLICY);
 }
