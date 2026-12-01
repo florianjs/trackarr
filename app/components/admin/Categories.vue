@@ -61,7 +61,7 @@
         v-if="!categories || categories.length === 0"
         class="text-center py-12 border border-dashed border-border rounded bg-bg-primary/30"
       >
-        <Icon name="ph:tag-slash" class="text-3xl text-text-muted mb-2" />
+        <Icon name="ph:tag" class="text-3xl text-text-muted mb-2" />
         <p
           class="text-xs font-bold text-text-muted mb-4"
         >
