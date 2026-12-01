@@ -75,7 +75,10 @@ if (TORZNAB_PER_MIN > 0) {
   scenarios.torznab = { executor: 'constant-arrival-rate', exec: 'torznab', rate: Math.max(1, Math.round(TORZNAB_PER_MIN)), timeUnit: '1m', duration: DURATION, preAllocatedVUs: 20, maxVUs: 1000 };
 }
 
+// EP_STATS=1: latency of every endpoint, to find the expensive ones
+const ENDPOINTS = ['ssr_home', 'api_session', 'api_auth_status', 'api_shout_channels', 'api_shout_messages', 'api_branding', 'api_dashboard', 'api_stats_public', 'api_categories', 'api_freeleech', 'api_description_policy', 'api_bonus_me', 'api_unread', 'api_torrents_list', 'api_torrents_list_deep', 'api_torrent_detail', 'api_torrent_download', 'api_torrents_search', 'api_forum_categories', 'api_forum_category', 'api_forum_topic', 'api_messages', 'api_bounties', 'api_user', 'api_user_uploads', 'poll_shoutbox', 'poll_unread', 'auth_challenge', 'auth_login'];
 const thresholds = {};
+if (E.EP_STATS) for (const name of ENDPOINTS) thresholds[`http_req_duration{name:${name}}`] = ['max>=0'];
 for (let i = 0; i < STEPS; i++) {
   for (const m of ['web_req_ms', 'announce_ms', 'login_total']) thresholds[`${m}{step:${i}}`] = ['max>=0'];
   for (const m of ['web_ok', 'announce_ok', 'login_ok']) thresholds[`${m}{step:${i}}`] = ['rate>=0'];
@@ -461,8 +464,18 @@ export function handleSummary(data) {
     }
     steps.push(parts.join(' | '));
   }
+  const endpoints = [];
+  if (E.EP_STATS) {
+    for (const name of ENDPOINTS) {
+      const v = data.metrics[`http_req_duration{name:${name}}`];
+      if (v && v.values.count) endpoints.push([name, v.values]);
+    }
+    // Most expensive first: requests times average latency
+    endpoints.sort((a, b) => b[1].count * b[1].avg - a[1].count * a[1].avg);
+  }
+  const endpointLines = endpoints.map(([name, v]) => `EP ${name.padEnd(24)} n=${String(v.count).padStart(6)} avg=${v.avg.toFixed(1).padStart(8)} med=${v.med.toFixed(1).padStart(7)} p95=${v['p(95)'].toFixed(1).padStart(8)}`);
   const extra = [`http_reqs ${out.http_reqs ? out.http_reqs.count : 0} (${out.http_reqs ? out.http_reqs.rate.toFixed(1) : 0}/s)`, `dropped_iterations ${out.dropped_iterations ? out.dropped_iterations.count : 0}`, `errors ${out.errors_by_status ? out.errors_by_status.count : 0}`];
-  const result = { stdout: `${[...lines, ...rates, ...extra, ...steps].join('\n')}\n` };
+  const result = { stdout: `${[...lines, ...rates, ...extra, ...steps, ...endpointLines].join('\n')}\n` };
   if (E.OUT) result[E.OUT] = JSON.stringify(out, null, 1);
   return result;
 }

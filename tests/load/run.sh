@@ -2,6 +2,7 @@
 # run.sh <run name> <stack cores> [KEY=VALUE ...] : one measured run of load.js
 # The stack is pinned to cores 0..n-1 (a server with n vCPUs), k6 to the others.
 D=$(cd "$(dirname "$0")" && pwd); name=$1; cores=$2; shift 2
+mkdir -p "$D/out"
 STACK="$(docker ps --format '{{.Names}}' | grep -E '^trackarr-app[0-9]+$' | tr '\n' ' ') trackarr-app trackarr-tracker trackarr-db trackarr-pgbouncer trackarr-redis trackarr-caddy trackarr-beszel"
 total=$(nproc)
 docker update --cpuset-cpus "0-$((cores - 1))" $STACK >/dev/null
