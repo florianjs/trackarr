@@ -3,13 +3,28 @@
     "banner": {
       "title": "Mise à jour de sécurité",
       "text": "Trackarr {version} corrige des failles de sécurité. Mettez cette instance à jour dès que possible.",
-      "action": "Comment mettre à jour"
+      "action": "Comment mettre à jour",
+      "actionTitle": "Notes de mise à jour",
+      "actionText": "La mise à jour vers {version} demande une étape manuelle : lisez les notes avant de mettre à jour.",
+      "actionLink": "Lire les notes"
     },
     "card": {
       "securityTitle": "Mise à jour de sécurité disponible : {version}",
       "important": "Important",
       "securityText": "Cette version corrige des failles de sécurité. Tant qu’elle n’est pas installée, cette instance y reste exposée.",
-      "securityReleases": "Versions de sécurité non installées :"
+      "securityReleases": "Versions de sécurité non installées :",
+      "actionTitle": "Étape manuelle nécessaire lors de la mise à jour : {versions}",
+      "actionText": "Lisez les notes « Avant la mise à jour » ci-dessous avant de lancer les commandes."
+    },
+    "missed": {
+      "title": "Versions pas encore installées",
+      "intro": "De la plus ancienne à la plus récente : suivez-les dans cet ordre, les étapes d’une version s’appliquent après celles de la précédente.",
+      "loading": "Chargement des notes de version…",
+      "securityBadge": "Sécurité",
+      "actionBadge": "Action requise",
+      "beforeUpdating": "Avant la mise à jour",
+      "empty": "Pas de notes pour cette version.",
+      "openOnGithub": "Ouvrir sur GitHub"
     }
   }
 }

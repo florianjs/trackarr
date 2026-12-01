@@ -108,6 +108,69 @@
           </div>
         </div>
 
+        <!-- A missed release needs a manual step: say so before the commands -->
+        <div
+          v-if="versionInfo?.actionRequired"
+          class="flex items-start gap-2 p-3 bg-leech/10 border border-leech/30 rounded-lg"
+        >
+          <Icon name="ph:list-checks" class="text-leech mt-0.5" aria-hidden="true" />
+          <div class="text-xs space-y-1">
+            <p class="font-semibold text-leech">
+              {{ t('updates.card.actionTitle', { versions: actionVersions }) }}
+            </p>
+            <p class="text-text-primary">{{ t('updates.card.actionText') }}</p>
+          </div>
+        </div>
+
+        <!-- What changed since the installed version, oldest first -->
+        <section v-if="versionInfo?.updateAvailable" class="space-y-2" :aria-label="t('updates.missed.title')">
+          <h4 class="text-xs font-semibold text-text-primary">{{ t('updates.missed.title') }}</h4>
+          <p class="text-xs text-text-muted">{{ t('updates.missed.intro') }}</p>
+          <p v-if="releasesLoading" class="text-xs text-text-muted">{{ t('updates.missed.loading') }}</p>
+          <details
+            v-for="release in missed"
+            :key="release.version"
+            :open="release.actionRequired || release.security"
+            class="group border border-border rounded-lg bg-bg-tertiary/40"
+          >
+            <summary class="flex flex-wrap items-center gap-2 px-3 py-2 cursor-pointer select-none">
+              <Icon name="ph:caret-right" class="text-text-muted transition-transform group-open:rotate-90" aria-hidden="true" />
+              <span class="font-mono text-sm text-text-primary">{{ release.version }}</span>
+              <span v-if="release.publishedAt" class="text-xs text-text-muted">{{ formatDate(release.publishedAt) }}</span>
+              <span
+                v-if="release.security"
+                class="px-2 py-0.5 rounded-full bg-error text-white text-2xs font-bold uppercase tracking-wide"
+              >{{ t('updates.missed.securityBadge') }}</span>
+              <span
+                v-if="release.actionRequired"
+                class="px-2 py-0.5 rounded-full bg-leech text-white text-2xs font-bold uppercase tracking-wide"
+              >{{ t('updates.missed.actionBadge') }}</span>
+            </summary>
+            <div class="px-3 pb-3 space-y-3">
+              <div v-if="release.upgradeNotes" class="p-3 bg-leech/10 border border-leech/30 rounded-lg">
+                <p class="text-xs font-semibold text-leech mb-1">{{ t('updates.missed.beforeUpdating') }}</p>
+                <ClientOnly>
+                  <!-- Sanitized by renderMarkdown (DOMPurify) -->
+                  <div class="release-notes text-xs leading-5 text-text-secondary" v-html="renderNotes(release.upgradeNotes)" />
+                </ClientOnly>
+              </div>
+              <ClientOnly>
+                <div v-if="release.otherNotes" class="release-notes text-xs leading-5 text-text-secondary" v-html="renderNotes(release.otherNotes)" />
+                <p v-else-if="!release.upgradeNotes" class="text-xs text-text-muted">{{ t('updates.missed.empty') }}</p>
+              </ClientOnly>
+              <a
+                :href="release.url"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex items-center gap-1 text-xs text-text-muted hover:text-text-primary"
+              >
+                {{ t('updates.missed.openOnGithub') }}
+                <Icon name="ph:arrow-square-out" class="text-xs" />
+              </a>
+            </div>
+          </details>
+        </section>
+
         <!-- Update Instructions -->
         <div v-if="instructionsVisible && updateScript" class="space-y-3">
           <p class="text-xs text-text-muted">
@@ -153,6 +216,9 @@
 </template>
 
 <script setup lang="ts">
+import type { MissedRelease } from '~~/shared/utils/releases';
+import type { DescriptionPolicy } from '~~/shared/utils/descriptionPolicy';
+
 const { t, locale } = useI18n();
 
 // Shared with the security update banner (app/composables/useReleaseStatus.ts)
@@ -168,14 +234,44 @@ const instructionsVisible = computed(
   () => showUpdateInstructions.value || !!versionInfo.value?.updateAvailable
 );
 
-// The commands are shown as soon as an update is known, without a click
+// The commands and the notes are shown as soon as an update is known, without a click
 watch(
   () => versionInfo.value?.updateAvailable,
   (available) => {
-    if (available) void loadUpdateScript();
+    if (available) {
+      void loadUpdateScript();
+      void loadMissedReleases();
+    }
   },
   { immediate: true }
 );
+
+const missed = ref<MissedRelease[]>([]);
+const releasesLoading = ref(false);
+const actionVersions = computed(() =>
+  (versionInfo.value?.actionReleases ?? []).map((release) => release.version).join(', ')
+);
+
+async function loadMissedReleases() {
+  releasesLoading.value = true;
+  try {
+    const data = await $fetch<{ releases: MissedRelease[] }>('/api/admin/system/releases');
+    missed.value = data.releases;
+  } catch (error) {
+    console.error('Failed to fetch release notes:', error);
+  } finally {
+    releasesLoading.value = false;
+  }
+}
+
+// Release notes come from the project's GitHub: links stay clickable, images
+// from other sites are not loaded (they would learn the admin's address)
+const RELEASE_NOTES_POLICY: DescriptionPolicy = {
+  blockExternalLinks: false,
+  blockExternalImages: true,
+  trustedHosts: ['github.com'],
+};
+const renderNotes = (notes: string) => renderMarkdown(notes, RELEASE_NOTES_POLICY);
 
 // The refresh button: ask GitHub again instead of the cached answer
 async function checkUpdates() {
@@ -220,3 +316,57 @@ function formatDate(dateStr: string): string {
   });
 }
 </script>
+
+<style scoped>
+/* Release notes (Markdown from GitHub), compact */
+.release-notes :deep(h1),
+.release-notes :deep(h2),
+.release-notes :deep(h3),
+.release-notes :deep(h4) {
+  color: rgb(var(--ink));
+  font-weight: 600;
+  margin: 0.75rem 0 0.25rem;
+}
+.release-notes :deep(h1),
+.release-notes :deep(h2) {
+  font-size: 0.875rem;
+}
+.release-notes :deep(:first-child) {
+  margin-top: 0;
+}
+.release-notes :deep(p),
+.release-notes :deep(ul),
+.release-notes :deep(ol),
+.release-notes :deep(pre),
+.release-notes :deep(blockquote) {
+  margin-bottom: 0.5rem;
+}
+.release-notes :deep(:last-child) {
+  margin-bottom: 0;
+}
+.release-notes :deep(ul),
+.release-notes :deep(ol) {
+  padding-left: 1.25rem;
+  list-style: revert;
+}
+.release-notes :deep(a[href]) {
+  color: rgb(var(--ink));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.release-notes :deep(code) {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.9em;
+  color: rgb(var(--ink));
+}
+.release-notes :deep(pre) {
+  overflow-x: auto;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(var(--line));
+  border-radius: 4px;
+}
+.release-notes :deep(blockquote) {
+  border-left: 2px solid rgb(var(--line-strong));
+  padding-left: 0.75rem;
+}
+</style>

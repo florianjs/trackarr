@@ -3,13 +3,28 @@
     "banner": {
       "title": "Actualización de seguridad",
       "text": "Trackarr {version} corrige fallos de seguridad. Actualiza esta instancia cuanto antes.",
-      "action": "Cómo actualizar"
+      "action": "Cómo actualizar",
+      "actionTitle": "Notas de actualización",
+      "actionText": "Actualizar a {version} requiere un paso manual: lee las notas antes de actualizar.",
+      "actionLink": "Leer las notas"
     },
     "card": {
       "securityTitle": "Actualización de seguridad disponible: {version}",
       "important": "Importante",
       "securityText": "Esta versión corrige fallos de seguridad. Mientras no se instale, esta instancia sigue expuesta a ellos.",
-      "securityReleases": "Versiones de seguridad sin instalar:"
+      "securityReleases": "Versiones de seguridad sin instalar:",
+      "actionTitle": "Paso manual necesario al actualizar: {versions}",
+      "actionText": "Lee las notas «Antes de actualizar» de abajo antes de ejecutar los comandos."
+    },
+    "missed": {
+      "title": "Versiones aún no instaladas",
+      "intro": "De la más antigua a la más reciente: síguelas en este orden, los pasos de una versión se aplican tras los de la anterior.",
+      "loading": "Cargando las notas de versión…",
+      "securityBadge": "Seguridad",
+      "actionBadge": "Acción requerida",
+      "beforeUpdating": "Antes de actualizar",
+      "empty": "Esta versión no tiene notas.",
+      "openOnGithub": "Abrir en GitHub"
     }
   }
 }

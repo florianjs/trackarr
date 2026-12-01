@@ -3,13 +3,28 @@
     "banner": {
       "title": "セキュリティアップデート",
       "text": "Trackarr {version} はセキュリティ上の問題を修正します。このインスタンスをできるだけ早く更新してください。",
-      "action": "更新方法"
+      "action": "更新方法",
+      "actionTitle": "アップデートの注意",
+      "actionText": "{version} へのアップデートには手動の手順が必要です。アップデート前に注意事項を読んでください。",
+      "actionLink": "注意事項を読む"
     },
     "card": {
       "securityTitle": "セキュリティアップデートがあります：{version}",
       "important": "重要",
       "securityText": "このリリースはセキュリティ上の問題を修正します。インストールするまで、このインスタンスは影響を受けたままです。",
-      "securityReleases": "未インストールのセキュリティリリース："
+      "securityReleases": "未インストールのセキュリティリリース：",
+      "actionTitle": "アップデート時に手動の手順が必要です：{versions}",
+      "actionText": "アップデートのコマンドを実行する前に、下の「アップデート前に」を読んでください。"
+    },
+    "missed": {
+      "title": "未インストールのリリース",
+      "intro": "古い順に表示しています。この順番で進めてください。各リリースの手順は前のリリースの後に行います。",
+      "loading": "リリースノートを読み込み中…",
+      "securityBadge": "セキュリティ",
+      "actionBadge": "対応が必要",
+      "beforeUpdating": "アップデート前に",
+      "empty": "このリリースにはノートがありません。",
+      "openOnGithub": "GitHub で開く"
     }
   }
 }

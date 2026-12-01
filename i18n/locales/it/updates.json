@@ -3,13 +3,28 @@
     "banner": {
       "title": "Aggiornamento di sicurezza",
       "text": "Trackarr {version} corregge falle di sicurezza. Aggiorna questa istanza il prima possibile.",
-      "action": "Come aggiornare"
+      "action": "Come aggiornare",
+      "actionTitle": "Note di aggiornamento",
+      "actionText": "L'aggiornamento a {version} richiede un passaggio manuale: leggi le note prima di aggiornare.",
+      "actionLink": "Leggi le note"
     },
     "card": {
       "securityTitle": "Aggiornamento di sicurezza disponibile: {version}",
       "important": "Importante",
       "securityText": "Questa versione corregge falle di sicurezza. Finché non viene installata, questa istanza resta esposta.",
-      "securityReleases": "Versioni di sicurezza non ancora installate:"
+      "securityReleases": "Versioni di sicurezza non ancora installate:",
+      "actionTitle": "Passaggio manuale necessario durante l'aggiornamento: {versions}",
+      "actionText": "Leggi le note «Prima di aggiornare» qui sotto prima di eseguire i comandi."
+    },
+    "missed": {
+      "title": "Versioni non ancora installate",
+      "intro": "Dalla più vecchia alla più recente: seguile in quest'ordine, i passaggi di una versione si applicano dopo quelli della precedente.",
+      "loading": "Caricamento delle note di versione…",
+      "securityBadge": "Sicurezza",
+      "actionBadge": "Azione richiesta",
+      "beforeUpdating": "Prima di aggiornare",
+      "empty": "Nessuna nota per questa versione.",
+      "openOnGithub": "Apri su GitHub"
     }
   }
 }
