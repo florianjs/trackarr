@@ -51,6 +51,7 @@ export default defineConfig({
             { text: 'Paid Registration', link: '/guide/paid-registration' },
             { text: 'Upload Assistant', link: '/guide/upload-assistant' },
             { text: 'Monitoring', link: '/guide/monitoring' },
+            { text: 'Server Sizing', link: '/guide/server-sizing' },
             { text: 'Backup & Restore', link: '/guide/backup-restore' },
             { text: 'High Availability', link: '/guide/high-availability' },
             { text: 'Local Production', link: '/guide/local-production' },
