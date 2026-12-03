@@ -67,7 +67,7 @@
     "@nuxt/icon": "^2.6.3",
     "@types/bencode": "^4.0.0",
     "@types/create-torrent": "^6.1.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@types/parse-torrent": "^11.0.1",
     "@types/sanitize-html": "^2.16.2",
     "@vitest/coverage-v8": "^5.1.2",
