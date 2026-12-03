@@ -83,6 +83,7 @@
     "minimatch@10": "^11.0.9",
     "@esbuild-kit/core-utils": {
       "esbuild": "$esbuild"
-    }
+    },
+    "tar": "^8.0.0"
   }
 }
