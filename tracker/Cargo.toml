@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "json"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
-deadpool-postgres = "0.14.2"
+deadpool-postgres = "0.15.0"
 fastrand = "2.5.0"
 futures-util = "0.3.34"
 getrandom = "0.4.3"
