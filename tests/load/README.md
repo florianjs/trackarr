@@ -54,6 +54,7 @@ sudo ./run.sh t10k 2 USERS=10000 ANN_RATE=333 WEB_VUS=500 WEB_RAMP=120s WARMUP=1
 | `WEB_STAGES`, `STEP_S`, `STEPS` | A ramp instead of a plateau, with figures per step |
 | `THINK_MIN`, `THINK_MAX`, `SHOUT_SHARE`, `SESSION_CLICKS` | The browsing model: seconds between clicks, share of tabs showing the shoutbox, clicks before a full page reload |
 | `SHOUT_POLL=0` | Turn the shoutbox polling off, to see what it costs |
+| `SHOUT_PUSH=1`, `SHOUT_POST_PER_MIN` | Tabs keep the shoutbox event stream instead of polling; messages posted per minute by a few members (use `K6_LOG=none`: each stream given up logs a timeout) |
 | `EP_STATS=1` | Latency of every endpoint, most expensive first |
 
 ## Load model

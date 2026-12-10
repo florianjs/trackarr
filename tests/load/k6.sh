@@ -1,6 +1,7 @@
 #!/bin/bash
 # k6.sh <script> <run name> [KEY=VALUE ...] : run k6 in the VM, next to Caddy
 # K6_CPUS: cores the generator may use (kept apart from the stack)
+# K6_LOG=none: no k6 log lines (held streams log a timeout each time they are given up)
 D=$(cd "$(dirname "$0")" && pwd); script=$1; name=$2; shift 2
 [ -f "$D/creds.json" ] || python3 "$D/creds.py" >/dev/null
 CADDY_IP=$(docker inspect trackarr-caddy --format '{{(index .NetworkSettings.Networks "trackarr_trackarr-public").IPAddress}}')
@@ -10,4 +11,4 @@ for kv in "$@"; do envs+=(-e "$kv"); done
 mkdir -p "$D/out"
 docker run --rm --name "${K6_NAME:-k6-load}" --user root --network trackarr_trackarr-public --ulimit nofile=200000:200000 \
   ${K6_CPUS:+--cpuset-cpus "$K6_CPUS"} \
-  -v "$D/k6:/scripts:ro" -v "$D/out:/out" "${envs[@]}" grafana/k6:latest run --quiet --no-usage-report "/scripts/$script" 2>&1 | grep -vE "^\s*$" | tail -${TAIL:-45}
+  -v "$D/k6:/scripts:ro" -v "$D/out:/out" "${envs[@]}" grafana/k6:latest run --quiet --no-usage-report ${K6_LOG:+--log-output="$K6_LOG"} "/scripts/$script" 2>&1 | grep -vE "^\s*$" | tail -${TAIL:-45}
