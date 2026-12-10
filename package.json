@@ -83,6 +83,9 @@
     "@esbuild-kit/core-utils": {
       "esbuild": "$esbuild"
     },
-    "tar": "^8.0.0"
+    "tar": "^8.0.0",
+    "replace-in-file": {
+      "glob": "^14.0.6"
+    }
   }
 }
