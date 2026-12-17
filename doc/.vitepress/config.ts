@@ -53,6 +53,7 @@ export default defineConfig({
             { text: 'Monitoring', link: '/guide/monitoring' },
             { text: 'Server Sizing', link: '/guide/server-sizing' },
             { text: 'Backup & Restore', link: '/guide/backup-restore' },
+            { text: 'Rolling Back', link: '/guide/rollback' },
             { text: 'High Availability', link: '/guide/high-availability' },
             { text: 'Local Production', link: '/guide/local-production' },
             { text: 'Roadmap', link: '/guide/roadmap' },

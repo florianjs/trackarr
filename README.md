@@ -358,11 +358,10 @@ To update your Trackarr installation to the latest version:
 cd /opt/trackarr
 git checkout main
 git pull origin main
-docker compose -f docker-compose.prod.yml down
-docker compose -f docker-compose.prod.yml up -d --build
+sudo ./scripts/install.sh
 ```
 
-> **Note**: This will rebuild the containers with the latest code. Your data (PostgreSQL, Redis) is persisted in Docker volumes and will not be affected. Schema changes are applied automatically at startup.
+> **Note**: The installer keeps your settings, secrets and data, rebuilds the app and the tracker with the latest code, and checks that both answer. Schema changes are applied automatically at startup.
 >
 > **Upgrading to the Rust tracker?** The tracker now runs as a separate `tracker` service. Add a shared token to `.env` before rebuilding, or the stack will not start: `echo "TRACKER_INTERNAL_TOKEN=$(openssl rand -hex 32)" >> .env`, then `docker compose -f docker-compose.prod.yml up -d --build`. Swarms refill as clients re-announce (up to 10 minutes); transfer between the last announce before the upgrade and the first one after is not credited.
 >
@@ -371,6 +370,18 @@ docker compose -f docker-compose.prod.yml up -d --build
 > **Upgrading from 1.5.x?** The session secret is now passed to the app as `NUXT_APP_SECRET` (it was `NUXT_SESSION_PASSWORD`). With the provided compose files nothing changes in `.env`: `NUXT_SESSION_SECRET` is still the value used. A custom deployment must rename the variable. Session cookies change name, so every user is logged out once.
 >
 > **Upgrading from 0.5.x to 0.6.x?** Follow the steps in the [v0.6.0 release notes](https://github.com/florianjs/trackarr/releases/tag/v0.6.0) (rotate `NUXT_SESSION_PASSWORD`, new required secrets, RSS now needs a passkey).
+
+### Rolling Back
+
+An update went wrong? `install.sh` keeps the images of the last two working versions and dumps the database before each update:
+
+```bash
+cd /opt/trackarr
+sudo ./scripts/rollback.sh --list     # releases to go back to, backups
+sudo ./scripts/rollback.sh v1.6.2     # go back to that release
+```
+
+Kept versions come back in seconds, any other release since v1.5.0 is built again from its tag. If the database changed between the two versions, the script stops and asks whether to restore a backup or keep the data. To go forward again once a fixed release is out, run the [update](#updating) commands. Full guide: [Rolling Back](https://florianjs.github.io/trackarr/guide/rollback).
 
 ### Troubleshooting
 
