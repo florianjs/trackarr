@@ -65,6 +65,34 @@ describe('versions_to_prune', () => {
   });
 });
 
+describe('fetch_releases', () => {
+  it('brings the tags that "git pull origin main" leaves behind', () => {
+    const root = mkdtempSync(join(tmpdir(), 'trackarr-releases-'));
+    const git = (cwd: string, ...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+    try {
+      git(root, 'init', '-b', 'main', 'origin');
+      const origin = join(root, 'origin');
+      git(origin, 'commit', '--allow-empty', '-m', 'one');
+      git(root, 'clone', 'origin', 'server');
+      const server = join(root, 'server');
+      git(origin, 'commit', '--allow-empty', '-m', 'two');
+      git(origin, 'tag', 'v1.0.1');
+      git(server, 'pull', 'origin', 'main');
+      git(server, 'tag', '-l').split('\n').filter(Boolean).forEach((tag) => git(server, 'tag', '-d', tag));
+
+      expect(bash('fetch_releases', { cwd: server }).status).toBe(0);
+      expect(git(server, 'tag')).toBe('v1.0.1');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 // The app applies its schema on start: an older one drops what it does not know
 describe('schema_changed', () => {
   let repo: string;
