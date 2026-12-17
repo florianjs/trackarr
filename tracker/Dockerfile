@@ -7,10 +7,12 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs \
     && cargo build --release --locked \
-    && rm -rf src target/release/deps/trackarr_tracker* target/release/trackarr-tracker
+    && rm -rf src
 
+# COPY keeps the files' own mtimes. If they are older than the build above,
+# cargo takes the empty main for up to date and ships it: touch forces a rebuild.
 COPY src ./src
-RUN cargo build --release --locked
+RUN touch src/main.rs && cargo build --release --locked
 # Snapshot directory, owned by the runtime user (a new volume copies it)
 RUN mkdir -p /out/data
 
