@@ -128,7 +128,7 @@ git pull origin main
 sudo ./scripts/install.sh
 ```
 
-The installer keeps the secrets, the data and the monitoring pairing.
+The installer keeps the secrets, the data and the monitoring pairing. If the new version does not work, [roll back](./rollback.md).
 
 For maintainers: the notes are the body of the `release/vX.Y.Z` pull request. Put security fixes under `## Security` and anything an admin must do under `## Upgrade notes`; nothing else is needed.
 

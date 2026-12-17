@@ -1,0 +1,106 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const SCRIPT = resolve('scripts/rollback.sh');
+
+/** Runs a line of bash with the functions of scripts/rollback.sh defined */
+function bash(line: string, { cwd = process.cwd(), input = '' } = {}) {
+  const run = spawnSync('bash', ['-c', `source "$1"; ${line}`, 'bash', SCRIPT], {
+    cwd,
+    input,
+    encoding: 'utf8',
+  });
+  return { status: run.status, out: run.stdout.trim() };
+}
+
+describe('normalize_version', () => {
+  it.each([
+    ['1.6.0', 'v1.6.0'],
+    ['v1.6.0', 'v1.6.0'],
+    ['v10.20.30', 'v10.20.30'],
+  ])('%s is %s', (given, expected) => {
+    expect(bash(`normalize_version '${given}'`)).toEqual({ status: 0, out: expected });
+  });
+
+  // It ends up in git and docker commands
+  it.each(['main', 'v1.6', '1.6.0-beta', '--force', 'v1.6.0 x', ''])('refuses "%s"', (given) => {
+    expect(bash(`normalize_version '${given}'`)).toEqual({ status: 1, out: '' });
+  });
+});
+
+describe('version_lt', () => {
+  it.each([
+    ['v1.6.0', 'v1.6.1', true],
+    ['v1.9.0', 'v1.10.0', true],
+    ['v1.6.1', 'v1.6.0', false],
+    ['v1.6.1', 'v1.6.1', false],
+  ])('%s older than %s: %s', (a, b, expected) => {
+    expect(bash(`version_lt ${a} ${b}`).status === 0).toBe(expected);
+  });
+});
+
+describe('package_version', () => {
+  it('reads the version of the package, not of a dependency', () => {
+    const input = JSON.stringify({ name: 'trackarr', version: '1.6.2', x: { version: '9.9.9' } }, null, 2);
+    expect(bash('package_version', { input }).out).toBe('v1.6.2');
+  });
+
+  it('reads the real package.json', () => {
+    expect(bash('package_version < package.json').out).toMatch(/^v\d+\.\d+\.\d+$/);
+  });
+});
+
+describe('versions_to_prune', () => {
+  const input = 'v1.9.0\nv1.10.0\nv1.8.0\nv1.7.0\n';
+
+  it('keeps the two newest', () => {
+    expect(bash('versions_to_prune', { input }).out.split('\n')).toEqual(['v1.8.0', 'v1.7.0']);
+  });
+
+  it('never removes the version running now', () => {
+    expect(bash('versions_to_prune v1.7.0', { input }).out).toBe('v1.8.0');
+  });
+});
+
+// The app applies its schema on start: an older one drops what it does not know
+describe('schema_changed', () => {
+  let repo: string;
+
+  beforeAll(() => {
+    repo = mkdtempSync(join(tmpdir(), 'trackarr-rollback-'));
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
+        cwd: repo,
+        stdio: 'ignore',
+      });
+    const release = (tag: string, file: string) => {
+      mkdirSync(dirname(join(repo, file)), { recursive: true });
+      writeFileSync(join(repo, file), tag);
+      git('add', '-A');
+      git('commit', '-m', tag);
+      git('tag', tag);
+    };
+    git('init');
+    release('v1.0.0', 'server/db/schema.ts');
+    release('v1.1.0', 'server/db/migrations/0040_x.sql');
+    release('v1.1.1', 'app/app.vue');
+  });
+  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+  it('is false when only the code moved', () => {
+    expect(bash('schema_changed v1.1.0 v1.1.1', { cwd: repo }).status).toBe(1);
+  });
+
+  it('is true when a migration was added', () => {
+    expect(bash('schema_changed v1.0.0 v1.1.1', { cwd: repo }).status).toBe(0);
+  });
+
+  it('looks at the running version too, when the code here is already older', () => {
+    execFileSync('git', ['checkout', '-q', 'v1.0.0'], { cwd: repo });
+    expect(bash('schema_changed v1.0.0 v1.1.1', { cwd: repo }).status).toBe(0);
+    expect(bash('schema_changed v1.0.0 v1.0.0', { cwd: repo }).status).toBe(1);
+  });
+});

@@ -98,6 +98,8 @@ Common issues and how to resolve them.
    docker exec trackarr-redis redis-cli ping
    ```
 
+5. It started with an update? Go back to the previous version: see [Rolling Back](/guide/rollback).
+
 ---
 
 ### Database Connection Errors
@@ -273,6 +275,14 @@ Re-running `scripts/install.sh` does not change database passwords: it keeps the
    ```bash
    docker compose -f docker-compose.prod.yml logs caddy
    ```
+
+4. Check that the tracker runs:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml ps tracker
+   ```
+
+   `Restarting (0)` with empty logs is the v1.6.1 image bug ([#162](https://github.com/florianjs/trackarr/issues/162)): update to v1.6.2 or later. After any other update, you can [roll back](/guide/rollback).
 
 ---
 

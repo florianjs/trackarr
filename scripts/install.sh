@@ -808,6 +808,10 @@ build_application() {
     step "Building Trackarr"
 
     cd "$INSTALL_DIR"
+    # An update: keep the version running now, the build replaces its images
+    if docker inspect trackarr-app > /dev/null 2>&1; then
+        bash scripts/rollback.sh --save || log_warn "The current version could not be kept for a rollback"
+    fi
     # Build through compose so the tracker URLs from .env are passed as build
     # args (a plain docker build baked localhost into the image, issue #49)
     run "Building the app and tracker images (5-10 minutes)" docker compose -f docker-compose.prod.yml build app tracker
@@ -846,17 +850,20 @@ start_services() {
     run "Waiting for Trackarr to answer" wait_for_app
 }
 
-# The app container turns healthy once migrations ran and it serves requests
+# The app container turns healthy once migrations ran and it serves requests,
+# the tracker once it answers: a site without its tracker is not installed
 wait_for_app() {
-    local status
+    local app tracker
     for _ in $(seq 1 90); do
-        status=$(docker inspect --format '{{.State.Health.Status}}' trackarr-app 2>/dev/null || true)
-        [[ $status == healthy ]] && return 0
+        app=$(docker inspect --format '{{.State.Health.Status}}' trackarr-app 2>/dev/null || true)
+        tracker=$(docker inspect --format '{{.State.Health.Status}}' trackarr-tracker 2>/dev/null || true)
+        [[ $app == healthy && $tracker == healthy ]] && return 0
         sleep 2
     done
-    echo "trackarr-app is still '$status' after 3 minutes"
     docker compose -f docker-compose.prod.yml ps
-    docker compose -f docker-compose.prod.yml logs --tail 50 app
+    docker compose -f docker-compose.prod.yml logs --tail 50 app tracker
+    echo "After 3 minutes, trackarr-app is '$app' and trackarr-tracker is '$tracker'"
+    echo "If this was an update, go back to the version before it: sudo ./scripts/rollback.sh --list"
     return 1
 }
 
@@ -1073,6 +1080,7 @@ print_summary() {
     echo -e "    Restart       ${CYAN}systemctl restart trackarr${NC}"
     echo -e "    Update        ${CYAN}sudo ./scripts/install.sh${NC} (keeps secrets, data and pairing)"
     echo -e "    Backup now    ${CYAN}sudo ./scripts/backup.sh${NC} (restore: ./scripts/restore.sh --help)"
+    echo -e "    Roll back     ${CYAN}sudo ./scripts/rollback.sh --list${NC} (an update went wrong)"
     if [[ -n ${HARDEN_COMMAND:-} ]]; then
         echo -e "    Server check  ${CYAN}sudo ./scripts/harden-host.sh${NC} (SSH, fail2ban, firewall, updates)"
     fi
@@ -1150,6 +1158,9 @@ uninstall() {
 
     # Remove Docker images
     docker rmi trackarr:latest trackarr-tracker:latest 2>/dev/null || true
+    # Versions kept for a rollback
+    docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^trackarr(-tracker)?:v[0-9.]+$' \
+        | xargs -r docker rmi > /dev/null 2>&1 || true
 
     # Remove systemd service
     systemctl stop trackarr 2>/dev/null || true

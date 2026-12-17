@@ -145,12 +145,13 @@ To update your Trackarr installation to the latest version:
 cd /opt/trackarr
 git checkout main
 git pull origin main
-docker compose -f docker-compose.prod.yml down
-docker compose -f docker-compose.prod.yml up -d --build
+sudo ./scripts/install.sh
 ```
 
-::: info
-Your data (PostgreSQL, Redis) is persisted in Docker volumes and will not be affected by updates.
+The installer keeps your settings, secrets and data, rebuilds the app and the tracker, and checks that both answer. It first keeps the version running now and a dump of the database.
+
+::: tip An update went wrong?
+`sudo ./scripts/rollback.sh --list` shows the releases you can go back to, in seconds for the last ones: see [Rolling Back](/guide/rollback).
 :::
 
 ::: warning Upgrading to the Rust tracker
