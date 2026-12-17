@@ -60,3 +60,14 @@ jobs:
 
       - name: Docker image
         run: docker build -t trackarr-tracker:ci .
+
+      # With no server to reach, the real binary's healthcheck exits 1. The empty
+      # main of the dependency layer exits 0: it must never be what ships.
+      - name: Docker image runs the tracker
+        run: |
+          code=0
+          docker run --rm trackarr-tracker:ci --healthcheck || code=$?
+          if [ "$code" -ne 1 ]; then
+            echo "::error::expected exit code 1 from the healthcheck, got $code"
+            exit 1
+          fi
