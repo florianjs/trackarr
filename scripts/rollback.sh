@@ -97,6 +97,11 @@ versions_to_prune() {
     done
 }
 
+# "git pull origin main", the documented update, does not bring new tags
+fetch_releases() {
+    git fetch -q --tags origin 2> /dev/null || log_warn "GitHub cannot be reached: using the releases already here"
+}
+
 # schema_changed TARGET CURRENT: the database differs between TARGET and the
 # code here, or between TARGET and the version running now (a failed update
 # leaves the two apart). In doubt, it did change.
@@ -196,6 +201,7 @@ save_current() {
 # =============================================================================
 show_list() {
     local running version note
+    fetch_releases
     running=$(running_version) || running=""
     echo -e "  Running now: ${BOLD}${running:-nothing}${NC}"
     echo ""
@@ -271,7 +277,7 @@ prepare_images() {
 
 rollback() {
     local current answer
-    git fetch -q --tags origin 2> /dev/null || log_warn "GitHub cannot be reached: using the releases already here"
+    fetch_releases
     git rev-parse -q --verify "refs/tags/$TARGET^{commit}" > /dev/null \
         || die "There is no release $TARGET (see --list)"
     ! version_lt "$TARGET" "$MIN_VERSION" || die "$MIN_VERSION is the oldest version this script can go back to"
