@@ -273,6 +273,17 @@ export const DEFAULT_APPEARANCE: Appearance = {
 };
 
 /**
+ * Text overrides of the locales this version knows. A locale added by a
+ * newer version (or dropped since) is skipped, not a reason to lose the
+ * overrides of every other language, e.g. after a rollback.
+ */
+function knownLocaleTexts(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const known = APPEARANCE_LOCALES as readonly string[];
+  return Object.fromEntries(Object.entries(raw).filter(([locale]) => known.includes(locale)));
+}
+
+/**
  * Read the stored setting. Each section falls back to its default on its own,
  * so one invalid section (older format, manual edit) does not reset the rest.
  */
@@ -288,7 +299,7 @@ export function parseAppearance(raw: unknown): Appearance {
   const input = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   const out = structuredClone(DEFAULT_APPEARANCE) as Record<string, unknown>;
   for (const [name, schema] of Object.entries(sections)) {
-    const parsed = schema.safeParse(input[name]);
+    const parsed = schema.safeParse(name === 'texts' ? knownLocaleTexts(input.texts) : input[name]);
     if (parsed.success) out[name] = parsed.data;
   }
   return out as Appearance;
