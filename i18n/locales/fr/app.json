@@ -1209,5 +1209,32 @@
       "seededTorrents": "Torrents en seed",
       "shared": "Données partagées"
     }
+  },
+  "poster": {
+    "label": "Affiche",
+    "choose": "Choisir une image",
+    "fromIds": "Utiliser l'id TMDb / IMDb",
+    "search": "Chercher sur TMDB",
+    "remove": "Retirer",
+    "searchPlaceholder": "Titre du film ou de la série",
+    "searchButton": "Chercher",
+    "noResults": "Aucun résultat",
+    "movie": "Film",
+    "tv": "Série",
+    "noPoster": "Pas d'affiche sur TMDB",
+    "privacy": "L'affiche est téléchargée une seule fois par le serveur puis stockée ici : votre navigateur ne contacte jamais TMDB.",
+    "fromTmdbTitle": "Affiche TMDB : {title}",
+    "fromTmdbIds": "Affiche TMDB, trouvée avec les ids ci-dessus",
+    "willRemove": "L'affiche sera retirée",
+    "current": "Affiche actuelle",
+    "none": "Pas d'affiche",
+    "badType": "PNG, JPEG ou WebP uniquement",
+    "tooLarge": "Image trop lourde (10 Mo max)",
+    "searchFailed": "La recherche TMDB a échoué",
+    "saveFailed": "L'affiche n'a pas pu être enregistrée : {reason}",
+    "alt": "Affiche de {name}",
+    "latest": "Dernières affiches",
+    "previous": "Précédent",
+    "next": "Suivant"
   }
 }

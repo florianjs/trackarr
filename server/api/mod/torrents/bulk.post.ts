@@ -8,6 +8,7 @@ import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
 import { validateBody } from '~~/server/utils/schemas';
 import { invalidateTrackerTorrent, invalidateTrackerTorrents } from '~~/server/tracker/client';
 import { torrentBulkSchema } from '~~/shared/utils/bulk';
+import { deletePosters } from '../../../utils/poster';
 
 /**
  * POST /api/mod/torrents/bulk
@@ -65,7 +66,8 @@ export default defineEventHandler(async (event) => {
       const deleted = await db
         .delete(schema.torrents)
         .where(inSelection)
-        .returning({ infoHash: schema.torrents.infoHash });
+        .returning({ infoHash: schema.torrents.infoHash, poster: schema.torrents.poster });
+      await deletePosters(deleted.map((t) => t.poster));
 
       if (deleted.length) {
         try {

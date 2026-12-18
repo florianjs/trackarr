@@ -1209,5 +1209,32 @@
       "seededTorrents": "Torrent in seed",
       "shared": "Dati condivisi"
     }
+  },
+  "poster": {
+    "label": "Locandina",
+    "choose": "Scegli un'immagine",
+    "fromIds": "Usa l'id TMDb / IMDb",
+    "search": "Cerca su TMDB",
+    "remove": "Rimuovi",
+    "searchPlaceholder": "Titolo del film o della serie",
+    "searchButton": "Cerca",
+    "noResults": "Nessun risultato",
+    "movie": "Film",
+    "tv": "Serie",
+    "noPoster": "Nessuna locandina su TMDB",
+    "privacy": "La locandina viene scaricata una sola volta dal server e salvata qui: il tuo browser non contatta mai TMDB.",
+    "fromTmdbTitle": "Locandina da TMDB: {title}",
+    "fromTmdbIds": "Locandina da TMDB, trovata con gli id sopra",
+    "willRemove": "La locandina verrà rimossa",
+    "current": "Locandina attuale",
+    "none": "Nessuna locandina",
+    "badType": "Solo PNG, JPEG o WebP",
+    "tooLarge": "Immagine troppo grande (max 10 MB)",
+    "searchFailed": "Ricerca TMDB non riuscita",
+    "saveFailed": "Impossibile salvare la locandina: {reason}",
+    "alt": "Locandina di {name}",
+    "latest": "Ultime locandine",
+    "previous": "Precedente",
+    "next": "Successivo"
   }
 }

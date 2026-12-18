@@ -1,0 +1,201 @@
+<template>
+  <div class="space-y-2">
+    <label class="text-xs font-medium text-text-muted ms-1">{{ t('poster.label') }} ({{ t('common.optional') }})</label>
+    <div class="flex gap-3">
+      <!-- Preview: local file or the stored poster, never a TMDB URL -->
+      <div class="w-20 shrink-0 aspect-[2/3] rounded-md border border-border bg-bg-tertiary overflow-hidden flex items-center justify-center">
+        <img v-if="previewUrl" :src="previewUrl" alt="" class="w-full h-full object-cover" />
+        <Icon v-else-if="model.kind === 'tmdb'" name="ph:film-strip" class="text-2xl text-text-muted" aria-hidden="true" />
+        <Icon v-else name="ph:image" class="text-2xl text-text-muted" aria-hidden="true" />
+      </div>
+
+      <div class="flex-1 min-w-0 space-y-2">
+        <p class="text-xs text-text-secondary">{{ status }}</p>
+        <div class="flex flex-wrap gap-2">
+          <label class="btn btn-secondary !py-1.5 !px-3 text-xs cursor-pointer">
+            <Icon name="ph:upload-simple" aria-hidden="true" />
+            {{ t('poster.choose') }}
+            <input type="file" class="sr-only" :accept="POSTER_ACCEPT" @change="onFile" />
+          </label>
+          <button
+            v-if="tmdbEnabled && hasMediaIds"
+            type="button"
+            class="btn btn-secondary !py-1.5 !px-3 text-xs"
+            @click="model = { kind: 'tmdb' }"
+          >
+            <Icon name="ph:film-strip" aria-hidden="true" />
+            {{ t('poster.fromIds') }}
+          </button>
+          <button
+            v-if="tmdbEnabled"
+            type="button"
+            class="btn btn-secondary !py-1.5 !px-3 text-xs"
+            :aria-expanded="searchOpen"
+            @click="searchOpen = !searchOpen"
+          >
+            <Icon name="ph:magnifying-glass" aria-hidden="true" />
+            {{ t('poster.search') }}
+          </button>
+          <button
+            v-if="model.kind !== 'keep' || current"
+            type="button"
+            class="btn btn-ghost !py-1.5 !px-3 text-xs"
+            @click="reset"
+          >
+            {{ model.kind === 'keep' ? t('poster.remove') : t('common.cancel') }}
+          </button>
+        </div>
+        <p v-if="fileError" class="text-xs text-error">{{ fileError }}</p>
+      </div>
+    </div>
+
+    <div v-if="searchOpen" class="rounded-md border border-border p-3 space-y-2">
+      <form class="flex gap-2" @submit.prevent="search">
+        <input
+          v-model="query"
+          type="search"
+          maxlength="200"
+          class="input flex-1 !py-1.5 text-xs"
+          :placeholder="t('poster.searchPlaceholder')"
+          :aria-label="t('poster.search')"
+        />
+        <button type="submit" class="btn btn-primary !py-1.5 !px-3 text-xs" :disabled="searching || !query.trim()">
+          {{ t('poster.searchButton') }}
+        </button>
+      </form>
+      <p v-if="searchError" class="text-xs text-error">{{ searchError }}</p>
+      <p v-else-if="results && !results.length" class="text-xs text-text-muted">{{ t('poster.noResults') }}</p>
+      <ul v-if="results?.length" class="max-h-56 overflow-y-auto divide-y divide-border">
+        <li v-for="r in results" :key="`${r.kind}-${r.id}`">
+          <button
+            type="button"
+            class="w-full text-start px-2 py-1.5 text-xs hover:bg-bg-hover rounded disabled:opacity-50"
+            :disabled="!r.hasPoster"
+            @click="pick(r)"
+          >
+            <span class="font-medium text-text-primary">{{ r.title }}</span>
+            <span v-if="r.year" class="text-text-muted"> ({{ r.year }})</span>
+            <span class="text-text-muted"> · {{ r.kind === 'movie' ? t('poster.movie') : t('poster.tv') }}</span>
+            <span v-if="r.originalTitle" class="block text-text-muted truncate">{{ r.originalTitle }}</span>
+            <span v-if="!r.hasPoster" class="block text-text-muted">{{ t('poster.noPoster') }}</span>
+          </button>
+        </li>
+      </ul>
+      <p class="text-[11px] text-text-muted">{{ t('poster.privacy') }}</p>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { POSTER_ACCEPT, POSTER_MAX_BYTES, type PosterChoice } from '~/utils/posterChoice';
+
+interface SearchResult {
+  id: number;
+  kind: 'movie' | 'tv';
+  title: string;
+  originalTitle: string | null;
+  year: number | null;
+  hasPoster: boolean;
+}
+
+const props = defineProps<{
+  /** Stored poster (edit form) */
+  current?: string | null;
+  /** The form has a TMDb or IMDb id the server can look up */
+  hasMediaIds: boolean;
+}>();
+const emit = defineEmits<{ pickTmdb: [id: number] }>();
+const model = defineModel<PosterChoice>({ required: true });
+
+const { t, locale, localeProperties } = useI18n();
+const { data: tmdb } = useFetch<{ enabled: boolean }>('/api/tmdb/status', { server: false });
+const tmdbEnabled = computed(() => tmdb.value?.enabled === true);
+
+const fileUrl = ref<string | null>(null);
+const fileError = ref<string | null>(null);
+watch(
+  model,
+  (choice) => {
+    if (fileUrl.value) URL.revokeObjectURL(fileUrl.value);
+    fileUrl.value = choice.kind === 'file' ? URL.createObjectURL(choice.file) : null;
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => {
+  if (fileUrl.value) URL.revokeObjectURL(fileUrl.value);
+});
+
+const previewUrl = computed(() => {
+  if (model.value.kind === 'file') return fileUrl.value;
+  if (model.value.kind === 'keep' && props.current) return `/uploads/${props.current}`;
+  return null;
+});
+
+const status = computed(() => {
+  switch (model.value.kind) {
+    case 'file':
+      return model.value.file.name;
+    case 'tmdb':
+      return model.value.label ? t('poster.fromTmdbTitle', { title: model.value.label }) : t('poster.fromTmdbIds');
+    case 'remove':
+      return t('poster.willRemove');
+    default:
+      return props.current ? t('poster.current') : t('poster.none');
+  }
+});
+
+function onFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  fileError.value = null;
+  if (!file) return;
+  if (!POSTER_ACCEPT.split(',').includes(file.type)) {
+    fileError.value = t('poster.badType');
+    return;
+  }
+  if (file.size > POSTER_MAX_BYTES) {
+    fileError.value = t('poster.tooLarge');
+    return;
+  }
+  model.value = { kind: 'file', file };
+}
+
+function reset() {
+  fileError.value = null;
+  model.value = model.value.kind === 'keep' && props.current ? { kind: 'remove' } : { kind: 'keep' };
+}
+
+const searchOpen = ref(false);
+const query = ref('');
+const searching = ref(false);
+const searchError = ref<string | null>(null);
+const results = ref<SearchResult[] | null>(null);
+
+async function search() {
+  searching.value = true;
+  searchError.value = null;
+  try {
+    const language = (localeProperties.value.language as string | undefined) ?? locale.value;
+    results.value = await $fetch<SearchResult[]>('/api/tmdb/search', {
+      query: { q: query.value.trim(), language: /^[a-z]{2}(-[A-Z]{2})?$/.test(language) ? language : 'en-US' },
+    });
+  } catch {
+    searchError.value = t('poster.searchFailed');
+    results.value = null;
+  } finally {
+    searching.value = false;
+  }
+}
+
+function pick(r: SearchResult) {
+  model.value = {
+    kind: 'tmdb',
+    tmdbId: r.id,
+    mediaKind: r.kind,
+    label: r.year ? `${r.title} (${r.year})` : r.title,
+  };
+  emit('pickTmdb', r.id);
+  searchOpen.value = false;
+}
+</script>

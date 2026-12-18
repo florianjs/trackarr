@@ -78,6 +78,9 @@
       </dl>
     </section>
 
+    <!-- Latest posters (issue #168), hidden while no torrent has one -->
+    <PosterSlider />
+
     <!-- Note from the staff (Admin > Branding > Welcome message) -->
     <section v-if="data?.welcomeMessage" class="card p-4 flex gap-3">
       <Icon name="ph:megaphone-simple" class="text-lg text-text-muted shrink-0 mt-0.5" aria-hidden="true" />

@@ -104,6 +104,8 @@ services:
       MONERO_WALLET_RPC_URL: ${MONERO_WALLET_RPC_URL:-}
       MONERO_WALLET_PASSWORD: ${MONERO_WALLET_PASSWORD:-}
       PAYMENT_CHECK_INTERVAL: ${PAYMENT_CHECK_INTERVAL:-60000}
+      # Posters from TMDB, fetched by the server (empty: upload only)
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
     expose:
       - "3000"
     volumes:

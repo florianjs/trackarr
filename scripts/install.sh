@@ -707,7 +707,7 @@ create_env_file() {
     # existing .env says is kept, read before the file is rewritten below
     local name value
     OPTIONAL_ENV=""
-    for name in MONITORING_ALLOWED_IPS BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS; do
+    for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS; do
         value=$(existing_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
             value=$BACKUP_AGE_RECIPIENT
@@ -792,7 +792,9 @@ ${BESZEL_LOGIN}
 ${BESZEL_ENV}
 
 # Optional. MONITORING_ALLOWED_IPS: addresses or CIDR ranges allowed on the
-# monitoring site, space separated (unset: everyone). BACKUP_*: settings of
+# monitoring site, space separated (unset: everyone). TMDB_API_KEY: TMDB API
+# key or read access token, to fetch torrent posters (unset: upload only).
+# BACKUP_*: settings of
 # scripts/backup.sh (see the Backup & Restore guide)
 ${OPTIONAL_ENV}
 EOF

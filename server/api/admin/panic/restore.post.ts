@@ -19,6 +19,7 @@ import {
   ipAppeals,
   shoutMutes,
   adminActions,
+  uploads,
 } from '../../../db/schema';
 import { logAdminAction } from '../../../utils/adminLog';
 import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
@@ -46,6 +47,7 @@ interface PanicTorrentMeta {
   imdbId?: string | null;
   tmdbId?: number | null;
   tvdbId?: number | null;
+  poster?: string | null;
 }
 
 /**
@@ -184,6 +186,7 @@ export default defineEventHandler(async (event) => {
         let originalImdbId: string | null = torrent.imdbId;
         let originalTmdbId: number | null = torrent.tmdbId;
         let originalTvdbId: number | null = torrent.tvdbId;
+        let originalPoster: string | null = torrent.poster;
 
         if (panicMetaMatch) {
           // Extract and decrypt metadata
@@ -198,6 +201,18 @@ export default defineEventHandler(async (event) => {
           if ('imdbId' in meta) originalImdbId = meta.imdbId ?? null;
           if ('tmdbId' in meta) originalTmdbId = meta.tmdbId ?? null;
           if ('tvdbId' in meta) originalTvdbId = meta.tvdbId ?? null;
+          if (meta.poster) {
+            // Encrypted in place by panic mode: decrypt the image back
+            const [image] = await tx.select().from(uploads).where(eq(uploads.name, meta.poster));
+            if (image) {
+              const data = Buffer.from(decrypt(image.data.toString('utf8'), key, legacyIv), 'base64');
+              await tx
+                .update(uploads)
+                .set({ contentType: 'image/webp', data })
+                .where(eq(uploads.name, image.name));
+              originalPoster = meta.poster;
+            }
+          }
 
           // Decrypt the description part (after the metadata prefix)
           decryptedDesc = encryptedDescPart
@@ -229,6 +244,7 @@ export default defineEventHandler(async (event) => {
             imdbId: originalImdbId,
             tmdbId: originalTmdbId,
             tvdbId: originalTvdbId,
+            poster: originalPoster,
           })
           .where(eq(torrents.id, torrent.id));
       }

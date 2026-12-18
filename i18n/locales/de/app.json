@@ -1209,5 +1209,32 @@
       "seededTorrents": "Geseedete Torrents",
       "shared": "Geteilte Daten"
     }
+  },
+  "poster": {
+    "label": "Poster",
+    "choose": "Bild auswählen",
+    "fromIds": "TMDb- / IMDb-ID verwenden",
+    "search": "Auf TMDB suchen",
+    "remove": "Entfernen",
+    "searchPlaceholder": "Titel des Films oder der Serie",
+    "searchButton": "Suchen",
+    "noResults": "Keine Treffer",
+    "movie": "Film",
+    "tv": "Serie",
+    "noPoster": "Kein Poster auf TMDB",
+    "privacy": "Das Poster wird einmal vom Server heruntergeladen und hier gespeichert: Dein Browser kontaktiert TMDB nie.",
+    "fromTmdbTitle": "Poster von TMDB: {title}",
+    "fromTmdbIds": "Poster von TMDB, über die IDs oben gefunden",
+    "willRemove": "Das Poster wird entfernt",
+    "current": "Aktuelles Poster",
+    "none": "Kein Poster",
+    "badType": "Nur PNG, JPEG oder WebP",
+    "tooLarge": "Bild zu groß (max. 10 MB)",
+    "searchFailed": "TMDB-Suche fehlgeschlagen",
+    "saveFailed": "Das Poster konnte nicht gespeichert werden: {reason}",
+    "alt": "Poster von {name}",
+    "latest": "Neueste Poster",
+    "previous": "Zurück",
+    "next": "Weiter"
   }
 }

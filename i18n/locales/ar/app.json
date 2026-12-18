@@ -1209,5 +1209,32 @@
       "seededTorrents": "التورنتات قيد الإرسال",
       "shared": "البيانات المُشارَكة"
     }
+  },
+  "poster": {
+    "label": "الملصق",
+    "choose": "اختيار صورة",
+    "fromIds": "استخدام معرّف TMDb / IMDb",
+    "search": "البحث في TMDB",
+    "remove": "إزالة",
+    "searchPlaceholder": "عنوان الفيلم أو المسلسل",
+    "searchButton": "بحث",
+    "noResults": "لا نتائج",
+    "movie": "فيلم",
+    "tv": "مسلسل",
+    "noPoster": "لا يوجد ملصق في TMDB",
+    "privacy": "يُنزِّل الخادم الملصق مرة واحدة ويحفظه هنا: متصفحك لا يتصل بـ TMDB أبدًا.",
+    "fromTmdbTitle": "ملصق من TMDB: {title}",
+    "fromTmdbIds": "ملصق من TMDB، عُثر عليه بالمعرّفات أعلاه",
+    "willRemove": "ستتم إزالة الملصق",
+    "current": "الملصق الحالي",
+    "none": "لا يوجد ملصق",
+    "badType": "PNG أو JPEG أو WebP فقط",
+    "tooLarge": "الصورة كبيرة جدًا (10 ميغابايت كحد أقصى)",
+    "searchFailed": "فشل البحث في TMDB",
+    "saveFailed": "تعذّر حفظ الملصق: {reason}",
+    "alt": "ملصق {name}",
+    "latest": "أحدث الملصقات",
+    "previous": "السابق",
+    "next": "التالي"
   }
 }
