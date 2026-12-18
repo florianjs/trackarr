@@ -46,7 +46,7 @@
     <SettingsGroup :label="t('appearance.login.preview')">
       <!-- Rendered at twice the size, scaled down: the real page, not a mockup -->
       <div class="h-[400px] rounded-lg border border-border overflow-hidden pointer-events-none select-none" inert>
-        <div class="origin-top-left scale-50 w-[200%] h-[800px]">
+        <div class="origin-top-left rtl:origin-top-right scale-50 w-[200%] h-[800px]">
           <AuthShell :layout="model.login.layout" :image="model.login.image" contained>
             <div class="space-y-4">
               <div class="h-9 rounded bg-bg-tertiary border border-border"></div>

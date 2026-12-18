@@ -101,4 +101,9 @@ function borderClass(type: string) {
   opacity: 0;
   transform: translateX(100%);
 }
+/* Right to left: the toast sits on the left edge, slide it out that way */
+[dir='rtl'] .notification-enter-from,
+[dir='rtl'] .notification-leave-to {
+  transform: translateX(-100%);
+}
 </style>

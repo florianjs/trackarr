@@ -591,7 +591,7 @@ onBeforeUnmount(() => {
 }
 .description-preview :deep(ul) {
   list-style: revert;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 .description-preview :deep(details) {
   border: 1px solid rgb(var(--line));

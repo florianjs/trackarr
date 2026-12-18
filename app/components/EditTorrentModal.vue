@@ -448,7 +448,7 @@ async function save() {
 .description-preview :deep(ul),
 .description-preview :deep(ol) {
   margin-bottom: 0.75rem;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 
 .description-preview :deep(li) {

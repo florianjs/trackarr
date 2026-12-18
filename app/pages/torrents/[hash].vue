@@ -85,7 +85,7 @@
     </section>
 
     <!-- Swarm -->
-    <section class="card grid grid-cols-3 divide-x divide-border" :aria-label="t('torrents.detail.swarm')">
+    <section class="card grid grid-cols-3 divide-x rtl:divide-x-reverse divide-border" :aria-label="t('torrents.detail.swarm')">
       <div class="p-4">
         <p class="text-xs text-text-muted">{{ t('common.seeders') }}</p>
         <p class="num text-2xl font-medium mt-1" :class="torrent.stats.seeders ? 'text-seed' : 'text-text-muted'">{{ torrent.stats.seeders }}</p>
@@ -494,7 +494,7 @@ async function deleteTorrent() {
 }
 .description-content :deep(ul),
 .description-content :deep(ol) {
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
   list-style: revert;
 }
 .description-content :deep(code) {
@@ -502,8 +502,8 @@ async function deleteTorrent() {
   font-size: 0.85em;
 }
 .description-content :deep(blockquote) {
-  border-left: 2px solid rgb(var(--line-strong));
-  padding-left: 0.75rem;
+  border-inline-start: 2px solid rgb(var(--line-strong));
+  padding-inline-start: 0.75rem;
 }
 /* BBCode: screenshots side by side, spoilers, MediaInfo report */
 .description-content :deep(a > img) {

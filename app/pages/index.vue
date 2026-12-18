@@ -30,11 +30,11 @@
     </div>
 
     <!-- Account strip: the numbers a member checks every visit -->
-    <section class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border" :aria-label="t('dashboard.account')">
+    <section class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:rtl:divide-x-reverse divide-border" :aria-label="t('dashboard.account')">
       <div class="p-4 col-span-2 md:col-span-1">
         <p class="text-xs text-text-muted">{{ t('shell.meter.ratio') }}</p>
         <p class="num text-3xl font-medium mt-1" :class="ratioClass">{{ ratioLabel }}</p>
-        <p class="num text-xs mt-1 space-x-3">
+        <p class="num text-xs mt-1 space-x-3 rtl:space-x-reverse">
           <span class="text-seed">↑ {{ formatSize(account.uploaded) }}</span>
           <span class="text-leech">↓ {{ formatSize(account.downloaded) }}</span>
         </p>
@@ -70,7 +70,7 @@
     <!-- Site-wide numbers (cached server side for a few minutes) -->
     <section :aria-label="t('dashboard.site.title')">
       <h2 class="text-xs text-text-muted mb-2">{{ t('dashboard.site.title') }}</h2>
-      <dl class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border">
+      <dl class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:rtl:divide-x-reverse divide-border">
         <div v-for="item in siteNumbers" :key="item.key" class="p-4 flex flex-col-reverse">
           <dt class="text-xs text-text-muted mt-1">{{ t(`dashboard.site.${item.key}`) }}</dt>
           <dd class="num text-2xl font-medium">{{ item.value }}</dd>

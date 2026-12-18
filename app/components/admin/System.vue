@@ -134,7 +134,7 @@
             class="group border border-border rounded-lg bg-bg-tertiary/40"
           >
             <summary class="flex flex-wrap items-center gap-2 px-3 py-2 cursor-pointer select-none">
-              <Icon name="ph:caret-right" class="rtl:-scale-x-100 text-text-muted transition-transform group-open:rotate-90" aria-hidden="true" />
+              <Icon name="ph:caret-right" class="rtl:-scale-x-100 text-text-muted transition-transform group-open:rotate-90 rtl:group-open:-rotate-90" aria-hidden="true" />
               <span class="font-mono text-sm text-text-primary">{{ release.version }}</span>
               <span v-if="release.publishedAt" class="text-xs text-text-muted">{{ formatDate(release.publishedAt) }}</span>
               <span
@@ -346,7 +346,7 @@ function formatDate(dateStr: string): string {
 }
 .release-notes :deep(ul),
 .release-notes :deep(ol) {
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
   list-style: revert;
 }
 .release-notes :deep(a[href]) {
@@ -366,7 +366,7 @@ function formatDate(dateStr: string): string {
   border-radius: 4px;
 }
 .release-notes :deep(blockquote) {
-  border-left: 2px solid rgb(var(--line-strong));
-  padding-left: 0.75rem;
+  border-inline-start: 2px solid rgb(var(--line-strong));
+  padding-inline-start: 0.75rem;
 }
 </style>

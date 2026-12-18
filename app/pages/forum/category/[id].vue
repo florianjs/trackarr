@@ -20,7 +20,7 @@
             <NuxtLink to="/forum" class="hover:text-white transition-colors"
               >{{ t('forum.title') }}</NuxtLink
             >
-            <Icon name="ph:caret-right" />
+            <Icon name="ph:caret-right" class="rtl:-scale-x-100" />
             <span>{{ t('common.category') }}</span>
           </div>
           <h1 class="text-2xl font-bold tracking-tight">{{ category.name }}</h1>

@@ -20,13 +20,13 @@
             <NuxtLink to="/forum" class="hover:text-white transition-colors"
               >{{ t('forum.title') }}</NuxtLink
             >
-            <Icon name="ph:caret-right" />
+            <Icon name="ph:caret-right" class="rtl:-scale-x-100" />
             <NuxtLink
               :to="`/forum/category/${topic.category.id}`"
               class="hover:text-white transition-colors"
               >{{ topic.category.name }}</NuxtLink
             >
-            <Icon name="ph:caret-right" />
+            <Icon name="ph:caret-right" class="rtl:-scale-x-100" />
             <span>{{ t('forum.topic.breadcrumb') }}</span>
           </div>
           <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
