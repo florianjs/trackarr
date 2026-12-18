@@ -75,9 +75,9 @@
           <Icon
             v-if="isSeeding"
             name="ph:circle-notch"
-            class="animate-spin mr-2"
+            class="animate-spin me-2"
           />
-          <Icon v-else name="ph:plant" class="mr-2" />
+          <Icon v-else name="ph:plant" class="me-2" />
           {{ t('admin.categories.seed') }}
         </button>
       </div>
@@ -104,7 +104,7 @@
                       ? 'ph:caret-down-bold'
                       : 'ph:caret-right-bold'
                   "
-                  class="text-text-muted text-xs"
+                  class="text-text-muted text-xs rtl:-scale-x-100"
                 />
               </button>
               <div
@@ -162,7 +162,7 @@
                     {{ category.name }}
                     <span
                       v-if="category.newznabId"
-                      class="text-text-muted font-mono text-xs ml-2"
+                      class="text-text-muted font-mono text-xs ms-2"
                     >
                       [{{ category.newznabId }}]
                     </span>
@@ -171,7 +171,7 @@
                     {{ category.slug }}
                     <span
                       v-if="category.subcategories?.length"
-                      class="ml-2 text-text-muted/60"
+                      class="ms-2 text-text-muted/60"
                     >
                       ({{
                         t(
@@ -214,7 +214,7 @@
             <div
               v-for="subcategory in category.subcategories"
               :key="subcategory.id"
-              class="flex items-center justify-between p-3 pl-12 hover:bg-bg-tertiary/30 transition-colors group border-b border-border/50 last:border-b-0"
+              class="flex items-center justify-between p-3 ps-12 hover:bg-bg-tertiary/30 transition-colors group border-b border-border/50 last:border-b-0"
             >
               <div class="flex items-center gap-3">
                 <div
@@ -271,7 +271,7 @@
                       {{ subcategory.name }}
                       <span
                         v-if="subcategory.newznabId"
-                        class="text-text-muted font-mono text-xs ml-2"
+                        class="text-text-muted font-mono text-xs ms-2"
                       >
                         [{{ subcategory.newznabId }}]
                       </span>

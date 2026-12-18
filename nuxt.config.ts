@@ -30,6 +30,8 @@ export default defineNuxtConfig({
       { code: 'zh', language: 'zh-CN', name: '简体中文' },
       { code: 'ja', language: 'ja-JP', name: '日本語' },
       { code: 'ru', language: 'ru-RU', name: 'Русский' },
+      // Right to left: <html dir> follows the locale (app/app.vue, issue #167)
+      { code: 'ar', language: 'ar', name: 'العربية', dir: 'rtl' as const },
     ].map((l) => ({ ...l, files: LOCALE_FILES.map((f) => `${l.code}/${f}`) })),
     // English unless the user picks another language (stored in a cookie by
     // app/plugins/locale-cookie.ts); the browser language is not used

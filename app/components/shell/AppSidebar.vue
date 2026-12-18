@@ -9,8 +9,8 @@
 
   <aside
     id="app-sidebar"
-    class="fixed inset-y-0 left-0 z-50 w-60 flex flex-col bg-bg-secondary border-r border-border transition-transform lg:translate-x-0 lg:z-30"
-    :class="open ? 'translate-x-0' : '-translate-x-full invisible lg:visible'"
+    class="fixed inset-y-0 start-0 z-50 w-60 flex flex-col bg-bg-secondary border-e border-border transition-transform lg:translate-x-0 lg:rtl:translate-x-0 lg:z-30"
+    :class="open ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full invisible lg:visible'"
     :aria-label="t('shell.menu.label')"
   >
     <!-- Brand -->
@@ -37,7 +37,7 @@
       </NuxtLink>
       <button
         type="button"
-        class="ml-auto p-1.5 rounded btn-ghost lg:hidden"
+        class="ms-auto p-1.5 rounded btn-ghost lg:hidden"
         :aria-label="t('shell.menu.close')"
         @click="emit('close')"
       >
@@ -66,7 +66,7 @@
               <span class="truncate">{{ t(item.label) }}</span>
               <span
                 v-if="item.badge === 'messages' && unread > 0"
-                class="ml-auto num text-2xs min-w-[1.25rem] h-5 px-1.5 rounded-full bg-white text-black flex items-center justify-center"
+                class="ms-auto num text-2xs min-w-[1.25rem] h-5 px-1.5 rounded-full bg-white text-black flex items-center justify-center"
                 :aria-label="t('messages.unreadCount', { n: unread }, unread)"
               >{{ unread > 99 ? '99+' : unread }}</span>
             </NuxtLink>

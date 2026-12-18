@@ -16,7 +16,7 @@
         :title="c.description ?? undefined"
         @click="selectChannel(c.id)"
       >
-        <Icon v-if="!c.canWrite" name="ph:megaphone-simple" class="mr-1 -mt-0.5" aria-hidden="true" />{{ c.name }}
+        <Icon v-if="!c.canWrite" name="ph:megaphone-simple" class="me-1 -mt-0.5" aria-hidden="true" />{{ c.name }}
       </button>
     </div>
 
@@ -106,7 +106,7 @@
           </div>
 
           <!-- Message actions -->
-          <div v-if="m.canDelete || canMute(m)" class="absolute right-1 top-1 hidden group-hover:flex group-focus-within:flex gap-0.5 card px-1 py-0.5">
+          <div v-if="m.canDelete || canMute(m)" class="absolute end-1 top-1 hidden group-hover:flex group-focus-within:flex gap-0.5 card px-1 py-0.5">
             <button
               v-if="canMute(m)"
               type="button"
@@ -135,7 +135,7 @@
     <!-- Compose -->
     <div class="shrink-0 border-t border-border p-2.5">
       <p v-if="mutedUntil" class="text-sm text-text-muted px-1 py-1.5">
-        <Icon name="ph:speaker-simple-slash" class="mr-1 -mt-0.5" aria-hidden="true" />{{ t('shoutbox.mutedUntil', { date: formatFull(mutedUntil) }) }}
+        <Icon name="ph:speaker-simple-slash" class="me-1 -mt-0.5" aria-hidden="true" />{{ t('shoutbox.mutedUntil', { date: formatFull(mutedUntil) }) }}
       </p>
       <p v-else-if="active && !active.canWrite" class="text-sm text-text-muted px-1 py-1.5">{{ t('shoutbox.readOnly') }}</p>
       <form v-else-if="active" class="flex items-end gap-2" @submit.prevent="send">

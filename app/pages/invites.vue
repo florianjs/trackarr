@@ -12,7 +12,7 @@
         </p>
       </div>
       <div class="flex items-center gap-4">
-        <div class="text-right">
+        <div class="text-end">
           <p
             class="text-xs font-bold text-text-muted"
           >
@@ -30,9 +30,9 @@
           <Icon
             v-if="isGenerating"
             name="ph:circle-notch"
-            class="animate-spin mr-2"
+            class="animate-spin me-2"
           />
-          <Icon v-else name="ph:plus-bold" class="mr-2" />
+          <Icon v-else name="ph:plus-bold" class="me-2" />
           {{ t('invites.generate') }}
         </button>
       </div>
@@ -96,7 +96,7 @@
               @click="copyCode(invite.code)"
               class="btn btn-secondary !px-3 !py-2 text-xs"
             >
-              <Icon name="ph:copy-bold" class="mr-1" />
+              <Icon name="ph:copy-bold" class="me-1" />
               {{ t('common.copy') }}
             </button>
           </div>

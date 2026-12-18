@@ -1,0 +1,160 @@
+{
+  "bonus": {
+    "points": "{n} نقطة",
+    "disabled": "نظام المكافآت معطّل حاليًا.",
+    "shop": {
+      "title": "متجر المكافآت",
+      "subtitle": "أنفق النقاط التي تكسبها من الإرسال",
+      "balance": "رصيدك",
+      "seedingNow": "تورنتات تكسب نقاطًا الآن",
+      "howToEarn": "كيف تكسب النقاط",
+      "earnSeed": "{points} نقطة لكل تورنت عن كل يوم إرسال (بحد أقصى {max} تورنت في آن واحد)",
+      "earnSeedNote": "تُحتسب فقط التورنتات التي رفعتها أو نزّلتها بالكامل.",
+      "earnUpload": "{points} نقطة عند قبول أحد رفوعاتك",
+      "earnBounty": "لبِّ طلب مكافأة لتحصل على جائزته",
+      "items": "العناصر",
+      "noItems": "لا توجد عناصر معروضة للبيع بعد.",
+      "buy": "شراء",
+      "owned": "مملوك",
+      "confirmBuy": "شراء \"{name}\" مقابل {price} نقطة؟",
+      "bought": "تم الشراء: {name}",
+      "notEnough": "نقاط غير كافية",
+      "itemUpload": "+{size} رصيد رفع",
+      "itemInvite": "بلا دعوات | +دعوة واحدة | +دعوتان | +{count} دعوات | +{count} دعوة | +{count} دعوة",
+      "itemGifAvatar": "يتيح الصور الرمزية المتحركة (GIF وWebP وAPNG)",
+      "history": "السجل",
+      "noHistory": "لا توجد معاملات بعد."
+    },
+    "tx": {
+      "upload": "رفع مقبول",
+      "purchase": "شراء",
+      "bounty_create": "فتح طلب مكافأة",
+      "bounty_contribute": "مساهمة في طلب مكافأة",
+      "bounty_reward": "جائزة طلب مكافأة",
+      "bounty_refund": "استرداد طلب مكافأة",
+      "admin": "تعديل"
+    },
+    "avatar": {
+      "title": "الصورة الرمزية",
+      "upload": "رفع صورة رمزية",
+      "remove": "إزالة",
+      "hint": "PNG أو JPEG أو WebP، بحد أقصى 512KB.",
+      "hintGif": "PNG أو JPEG أو WebP أو GIF/WebP/APNG متحركة، بحد أقصى 2MB.",
+      "updated": "تم تحديث الصورة الرمزية",
+      "removed": "تمت إزالة الصورة الرمزية",
+      "confirmRemove": "إزالة صورتك الرمزية؟"
+    },
+    "bounties": {
+      "title": "طلبات المكافآت",
+      "subtitle": "اطلب تورنتات غير موجودة على المتتبّع بعد",
+      "new": "طلب مكافأة جديد",
+      "search": "ابحث في طلبات المكافآت…",
+      "status": {
+        "all": "الكل",
+        "open": "مفتوح",
+        "claimed": "قيد المراجعة",
+        "filled": "مُلبّى",
+        "cancelled": "ملغى"
+      },
+      "empty": "لا توجد طلبات مكافآت هنا.",
+      "reward": "الجائزة",
+      "requestedBy": "طلبه {user}",
+      "form": {
+        "title": "العنوان",
+        "titlePlaceholder": "مثال: The Matrix (1999) 2160p UHD BluRay",
+        "description": "التفاصيل",
+        "descriptionPlaceholder": "الإصدار، الجودة، اللغة، الترجمة…",
+        "imdb": "IMDb (اختياري)",
+        "category": "الفئة (اختياري)",
+        "points": "الجائزة الأولية",
+        "pointsHint": "{min} نقطة على الأقل، تُخصم من رصيدك الآن وتُعاد إليك إذا ألغيت.",
+        "submit": "فتح الطلب",
+        "cancel": "إلغاء"
+      },
+      "detail": {
+        "back": "كل طلبات المكافآت",
+        "contributors": "المساهمون",
+        "contribute": "إضافة نقاط",
+        "contributePlaceholder": "النقاط",
+        "fill": "لبِّ هذا الطلب",
+        "fillHint": "الصق الـ info hash لتورنت مقبول رفعته أنت. يحصل رافعه على الجائزة بعد موافقة صاحب الطلب. لا يمكن اقتراح تورنت شخص آخر إلا لصاحب الطلب والطاقم.",
+        "fillPlaceholder": "Info hash (40 حرفًا ست عشريًا)",
+        "fillSubmit": "إرسال",
+        "proposed": "التورنت المقترح",
+        "uploader": "رفعه {user}",
+        "accept": "قبول والدفع",
+        "reject": "رفض",
+        "cancelBounty": "إلغاء الطلب",
+        "confirmCancel": "إلغاء هذا الطلب؟ ستُعاد جميع المساهمات.",
+        "confirmAccept": "قبول هذا التورنت؟ ستُدفع الجائزة لرافعه.",
+        "filledBy": "لبّاه {user}",
+        "delete": "حذف",
+        "confirmDelete": "حذف هذا الطلب؟ تُعاد النقاط المحجوزة إلى المساهمين."
+      },
+      "bulk": {
+        "selectAll": "تحديد الكل",
+        "select": "تحديد {title}",
+        "selected": "المحدد: {count}",
+        "cancel": "إلغاء واسترداد",
+        "delete": "حذف",
+        "clear": "مسح التحديد",
+        "confirm": {
+          "cancel": "إلغاء طلبات المكافآت المحددة ({count})؟ تُعاد المساهمات.",
+          "delete": "حذف طلبات المكافآت المحددة ({count})؟ تُعاد النقاط المحجوزة. لا يمكن التراجع عن ذلك."
+        },
+        "done": {
+          "cancel": "طلبات ملغاة: {count}",
+          "delete": "طلبات محذوفة: {count}"
+        },
+        "skipped": "تم تخطيها (مغلقة أو تغيّرت مسبقًا): {count}",
+        "failed": "فشل الإجراء الجماعي"
+      }
+    },
+    "admin": {
+      "title": "المكافآت والمتجر",
+      "settings": "قواعد الكسب",
+      "enabled": "تفعيل نظام المكافآت",
+      "pointsPerSeedDay": "النقاط لكل تورنت عن كل يوم إرسال",
+      "maxSeedingTorrents": "الحد الأقصى للتورنتات التي تكسب في آن واحد",
+      "pointsPerUpload": "النقاط لكل رفع مقبول",
+      "bountyMinPoints": "الحد الأدنى من النقاط لفتح طلب مكافأة",
+      "save": "حفظ",
+      "saved": "تم الحفظ",
+      "items": "عناصر المتجر",
+      "addItem": "إضافة عنصر",
+      "editItem": "تعديل العنصر",
+      "name": "الاسم",
+      "description": "الوصف",
+      "type": "النوع",
+      "types": {
+        "upload_credit": "رصيد رفع",
+        "invite": "دعوات",
+        "gif_avatar": "صورة رمزية متحركة"
+      },
+      "price": "السعر (نقاط)",
+      "valueGb": "رصيد الرفع (GB)",
+      "valueInvites": "عدد الدعوات",
+      "active": "معروض للبيع",
+      "sortOrder": "الترتيب",
+      "delete": "حذف",
+      "confirmDelete": "حذف \"{name}\"؟",
+      "grant": "منح نقاط أو سحبها",
+      "grantUser": "معرّف المستخدم",
+      "grantAmount": "المقدار (سالب للسحب)",
+      "grantReason": "السبب",
+      "grantSubmit": "تطبيق",
+      "granted": "تم تحديث الرصيد: {points} نقطة"
+    },
+    "nav": {
+      "shop": "المتجر",
+      "bounties": "طلبات المكافآت"
+    },
+    "menu": {
+      "shop": "متجر المكافآت"
+    },
+    "adminNav": {
+      "label": "المكافآت والمتجر",
+      "description": "قواعد الكسب وعناصر المتجر ومنح النقاط"
+    }
+  }
+}

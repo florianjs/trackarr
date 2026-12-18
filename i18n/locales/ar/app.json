@@ -1,0 +1,1213 @@
+{
+  "common": {
+    "language": "اللغة",
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ...",
+    "saveChanges": "حفظ التغييرات",
+    "cancel": "إلغاء",
+    "delete": "حذف",
+    "deleting": "جارٍ الحذف...",
+    "edit": "تعديل",
+    "close": "إغلاق",
+    "create": "إنشاء",
+    "creating": "جارٍ الإنشاء...",
+    "add": "إضافة",
+    "remove": "إزالة",
+    "search": "بحث",
+    "loading": "جارٍ التحميل...",
+    "refresh": "تحديث",
+    "reset": "إعادة تعيين",
+    "copy": "نسخ",
+    "copied": "تم النسخ!",
+    "approve": "قبول",
+    "reject": "رفض",
+    "all": "الكل",
+    "unknown": "غير معروف",
+    "never": "أبدًا",
+    "optional": "اختياري",
+    "actions": "الإجراءات",
+    "name": "الاسم",
+    "description": "الوصف",
+    "enabled": "مُفعَّل",
+    "disabled": "مُعطَّل",
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "previous": "السابق",
+    "next": "التالي",
+    "error": "خطأ",
+    "user": "المستخدم",
+    "username": "اسم المستخدم",
+    "password": "كلمة المرور",
+    "role": "الدور",
+    "reason": "السبب",
+    "category": "الفئة",
+    "tags": "الوسوم",
+    "size": "الحجم",
+    "seeders": "المرسِلون",
+    "leechers": "المستقبِلون",
+    "completed": "مكتمل",
+    "ratio": "النسبة",
+    "uploaded": "المرفوع",
+    "downloaded": "المُنزَّل",
+    "admin": "مدير",
+    "moderator": "مشرف",
+    "pageOf": "الصفحة {page} / {pages}",
+    "saveConfiguration": "حفظ الإعدادات",
+    "saved": "تم الحفظ"
+  },
+  "nav": {
+    "dashboard": "لوحة التحكم",
+    "search": "بحث",
+    "torrents": "التورنتات",
+    "forum": "المنتدى",
+    "admin": "الإدارة",
+    "mod": "الإشراف"
+  },
+  "layout": {
+    "refreshStats": "تحديث الإحصائيات",
+    "passkey": "مفتاح المرور (passkey)",
+    "signOut": "تسجيل الخروج",
+    "dismiss": "تجاهل",
+    "p2pProtocol": "بروتوكول P2P"
+  },
+  "auth": {
+    "defaultSubtitle": "متتبّع BitTorrent خاص",
+    "usernamePlaceholder": "أدخل اسم المستخدم",
+    "passwordPlaceholder": "أدخل كلمة المرور",
+    "status": {
+      "fetchingChallenge": "جارٍ جلب التحدي...",
+      "generatingProof": "جارٍ توليد الإثبات...",
+      "authenticating": "جارٍ التحقق من الهوية...",
+      "gettingChallenge": "جارٍ الحصول على التحدي...",
+      "solvingPow": "جارٍ حل إثبات العمل...",
+      "generatingCredentials": "جارٍ توليد بيانات اعتماد آمنة..."
+    },
+    "login": {
+      "registrationsClosed": "التسجيل مغلق حاليًا. يمكن للأعضاء الحاليين فقط تسجيل الدخول.",
+      "signingIn": "جارٍ تسجيل الدخول...",
+      "signIn": "تسجيل الدخول",
+      "noAccount": "ليس لديك حساب؟",
+      "createOne": "أنشئ حسابًا",
+      "failed": "فشل تسجيل الدخول"
+    },
+    "register": {
+      "closedTitle": "التسجيل مغلق",
+      "closedText": "لا نقبل تسجيلات جديدة حاليًا. إن كانت لديك دعوة، فتواصل مع أحد المديرين.",
+      "createAdminAccount": "إنشاء حساب المدير",
+      "inviteOnlyTitle": "التسجيل بالدعوة فقط",
+      "createAccount": "إنشاء حساب",
+      "firstAccountWarning": "هذا هو الحساب الأول، وستكون له صلاحيات المدير.",
+      "zkeTitle": "تشفير بمعرفة صفرية:",
+      "zkeText": "لا تُرسَل كلمة مرورك إلى الخادم أبدًا. إن نسيتها، فلا يمكن استرداد حسابك.",
+      "inviteCode": "رمز الدعوة",
+      "inviteCodePlaceholder": "أدخل رمز الدعوة",
+      "usernamePlaceholder": "من 3 إلى 20 حرفًا: أحرف أو أرقام أو _ أو -",
+      "passwordPlaceholder": "8 أحرف على الأقل",
+      "confirmPassword": "تأكيد كلمة المرور",
+      "confirmPasswordPlaceholder": "أعد إدخال كلمة المرور",
+      "panicWarning": "تُفعّل كلمة مرور الطوارئ تشفير قاعدة البيانات في حالات الطوارئ. احفظها في مكان آمن: لا يمكن استردادها ولا تغييرها.",
+      "panicPassword": "كلمة مرور الطوارئ",
+      "panicPasswordPlaceholder": "12 حرفًا على الأقل",
+      "confirmPanicPassword": "تأكيد كلمة مرور الطوارئ",
+      "confirmPanicPasswordPlaceholder": "أعد إدخال كلمة مرور الطوارئ",
+      "creatingAccount": "جارٍ إنشاء الحساب...",
+      "haveAccount": "لديك حساب بالفعل؟",
+      "signInLink": "سجّل الدخول",
+      "failed": "فشل التسجيل",
+      "errors": {
+        "passwordMismatch": "كلمتا المرور غير متطابقتين",
+        "passwordTooShort": "يجب ألا تقل كلمة المرور عن 8 أحرف",
+        "panicMismatch": "كلمتا مرور الطوارئ غير متطابقتين",
+        "panicTooShort": "يجب ألا تقل كلمة مرور الطوارئ عن 12 حرفًا"
+      }
+    }
+  },
+  "home": {
+    "statusBadge": "المتتبّع متصل ويعمل",
+    "heroSubtitle": "محرك تتبّع P2P بسيط وعالي الأداء. ابحث في قاعدة بياناتنا المفهرسة من التورنتات الموثّقة.",
+    "searchPlaceholder": "ابحث عن تورنتات بالاسم أو الوسم أو infohash...",
+    "torrentCount": "{count} تورنت | {count} تورنت | {count} تورنت | {count} تورنتات | {count} تورنتًا | {count} تورنت",
+    "peerCount": "{count} نظير | {count} نظير | {count} نظير | {count} أقران | {count} نظيرًا | {count} نظير",
+    "lowLatency": "زمن استجابة منخفض جدًا",
+    "recentlyIndexed": "المفهرسة حديثًا",
+    "browseAll": "تصفّح الكل"
+  },
+  "searchBar": {
+    "placeholder": "بحث...",
+    "clear": "مسح"
+  },
+  "sidebar": {
+    "categories": "الفئات",
+    "allTorrents": "كل التورنتات"
+  },
+  "report": {
+    "title": "الإبلاغ عن {type}",
+    "targetTypes": {
+      "torrent": "تورنت",
+      "user": "مستخدم",
+      "post": "مشاركة",
+      "comment": "تعليق"
+    },
+    "selectReason": "اختر سببًا...",
+    "reasons": {
+      "spam": "رسائل مزعجة أو إعلانات",
+      "fake": "محتوى مزيّف أو مضلّل",
+      "copyright": "انتهاك حقوق النشر",
+      "inappropriate": "محتوى غير لائق",
+      "harassment": "تحرّش أو إساءة",
+      "other": "أخرى"
+    },
+    "details": "تفاصيل إضافية",
+    "detailsPlaceholder": "أضف أي سياق إضافي...",
+    "submit": "إرسال البلاغ",
+    "submitted": "تم إرسال البلاغ بنجاح",
+    "failed": "تعذّر إرسال البلاغ"
+  },
+  "mediaIds": {
+    "label": "المعرّفات الخارجية",
+    "imdbPlaceholder": "IMDb (tt0133093 أو رابط)",
+    "tmdbPlaceholder": "TMDb (603 أو رابط)",
+    "help": "يستخدمها Sonarr / Radarr لمطابقة الإصدارات. الصق معرّفًا أو رابط الصفحة."
+  },
+  "editor": {
+    "placeholder": "ابدأ الكتابة...",
+    "bold": "غامق",
+    "italic": "مائل",
+    "strikethrough": "يتوسطه خط",
+    "heading1": "عنوان 1",
+    "heading2": "عنوان 2",
+    "heading3": "عنوان 3",
+    "bulletList": "قائمة نقطية",
+    "numberedList": "قائمة مرقّمة",
+    "quote": "اقتباس",
+    "codeBlock": "كتلة برمجية",
+    "horizontalRule": "خط أفقي",
+    "textColor": "لون النص",
+    "clearFormatting": "مسح التنسيق",
+    "undo": "تراجع",
+    "redo": "إعادة"
+  },
+  "markdown": {
+    "descriptionLabel": "الوصف (Markdown)",
+    "preview": "معاينة",
+    "bold": "غامق",
+    "italic": "مائل",
+    "link": "رابط",
+    "image": "صورة",
+    "list": "قائمة",
+    "quote": "اقتباس",
+    "code": "شيفرة",
+    "descriptionPlaceholder": "أدخل وصف التورنت والصور وغيرها...",
+    "nothingToPreview": "لا شيء للمعاينة",
+    "placeholders": {
+      "bold": "نص غامق",
+      "italic": "نص مائل",
+      "link": "نص الرابط",
+      "image": "نص بديل",
+      "list": "عنصر القائمة",
+      "quote": "اقتباس",
+      "code": "شيفرة"
+    }
+  },
+  "torrents": {
+    "table": {
+      "hash": "Hash",
+      "seedersShort": "م",
+      "leechersShort": "س",
+      "completedShort": "ك",
+      "age": "العمر",
+      "empty": "لم يُعثر على تورنتات",
+      "deleteTorrent": "حذف التورنت",
+      "confirmDelete": "حذف \"{name}\"؟",
+      "deleteFailed": "تعذّر حذف التورنت",
+      "pending": "قيد المراجعة",
+      "selectAll": "تحديد الكل",
+      "select": "تحديد {name}",
+      "approveFailed": "تعذّر قبول التورنت"
+    },
+    "list": {
+      "title": "التورنتات",
+      "indexedCount": "لا يوجد تورنت | تورنت واحد | تورنتان | {count} تورنتات | {count} تورنتًا | {count} تورنت",
+      "searchPlaceholder": "ابحث بالاسم أو hash...",
+      "upload": "رفع",
+      "noResults": "لا توجد نتائج",
+      "noResultsHint": "لم يطابق البحث أي تورنت مفهرس.",
+      "resetFilters": "إعادة تعيين عوامل التصفية",
+      "sort": "ترتيب",
+      "sortNewest": "الأحدث",
+      "sortOldest": "الأقدم",
+      "sortLargest": "الأكبر",
+      "sortSmallest": "الأصغر",
+      "sortName": "الاسم",
+      "noMatch": "لا يوجد تورنت يطابق عوامل التصفية هذه.",
+      "previous": "الصفحة السابقة",
+      "next": "الصفحة التالية",
+      "pendingOnly": "قيد المراجعة فقط",
+      "selected": "المحدد: {count}",
+      "moveTo": "نقل إلى فئة",
+      "applyCategory": "نقل",
+      "clearSelection": "إلغاء التحديد",
+      "bulkDone": {
+        "approve": "التورنتات المقبولة: {count}",
+        "delete": "التورنتات المحذوفة: {count}",
+        "category": "التورنتات المنقولة: {count}"
+      },
+      "bulkFailed": "فشل الإجراء الجماعي",
+      "confirmBulkDelete": "حذف التورنتات المحددة ({count})؟ لا يمكن التراجع عن ذلك.",
+      "bulkPartial": "لم تُقبَل وما زالت قيد المراجعة (أعد المحاولة): {count}"
+    },
+    "detail": {
+      "backToIndex": "كل التورنتات",
+      "object": "العنصر",
+      "copyHash": "نسخ Hash",
+      "download": "تنزيل",
+      "infoHash": "Info Hash",
+      "createdAt": "تاريخ الإنشاء",
+      "totalSize": "الحجم الإجمالي",
+      "activeSwarm": "السرب النشط ({count})",
+      "endpoint": "نقطة الاتصال",
+      "type": "النوع",
+      "lastSeen": "آخر ظهور",
+      "noPeers": "لم يُرصد أي نظير نشط في السرب",
+      "seeder": "مُرسِل",
+      "leecher": "مُستقبِل",
+      "confirmDeleteTitle": "تأكيد الحذف",
+      "confirmDeleteText": "هل أنت متأكد من حذف هذا التورنت؟ لا يمكن التراجع عن هذا الإجراء.",
+      "notFound": "التورنت غير موجود",
+      "deleteFailed": "تعذّر حذف التورنت",
+      "uploadedBy": "رفعه {user}",
+      "report": "الإبلاغ عن هذا التورنت",
+      "swarm": "السرب",
+      "comments": "لا توجد تعليقات | تعليق واحد | تعليقان | {n} تعليقات | {n} تعليقًا | {n} تعليق",
+      "commentPlaceholder": "أضف تعليقًا…",
+      "postComment": "نشر التعليق",
+      "commentFailed": "تعذّر نشر التعليق.",
+      "confirmDeleteComment": "حذف هذا التعليق؟",
+      "details": "التفاصيل",
+      "commentDeleteFailed": "تعذّر حذف التعليق.",
+      "pendingReview": "هذا التورنت بانتظار موافقة الطاقم ولم يُدرَج بعد.",
+      "rejectReason": "السبب (اختياري)",
+      "confirmReject": "رفض هذا التورنت وحذفه؟",
+      "reviewFailed": "فشلت المراجعة",
+      "edited": "معدَّل"
+    }
+  },
+  "search": {
+    "pageTitle": "البحث عن تورنتات",
+    "titlePrefix": "البحث عن",
+    "titleAccent": "تورنتات",
+    "placeholder": "ابحث بالاسم أو الوسم أو infohash...",
+    "results": "نتائج البحث",
+    "sortBy": "ترتيب حسب:",
+    "newest": "الأحدث",
+    "noResults": "لا توجد نتائج",
+    "noResultsHint": "لم نعثر على أي تورنت يطابق معايير بحثك. جرّب كلمات مفتاحية أو عوامل تصفية مختلفة.",
+    "searching": "جارٍ البحث في قاعدة البيانات...",
+    "trending": "التورنتات الرائجة"
+  },
+  "edit": {
+    "title": "تعديل التورنت",
+    "torrentName": "اسم التورنت",
+    "noCategory": "بلا فئة",
+    "saveFailed": "تعذّر حفظ التغييرات"
+  },
+  "upload": {
+    "title": "رفع تورنت",
+    "dropFile": "أفلت ملف .torrent",
+    "orBrowse": "أو انقر لتصفّح الملفات",
+    "announceUrlLabel": "رابط الإعلان (announce) الخاص بك",
+    "announceUrl": "رابط الإعلان (announce)",
+    "copyAnnounce": "نسخ رابط الإعلان",
+    "announceHint": "احتفظ به سرًّا: فهو يحتوي على مفتاح المرور (passkey) الخاص بك.",
+    "displayName": "اسم العرض (اختياري)",
+    "displayNamePlaceholder": "افتراضيًا الاسم الموجود داخل ملف .torrent",
+    "selectCategory": "اختر فئة...",
+    "processing": "جارٍ المعالجة...",
+    "submit": "بدء الرفع",
+    "successHint": "تمت فهرسة العنصر بنجاح.",
+    "viewDetails": "عرض التفاصيل",
+    "copyFailed": "تعذّر النسخ إلى الحافظة",
+    "selectTorrentFile": "يرجى اختيار ملف .torrent",
+    "dropTorrentFile": "يرجى إفلات ملف .torrent",
+    "failed": "فشل الرفع"
+  },
+  "forum": {
+    "title": "المنتدى",
+    "confirmDeleteTopic": "هل أنت متأكد من حذف هذا الموضوع؟",
+    "index": {
+      "subtitle": "نقاشات المجتمع والإعلانات.",
+      "newCategory": "فئة جديدة",
+      "lastActivity": "آخر نشاط",
+      "noTopics": "لا توجد مواضيع بعد",
+      "editCategory": "تعديل الفئة",
+      "deleteCategory": "حذف الفئة",
+      "createTitle": "إنشاء فئة جديدة",
+      "editTitle": "تعديل الفئة",
+      "deleteTitle": "حذف الفئة",
+      "namePlaceholder": "نقاش عام",
+      "descriptionPlaceholder": "تحدّث عن أي شيء هنا...",
+      "order": "الترتيب",
+      "deleteConfirm": "هل أنت متأكد من حذف {name}؟ سيؤدي ذلك إلى حذف كل المواضيع والمشاركات في هذه الفئة نهائيًا."
+    },
+    "newTopic": {
+      "breadcrumb": "موضوع جديد",
+      "title": "إنشاء موضوع جديد",
+      "selectCategory": "اختر فئة",
+      "topicTitle": "العنوان",
+      "titlePlaceholder": "بماذا تفكّر؟",
+      "content": "المحتوى",
+      "contentPlaceholder": "اكتب محتوى مشاركتك هنا...",
+      "submit": "إنشاء الموضوع"
+    },
+    "category": {
+      "newTopic": "موضوع جديد",
+      "topic": "الموضوع",
+      "replies": "الردود",
+      "lastPost": "آخر مشاركة",
+      "empty": "لا توجد مواضيع في هذه الفئة بعد.",
+      "by": "بواسطة",
+      "deleteTopic": "حذف الموضوع"
+    },
+    "topic": {
+      "breadcrumb": "الموضوع",
+      "pin": "تثبيت",
+      "unpin": "إلغاء التثبيت",
+      "lock": "قفل",
+      "unlock": "فتح القفل",
+      "modBadge": "مشرف",
+      "postedOn": "نُشر في {date}",
+      "deletePost": "حذف المشاركة",
+      "confirmDeletePost": "هل أنت متأكد من حذف هذه المشاركة؟",
+      "replyTitle": "كتابة رد",
+      "replyPlaceholder": "اكتب ردّك هنا...",
+      "posting": "جارٍ النشر...",
+      "postReply": "نشر الرد",
+      "locked": "هذا الموضوع مقفل. لا يمكنك الرد.",
+      "editTopic": "تعديل الموضوع",
+      "topicTitle": "عنوان الموضوع",
+      "moveTo": "نقل إلى فئة",
+      "editPost": "تعديل المشاركة",
+      "edited": "معدَّلة",
+      "editFailed": "تعذّر حفظ التعديل"
+    }
+  },
+  "users": {
+    "profile": {
+      "notFound": "المستخدم غير موجود",
+      "modBadge": "مشرف",
+      "memberSince": "عضو منذ",
+      "lastSeen": "آخر ظهور",
+      "uploads": "المرفوعات",
+      "uploadedTorrents": "التورنتات المرفوعة",
+      "noUploads": "لا توجد مرفوعات بعد",
+      "seedersLeechers": "م/س",
+      "uploadedAt": "تاريخ الرفع",
+      "uncategorized": "بلا فئة",
+      "pageTitle": "{username} - الملف الشخصي",
+      "pageTitleFallback": "الملف الشخصي للمستخدم"
+    },
+    "moderation": {
+      "title": "الإشراف",
+      "staffOnly": "وحده المدير يمكنه اتخاذ إجراء بحق أحد أعضاء الطاقم.",
+      "reason": "السبب",
+      "reasonPlaceholder": "السبب (يُحفظ في السجلات)",
+      "reasonOptional": "السبب (اختياري)",
+      "failed": "فشل الإجراء",
+      "status": {
+        "active": "نشط",
+        "banned": "محظور",
+        "deleted": "حساب محذوف",
+        "muted": "مكتوم حتى {until}",
+        "hold": "موقوف (عنوان IP مشترك)",
+        "payment": "بانتظار الدفع"
+      },
+      "ban": {
+        "action": "حظر",
+        "hint": "يمنع تسجيل الدخول واستخدام المتتبّع، ويُسجّل خروج العضو ويحظر آخر عنوان IP له.",
+        "confirm": "حظر {name}",
+        "done": "تم حظر {name}"
+      },
+      "unban": {
+        "action": "إلغاء الحظر",
+        "hint": "يمكن لـ {name} تسجيل الدخول مجددًا ويُرفع الحظر عن آخر عنوان IP له.",
+        "confirm": "إلغاء الحظر",
+        "done": "تم إلغاء حظر {name}"
+      },
+      "mute": {
+        "action": "كتم في صندوق الدردشة",
+        "duration": "المدة",
+        "hour": "ساعة واحدة",
+        "day": "يوم واحد",
+        "week": "7 أيام",
+        "month": "30 يومًا",
+        "confirm": "كتم",
+        "done": "تم كتم {name}"
+      },
+      "unmute": {
+        "action": "رفع الكتم",
+        "hint": "يمكن لـ {name} النشر في صندوق الدردشة مجددًا.",
+        "confirm": "رفع الكتم",
+        "done": "يمكن لـ {name} التحدث مجددًا"
+      },
+      "hold": {
+        "action": "رفع إيقاف IP",
+        "hint": "يشارك هذا الحساب عنوان IP الخاص به مع حساب آخر. رفع الإيقاف يعفيه من هذا الفحص نهائيًا.",
+        "noAppeal": "لم يُرسَل أي طعن بعد.",
+        "confirm": "قبول ورفع الإيقاف",
+        "done": "تم رفع الإيقاف عن {name}"
+      },
+      "avatar": {
+        "action": "إزالة الصورة الرمزية",
+        "hint": "ستُحذف الصورة الرمزية لـ {name}، ويمكنه رفع صورة أخرى.",
+        "confirm": "إزالة",
+        "done": "تمت إزالة الصورة الرمزية لـ {name}"
+      },
+      "sessions": {
+        "action": "تسجيل الخروج من كل الأجهزة",
+        "hint": "سيُسجَّل خروج {name} من كل الأجهزة وعليه تسجيل الدخول مجددًا.",
+        "confirm": "تسجيل الخروج",
+        "done": "تم تسجيل خروج {name} من كل الأجهزة"
+      },
+      "edit": {
+        "action": "تعديل",
+        "username": "اسم المستخدم",
+        "invites": "الدعوات المتبقية",
+        "invitesLeft": "الدعوات: {count}",
+        "done": "تم تحديث حساب {name}"
+      },
+      "roles": {
+        "action": "الأدوار",
+        "moderator": "مشرف",
+        "done": "تم تحديث أدوار {name}"
+      },
+      "ratio": {
+        "action": "النسبة"
+      },
+      "bonus": {
+        "action": "نقاط المكافأة",
+        "amount": "النقاط (+/-)",
+        "points": "{points} نقطة",
+        "confirm": "تطبيق",
+        "done": "تم تحديث مكافأة {name}"
+      },
+      "passkey": {
+        "action": "إعادة تعيين مفتاح المرور",
+        "hint": "تتوقف تورنتات {name} عن الإعلان (announce) حتى يُعاد تنزيلها. استخدمه بعد تسرّب رابط الإعلان.",
+        "confirm": "إعادة تعيين",
+        "done": "تمت إعادة تعيين مفتاح المرور لـ {name}"
+      },
+      "twofactor": {
+        "action": "إعادة تعيين المصادقة الثنائية",
+        "hint": "لعضو فقد تطبيق المصادقة ورموز الاسترداد. تعود كلمة مرور {name} وحدها كافية لتسجيل الدخول حتى يُعيد إعداد المصادقة الثنائية، ويُسجَّل خروجه من كل الأجهزة. تأكد من أن الطلب صادر عنه فعلًا.",
+        "confirm": "إعادة تعيين",
+        "done": "تمت إعادة تعيين المصادقة الثنائية لـ {name}"
+      },
+      "delete": {
+        "action": "حذف الحساب",
+        "hint": "لن يتمكن الحساب من تسجيل الدخول أو استخدام المتتبّع، ويصبح اسم المستخدم متاحًا. تبقى التورنتات والمشاركات والتعليقات باسم مجهول. لا يمكن التراجع عن ذلك.",
+        "typeName": "اكتب {name} للتأكيد",
+        "confirm": "حذف نهائي",
+        "done": "تم حذف حساب {name}"
+      }
+    }
+  },
+  "invites": {
+    "title": "دعواتي",
+    "subtitle": "ادعُ أعضاء جددًا إلى المتتبّع",
+    "remaining": "الدعوات المتبقية",
+    "generate": "إنشاء دعوة",
+    "yourInvites": "دعواتك",
+    "clickToCopy": "انقر للنسخ",
+    "createdAt": "أُنشئت: {date}",
+    "usedBy": "استخدمها:",
+    "expiresAt": "تنتهي: {date}",
+    "empty": "لا توجد دعوات بعد",
+    "emptyHint": "أنشئ رمز دعوة لمشاركته مع أصدقائك",
+    "status": {
+      "used": "مستخدمة",
+      "expired": "منتهية"
+    },
+    "toast": {
+      "generated": "تم إنشاء رمز الدعوة!",
+      "generateFailed": "تعذّر إنشاء الدعوة",
+      "copied": "تم نسخ رمز الدعوة إلى الحافظة!",
+      "copyFailed": "تعذّر نسخ الرمز"
+    }
+  },
+  "mod": {
+    "layout": {
+      "title": "الإشراف"
+    },
+    "nav": {
+      "dashboard": {
+        "label": "لوحة التحكم",
+        "description": "نظرة عامة على الإشراف وإجراءات سريعة"
+      },
+      "pending": {
+        "label": "التورنتات قيد المراجعة",
+        "description": "مراجعة التورنتات المرفوعة وقبولها"
+      },
+      "users": {
+        "label": "المستخدمون",
+        "description": "إدارة حسابات المستخدمين والحظر"
+      },
+      "reports": {
+        "label": "البلاغات",
+        "description": "مراجعة بلاغات المستخدمين ومعالجتها"
+      },
+      "hnr": {
+        "label": "Hit & Run",
+        "description": "مراقبة مخالفات H&R وإدارتها"
+      }
+    },
+    "dashboard": {
+      "pendingReports": "البلاغات المعلّقة",
+      "pendingReportsHint": "راجع قسم البلاغات لمعالجة شكاوى المستخدمين.",
+      "viewReports": "عرض البلاغات",
+      "recentHnr": "أحدث H&R",
+      "recentHnrHint": "راقب المستخدمين الذين لا يعيدون الإرسال.",
+      "viewHnr": "عرض H&R"
+    }
+  },
+  "admin": {
+    "layout": {
+      "title": "الإدارة",
+      "liveFeed": "النشاط المباشر للمتتبّع"
+    },
+    "nav": {
+      "dashboard": {
+        "label": "لوحة التحكم",
+        "description": "إعدادات المتتبّع وإدارة العُقد"
+      },
+      "users": {
+        "label": "المستخدمون",
+        "description": "إدارة حسابات المستخدمين وصلاحياتهم"
+      },
+      "roles": {
+        "label": "الأدوار",
+        "description": "إدارة أدوار المستخدمين وصلاحياتهم"
+      },
+      "reports": {
+        "label": "البلاغات",
+        "description": "مراجعة بلاغات المستخدمين ومعالجتها"
+      },
+      "categories": {
+        "label": "الفئات",
+        "description": "إدارة فئات التورنتات"
+      },
+      "tags": {
+        "label": "الوسوم",
+        "description": "إدارة وسوم التورنتات"
+      },
+      "hnr": {
+        "label": "Hit & Run",
+        "description": "مراقبة مخالفات H&R وإدارتها"
+      },
+      "invites": {
+        "label": "الدعوات",
+        "description": "إدارة نظام الدعوات"
+      },
+      "torznab": {
+        "label": "واجهة Torznab API",
+        "description": "إعداد التكامل مع تطبيقات *arr وتحديد معدل الطلبات"
+      },
+      "branding": {
+        "label": "الهوية البصرية",
+        "description": "تخصيص مظهر الموقع وهويته"
+      },
+      "settings": {
+        "label": "الإعدادات",
+        "description": "إعدادات التسجيل والمتتبّع على مستوى النظام"
+      }
+    },
+    "dashboard": {
+      "noHistory": "لا توجد بيانات سابقة بعد",
+      "noHistoryHint": "بدأ جمع الإحصائيات للتو. عُد بعد ساعة."
+    },
+    "branding": {
+      "authSubtitle": "العنوان الفرعي لصفحة الدخول",
+      "authSubtitleDescription": "عنوان فرعي يظهر أسفل العنوان في صفحتي تسجيل الدخول وإنشاء حساب.",
+      "authSubtitlePlaceholder": "متتبّع BitTorrent خاص",
+      "authTitle": "عنوان صفحة الدخول",
+      "authTitleDescription": "العنوان المعروض في صفحتي تسجيل الدخول وإنشاء حساب. اتركه فارغًا لاستخدام اسم الموقع.",
+      "authTitlePlaceholder": "أدخل عنوان صفحة الدخول...",
+      "bold": "عريض",
+      "currentFavicon": "الأيقونة المفضلة الحالية",
+      "currentLogo": "الشعار الحالي",
+      "dropFavicon": "أفلت الأيقونة المفضلة هنا أو انقر للرفع",
+      "dropImage": "أفلت الصورة هنا أو انقر للرفع",
+      "favicon": "الأيقونة المفضلة (Favicon)",
+      "faviconDescription": "ارفع أيقونة مفضلة مخصصة (ICO أو PNG أو SVG). الحد الأقصى 1MB. تظهر في ألسنة المتصفح.",
+      "footerContent": "محتوى التذييل",
+      "footerContentDescription": "محتوى مخصص للتذييل. يدعم تنسيق النص المنسَّق.",
+      "icon": "أيقونة",
+      "image": "صورة",
+      "livePreview": "معاينة مباشرة",
+      "logoIcon": "أيقونة الشعار",
+      "logoIconDescription": "استخدم أسماء أيقونات Phosphor (مثال: ph:broadcast-bold).",
+      "logoImage": "صورة الشعار",
+      "logoImageDescription": "ارفع شعارًا مخصصًا (PNG أو JPG أو SVG أو WebP). الحد الأقصى 5MB.",
+      "logoType": "نوع الشعار",
+      "logoTypeDescription": "اختر بين أيقونة Phosphor أو صورة مخصصة.",
+      "pageTitleExample": "مثال: \"البحث في التورنتات {title}\"",
+      "pageTitleSuffix": "لاحقة عنوان الصفحة",
+      "pageTitleSuffixDescription": "نص يُضاف إلى عناوين ألسنة المتصفح. نص عادي فقط.",
+      "quickSelect": "اختيار سريع",
+      "saveBranding": "حفظ الهوية البصرية",
+      "saveTextBranding": "حفظ النصوص",
+      "siteName": "اسم الموقع",
+      "siteNameColor": "لون اسم الموقع",
+      "siteNameDescription": "يظهر في شريط التنقل وعنوان المتصفح. استخدم النص المنسَّق لتخصيص المظهر.",
+      "siteRules": "قواعد الموقع",
+      "siteRulesDescription": "القواعد والشروط المعروضة للمستخدمين. يدعم النص المنسَّق بالكامل.",
+      "siteRulesPlaceholder": "أدخل قواعد الموقع وإرشاداته...",
+      "subtitle": "العنوان الفرعي",
+      "subtitleDescription": "نص أسفل اسم الموقع. اتركه فارغًا لعرض رقم الإصدار. يدعم النص المنسَّق.",
+      "subtitlePlaceholder": "اتركه فارغًا لعرض رقم الإصدار",
+      "textBranding": "نصوص الموقع",
+      "textBrandingDescription": "خصّص النصوص التي تظهر في أنحاء الموقع. استخدم محرر النص المنسَّق للتنسيق المتقدم.",
+      "title": "هوية الموقع",
+      "uploading": "جارٍ الرفع...",
+      "welcomeMessage": "ملاحظة من الطاقم",
+      "welcomeMessageDescription": "تظهر أعلى لوحة التحكم لكل عضو. اتركها فارغة لإخفائها.",
+      "welcomeMessagePlaceholder": "مرحبًا بك في مجتمع متتبّعنا..."
+    },
+    "categories": {
+      "addFailed": "تعذّرت إضافة الفئة",
+      "confirmDelete": "هل أنت متأكد من حذف هذه الفئة؟",
+      "confirmSeed": "سيؤدي هذا إلى إنشاء الفئات الموصى بها والمتوافقة مع Torznab. هل تريد المتابعة؟",
+      "deleteFailed": "تعذّر حذف الفئة",
+      "empty": "لا توجد فئات معرّفة",
+      "newCategoryPlaceholder": "اسم الفئة الجديدة...",
+      "newSubcategoryPlaceholder": "اسم الفئة الفرعية الجديدة...",
+      "newznabId": "معرّف Newznab",
+      "newznabIdHint": "معرّف فئة Newznab/Torznab (مثال: 2040 لـ Movies/HD)",
+      "newznabIdTitle": "معرّف فئة Newznab/Torznab",
+      "nzId": "NZ ID",
+      "rootCategory": "فئة رئيسية",
+      "seed": "إنشاء فئات Torznab",
+      "seedFailed": "تعذّر إنشاء الفئات",
+      "seeded": "لم تُنشأ أي فئة | أُنشئت فئة واحدة | أُنشئت فئتان | أُنشئت {count} فئات | أُنشئت {count} فئةً | أُنشئت {count} فئة",
+      "subcategoriesCount": "لا فئات فرعية | فئة فرعية واحدة | فئتان فرعيتان | {count} فئات فرعية | {count} فئةً فرعية | {count} فئة فرعية",
+      "title": "إدارة الفئات",
+      "updateFailed": "تعذّر تحديث الفئة"
+    },
+    "charts": {
+      "databaseSize": "حجم قاعدة البيانات (MB)",
+      "day": "يوم",
+      "dbSize": "حجم قاعدة البيانات",
+      "growth": "نمو المستخدمين والتورنتات",
+      "hour": "ساعة",
+      "month": "شهر",
+      "peers": "الأقران",
+      "peersSeeders": "الأقران والمرسِلون",
+      "redisMemory": "ذاكرة Redis",
+      "redisMemoryUsage": "استخدام ذاكرة Redis (MB)",
+      "torrents": "التورنتات",
+      "users": "المستخدمون",
+      "view": "العرض:",
+      "week": "أسبوع"
+    },
+    "invites": {
+      "allCodesCopied": "نُسخت كل الرموز!",
+      "clickToCopy": "انقر للنسخ",
+      "codeCopied": "نُسخ الرمز!",
+      "copyAll": "نسخ الكل",
+      "copyCodeFailed": "تعذّر نسخ الرمز",
+      "copyCodesFailed": "تعذّر نسخ الرموز",
+      "count": "العدد",
+      "createdBy": "أنشأها:",
+      "empty": "لا توجد دعوات",
+      "expires": "تنتهي في: {date}",
+      "expiresInDays": "تنتهي بعد (أيام، اختياري)",
+      "generate": "توليد",
+      "generateFailed": "تعذّر توليد الرموز",
+      "generateTitle": "توليد رموز فريدة",
+      "generatedCodes": "الرموز المولَّدة",
+      "generatedToast": "لم يُولَّد أي رمز دعوة | وُلِّد رمز دعوة واحد | وُلِّد رمزا دعوة | وُلِّدت {count} رموز دعوة | وُلِّد {count} رمزًا للدعوة | وُلِّد {count} رمز دعوة",
+      "grant": "منح",
+      "grantFailed": "تعذّر منح الدعوات",
+      "grantTitle": "منح دعوات لمستخدم",
+      "grantedToast": "لم تُمنح أي دعوة للمستخدم | مُنحت دعوة واحدة للمستخدم | مُنحت دعوتان للمستخدم | مُنحت {count} دعوات للمستخدم | مُنحت {count} دعوةً للمستخدم | مُنحت {count} دعوة للمستخدم",
+      "statusExpired": "منتهية",
+      "statusPending": "معلّقة",
+      "statusUsed": "مستخدمة",
+      "title": "الدعوات",
+      "usedBy": "استخدمها:",
+      "userId": "معرّف المستخدم"
+    },
+    "panic": {
+      "confirmText": "سيؤدي هذا إلى تشفير كل البيانات الحساسة في قاعدة البيانات. ستبقى البيانات غير مقروءة حتى تُستعاد بكلمة مرور الطوارئ.",
+      "confirmTitle": "تأكيد تشفير قاعدة البيانات",
+      "encryptButton": "طوارئ: تشفير قاعدة البيانات",
+      "encryptFailed": "فشل التشفير",
+      "encryptNow": "شفّر الآن",
+      "encryptedAt": "شُفّرت في: {date}",
+      "encryptedText": "كل البيانات الحساسة مشفّرة حاليًا. أدخل كلمة مرور الطوارئ لاستعادة الوصول.",
+      "encryptedTitle": "قاعدة البيانات مشفّرة",
+      "encrypting": "جارٍ التشفير...",
+      "intro": "شفّر كل البيانات الحساسة فورًا. يجعل هذا الإجراء البيانات غير مقروءة دون كلمة مرور الطوارئ المعيّنة عند التسجيل الأول.",
+      "irreversible": "لا يمكن التراجع عن هذا الإجراء دون كلمة مرور الطوارئ.",
+      "password": "كلمة مرور الطوارئ",
+      "passwordPlaceholder": "أدخل كلمة مرور الطوارئ",
+      "restore": "استعادة",
+      "restoreButton": "استعادة قاعدة البيانات",
+      "restoreFailed": "فشلت الاستعادة",
+      "restoreText": "أدخل كلمة مرور الطوارئ التي عُيّنت عند تسجيل أول مدير لفك تشفير كل البيانات واستعادتها.",
+      "restoring": "جارٍ الاستعادة...",
+      "title": "الإغلاق الطارئ"
+    },
+    "registration": {
+      "closed": "مغلق",
+      "currentStatus": "الحالة الحالية: {status}",
+      "defaultInvitesDescription": "عدد رموز الدعوة التي يحصل عليها كل مستخدم جديد عند التسجيل.",
+      "defaultInvitesLabel": "الدعوات الافتراضية",
+      "gb": "GB",
+      "inviteOnlyDescription": "اشتراط رمز دعوة للتسجيل.",
+      "inviteOnlyLabel": "التسجيل بالدعوة فقط",
+      "minRatioDescription": "سيُمنع المستخدمون ذوو النسبة الأقل من هذه القيمة من التنزيل. اضبطها على 0 للتعطيل.",
+      "minRatioLabel": "الحد الأدنى للنسبة",
+      "open": "مفتوح",
+      "openDescription": "السماح للمستخدمين الجدد بإنشاء حسابات بحرية.",
+      "openLabel": "التسجيل المفتوح",
+      "starterCreditDescription": "كمية رفع أولية تُمنح للمستخدمين الجدد لتجنّب حظرهم فورًا بسبب النسبة.",
+      "starterCreditLabel": "الرصيد الابتدائي (GB)",
+      "statusClosed": "التسجيل مغلق",
+      "statusInviteOnly": "التسجيل بالدعوة فقط",
+      "statusOpen": "التسجيل مفتوح للجميع",
+      "statusOpenInviteOptional": "التسجيل مفتوح (الدعوة اختيارية)",
+      "title": "التسجيل"
+    },
+    "system": {
+      "backupWarning": "خذ نسخة احتياطية من قاعدة البيانات قبل التحديث",
+      "checkUpdates": "التحقق من التحديثات",
+      "currentVersion": "الإصدار الحالي",
+      "downtimeWarning": "سيتسبب التحديث في توقف قصير للخدمة",
+      "hideInstructions": "إخفاء تعليمات التحديث",
+      "installedVersion": "الإصدار المثبّت من Trackarr",
+      "published": "نُشر في {date}",
+      "showInstructions": "عرض تعليمات التحديث",
+      "upToDate": "أنت تستخدم أحدث إصدار",
+      "updateAvailable": "تحديث متاح: {version}",
+      "versionTitle": "الإصدار والتحديثات",
+      "viewChangelog": "عرض سجل التغييرات",
+      "updateIntro": "يُثبَّت Trackarr افتراضيًا في {directory}. لتحديث تثبيتك إلى أحدث إصدار، نفّذ:"
+    },
+    "torznabUsers": {
+      "blockAccess": "حظر الوصول إلى API",
+      "blockConfirm": "هل أنت متأكد من حظر {username} من استخدام Torznab API؟ لن يتمكن من البحث أو التنزيل عبر تطبيقات *arr.",
+      "blockTitle": "حظر الوصول إلى API",
+      "blockUser": "حظر المستخدم",
+      "daysAgo": "قبل {n} ي",
+      "empty": "لا يوجد مستخدمون",
+      "hits": "{count} طلب | طلب واحد ({count}) | طلبان ({count}) | {count} طلبات | {count} طلبًا | {count} طلب",
+      "hoursAgo": "قبل {n} س",
+      "justNow": "الآن",
+      "lastRequest": "آخر طلب",
+      "logsTitle": "سجلات API - {username}",
+      "minutesAgo": "قبل {n} د",
+      "passkey": "مفتاح المرور (passkey)",
+      "rateLimits": "حدود المعدل",
+      "requests": "الطلبات",
+      "resetPasskey": "إعادة تعيين مفتاح المرور",
+      "resetPasskeyConfirm": "هل أنت متأكد من إعادة تعيين مفتاح المرور لـ {username}؟ سيحتاج إلى تحديث تطبيقات *arr لديه بمفتاح المرور الجديد.",
+      "resetPasskeyTitle": "إعادة تعيين مفتاح المرور",
+      "searchPlaceholder": "البحث عن مستخدمين...",
+      "showing": "عرض {from} - {to} من {total}",
+      "title": "مستخدمو API",
+      "viewLogs": "عرض السجلات"
+    },
+    "stats": {
+      "activeTorrents": "التورنتات النشطة",
+      "totalPeers": "إجمالي الأقران",
+      "trackerStatus": "حالة المتتبّع",
+      "operational": "يعمل",
+      "offline": "غير متصل"
+    },
+    "protocols": {
+      "title": "البروتوكولات"
+    },
+    "endpoints": {
+      "title": "نقاط الوصول",
+      "httpAnnounce": "إعلان HTTP (announce)"
+    },
+    "torznabLogs": {
+      "title": "الطلبات الأخيرة",
+      "totalRequests": "لا طلبات | طلب واحد ({count}) إجمالًا | طلبان ({count}) إجمالًا | {count} طلبات إجمالًا | {count} طلبًا إجمالًا | {count} طلب إجمالًا",
+      "showing": "عرض {from} - {to} من {total}",
+      "time": "الوقت",
+      "function": "الوظيفة",
+      "query": "الاستعلام",
+      "results": "النتائج",
+      "duration": "المدة",
+      "empty": "لا توجد سجلات"
+    },
+    "torznabStats": {
+      "title": "إحصائيات Torznab API",
+      "totalRequests": "إجمالي الطلبات",
+      "last24h": "آخر 24 ساعة",
+      "uniqueUsers": "مستخدمون فريدون",
+      "avgResponseTime": "متوسط زمن الاستجابة",
+      "searchRequests": "طلبات البحث",
+      "tvSearches": "عمليات بحث المسلسلات",
+      "movieSearches": "عمليات بحث الأفلام",
+      "errors": "الأخطاء"
+    },
+    "torznabConfig": {
+      "title": "إعدادات API",
+      "statusLabel": "حالة Torznab API",
+      "statusDescription": "تفعيل Torznab API أو تعطيلها لجميع المستخدمين. عند التعطيل لن تتمكن تطبيقات *arr من الاتصال.",
+      "apiAccepting": "الواجهة تستقبل الطلبات",
+      "apiDisabled": "الواجهة معطّلة",
+      "loggingLabel": "تسجيل الطلبات",
+      "loggingDescription": "تسجيل كل طلبات API لأغراض التصحيح والمراقبة. تُحفظ السجلات لمدة 7 أيام.",
+      "loggingEnabled": "التسجيل مفعّل",
+      "loggingDisabled": "التسجيل معطّل",
+      "endpointLabel": "نقطة وصول API",
+      "endpointDescription": "الرابط الأساسي لـ Torznab API. يضيفه المستخدمون في Prowlarr/Sonarr/Radarr.",
+      "copyUrl": "نسخ الرابط"
+    },
+    "torznabBlacklist": {
+      "title": "عناوين IP والمستخدمون المحظورون",
+      "rateLimitedIps": "عناوين IP المقيّدة بالمعدل",
+      "noIps": "لا توجد عناوين IP محظورة حاليًا",
+      "expiresIn": "ينتهي بعد",
+      "blockedUsers": "مستخدمو API المحظورون",
+      "noUsers": "لا يوجد مستخدمون محظورون حاليًا",
+      "unblock": "إلغاء الحظر",
+      "unblocking": "جارٍ إلغاء الحظر...",
+      "expired": "منتهٍ",
+      "justNow": "الآن",
+      "minutesAgo": "قبل {n} د",
+      "hoursAgo": "قبل {n} س",
+      "daysAgo": "قبل {n} ي"
+    },
+    "torznabRateLimit": {
+      "title": "تحديد المعدل",
+      "intro": "اضبط حدود المعدل لمنع إساءة استخدام API. تُطبَّق هذه الحدود لكل مستخدم (مفتاح مرور) ضمن النافذة الزمنية المحددة.",
+      "windowLabel": "النافذة الزمنية",
+      "windowDescription": "المدة (بالثواني) المستخدمة لحساب حدود المعدل.",
+      "seconds": "ثانية",
+      "searchLabel": "حد طلبات البحث",
+      "searchDescription": "الحد الأقصى لطلبات البحث (search وtvsearch وmovie) لكل نافذة ولكل مستخدم.",
+      "downloadLabel": "حد طلبات التنزيل",
+      "downloadDescription": "الحد الأقصى لطلبات تنزيل ملفات التورنت لكل نافذة ولكل مستخدم.",
+      "perWindow": "طلبات / {window}",
+      "strict": "صارم",
+      "default": "افتراضي",
+      "relaxed": "مرن",
+      "generous": "سخي",
+      "presets": "إعدادات مسبقة سريعة",
+      "immediateNote": "تسري التغييرات فورًا على الطلبات الجديدة."
+    },
+    "tags": {
+      "add": "إضافة وسم",
+      "empty": "لا توجد وسوم",
+      "addTitle": "إضافة وسم جديد",
+      "placeholder": "مثال: 1080p",
+      "slug": "المعرّف النصي (Slug)",
+      "color": "اللون",
+      "confirmDelete": "حذف هذا الوسم؟"
+    },
+    "reports": {
+      "title": "البلاغات",
+      "status": {
+        "pending": "معلّق",
+        "resolved": "تمت المعالجة",
+        "dismissed": "مرفوض"
+      },
+      "by": "من:",
+      "resolve": "معالجة",
+      "dismiss": "رفض",
+      "empty": "لا توجد بلاغات"
+    },
+    "securityAlerts": {
+      "title": "التنبيهات الأمنية",
+      "empty": "لا توجد تنبيهات أمنية",
+      "loadError": "تعذّر تحميل التنبيهات.",
+      "clear": "مسح",
+      "hint": "هجمات القوة الغاشمة، والوقوع في مصائد honeypot، وإساءة استخدام المتتبّع. اضبط DISCORD_WEBHOOK_URL أو SLACK_WEBHOOK_URL أو SECURITY_WEBHOOK_URL لتلقي الإشعارات أيضًا.",
+      "severity": {
+        "critical": "حرج",
+        "high": "مرتفع",
+        "medium": "متوسط",
+        "low": "منخفض"
+      }
+    },
+    "trackerHealth": {
+      "title": "المتتبّع",
+      "running": "يعمل",
+      "unreachable": "يتعذّر الوصول إليه",
+      "unreachableHint": "خدمة المتتبّع لا تستجيب: تحقّق من أن الحاوية الخاصة بها تعمل وأن TRACKER_INTERNAL_TOKEN متطابق في الجانبين.",
+      "warmingUp": "جارٍ الإحماء: تُنشر عدّادات الأسراب بعد أن تعيد البرامج إرسال الإعلان (announce).",
+      "announcesPerSecond": "إعلانات / ث",
+      "swarms": "الأسراب",
+      "seeders": "المرسِلون",
+      "leechers": "المستقبِلون",
+      "pendingAccounting": "رصيد بانتظار الكتابة",
+      "blockedNow": "محظور حاليًا",
+      "uptime": "مدة التشغيل",
+      "rejected": "المرفوض منذ التشغيل",
+      "invalidPasskey": "مفاتيح مرور غير صالحة",
+      "unknownTorrent": "تورنتات غير معروفة",
+      "tooManyPeers": "أقران كثيرون جدًا",
+      "blockedClients": "برامج محظورة"
+    },
+    "homepage": {
+      "title": "محتوى الصفحة الرئيسية",
+      "heroSection": "القسم الرئيسي",
+      "heroTitleLabel": "العنوان",
+      "heroTitleDescription": "العنوان الرئيسي في الصفحة الرئيسية. استخدم النص المنسَّق لتخصيص الأنماط والألوان والخطوط.",
+      "subtitleLabel": "العنوان الفرعي",
+      "subtitleDescription": "وصف قصير أسفل العنوان. يدعم النص المنسَّق.",
+      "subtitlePlaceholder": "محرّك تتبّع P2P بسيط وعالي الأداء...",
+      "badgeLabel": "شارة الحالة",
+      "badgeDescription": "النص المعروض في الشارة أعلى العنوان.",
+      "badgePlaceholder": "المتتبّع متصل ويعمل",
+      "featureBoxes": "مربعات الميزات",
+      "featureLabel": "الميزة {n}",
+      "featureDescription": "عنوان ووصف بطاقة هذه الميزة. يدعم النص المنسَّق.",
+      "featureTitleLabel": "العنوان",
+      "featureTitlePlaceholder": "عنوان الميزة",
+      "featureDescriptionPlaceholder": "وصف الميزة...",
+      "save": "حفظ محتوى الصفحة الرئيسية"
+    },
+    "announcements": {
+      "title": "إعلان الموقع",
+      "enableLabel": "تفعيل الإعلان",
+      "enableDescription": "عرض شريط أسفل شريط التنقل الرئيسي في كل الصفحات.",
+      "messageLabel": "الرسالة",
+      "messageDescription": "محتوى الإعلان. اجعله قصيرًا وواضحًا.",
+      "messagePlaceholder": "أدخل رسالة الإعلان...",
+      "typeLabel": "نوع الشريط",
+      "typeDescription": "يحدد لون شريط الإعلان وأيقونته.",
+      "typeInfo": "معلومة",
+      "typeWarning": "تحذير",
+      "preview": "معاينة مباشرة",
+      "save": "حفظ الإعلان"
+    },
+    "pending": {
+      "title": "التورنتات المعلّقة",
+      "uncategorized": "بلا فئة",
+      "empty": "لا توجد تورنتات معلّقة",
+      "allModerated": "تمت مراجعة كل التورنتات",
+      "approveFailed": "تعذّرت الموافقة على التورنت",
+      "rejectPrompt": "سبب الرفض (اختياري):",
+      "rejectFailed": "تعذّر رفض التورنت"
+    },
+    "hnr": {
+      "title": "تتبّع Hit & Run",
+      "hitAndRun": "Hit & Run",
+      "pending": "معلّق",
+      "checkNew": "البحث عن حالات HnR جديدة",
+      "seedTime": "مدة الإرسال:",
+      "downloadedAt": "نُزّل في: {date}",
+      "clear": "مسح HnR",
+      "exempt": "إعفاء",
+      "exempted": "معفى",
+      "empty": "لا توجد حالات HnR"
+    },
+    "roles": {
+      "title": "إدارة الأدوار",
+      "createTitle": "إنشاء دور جديد",
+      "namePlaceholder": "اسم الدور...",
+      "color": "اللون",
+      "skipModeration": "تجاوز المراجعة",
+      "canBypass": "يمكنه تجاوز المراجعة",
+      "requiresModeration": "يتطلب المراجعة",
+      "skipMod": "تجاوز المراجعة",
+      "delete": "حذف الدور",
+      "empty": "لم يُنشأ أي دور بعد",
+      "createFailed": "تعذّر إنشاء الدور",
+      "updateFailed": "تعذّر تحديث الدور",
+      "confirmDelete": "هل أنت متأكد من حذف الدور \"{name}\"؟",
+      "deleteFailed": "تعذّر حذف الدور"
+    },
+    "users": {
+      "title": "إدارة المستخدمين",
+      "searchPlaceholder": "البحث باسم المستخدم أو البريد الإلكتروني...",
+      "ban": "حظر",
+      "noRole": "بلا دور",
+      "mod": "مشرف",
+      "empty": "لا يوجد مستخدمون",
+      "updateRoleFailed": "تعذّر تحديث دور المستخدم",
+      "confirmBan": "هل أنت متأكد من حظر {name}؟",
+      "confirmUnban": "هل أنت متأكد من إلغاء حظر {name}؟",
+      "banFailed": "تعذّر حظر المستخدم",
+      "unbanFailed": "تعذّر إلغاء حظر المستخدم",
+      "assignRoleFailed": "تعذّر تعيين الدور",
+      "stats": {
+        "open": "النسبة",
+        "uploaded": "المرفوع",
+        "downloaded": "المُنزَّل",
+        "operation": "إضافة أو خصم",
+        "add": "إضافة",
+        "remove": "خصم",
+        "unit": "الوحدة",
+        "reason": "السبب",
+        "reasonPlaceholder": "يظهر في السجل، مثال: تعويض عن توقف المتتبّع",
+        "apply": "تطبيق",
+        "history": "التصحيحات السابقة",
+        "deletedAdmin": "مدير محذوف",
+        "applied": "حُدّثت إجماليات {name}",
+        "failed": "تعذّر تحديث الإجماليات"
+      }
+    },
+    "footer": {
+      "title": "روابط التذييل",
+      "description": "أيقونات تظهر في زاوية أسفل كل صفحة. تُفتح الروابط في لسان جديد.",
+      "icon": "الأيقونة",
+      "label": "التسمية",
+      "url": "الرابط (URL)",
+      "add": "إضافة رابط",
+      "remove": "إزالة",
+      "moveUp": "نقل لأعلى",
+      "moveDown": "نقل لأسفل",
+      "empty": "لا روابط: لن يعرض التذييل أي رابط.",
+      "max": "الحد الأقصى {max} روابط.",
+      "tagline": "شعار التذييل",
+      "taglineDescription": "نص قصير بجانب حقوق النشر. اتركه فارغًا لإخفائه.",
+      "taglineDefault": "النص الافتراضي",
+      "resetTagline": "استخدام الافتراضي",
+      "resetLinks": "استعادة الروابط الافتراضية",
+      "save": "حفظ التذييل",
+      "saved": "تم الحفظ",
+      "invalid": "يحتاج كل رابط إلى تسمية ورابط http(s) أو mailto."
+    }
+  },
+  "time": {
+    "justNow": "الآن",
+    "minutesAgo": "منذ {count} دقيقة | منذ {count} دقيقة | منذ {count} دقائق | منذ {count} دقيقة | منذ {count} دقيقة",
+    "hoursAgo": "منذ {count} ساعة | منذ {count} ساعة | منذ {count} ساعات | منذ {count} ساعة | منذ {count} ساعة",
+    "daysAgo": "منذ {count} يوم | منذ {count} يوم | منذ {count} أيام | منذ {count} يومًا | منذ {count} يوم",
+    "monthsAgo": "منذ {count} شهر | منذ {count} شهر | منذ {count} أشهر | منذ {count} شهرًا | منذ {count} شهر",
+    "yearsAgo": "منذ {count} سنة | منذ {count} سنة | منذ {count} سنوات | منذ {count} سنة | منذ {count} سنة"
+  },
+  "freeleech": {
+    "banner": "Freeleech مُفعَّل: التنزيلات لا تُحتسب في نسبتك.",
+    "bannerUntil": "Freeleech مُفعَّل حتى {date}: التنزيلات لا تُحتسب في نسبتك.",
+    "admin": {
+      "title": "Freeleech عام",
+      "description": "أثناء التفعيل لا تُحتسب البيانات المُنزَّلة (بينما يُحتسب الرفع) ويُعلَّق الحد الأدنى للنسبة. يُبلغ Torznab عن معامل تنزيل يساوي 0.",
+      "active": "نشط",
+      "activeUntil": "نشط حتى {date}",
+      "activeForever": "نشط، بلا تاريخ انتهاء",
+      "inactive": "غير نشط",
+      "duration": "المدة (بالساعات)",
+      "durationHint": "اتركه فارغًا لعدم تحديد تاريخ انتهاء.",
+      "start": "بدء Freeleech",
+      "update": "تحديث",
+      "stop": "إيقاف Freeleech",
+      "confirmStop": "إيقاف Freeleech العام الآن؟"
+    }
+  },
+  "shell": {
+    "skip": "انتقل إلى المحتوى",
+    "groups": {
+      "browse": "تصفّح",
+      "community": "المجتمع",
+      "account": "حسابي",
+      "staff": "الطاقم"
+    },
+    "nav": {
+      "home": "الرئيسية",
+      "torrents": "التورنتات",
+      "bounties": "المكافآت",
+      "forum": "المنتدى",
+      "shop": "متجر النقاط",
+      "invites": "الدعوات",
+      "profile": "ملفي الشخصي",
+      "mod": "الإشراف",
+      "admin": "الإدارة"
+    },
+    "menu": {
+      "open": "فتح التنقل",
+      "close": "إغلاق التنقل",
+      "label": "التنقل الرئيسي"
+    },
+    "search": {
+      "trigger": "بحث",
+      "placeholder": "ابحث عن تورنتات أو معرّف IMDb أو info hash",
+      "pages": "الصفحات",
+      "torrents": "التورنتات",
+      "seeAll": "عرض كل النتائج لـ «{q}»",
+      "empty": "لا يوجد تورنت يطابق «{q}»",
+      "loading": "جارٍ البحث…",
+      "close": "إغلاق البحث",
+      "hint": "للتنقل، Enter للفتح"
+    },
+    "meter": {
+      "uploaded": "المرفوع",
+      "downloaded": "المُنزَّل",
+      "ratio": "النسبة",
+      "refresh": "تحديث إحصائياتي",
+      "label": "نقلك"
+    },
+    "freeleech": {
+      "pill": "Freeleech",
+      "until": "Freeleech حتى {time}"
+    },
+    "user": {
+      "open": "قائمة الحساب",
+      "passkey": "مفتاح المرور (passkey)",
+      "copy": "نسخ مفتاح المرور",
+      "copied": "تم النسخ",
+      "points": "{n} نقطة",
+      "signOut": "تسجيل الخروج",
+      "signOutOthers": "تسجيل الخروج من الأجهزة الأخرى",
+      "signedOutOthers": "تم تسجيل الخروج من الأجهزة الأخرى",
+      "signOutOthersFailed": "تعذّر تسجيل الخروج من الأجهزة الأخرى، حاول مجددًا",
+      "theme": "المظهر",
+      "language": "اللغة"
+    },
+    "theme": {
+      "label": "المظهر",
+      "light": "فاتح",
+      "system": "النظام",
+      "dark": "داكن"
+    }
+  },
+  "dashboard": {
+    "greeting": {
+      "morning": "صباح الخير، {name}",
+      "afternoon": "مساء الخير، {name}",
+      "evening": "مساء الخير، {name}",
+      "neutral": "مرحبًا، {name}"
+    },
+    "memberSince": "عضو منذ {date}",
+    "browse": "تصفّح التورنتات",
+    "upload": "رفع تورنت",
+    "account": "حسابك",
+    "seeding": "قيد الإرسال",
+    "leeching": "لا تستقبل شيئًا | تستقبل تورنتًا واحدًا | تستقبل تورنتين | تستقبل {n} تورنتات | تستقبل {n} تورنتًا | تستقبل {n} تورنت",
+    "points": "نقاط المكافأة",
+    "spendPoints": "أنفقها في المتجر",
+    "hnr": "Hit & Run",
+    "hnrNone": "لا شيء لتداركه",
+    "hnrWarning": "واصل الإرسال لتسويتها",
+    "latest": "تورنتات جديدة",
+    "seeAll": "عرض الكل",
+    "columns": {
+      "name": "الاسم",
+      "size": "الحجم",
+      "seeders": "المرسِلون",
+      "leechers": "المستقبِلون",
+      "age": "تاريخ الإضافة"
+    },
+    "noTorrents": "لا توجد تورنتات بعد.",
+    "uploadFirst": "ارفع أول تورنت",
+    "bounties": "المكافآت المفتوحة",
+    "noBounties": "لا توجد مكافأة مفتوحة.",
+    "requestTorrent": "طلب تورنت",
+    "forum": "الجديد في المنتدى",
+    "noTopics": "لا توجد مواضيع بعد.",
+    "startTopic": "ابدأ موضوعًا",
+    "site": {
+      "title": "المتتبّع بالأرقام",
+      "members": "الأعضاء",
+      "activePeers": "الأقران النشطون",
+      "seededTorrents": "التورنتات قيد الإرسال",
+      "shared": "البيانات المُشارَكة"
+    }
+  }
+}

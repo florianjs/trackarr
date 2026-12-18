@@ -71,7 +71,7 @@
                 >
                   <span
                     class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
-                    :class="u.isBanned ? 'translate-x-5' : 'translate-x-1'"
+                    :class="u.isBanned ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-1 rtl:-translate-x-1'"
                   />
                 </button>
               </div>
@@ -106,7 +106,7 @@
                 >
                   <span
                     class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
-                    :class="u.isModerator ? 'translate-x-5' : 'translate-x-1'"
+                    :class="u.isModerator ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-1 rtl:-translate-x-1'"
                   />
                 </button>
               </div>
@@ -125,7 +125,7 @@
                 >
                   <span
                     class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
-                    :class="u.isAdmin ? 'translate-x-5' : 'translate-x-1'"
+                    :class="u.isAdmin ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-1 rtl:-translate-x-1'"
                   />
                 </button>
               </div>

@@ -20,7 +20,7 @@
             <NuxtLink to="/forum" class="hover:text-white transition-colors"
               >{{ t('forum.title') }}</NuxtLink
             >
-            <Icon name="ph:caret-right" />
+            <Icon name="ph:caret-right" class="rtl:-scale-x-100" />
             <span>{{ t('common.category') }}</span>
           </div>
           <h1 class="text-2xl font-bold tracking-tight">{{ category.name }}</h1>
@@ -45,7 +45,7 @@
         >
           <div class="col-span-7">{{ t('forum.category.topic') }}</div>
           <div class="col-span-2 text-center">{{ t('forum.category.replies') }}</div>
-          <div class="col-span-3 text-right">{{ t('forum.category.lastPost') }}</div>
+          <div class="col-span-3 text-end">{{ t('forum.category.lastPost') }}</div>
         </div>
 
         <div
@@ -96,7 +96,7 @@
                 <button
                   v-if="user?.isAdmin || user?.isModerator"
                   @click.stop.prevent="handleDeleteTopic(topic.id)"
-                  class="text-red-500 hover:text-red-400 ml-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                  class="text-red-500 hover:text-red-400 ms-2 opacity-0 group-hover:opacity-100 transition-opacity"
                   :title="t('forum.category.deleteTopic')"
                 >
                   <Icon name="ph:trash" />
@@ -107,7 +107,7 @@
           <div class="col-span-2 text-center num text-sm">
             {{ topic.replyCount }}
           </div>
-          <div class="col-span-3 text-right">
+          <div class="col-span-3 text-end">
             <div v-if="topic.lastPost" class="text-xs" :title="topic.lastPost.excerpt">
               <div class="text-text-secondary">
                 {{ formatDate(topic.updatedAt) }}

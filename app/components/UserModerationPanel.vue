@@ -88,7 +88,7 @@
       <!-- Hold -->
       <div v-if="open === 'hold'" class="panel space-y-3">
         <p class="text-xs text-text-muted">{{ t('users.moderation.hold.hint') }}</p>
-        <blockquote v-if="state.appeal" class="text-xs text-text-secondary border-l-2 border-border pl-3 whitespace-pre-line">
+        <blockquote v-if="state.appeal" class="text-xs text-text-secondary border-s-2 border-border ps-3 whitespace-pre-line">
           {{ state.appeal.message }}
         </blockquote>
         <p v-else class="text-xs text-text-muted">{{ t('users.moderation.hold.noAppeal') }}</p>
@@ -139,7 +139,7 @@
             <option v-for="role in roles" :key="role.id" :value="role.id">{{ role.name }}</option>
           </select>
         </label>
-        <button type="button" class="btn btn-primary text-xs ml-auto" :disabled="busy || !rolesChanged" @click="run('roles')">
+        <button type="button" class="btn btn-primary text-xs ms-auto" :disabled="busy || !rolesChanged" @click="run('roles')">
           {{ t('common.save') }}
         </button>
       </div>

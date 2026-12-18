@@ -4,22 +4,22 @@
       <thead v-if="!compact">
         <tr class="border-b border-border">
           <th
-            class="text-left text-xs font-bold text-text-muted py-2 px-2"
+            class="text-start text-xs font-bold text-text-muted py-2 px-2"
           >
             {{ t('admin.torznabLogs.time') }}
           </th>
           <th
-            class="text-left text-xs font-bold text-text-muted py-2 px-2"
+            class="text-start text-xs font-bold text-text-muted py-2 px-2"
           >
             {{ t('common.user') }}
           </th>
           <th
-            class="text-left text-xs font-bold text-text-muted py-2 px-2"
+            class="text-start text-xs font-bold text-text-muted py-2 px-2"
           >
             {{ t('admin.torznabLogs.function') }}
           </th>
           <th
-            class="text-left text-xs font-bold text-text-muted py-2 px-2"
+            class="text-start text-xs font-bold text-text-muted py-2 px-2"
           >
             {{ t('admin.torznabLogs.query') }}
           </th>
@@ -29,7 +29,7 @@
             {{ t('admin.torznabLogs.results') }}
           </th>
           <th
-            class="text-right text-xs font-bold text-text-muted py-2 px-2"
+            class="text-end text-xs font-bold text-text-muted py-2 px-2"
           >
             {{ t('admin.torznabLogs.duration') }}
           </th>
@@ -93,7 +93,7 @@
               {{ log.resultCount }}
             </span>
           </td>
-          <td class="py-2 px-2 text-right">
+          <td class="py-2 px-2 text-end">
             <span
               class="text-xs font-mono"
               :class="getResponseTimeClass(log.responseTime)"

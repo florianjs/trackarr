@@ -13,7 +13,7 @@
     <div class="card-body space-y-4">
       <div>
         <label
-          class="text-xs font-bold text-text-muted ml-1"
+          class="text-xs font-bold text-text-muted ms-1"
           >{{ t('admin.endpoints.httpAnnounce') }}</label
         >
         <div class="flex items-center gap-2 mt-1">

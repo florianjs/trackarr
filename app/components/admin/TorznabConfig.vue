@@ -41,7 +41,7 @@
           >
             <span
               class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-              :class="config?.enabled ? 'translate-x-6' : 'translate-x-1'"
+              :class="config?.enabled ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'"
             />
           </button>
           <span class="text-sm text-text-muted">
@@ -71,7 +71,7 @@
           >
             <span
               class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-              :class="config?.enableLogging ? 'translate-x-6' : 'translate-x-1'"
+              :class="config?.enableLogging ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'"
             />
           </button>
           <span class="text-sm text-text-muted">

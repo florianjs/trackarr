@@ -59,7 +59,7 @@
                   {{ entry.reason }}
                 </p>
               </div>
-              <div class="text-right">
+              <div class="text-end">
                 <span class="text-xs text-text-muted">{{
                   t('admin.torznabBlacklist.expiresIn')
                 }}</span>

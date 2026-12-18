@@ -186,8 +186,13 @@
     @apply w-full text-sm border-separate border-spacing-0;
   }
 
+  /* No text-align here: :where() below keeps it overridable (text-end) */
   .data-table th {
-    @apply text-left text-xs font-medium text-text-muted px-3 py-2 border-b border-border;
+    @apply text-xs font-medium text-text-muted px-3 py-2 border-b border-border;
+  }
+
+  :where(.data-table th) {
+    text-align: start;
   }
 
   .data-table td {

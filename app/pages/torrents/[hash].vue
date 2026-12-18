@@ -1,7 +1,7 @@
 <template>
   <div v-if="torrent" class="space-y-6">
     <NuxtLink to="/torrents" class="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary">
-      <Icon name="ph:arrow-left" aria-hidden="true" />{{ t('torrents.detail.backToIndex') }}
+      <Icon name="ph:arrow-left" class="rtl:-scale-x-100" aria-hidden="true" />{{ t('torrents.detail.backToIndex') }}
     </NuxtLink>
 
     <!-- Header -->
@@ -85,7 +85,7 @@
     </section>
 
     <!-- Swarm -->
-    <section class="card grid grid-cols-3 divide-x divide-border" :aria-label="t('torrents.detail.swarm')">
+    <section class="card grid grid-cols-3 divide-x rtl:divide-x-reverse divide-border" :aria-label="t('torrents.detail.swarm')">
       <div class="p-4">
         <p class="text-xs text-text-muted">{{ t('common.seeders') }}</p>
         <p class="num text-2xl font-medium mt-1" :class="torrent.stats.seeders ? 'text-seed' : 'text-text-muted'">{{ torrent.stats.seeders }}</p>
@@ -98,7 +98,7 @@
         <p class="text-xs text-text-muted">{{ t('common.completed') }}</p>
         <p class="num text-2xl font-medium mt-1">{{ torrent.stats.completed }}</p>
       </div>
-      <div class="col-span-3 !border-l-0 h-1 flex bg-bg-hover" aria-hidden="true">
+      <div class="col-span-3 !border-s-0 h-1 flex bg-bg-hover" aria-hidden="true">
         <template v-if="torrent.stats.seeders + torrent.stats.leechers > 0">
           <span class="bg-seed" :style="{ width: `${seedShare}%` }" />
           <span class="bg-leech flex-1" />
@@ -132,7 +132,7 @@
                 <button
                   v-if="canEditComment(comment)"
                   type="button"
-                  class="ml-auto p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  class="ms-auto p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100"
                   :title="t('common.edit')"
                   :aria-label="t('common.edit')"
                   @click="startCommentEdit(comment)"
@@ -142,7 +142,7 @@
                 <button
                   v-if="canDeleteComment(comment)"
                   type="button"
-                  :class="canEditComment(comment) ? '' : 'ml-auto'"
+                  :class="canEditComment(comment) ? '' : 'ms-auto'"
                   class="p-1 rounded text-text-muted hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100"
                   :title="t('common.delete')"
                   :aria-label="t('common.delete')"
@@ -173,7 +173,7 @@
             />
             <div class="mt-2 flex items-center justify-between gap-3">
               <p v-if="commentError" class="text-sm text-danger" role="alert">{{ commentError }}</p>
-              <button type="submit" class="btn btn-secondary ml-auto" :disabled="posting || !newComment.trim()">
+              <button type="submit" class="btn btn-secondary ms-auto" :disabled="posting || !newComment.trim()">
                 {{ t('torrents.detail.postComment') }}
               </button>
             </div>
@@ -217,8 +217,8 @@
             <li v-for="peer in torrent.peers" :key="peer.id" class="px-4 py-2 flex items-center gap-3 text-xs">
               <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="peer.isSeeder ? 'bg-seed' : 'bg-leech'" aria-hidden="true" />
               <span class="num text-text-muted truncate">{{ peer.id.slice(0, 10) }}…</span>
-              <span class="ml-auto text-text-muted">{{ peer.isSeeder ? t('torrents.detail.seeder') : t('torrents.detail.leecher') }}</span>
-              <span class="num text-text-muted w-14 text-right">{{ formatAge(peer.lastSeen) }}</span>
+              <span class="ms-auto text-text-muted">{{ peer.isSeeder ? t('torrents.detail.seeder') : t('torrents.detail.leecher') }}</span>
+              <span class="num text-text-muted w-14 text-end">{{ formatAge(peer.lastSeen) }}</span>
             </li>
           </ul>
         </details>
@@ -494,7 +494,7 @@ async function deleteTorrent() {
 }
 .description-content :deep(ul),
 .description-content :deep(ol) {
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
   list-style: revert;
 }
 .description-content :deep(code) {
@@ -502,8 +502,8 @@ async function deleteTorrent() {
   font-size: 0.85em;
 }
 .description-content :deep(blockquote) {
-  border-left: 2px solid rgb(var(--line-strong));
-  padding-left: 0.75rem;
+  border-inline-start: 2px solid rgb(var(--line-strong));
+  padding-inline-start: 0.75rem;
 }
 /* BBCode: screenshots side by side, spoilers, MediaInfo report */
 .description-content :deep(a > img) {

@@ -168,7 +168,7 @@
     />
 
     <!-- Character Count -->
-    <div v-if="maxLength && editor" class="text-right mt-1">
+    <div v-if="maxLength && editor" class="text-end mt-1">
       <span
         :class="[
           'text-[10px] font-mono',
@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
 .wysiwyg-content .ProseMirror p.is-editor-empty:first-child::before {
   color: var(--text-muted);
   pointer-events: none;
-  float: left;
+  float: inline-start;
   height: 0;
   content: attr(data-placeholder);
 }
@@ -312,7 +312,7 @@ onBeforeUnmount(() => {
 
 .wysiwyg-content .ProseMirror ul,
 .wysiwyg-content .ProseMirror ol {
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
   margin-bottom: 0.5rem;
 }
 
@@ -325,8 +325,8 @@ onBeforeUnmount(() => {
 }
 
 .wysiwyg-content .ProseMirror blockquote {
-  border-left: 2px solid var(--border);
-  padding-left: 0.75rem;
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 0.75rem;
   font-style: italic;
   color: var(--text-muted);
   margin: 0.5rem 0;

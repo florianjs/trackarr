@@ -24,7 +24,7 @@
             <td class="num text-xs text-text-secondary whitespace-nowrap">{{ formatFull(m.until) }}</td>
             <td class="text-xs text-text-muted hidden md:table-cell">{{ m.reason || '—' }}</td>
             <td class="text-xs text-text-muted hidden sm:table-cell">{{ m.mutedBy || '—' }}</td>
-            <td class="text-right">
+            <td class="text-end">
               <button class="btn btn-secondary !py-1 !px-2 text-xs" @click="unmute(m.userId)">{{ t('shoutbox.mutes.unmute') }}</button>
             </td>
           </tr>

@@ -30,11 +30,11 @@
     </div>
 
     <!-- Account strip: the numbers a member checks every visit -->
-    <section class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border" :aria-label="t('dashboard.account')">
+    <section class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:rtl:divide-x-reverse divide-border" :aria-label="t('dashboard.account')">
       <div class="p-4 col-span-2 md:col-span-1">
         <p class="text-xs text-text-muted">{{ t('shell.meter.ratio') }}</p>
         <p class="num text-3xl font-medium mt-1" :class="ratioClass">{{ ratioLabel }}</p>
-        <p class="num text-xs mt-1 space-x-3">
+        <p class="num text-xs mt-1 space-x-3 rtl:space-x-reverse">
           <span class="text-seed">↑ {{ formatSize(account.uploaded) }}</span>
           <span class="text-leech">↓ {{ formatSize(account.downloaded) }}</span>
         </p>
@@ -70,7 +70,7 @@
     <!-- Site-wide numbers (cached server side for a few minutes) -->
     <section :aria-label="t('dashboard.site.title')">
       <h2 class="text-xs text-text-muted mb-2">{{ t('dashboard.site.title') }}</h2>
-      <dl class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border">
+      <dl class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:rtl:divide-x-reverse divide-border">
         <div v-for="item in siteNumbers" :key="item.key" class="p-4 flex flex-col-reverse">
           <dt class="text-xs text-text-muted mt-1">{{ t(`dashboard.site.${item.key}`) }}</dt>
           <dd class="num text-2xl font-medium">{{ item.value }}</dd>
@@ -97,14 +97,14 @@
           <thead>
             <tr>
               <th>{{ t('dashboard.columns.name') }}</th>
-              <th class="text-right hidden sm:table-cell">{{ t('dashboard.columns.size') }}</th>
-              <th class="text-right" :title="t('dashboard.columns.seeders')">
+              <th class="text-end hidden sm:table-cell">{{ t('dashboard.columns.size') }}</th>
+              <th class="text-end" :title="t('dashboard.columns.seeders')">
                 <span class="text-seed" aria-hidden="true">↑</span><span class="sr-only">{{ t('dashboard.columns.seeders') }}</span>
               </th>
-              <th class="text-right" :title="t('dashboard.columns.leechers')">
+              <th class="text-end" :title="t('dashboard.columns.leechers')">
                 <span class="text-leech" aria-hidden="true">↓</span><span class="sr-only">{{ t('dashboard.columns.leechers') }}</span>
               </th>
-              <th class="text-right hidden md:table-cell">{{ t('dashboard.columns.age') }}</th>
+              <th class="text-end hidden md:table-cell">{{ t('dashboard.columns.age') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -115,10 +115,10 @@
                 </NuxtLink>
                 <span v-if="torrent.category" class="text-xs text-text-muted">{{ torrent.category }}</span>
               </td>
-              <td class="num text-right text-text-secondary whitespace-nowrap hidden sm:table-cell">{{ formatSize(torrent.size) }}</td>
-              <td class="num text-right text-seed">{{ torrent.seeders }}</td>
-              <td class="num text-right text-leech">{{ torrent.leechers }}</td>
-              <td class="num text-right text-text-muted whitespace-nowrap hidden md:table-cell">{{ formatAge(torrent.createdAt) }}</td>
+              <td class="num text-end text-text-secondary whitespace-nowrap hidden sm:table-cell">{{ formatSize(torrent.size) }}</td>
+              <td class="num text-end text-seed">{{ torrent.seeders }}</td>
+              <td class="num text-end text-leech">{{ torrent.leechers }}</td>
+              <td class="num text-end text-text-muted whitespace-nowrap hidden md:table-cell">{{ formatAge(torrent.createdAt) }}</td>
             </tr>
           </tbody>
         </table>

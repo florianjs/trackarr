@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"
+      class="fixed top-4 end-4 z-50 flex flex-col gap-2 pointer-events-none"
     >
       <TransitionGroup name="notification">
         <div
@@ -100,5 +100,10 @@ function borderClass(type: string) {
 .notification-leave-to {
   opacity: 0;
   transform: translateX(100%);
+}
+/* Right to left: the toast sits on the left edge, slide it out that way */
+[dir='rtl'] .notification-enter-from,
+[dir='rtl'] .notification-leave-to {
+  transform: translateX(-100%);
 }
 </style>

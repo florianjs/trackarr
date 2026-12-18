@@ -4,12 +4,13 @@ import { join } from 'path';
 
 /**
  * Every locale mirrors English: same files, same keys, same placeholders and
- * the same number of plural forms (Russian has one more, see i18n/plural.ts).
+ * the same number of plural forms (Russian has one more, Arabic three more,
+ * see i18n/plural.ts).
  */
 
 const ROOT = join(__dirname, '..', 'i18n', 'locales');
 const SOURCE = 'en';
-const EXTRA_PLURAL_FORM = new Set(['ru']);
+const EXTRA_PLURAL_FORMS: Record<string, number> = { ru: 1, ar: 3 };
 
 type Tree = { [key: string]: Tree | string };
 
@@ -49,7 +50,7 @@ describe.each(locales)('locale %s', (locale) => {
       if (placeholders(text) !== placeholders(en)) {
         problems.push(`${key}: placeholders {${placeholders(text)}} vs {${placeholders(en)}}`);
       }
-      const expected = pluralForms(en) + (EXTRA_PLURAL_FORM.has(locale) && pluralForms(en) > 1 ? 1 : 0);
+      const expected = pluralForms(en) + (pluralForms(en) > 1 ? (EXTRA_PLURAL_FORMS[locale] ?? 0) : 0);
       if (pluralForms(text) !== expected) problems.push(`${key}: ${pluralForms(text)} plural forms, expected ${expected}`);
       // vue-i18n syntax: a stray @ starts a linked message, a stray | splits plurals
       if (/@/.test(text) && !/@/.test(en)) problems.push(`${key}: unescaped @`);

@@ -2,7 +2,7 @@
   <div ref="root" class="relative">
     <button
       type="button"
-      class="flex items-center gap-2 pl-1 pr-2 py-1 rounded btn-ghost"
+      class="flex items-center gap-2 ps-1 pe-2 py-1 rounded btn-ghost"
       :aria-expanded="open"
       aria-haspopup="menu"
       :aria-label="t('shell.user.open')"
@@ -24,7 +24,7 @@
     >
       <div
         v-if="open"
-        class="absolute right-0 top-full mt-2 w-72 card shadow-lg shadow-scrim/10 overflow-hidden z-50"
+        class="absolute end-0 top-full mt-2 w-72 card shadow-lg shadow-scrim/10 overflow-hidden z-50"
         role="menu"
       >
         <div class="px-4 py-3 border-b border-border">

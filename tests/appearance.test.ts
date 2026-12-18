@@ -35,6 +35,11 @@ describe('parseAppearance', () => {
     expect(a.fonts).toEqual({ sans: 'inter', heading: 'serif', mono: 'jetbrains' });
   });
 
+  it('keeps text overrides when a locale is unknown to this version', () => {
+    const a = parseAppearance({ texts: { fr: { 'nav.home': 'Maison' }, xx: { 'nav.home': 'Home' } } });
+    expect(a.texts).toEqual({ fr: { 'nav.home': 'Maison' } });
+  });
+
   it('does not return a shared default object', () => {
     parseAppearance(null).colors.light.bg = '#000000';
     expect(DEFAULT_APPEARANCE.colors.light.bg).toBeUndefined();

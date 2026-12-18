@@ -50,8 +50,8 @@
               <span
                 class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
                 :class="newRole.canUploadWithoutModeration
-                    ? 'translate-x-5'
-                    : 'translate-x-1'
+                    ? 'translate-x-5 rtl:-translate-x-5'
+                    : 'translate-x-1 rtl:-translate-x-1'
                 "
               />
             </button>
@@ -117,8 +117,8 @@
                 <span
                   class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
                   :class="role.canUploadWithoutModeration
-                      ? 'translate-x-5'
-                      : 'translate-x-1'
+                      ? 'translate-x-5 rtl:-translate-x-5'
+                      : 'translate-x-1 rtl:-translate-x-1'
                   "
                 />
               </button>

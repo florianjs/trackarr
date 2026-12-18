@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { russianPlural } from '../i18n/plural';
+import { arabicPlural, russianPlural } from '../i18n/plural';
 
 describe('russianPlural', () => {
   it('picks one | few | many', () => {
@@ -17,5 +17,22 @@ describe('russianPlural', () => {
   it('falls back to one | other with fewer forms', () => {
     expect(russianPlural(1, 2)).toBe(0);
     expect(russianPlural(3, 2)).toBe(1);
+  });
+});
+
+describe('arabicPlural', () => {
+  it('picks one | two | few | many | other', () => {
+    const form = (n: number) => arabicPlural(n, 5);
+    expect([1, 2, 3, 10, 11, 99, 100, 101, 102, 103, 111, 0].map(form)).toEqual([0, 1, 2, 2, 3, 3, 4, 4, 4, 2, 3, 4]);
+  });
+
+  it('uses the zero form when there are six', () => {
+    const form = (n: number) => arabicPlural(n, 6);
+    expect([0, 1, 2, 5, 12, 200].map(form)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('falls back to one | other with fewer forms', () => {
+    expect(arabicPlural(1, 2)).toBe(0);
+    expect(arabicPlural(7, 2)).toBe(1);
   });
 });

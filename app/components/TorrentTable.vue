@@ -12,17 +12,17 @@
           />
         </th>
         <th>{{ t('common.name') }}</th>
-        <th class="text-right hidden sm:table-cell">{{ t('common.size') }}</th>
-        <th class="text-right" :title="t('common.seeders')">
+        <th class="text-end hidden sm:table-cell">{{ t('common.size') }}</th>
+        <th class="text-end" :title="t('common.seeders')">
           <span class="text-seed" aria-hidden="true">↑</span><span class="sr-only">{{ t('common.seeders') }}</span>
         </th>
-        <th class="text-right" :title="t('common.leechers')">
+        <th class="text-end" :title="t('common.leechers')">
           <span class="text-leech" aria-hidden="true">↓</span><span class="sr-only">{{ t('common.leechers') }}</span>
         </th>
-        <th class="text-right hidden md:table-cell" :title="t('common.completed')">
+        <th class="text-end hidden md:table-cell" :title="t('common.completed')">
           <Icon name="ph:check" class="inline-block align-[-2px]" aria-hidden="true" /><span class="sr-only">{{ t('common.completed') }}</span>
         </th>
-        <th class="text-right hidden md:table-cell">{{ t('torrents.table.age') }}</th>
+        <th class="text-end hidden md:table-cell">{{ t('torrents.table.age') }}</th>
         <th v-if="canDelete" class="w-10"><span class="sr-only">{{ t('common.delete') }}</span></th>
       </tr>
     </thead>
@@ -58,12 +58,12 @@
             <span v-if="torrent.tags?.length">{{ torrent.tags.map((tag) => tag.name).join(', ') }}</span>
           </p>
         </td>
-        <td class="num text-right text-text-secondary whitespace-nowrap hidden sm:table-cell">{{ formatSize(torrent.size) }}</td>
-        <td class="num text-right" :class="torrent.stats.seeders > 0 ? 'text-seed' : 'text-text-muted'">{{ torrent.stats.seeders }}</td>
-        <td class="num text-right" :class="torrent.stats.leechers > 0 ? 'text-leech' : 'text-text-muted'">{{ torrent.stats.leechers }}</td>
-        <td class="num text-right text-text-secondary hidden md:table-cell">{{ torrent.stats.completed }}</td>
-        <td class="num text-right text-text-muted whitespace-nowrap hidden md:table-cell">{{ formatAge(torrent.createdAt) }}</td>
-        <td v-if="canDelete" class="text-right whitespace-nowrap">
+        <td class="num text-end text-text-secondary whitespace-nowrap hidden sm:table-cell">{{ formatSize(torrent.size) }}</td>
+        <td class="num text-end" :class="torrent.stats.seeders > 0 ? 'text-seed' : 'text-text-muted'">{{ torrent.stats.seeders }}</td>
+        <td class="num text-end" :class="torrent.stats.leechers > 0 ? 'text-leech' : 'text-text-muted'">{{ torrent.stats.leechers }}</td>
+        <td class="num text-end text-text-secondary hidden md:table-cell">{{ torrent.stats.completed }}</td>
+        <td class="num text-end text-text-muted whitespace-nowrap hidden md:table-cell">{{ formatAge(torrent.createdAt) }}</td>
+        <td v-if="canDelete" class="text-end whitespace-nowrap">
           <button
             v-if="torrent.isApproved === false"
             type="button"

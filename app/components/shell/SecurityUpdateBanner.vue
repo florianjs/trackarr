@@ -11,9 +11,9 @@
     <span class="text-text-primary">
       {{ t('updates.banner.text', { version: status.latestRelease?.version ?? '' }) }}
     </span>
-    <span class="ml-auto inline-flex items-center gap-1 font-medium underline underline-offset-2">
+    <span class="ms-auto inline-flex items-center gap-1 font-medium underline underline-offset-2">
       {{ t('updates.banner.action') }}
-      <Icon name="ph:arrow-right" aria-hidden="true" />
+      <Icon name="ph:arrow-right" class="rtl:-scale-x-100" aria-hidden="true" />
     </span>
   </NuxtLink>
 
@@ -28,9 +28,9 @@
     <span class="text-text-primary">
       {{ t('updates.banner.actionText', { version: status.actionReleases[0]?.version ?? '' }) }}
     </span>
-    <span class="ml-auto inline-flex items-center gap-1 font-medium underline underline-offset-2">
+    <span class="ms-auto inline-flex items-center gap-1 font-medium underline underline-offset-2">
       {{ t('updates.banner.actionLink') }}
-      <Icon name="ph:arrow-right" aria-hidden="true" />
+      <Icon name="ph:arrow-right" class="rtl:-scale-x-100" aria-hidden="true" />
     </span>
   </NuxtLink>
 </template>

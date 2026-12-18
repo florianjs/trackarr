@@ -56,7 +56,7 @@
                 <NuxtLink
                   v-if="me && me.id !== user.id"
                   :to="{ path: '/messages', query: { to: user.username } }"
-                  class="btn btn-secondary ml-auto"
+                  class="btn btn-secondary ms-auto"
                 >
                   <Icon name="ph:chat-circle-text" aria-hidden="true" />{{ t('messages.sendMessage') }}
                 </NuxtLink>
@@ -164,12 +164,12 @@
           <table v-else class="w-full">
             <thead>
               <tr
-                class="text-left text-xs font-bold text-text-muted border-b border-border"
+                class="text-start text-xs font-bold text-text-muted border-b border-border"
               >
                 <th class="px-4 py-3">{{ t('common.name') }}</th>
-                <th class="px-4 py-3 text-right">{{ t('common.size') }}</th>
+                <th class="px-4 py-3 text-end">{{ t('common.size') }}</th>
                 <th class="px-4 py-3 text-center">{{ t('users.profile.seedersLeechers') }}</th>
-                <th class="px-4 py-3 text-right">{{ t('users.profile.uploadedAt') }}</th>
+                <th class="px-4 py-3 text-end">{{ t('users.profile.uploadedAt') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -189,7 +189,7 @@
                     {{ torrent.category?.name || t('users.profile.uncategorized') }}
                   </div>
                 </td>
-                <td class="px-4 py-3 text-right text-sm text-text-secondary">
+                <td class="px-4 py-3 text-end text-sm text-text-secondary">
                   {{ formatSize(torrent.size) }}
                 </td>
                 <td class="px-4 py-3 text-center">
@@ -201,7 +201,7 @@
                     torrent.stats.leechers
                   }}</span>
                 </td>
-                <td class="px-4 py-3 text-right text-sm text-text-muted">
+                <td class="px-4 py-3 text-end text-sm text-text-muted">
                   {{ formatAge(torrent.createdAt) }}
                 </td>
               </tr>

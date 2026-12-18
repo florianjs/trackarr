@@ -23,7 +23,7 @@
       <div class="card-header flex items-center justify-between">
         <h3 class="text-sm font-medium text-text-primary">{{ t('shoutbox.admin.channels') }}</h3>
         <button class="btn btn-secondary !py-1.5 !px-3 text-xs" @click="edit()">
-          <Icon name="ph:plus-bold" class="mr-1" />{{ t('shoutbox.admin.addChannel') }}
+          <Icon name="ph:plus-bold" class="me-1" />{{ t('shoutbox.admin.addChannel') }}
         </button>
       </div>
       <div class="card-body space-y-3">
@@ -89,7 +89,7 @@
               <th>{{ t('shoutbox.admin.name') }}</th>
               <th>{{ t('shoutbox.admin.readAccess') }}</th>
               <th>{{ t('shoutbox.admin.writeAccess') }}</th>
-              <th class="text-right">{{ t('shoutbox.admin.actions') }}</th>
+              <th class="text-end">{{ t('shoutbox.admin.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -103,7 +103,7 @@
                 <span v-if="c.readAccess === 'roles'" class="block text-text-muted">{{ roleNames(c.roleIds) }}</span>
               </td>
               <td class="text-xs text-text-secondary">{{ t(`shoutbox.admin.write.${c.writeAccess}`) }}</td>
-              <td class="text-right whitespace-nowrap">
+              <td class="text-end whitespace-nowrap">
                 <button class="p-1.5 rounded btn-ghost" :title="t('shoutbox.admin.editChannel')" :aria-label="t('shoutbox.admin.editChannel')" @click="edit(c)">
                   <Icon name="ph:pencil-simple" class="block" />
                 </button>

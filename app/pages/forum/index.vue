@@ -37,7 +37,7 @@
             <h2 class="text-base font-medium text-text-primary">{{ category.name }}</h2>
             <p v-if="category.description" class="text-sm text-text-muted truncate">{{ category.description }}</p>
           </div>
-          <div class="sm:w-64 sm:text-right min-w-0">
+          <div class="sm:w-64 sm:text-end min-w-0">
             <template v-if="category.topics?.[0]">
               <p class="text-sm text-text-secondary truncate">{{ category.topics[0].title }}</p>
               <p class="text-xs text-text-muted">{{ formatAge(category.topics[0].updatedAt) }}</p>

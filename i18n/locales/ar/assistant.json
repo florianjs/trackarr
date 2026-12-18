@@ -1,0 +1,59 @@
+{
+  "assistant": {
+    "entry": "مساعد الرفع",
+    "title": "مساعد الرفع",
+    "subtitle": "أفلت ملف فيديو أو مجلدًا: يُجهَّز لك التورنت وMediaInfo ولقطات الشاشة والوصف.",
+    "drop": "أفلت ملفًا أو مجلدًا هنا",
+    "pickFile": "اختر ملفًا",
+    "pickFolder": "اختر مجلدًا",
+    "adult": "محتوى للبالغين (تُصنَّف لقطات الشاشة NSFW على مضيف الصور)",
+    "private": "تُقرأ الملفات في متصفحك: لا يغادر حاسوبك سوى لقطات الشاشة وملف .torrent.",
+    "change": "تغيير",
+    "fileCount": "ملف واحد، {size} | ملفان، {size} | {count} ملفات، {size} | {count} ملفًا، {size} | {count} ملف، {size}",
+    "steps": {
+      "mediainfo": "قراءة MediaInfo",
+      "screenshots": "التقاط لقطات الشاشة",
+      "hash": "إنشاء ملف .torrent"
+    },
+    "screenshots": "لقطات الشاشة",
+    "screenshotsHint": "ألغِ تحديد اللقطات التي لا تريدها في الوصف.",
+    "useShot": "استخدام اللقطة {n}",
+    "details": "التفاصيل",
+    "name": "اسم التورنت",
+    "category": "الفئة",
+    "noCategory": "بلا فئة",
+    "language": "لغة الوصف",
+    "releaseTitle": "العنوان",
+    "ids": {
+      "imdbId": "IMDb",
+      "tmdbId": "TMDb",
+      "tvdbId": "TVDB"
+    },
+    "tags": "الوسوم",
+    "notes": "ملاحظات (اختياري)",
+    "description": "الوصف (BBCode)",
+    "regenerate": "إعادة الإنشاء",
+    "copyBbcode": "نسخ BBCode",
+    "published": "تم نشر التورنت",
+    "alreadyExists": "هذا التورنت موجود بالفعل على المتتبّع",
+    "seedHint": "نزّل ملف .torrent وأضفه إلى عميلك مع توجيهه إلى المجلد الذي يحتوي الملفات: يبدأ الإرسال فورًا.",
+    "download": "تنزيل ملف .torrent",
+    "open": "فتح صفحة التورنت",
+    "publishFailed": "فشل النشر",
+    "publish": "نشر",
+    "downloadOnly": "تنزيل ملف .torrent فقط",
+    "waitHash": "بانتظار إنشاء ملف .torrent...",
+    "engine": {
+      "browser": "{done}/{total} عبر المتصفح",
+      "ffmpeg": "{done}/{total} عبر ffmpeg (أبطأ)"
+    },
+    "cli": {
+      "title": "أداة سطر الأوامر",
+      "intro": "للإصدارات الكبيرة أو الدفعات: النتيجة نفسها من الطرفية، وأسرع مع الملفات الضخمة.",
+      "requirements": "تتطلب Node.js 20+ وffmpeg وmediainfo. مفتاح API الخاص بك موجود في",
+      "apiKey": "صفحة التكاملات",
+      "download": "تنزيل trackarr-upload.mjs"
+    },
+    "unknownError": "خطأ غير معروف"
+  }
+}

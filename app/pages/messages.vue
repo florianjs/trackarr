@@ -2,7 +2,7 @@
   <div class="card overflow-hidden grid md:grid-cols-[19rem_1fr] h-[calc(100dvh-10rem)] min-h-[28rem]">
     <!-- Conversations -->
     <aside
-      class="flex flex-col min-h-0 border-r border-border"
+      class="flex flex-col min-h-0 border-e border-border"
       :class="activeId || composing ? 'hidden md:flex' : 'flex'"
       :aria-label="t('messages.title')"
     >
@@ -47,8 +47,8 @@
     <!-- New conversation -->
     <section v-if="composing" class="flex flex-col min-h-0">
       <div class="h-14 shrink-0 flex items-center gap-2 px-4 border-b border-border">
-        <NuxtLink to="/messages" class="md:hidden p-1.5 -ml-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
-          <Icon name="ph:arrow-left" class="block" />
+        <NuxtLink to="/messages" class="md:hidden p-1.5 -ms-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
+          <Icon name="ph:arrow-left" class="rtl:-scale-x-100 block" />
         </NuxtLink>
         <h2 class="text-base font-semibold">{{ t('messages.new') }}</h2>
       </div>
@@ -67,7 +67,7 @@
         <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
         <div class="flex items-center justify-between gap-3">
           <span class="hidden sm:block text-xs text-text-muted">{{ t('messages.sendHint') }}</span>
-          <button type="submit" class="btn btn-primary ml-auto" :disabled="sending || !draft.trim() || !draftTo.trim()">
+          <button type="submit" class="btn btn-primary ms-auto" :disabled="sending || !draft.trim() || !draftTo.trim()">
             <Icon name="ph:paper-plane-right" aria-hidden="true" />{{ sending ? t('messages.sending') : t('messages.send') }}
           </button>
         </div>
@@ -77,8 +77,8 @@
     <!-- Thread -->
     <section v-else-if="activeId && thread" class="flex flex-col min-h-0">
       <div class="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-border">
-        <NuxtLink to="/messages" class="md:hidden p-1.5 -ml-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
-          <Icon name="ph:arrow-left" class="block" />
+        <NuxtLink to="/messages" class="md:hidden p-1.5 -ms-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
+          <Icon name="ph:arrow-left" class="rtl:-scale-x-100 block" />
         </NuxtLink>
         <UserAvatar :name="thread.other?.username" :url="thread.other?.avatarUrl" size="sm" />
         <NuxtLink
@@ -88,7 +88,7 @@
           :title="t('messages.profile')"
         >{{ thread.other.username }}</NuxtLink>
         <span v-else class="text-sm text-text-muted">{{ t('messages.deletedUser') }}</span>
-        <div class="ml-auto flex items-center gap-1">
+        <div class="ms-auto flex items-center gap-1">
           <button
             v-if="thread.other"
             type="button"
@@ -127,7 +127,7 @@
             >
               <!-- Plain text: interpolated, never rendered as HTML -->
               <p class="whitespace-pre-wrap break-words">{{ m.body }}</p>
-              <p class="num text-2xs text-text-muted mt-1 text-right">{{ formatTime(m.createdAt) }}</p>
+              <p class="num text-2xs text-text-muted mt-1 text-end">{{ formatTime(m.createdAt) }}</p>
             </div>
           </div>
         </template>

@@ -90,8 +90,8 @@
               :class="{ 'bg-success/20 border-success/50': siteNameBold }"
             >
               <div
-                class="absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-text-secondary rounded-full transition-transform"
-                :class="{ 'translate-x-[20px] bg-success': siteNameBold }"
+                class="absolute top-0.5 start-0.5 w-3.5 h-3.5 bg-text-secondary rounded-full transition-transform"
+                :class="{ 'translate-x-[20px] rtl:-translate-x-[20px] bg-success': siteNameBold }"
               ></div>
             </div>
             <input type="checkbox" v-model="siteNameBold" class="hidden" />
@@ -126,7 +126,7 @@
                 : 'bg-bg-tertiary border-border text-text-secondary hover:border-white/20'
             "
           >
-            <Icon name="ph:phosphor-logo" class="mr-1" /> {{ t('admin.branding.icon') }}
+            <Icon name="ph:phosphor-logo" class="me-1" /> {{ t('admin.branding.icon') }}
           </button>
           <button
             @click="useCustomImage = true"
@@ -136,7 +136,7 @@
                 : 'bg-bg-tertiary border-border text-text-secondary hover:border-white/20'
             "
           >
-            <Icon name="ph:image" class="mr-1" /> {{ t('admin.branding.image') }}
+            <Icon name="ph:image" class="me-1" /> {{ t('admin.branding.image') }}
           </button>
         </div>
       </SettingsGroup>

@@ -81,7 +81,7 @@
               <Icon
                 v-if="isSubmitting"
                 name="ph:circle-notch"
-                class="animate-spin mr-1"
+                class="animate-spin me-1"
               />
               {{ t('report.submit') }}
             </button>
