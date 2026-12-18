@@ -14,7 +14,7 @@
           @click="showAddModal = true"
           class="btn btn-primary !px-3 !py-1 text-xs"
         >
-          <Icon name="ph:plus-bold" class="mr-1" />
+          <Icon name="ph:plus-bold" class="me-1" />
           {{ t('admin.tags.add') }}
         </button>
       </div>
@@ -122,7 +122,7 @@
                 <Icon
                   v-if="isCreating"
                   name="ph:circle-notch"
-                  class="animate-spin mr-1"
+                  class="animate-spin me-1"
                 />
                 {{ t('common.create') }}
               </button>

@@ -9,8 +9,8 @@
         </option>
       </select>
       <div class="relative flex-1 min-w-[12rem]">
-        <Icon name="ph:magnifying-glass" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-        <input v-model="query" type="search" class="input w-full pl-8" :placeholder="t('appearance.texts.search')" />
+        <Icon name="ph:magnifying-glass" class="absolute start-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+        <input v-model="query" type="search" class="input w-full ps-8" :placeholder="t('appearance.texts.search')" />
       </div>
       <label class="flex items-center gap-2 text-sm text-text-secondary select-none cursor-pointer">
         <input v-model="onlyModified" type="checkbox" class="accent-free" />
@@ -54,11 +54,11 @@
       </ul>
       <div v-if="pages > 1" class="flex items-center justify-center gap-2 mt-3">
         <button type="button" class="btn btn-ghost" :disabled="pageIndex === 0" @click="pageIndex--">
-          <Icon name="ph:caret-left" />
+          <Icon name="ph:caret-left" class="rtl:-scale-x-100" />
         </button>
         <span class="text-xs text-text-muted num">{{ t('common.pageOf', { page: pageIndex + 1, pages }) }}</span>
         <button type="button" class="btn btn-ghost" :disabled="pageIndex >= pages - 1" @click="pageIndex++">
-          <Icon name="ph:caret-right" />
+          <Icon name="ph:caret-right" class="rtl:-scale-x-100" />
         </button>
       </div>
       <p class="text-xs text-text-muted mt-3">{{ t('appearance.texts.placeholders') }}</p>

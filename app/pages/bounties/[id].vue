@@ -1,7 +1,7 @@
 <template>
   <div v-if="bounty" class="space-y-6">
     <NuxtLink to="/bounties" class="text-xs font-bold text-text-muted hover:text-white inline-flex items-center gap-1">
-      <Icon name="ph:arrow-left-bold" />
+      <Icon name="ph:arrow-left-bold" class="rtl:-scale-x-100" />
       {{ t('bonus.bounties.detail.back') }}
     </NuxtLink>
 
@@ -23,7 +23,7 @@
           IMDb <Icon name="ph:arrow-square-out-bold" />
         </a>
       </div>
-      <div class="text-right">
+      <div class="text-end">
         <p class="text-xs font-bold text-text-muted">{{ t('bonus.bounties.reward') }}</p>
         <p class="text-2xl font-semibold num text-text-primary">{{ points(bounty.totalPoints) }}</p>
         <p class="text-xs text-text-muted">{{ t(`bonus.bounties.status.${bounty.status}`) }}</p>

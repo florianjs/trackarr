@@ -4,13 +4,13 @@
     <div class="relative hidden lg:block overflow-hidden" :class="{ 'bg-free': !image }">
       <img v-if="image" :src="image" alt="" class="absolute inset-0 w-full h-full object-cover" />
       <div class="absolute inset-0 bg-gradient-to-t from-scrim/70 via-scrim/20 to-transparent"></div>
-      <div class="absolute bottom-0 left-0 right-0 p-10 text-paper">
+      <div class="absolute bottom-0 start-0 end-0 p-10 text-paper">
         <h2 class="text-3xl font-semibold tracking-tight" v-html="title"></h2>
         <div class="mt-2 text-paper/80 [&>p]:m-0" v-html="subtitle"></div>
       </div>
     </div>
     <div class="relative flex items-center justify-center px-4 py-12">
-      <div class="absolute top-4 right-4"><LanguageSwitcher /></div>
+      <div class="absolute top-4 end-4"><LanguageSwitcher /></div>
       <div class="w-full max-w-md">
         <AuthShellHeader :branding="branding" :title="title" :subtitle="subtitle" class="lg:hidden" />
         <AuthShellLogo :branding="branding" class="hidden lg:flex mb-8" />
@@ -27,7 +27,7 @@
   >
     <img v-if="image" :src="image" alt="" class="absolute inset-0 w-full h-full object-cover" />
     <div v-if="image" class="absolute inset-0 bg-scrim/45"></div>
-    <div class="absolute top-4 right-4 z-10"><LanguageSwitcher /></div>
+    <div class="absolute top-4 end-4 z-10"><LanguageSwitcher /></div>
     <div class="relative w-full max-w-md bg-bg-secondary/90 backdrop-blur-md border border-border rounded-lg shadow-2xl shadow-scrim/30 p-8">
       <AuthShellHeader :branding="branding" :title="title" :subtitle="subtitle" />
       <slot />
@@ -51,7 +51,7 @@
 
   <!-- Centered (default) -->
   <div v-else class="relative bg-bg-primary flex items-center justify-center px-4" :class="frame">
-    <div class="absolute top-4 right-4"><LanguageSwitcher /></div>
+    <div class="absolute top-4 end-4"><LanguageSwitcher /></div>
     <div class="w-full max-w-md">
       <AuthShellHeader :branding="branding" :title="title" :subtitle="subtitle" />
       <slot />

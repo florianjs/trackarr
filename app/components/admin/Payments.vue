@@ -65,12 +65,12 @@
             </label>
           </div>
           <p v-if="!monero?.configured" class="text-xs mt-3 text-amber-400">
-            <Icon name="ph:warning" class="inline-block align-[-2px] mr-1" />
+            <Icon name="ph:warning" class="inline-block align-[-2px] me-1" />
             {{ t('payments.admin.moneroMissing') }}
           </p>
           <div v-else-if="monero.ready" class="text-xs mt-3 text-success space-y-1">
             <p>
-              <Icon name="ph:check-circle" class="inline-block align-[-2px] mr-1" />
+              <Icon name="ph:check-circle" class="inline-block align-[-2px] me-1" />
               {{ t('payments.admin.moneroReady', { height: monero.height ?? 0 }) }}
             </p>
             <p class="font-mono text-text-muted break-all">{{ monero.address }}</p>
@@ -196,7 +196,7 @@
           <span class="text-text-primary">{{ payment.username }}</span>
           <span class="text-xs font-mono text-text-muted">
             {{ payment.received }} {{ payment.currency.toUpperCase() }}
-            <span v-if="payment.approvedBy" class="ml-1 text-accent">{{ t('payments.admin.manual') }}</span>
+            <span v-if="payment.approvedBy" class="ms-1 text-accent">{{ t('payments.admin.manual') }}</span>
           </span>
           <span class="text-xs text-text-muted">{{ payment.paidAt ? formatDate(payment.paidAt) : '' }}</span>
         </div>

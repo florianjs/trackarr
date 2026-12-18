@@ -58,11 +58,11 @@
 
         <div class="flex flex-wrap items-center gap-3 pt-2">
           <button type="button" class="btn btn-primary" :disabled="!apiKey || testing" @click="testConnection">
-            <Icon :name="testing ? 'ph:circle-notch' : 'ph:pulse'" class="mr-2" :class="{ 'animate-spin': testing }" />
+            <Icon :name="testing ? 'ph:circle-notch' : 'ph:pulse'" class="me-2" :class="{ 'animate-spin': testing }" />
             {{ testing ? t('integrations.testing') : t('integrations.test') }}
           </button>
           <button type="button" class="btn btn-secondary" :disabled="!apiKey || rotating" @click="rotateKey">
-            <Icon name="ph:arrows-clockwise" class="mr-2" :class="{ 'animate-spin': rotating }" />
+            <Icon name="ph:arrows-clockwise" class="me-2" :class="{ 'animate-spin': rotating }" />
             {{ t('integrations.rotate') }}
           </button>
           <p

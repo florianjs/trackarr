@@ -22,7 +22,7 @@
           </div>
           <NuxtLink
             to="/upload/assistant"
-            class="ml-auto mr-3 text-xs text-text-muted hover:text-text-primary underline underline-offset-2"
+            class="ms-auto me-3 text-xs text-text-muted hover:text-text-primary underline underline-offset-2"
             @click="close"
           >
             {{ t('assistant.entry') }}
@@ -95,7 +95,7 @@
             <!-- Personal announce URL (#42) -->
             <div class="space-y-2">
               <label
-                class="text-xs font-medium text-text-muted ml-1"
+                class="text-xs font-medium text-text-muted ms-1"
                 >{{ t('upload.announceUrlLabel') }}</label
               >
               <div class="flex gap-2">
@@ -117,7 +117,7 @@
                   <Icon :name="announceCopied ? 'ph:check-bold' : 'ph:copy-bold'" />
                 </button>
               </div>
-              <p class="text-xs text-text-muted ml-1">
+              <p class="text-xs text-text-muted ms-1">
                 {{ t('upload.announceHint') }}
               </p>
             </div>
@@ -125,7 +125,7 @@
             <!-- Custom name (#42) -->
             <div class="space-y-2">
               <label
-                class="text-xs font-medium text-text-muted ml-1"
+                class="text-xs font-medium text-text-muted ms-1"
                 >{{ t('upload.displayName') }}</label
               >
               <input
@@ -140,7 +140,7 @@
             <!-- Category Select -->
             <div class="space-y-2">
               <label
-                class="text-xs font-medium text-text-muted ml-1"
+                class="text-xs font-medium text-text-muted ms-1"
                 >{{ t('common.category') }}</label
               >
               <select
@@ -158,7 +158,7 @@
 
             <!-- Description -->
             <div class="space-y-2">
-              <div class="flex items-center justify-between ml-1">
+              <div class="flex items-center justify-between ms-1">
                 <label
                   class="text-xs font-medium text-text-muted"
                   >{{ t('markdown.descriptionLabel') }}</label
@@ -312,7 +312,7 @@
                   >{{ t('common.name') }}</span
                 >
                 <span
-                  class="text-xs font-medium text-text-primary truncate ml-4"
+                  class="text-xs font-medium text-text-primary truncate ms-4"
                   >{{ result.data.name }}</span
                 >
               </div>

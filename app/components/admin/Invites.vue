@@ -45,7 +45,7 @@
             <Icon
               v-if="isGenerating"
               name="ph:circle-notch"
-              class="animate-spin mr-1"
+              class="animate-spin me-1"
             />
             {{ t('admin.invites.generate') }}
           </button>
@@ -110,7 +110,7 @@
             <Icon
               v-if="isGranting"
               name="ph:circle-notch"
-              class="animate-spin mr-1"
+              class="animate-spin me-1"
             />
             {{ t('admin.invites.grant') }}
           </button>

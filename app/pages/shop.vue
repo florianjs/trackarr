@@ -10,13 +10,13 @@
         </p>
       </div>
       <div class="flex items-center gap-6">
-        <div class="text-right">
+        <div class="text-end">
           <p class="text-xs font-bold text-text-muted">
             {{ t('bonus.shop.seedingNow') }}
           </p>
           <p class="text-2xl font-bold text-text-primary">{{ me?.seedingNow ?? 0 }}</p>
         </div>
-        <div class="text-right">
+        <div class="text-end">
           <p class="text-xs font-bold text-text-muted">
             {{ t('bonus.shop.balance') }}
           </p>
@@ -174,12 +174,12 @@
           <table v-if="me.transactions.length" class="w-full text-xs">
             <tbody>
               <tr v-for="tx in me.transactions" :key="tx.id" class="border-b border-border last:border-0">
-                <td class="py-2 text-text-muted num whitespace-nowrap pr-4">{{ formatDateTime(tx.createdAt) }}</td>
-                <td class="py-2 pr-4">
+                <td class="py-2 text-text-muted num whitespace-nowrap pe-4">{{ formatDateTime(tx.createdAt) }}</td>
+                <td class="py-2 pe-4">
                   <span class="font-bold">{{ txLabel(tx.type) }}</span>
                   <span v-if="tx.description" class="text-text-muted"> · {{ tx.description }}</span>
                 </td>
-                <td class="py-2 text-right num font-medium" :class="tx.amount >= 0 ? 'text-success' : 'text-error'">
+                <td class="py-2 text-end num font-medium" :class="tx.amount >= 0 ? 'text-success' : 'text-error'">
                   {{ tx.amount >= 0 ? '+' : '' }}{{ formatPoints(tx.amount) }}
                 </td>
               </tr>

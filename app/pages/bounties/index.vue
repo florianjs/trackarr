@@ -10,7 +10,7 @@
         </p>
       </div>
       <button class="btn btn-primary" @click="showForm = !showForm">
-        <Icon name="ph:plus-bold" class="mr-2" />
+        <Icon name="ph:plus-bold" class="me-2" />
         {{ t('bonus.bounties.new') }}
       </button>
     </div>
@@ -19,7 +19,7 @@
     <div v-if="showForm" class="card">
       <div class="card-body space-y-3">
         <div class="space-y-1">
-          <label class="text-xs font-bold text-text-muted ml-1">
+          <label class="text-xs font-bold text-text-muted ms-1">
             {{ t('bonus.bounties.form.title') }}
           </label>
           <input
@@ -31,7 +31,7 @@
           />
         </div>
         <div class="space-y-1">
-          <label class="text-xs font-bold text-text-muted ml-1">
+          <label class="text-xs font-bold text-text-muted ms-1">
             {{ t('bonus.bounties.form.description') }}
           </label>
           <textarea
@@ -44,13 +44,13 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="space-y-1">
-            <label class="text-xs font-bold text-text-muted ml-1">
+            <label class="text-xs font-bold text-text-muted ms-1">
               {{ t('bonus.bounties.form.imdb') }}
             </label>
             <input v-model="form.imdbId" type="text" class="input w-full !py-2 text-xs font-mono" placeholder="tt0133093" />
           </div>
           <div class="space-y-1">
-            <label class="text-xs font-bold text-text-muted ml-1">
+            <label class="text-xs font-bold text-text-muted ms-1">
               {{ t('bonus.bounties.form.category') }}
             </label>
             <select v-model="form.categoryId" class="input w-full !py-2 text-xs">
@@ -59,7 +59,7 @@
             </select>
           </div>
           <div class="space-y-1">
-            <label class="text-xs font-bold text-text-muted ml-1">
+            <label class="text-xs font-bold text-text-muted ms-1">
               {{ t('bonus.bounties.form.points') }}
             </label>
             <input v-model.number="form.points" type="number" :min="minPoints" class="input w-full !py-2 text-xs font-mono" />
@@ -94,7 +94,7 @@
       <input
         v-model="search"
         type="search"
-        class="input !py-1.5 text-xs ml-auto w-full sm:w-64"
+        class="input !py-1.5 text-xs ms-auto w-full sm:w-64"
         :placeholder="t('bonus.bounties.search')"
       />
     </div>
@@ -110,7 +110,7 @@
         />{{ t('bonus.bounties.bulk.selectAll') }}
       </label>
       <template v-if="selected.length">
-        <span class="ml-auto text-text-muted num">{{ t('bonus.bounties.bulk.selected', { count: selected.length }) }}</span>
+        <span class="ms-auto text-text-muted num">{{ t('bonus.bounties.bulk.selected', { count: selected.length }) }}</span>
         <button type="button" class="btn btn-secondary text-xs" :disabled="bulkBusy" @click="runBulk('cancel')">
           <Icon name="ph:x-circle" aria-hidden="true" />{{ t('bonus.bounties.bulk.cancel') }}
         </button>
@@ -146,7 +146,7 @@
                   · {{ new Date(b.createdAt).toLocaleDateString(locale) }}
                 </p>
               </div>
-              <div class="text-right shrink-0">
+              <div class="text-end shrink-0">
                 <p class="text-sm font-medium num text-text-primary">
                   {{ t('bonus.points', { n: Math.floor(b.totalPoints).toLocaleString(locale) }) }}
                 </p>

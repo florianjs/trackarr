@@ -97,14 +97,14 @@
           <thead>
             <tr>
               <th>{{ t('dashboard.columns.name') }}</th>
-              <th class="text-right hidden sm:table-cell">{{ t('dashboard.columns.size') }}</th>
-              <th class="text-right" :title="t('dashboard.columns.seeders')">
+              <th class="text-end hidden sm:table-cell">{{ t('dashboard.columns.size') }}</th>
+              <th class="text-end" :title="t('dashboard.columns.seeders')">
                 <span class="text-seed" aria-hidden="true">↑</span><span class="sr-only">{{ t('dashboard.columns.seeders') }}</span>
               </th>
-              <th class="text-right" :title="t('dashboard.columns.leechers')">
+              <th class="text-end" :title="t('dashboard.columns.leechers')">
                 <span class="text-leech" aria-hidden="true">↓</span><span class="sr-only">{{ t('dashboard.columns.leechers') }}</span>
               </th>
-              <th class="text-right hidden md:table-cell">{{ t('dashboard.columns.age') }}</th>
+              <th class="text-end hidden md:table-cell">{{ t('dashboard.columns.age') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -115,10 +115,10 @@
                 </NuxtLink>
                 <span v-if="torrent.category" class="text-xs text-text-muted">{{ torrent.category }}</span>
               </td>
-              <td class="num text-right text-text-secondary whitespace-nowrap hidden sm:table-cell">{{ formatSize(torrent.size) }}</td>
-              <td class="num text-right text-seed">{{ torrent.seeders }}</td>
-              <td class="num text-right text-leech">{{ torrent.leechers }}</td>
-              <td class="num text-right text-text-muted whitespace-nowrap hidden md:table-cell">{{ formatAge(torrent.createdAt) }}</td>
+              <td class="num text-end text-text-secondary whitespace-nowrap hidden sm:table-cell">{{ formatSize(torrent.size) }}</td>
+              <td class="num text-end text-seed">{{ torrent.seeders }}</td>
+              <td class="num text-end text-leech">{{ torrent.leechers }}</td>
+              <td class="num text-end text-text-muted whitespace-nowrap hidden md:table-cell">{{ formatAge(torrent.createdAt) }}</td>
             </tr>
           </tbody>
         </table>

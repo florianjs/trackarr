@@ -168,7 +168,7 @@
     />
 
     <!-- Character Count -->
-    <div v-if="maxLength && editor" class="text-right mt-1">
+    <div v-if="maxLength && editor" class="text-end mt-1">
       <span
         :class="[
           'text-[10px] font-mono',

@@ -42,7 +42,7 @@
         class="mb-6 p-3 bg-amber-500/10 border border-amber-500/20 rounded"
       >
         <p class="text-amber-400 text-sm">
-          <Icon name="ph:warning" class="inline-block align-[-2px] mr-1" />
+          <Icon name="ph:warning" class="inline-block align-[-2px] me-1" />
           {{ t('auth.register.firstAccountWarning') }}
         </p>
       </div>
@@ -50,7 +50,7 @@
       <!-- ZKE Warning -->
       <div class="mb-6 p-3 bg-red-500/10 border border-red-500/20 rounded">
         <p class="text-red-400 text-sm">
-          <Icon name="ph:shield-warning" class="inline-block align-[-2px] mr-1" />
+          <Icon name="ph:shield-warning" class="inline-block align-[-2px] me-1" />
           <strong>{{ t('auth.register.zkeTitle') }}</strong>
           {{ t('auth.register.zkeText') }}
         </p>
@@ -62,7 +62,7 @@
         class="mb-6 p-3 bg-accent/10 border border-accent/20 rounded text-sm"
       >
         <p class="text-text-primary">
-          <Icon name="ph:currency-circle-dollar" class="inline-block align-[-2px] mr-1" />
+          <Icon name="ph:currency-circle-dollar" class="inline-block align-[-2px] me-1" />
           {{ t('payments.register.notice', { prices: priceList }) }}
         </p>
         <p class="text-text-muted mt-1">
@@ -83,7 +83,7 @@
             {{ t('auth.register.inviteCode') }}
             <span
               v-if="status?.registrationOpen"
-              class="text-text-muted/50 normal-case tracking-normal ml-1"
+              class="text-text-muted/50 normal-case tracking-normal ms-1"
             >
               ({{ t('common.optional') }})
             </span>
@@ -161,7 +161,7 @@
             class="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded"
           >
             <p class="text-red-400 text-sm">
-              <Icon name="ph:shield-warning" class="inline-block align-[-2px] mr-1" />
+              <Icon name="ph:shield-warning" class="inline-block align-[-2px] me-1" />
               {{ t('auth.register.panicWarning') }}
             </p>
           </div>

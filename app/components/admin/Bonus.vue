@@ -29,7 +29,7 @@
       <div class="card-header flex items-center justify-between">
         <h3 class="text-sm font-medium text-text-primary">{{ t('bonus.admin.items') }}</h3>
         <button class="btn btn-secondary !py-1.5 !px-3 text-xs" @click="editItem()">
-          <Icon name="ph:plus-bold" class="mr-1" />{{ t('bonus.admin.addItem') }}
+          <Icon name="ph:plus-bold" class="me-1" />{{ t('bonus.admin.addItem') }}
         </button>
       </div>
       <div class="card-body space-y-3">
@@ -83,14 +83,14 @@
         <table v-if="items?.length" class="w-full text-xs">
           <tbody>
             <tr v-for="item in items" :key="item.id" class="border-b border-border last:border-0">
-              <td class="py-2 pr-3">
+              <td class="py-2 pe-3">
                 <span class="font-bold" :class="item.isActive ? 'text-text-primary' : 'text-text-muted line-through'">{{ item.name }}</span>
                 <span class="text-text-muted"> · {{ t(`bonus.admin.types.${item.type}`) }}</span>
               </td>
-              <td class="py-2 pr-3 font-mono text-text-muted">{{ describeValue(item) }}</td>
-              <td class="py-2 pr-3 font-mono font-bold">{{ item.price }}</td>
-              <td class="py-2 text-right whitespace-nowrap">
-                <button class="text-text-muted hover:text-white mr-3" :title="t('bonus.admin.editItem')" @click="editItem(item)"><Icon name="ph:pencil-simple-bold" /></button>
+              <td class="py-2 pe-3 font-mono text-text-muted">{{ describeValue(item) }}</td>
+              <td class="py-2 pe-3 font-mono font-bold">{{ item.price }}</td>
+              <td class="py-2 text-end whitespace-nowrap">
+                <button class="text-text-muted hover:text-white me-3" :title="t('bonus.admin.editItem')" @click="editItem(item)"><Icon name="ph:pencil-simple-bold" /></button>
                 <button class="text-text-muted hover:text-error" :title="t('bonus.admin.delete')" @click="deleteItem(item)"><Icon name="ph:trash-bold" /></button>
               </td>
             </tr>

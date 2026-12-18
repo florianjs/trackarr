@@ -28,7 +28,7 @@
           >
             <span
               class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-              :class="registrationOpen ? 'translate-x-6' : 'translate-x-1'"
+              :class="registrationOpen ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'"
             />
           </button>
           <span class="text-xs text-text-muted">
@@ -54,7 +54,7 @@
           >
             <span
               class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
-              :class="inviteEnabled ? 'translate-x-6' : 'translate-x-1'"
+              :class="inviteEnabled ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'"
             />
           </button>
           <span class="text-xs text-text-muted">

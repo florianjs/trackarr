@@ -29,13 +29,13 @@
         <div class="relative flex-1">
           <Icon
             name="ph:magnifying-glass"
-            class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm"
+            class="absolute start-3 top-1/2 -translate-y-1/2 text-text-muted text-sm"
           />
           <input
             v-model="search"
             type="text"
             :placeholder="t('admin.torznabUsers.searchPlaceholder')"
-            class="w-full bg-bg-tertiary border border-border rounded pl-9 pr-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-white/20"
+            class="w-full bg-bg-tertiary border border-border rounded ps-9 pe-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-white/20"
           />
         </div>
       </div>
@@ -46,12 +46,12 @@
           <thead>
             <tr class="border-b border-border">
               <th
-                class="text-left text-xs font-bold text-text-muted py-2 px-2"
+                class="text-start text-xs font-bold text-text-muted py-2 px-2"
               >
                 {{ t('common.user') }}
               </th>
               <th
-                class="text-left text-xs font-bold text-text-muted py-2 px-2"
+                class="text-start text-xs font-bold text-text-muted py-2 px-2"
               >
                 {{ t('admin.torznabUsers.passkey') }}
               </th>
@@ -66,12 +66,12 @@
                 {{ t('admin.torznabUsers.rateLimits') }}
               </th>
               <th
-                class="text-left text-xs font-bold text-text-muted py-2 px-2"
+                class="text-start text-xs font-bold text-text-muted py-2 px-2"
               >
                 {{ t('admin.torznabUsers.lastRequest') }}
               </th>
               <th
-                class="text-right text-xs font-bold text-text-muted py-2 px-2"
+                class="text-end text-xs font-bold text-text-muted py-2 px-2"
               >
                 {{ t('common.actions') }}
               </th>

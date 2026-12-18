@@ -62,7 +62,7 @@
             placeholder="https://"
             :aria-label="t('admin.footer.url')"
           />
-          <div class="flex gap-1 ml-auto">
+          <div class="flex gap-1 ms-auto">
             <button class="p-1.5 text-text-muted hover:text-white disabled:opacity-30" :title="t('admin.footer.moveUp')" :disabled="index === 0" @click="move(index, -1)">
               <Icon name="ph:arrow-up-bold" />
             </button>
@@ -84,7 +84,7 @@
             :title="links.length >= MAX_FOOTER_LINKS ? t('admin.footer.max', { max: MAX_FOOTER_LINKS }) : undefined"
             @click="links.push({ icon: 'ph:link', label: '', url: 'https://' })"
           >
-            <Icon name="ph:plus-bold" class="mr-1" />{{ t('admin.footer.add') }}
+            <Icon name="ph:plus-bold" class="me-1" />{{ t('admin.footer.add') }}
           </button>
           <button class="btn btn-secondary !py-1.5 !px-3 text-xs" @click="links = DEFAULT_FOOTER_LINKS.map((l) => ({ ...l }))">
             {{ t('admin.footer.resetLinks') }}

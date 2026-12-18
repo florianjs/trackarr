@@ -223,7 +223,7 @@ const RADIUS_IDS = Object.keys(RADII) as [Radius, ...Radius[]];
 export const LOGIN_LAYOUTS = ['centered', 'split', 'background', 'minimal'] as const;
 export type LoginLayout = (typeof LOGIN_LAYOUTS)[number];
 
-export const APPEARANCE_LOCALES = ['en', 'fr', 'es', 'de', 'it', 'zh', 'ja', 'ru'] as const;
+export const APPEARANCE_LOCALES = ['en', 'fr', 'es', 'de', 'it', 'zh', 'ja', 'ru', 'ar'] as const;
 
 export const MAX_TEXT_OVERRIDE_LENGTH = 2000;
 const TEXT_KEY_RE = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,8}$/;

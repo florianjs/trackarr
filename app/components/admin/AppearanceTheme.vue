@@ -6,7 +6,7 @@
           v-for="id in PRESET_IDS"
           :key="id"
           type="button"
-          class="text-left rounded-lg border p-2 transition-colors"
+          class="text-start rounded-lg border p-2 transition-colors"
           :class="model.preset === id ? 'border-free ring-2 ring-free/30' : 'border-border hover:border-border-hover'"
           :aria-pressed="model.preset === id"
           @click="choosePreset(id)"
@@ -34,7 +34,7 @@
             :class="editing === mode ? 'border-free text-text-primary bg-bg-tertiary' : 'border-border text-text-muted'"
             @click="editing = mode"
           >
-            <Icon :name="mode === 'light' ? 'ph:sun' : 'ph:moon'" class="mr-1" />{{ t(`appearance.theme.${mode}`) }}
+            <Icon :name="mode === 'light' ? 'ph:sun' : 'ph:moon'" class="me-1" />{{ t(`appearance.theme.${mode}`) }}
           </button>
         </div>
         <button

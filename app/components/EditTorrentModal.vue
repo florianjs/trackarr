@@ -34,7 +34,7 @@
           <!-- Torrent Name -->
           <div class="space-y-2">
             <label
-              class="text-xs font-medium text-text-muted ml-1"
+              class="text-xs font-medium text-text-muted ms-1"
               >{{ t('edit.torrentName') }}</label
             >
             <input
@@ -50,7 +50,7 @@
           <!-- Category Select -->
           <div class="space-y-2">
             <label
-              class="text-xs font-medium text-text-muted ml-1"
+              class="text-xs font-medium text-text-muted ms-1"
               >{{ t('common.category') }}</label
             >
             <select
@@ -70,7 +70,7 @@
 
           <!-- Description -->
           <div class="space-y-2">
-            <div class="flex items-center justify-between ml-1">
+            <div class="flex items-center justify-between ms-1">
               <label
                 class="text-xs font-medium text-text-muted"
                 >{{ t('markdown.descriptionLabel') }}</label

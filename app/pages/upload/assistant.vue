@@ -81,8 +81,8 @@
               :class="shot.selected ? 'border-text-primary' : 'border-border opacity-40'"
             >
               <img :src="shot.url" alt="" class="w-full aspect-video object-cover" />
-              <input v-model="shot.selected" type="checkbox" class="absolute top-2 left-2" :aria-label="t('assistant.useShot', { n: i + 1 })" />
-              <span class="absolute bottom-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-scrim/70 text-paper">
+              <input v-model="shot.selected" type="checkbox" class="absolute top-2 start-2" :aria-label="t('assistant.useShot', { n: i + 1 })" />
+              <span class="absolute bottom-1 end-1 text-[10px] px-1.5 py-0.5 rounded bg-scrim/70 text-paper">
                 <Icon v-if="shot.state === 'uploading'" name="ph:spinner" class="animate-spin align-[-1px]" />
                 <Icon v-else-if="shot.state === 'hosted'" name="ph:cloud-check" class="align-[-1px]" />
                 <Icon v-else-if="shot.state === 'error'" name="ph:warning" class="align-[-1px]" />

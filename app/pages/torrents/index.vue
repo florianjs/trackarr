@@ -17,11 +17,11 @@
       <div class="flex flex-wrap items-center gap-3">
         <label class="relative flex-1 min-w-[14rem] max-w-lg">
           <span class="sr-only">{{ t('torrents.list.searchPlaceholder') }}</span>
-          <Icon name="ph:magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+          <Icon name="ph:magnifying-glass" class="absolute start-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
           <input
             v-model="search"
             type="search"
-            class="input w-full !pl-9"
+            class="input w-full !ps-9"
             :placeholder="t('torrents.list.searchPlaceholder')"
           />
         </label>
@@ -72,7 +72,7 @@
         <input v-model="pendingOnly" type="checkbox" />{{ t('torrents.list.pendingOnly') }}
       </label>
       <template v-if="selected.length">
-        <span class="ml-auto text-text-muted num">{{ t('torrents.list.selected', { count: selected.length }) }}</span>
+        <span class="ms-auto text-text-muted num">{{ t('torrents.list.selected', { count: selected.length }) }}</span>
         <button type="button" class="btn btn-secondary text-xs" :disabled="bulkBusy" @click="runBulk({ action: 'approve' })">
           <Icon name="ph:check" aria-hidden="true" />{{ t('common.approve') }}
         </button>
@@ -132,10 +132,10 @@
         </p>
         <div class="flex gap-1">
           <button type="button" class="btn btn-secondary !px-2" :disabled="pagination.page <= 1" :aria-label="t('torrents.list.previous')" @click="page--">
-            <Icon name="ph:caret-left" class="block" />
+            <Icon name="ph:caret-left" class="rtl:-scale-x-100 block" />
           </button>
           <button type="button" class="btn btn-secondary !px-2" :disabled="pagination.page >= pagination.pages" :aria-label="t('torrents.list.next')" @click="page++">
-            <Icon name="ph:caret-right" class="block" />
+            <Icon name="ph:caret-right" class="rtl:-scale-x-100 block" />
           </button>
         </div>
       </nav>

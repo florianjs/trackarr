@@ -11,7 +11,7 @@
           v-for="(stack, id) in slot.fonts"
           :key="id"
           type="button"
-          class="text-left px-3 py-2.5 rounded border transition-colors"
+          class="text-start px-3 py-2.5 rounded border transition-colors"
           :class="model.fonts[slot.id] === id ? 'border-free bg-bg-tertiary' : 'border-border hover:border-border-hover'"
           :aria-pressed="model.fonts[slot.id] === id"
           @click="choose(slot.id, String(id))"

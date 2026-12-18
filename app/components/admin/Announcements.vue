@@ -27,7 +27,7 @@
             <span
               :class="[
                 'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
-                enabled ? 'translate-x-6' : 'translate-x-1',
+                enabled ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1',
               ]"
             />
           </button>
@@ -51,7 +51,7 @@
             :placeholder="t('admin.announcements.messagePlaceholder')"
           />
           <p
-            class="text-xs text-text-muted mt-1.5 text-right absolute bottom-2 right-2"
+            class="text-xs text-text-muted mt-1.5 text-end absolute bottom-2 end-2"
           >
             {{ message.length }}/500
           </p>

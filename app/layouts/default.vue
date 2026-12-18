@@ -2,19 +2,19 @@
   <div class="min-h-screen bg-bg-primary text-text-primary">
     <a
       href="#main"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] btn btn-primary"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[70] btn btn-primary"
     >
       {{ t('shell.skip') }}
     </a>
 
     <ShellAppSidebar :open="sidebarOpen" :branding="branding ?? null" @close="sidebarOpen = false" />
 
-    <div class="lg:pl-60 min-h-screen flex flex-col">
+    <div class="lg:ps-60 min-h-screen flex flex-col">
       <!-- Top bar -->
       <header class="sticky top-0 z-20 h-14 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b border-border bg-bg-primary/90 backdrop-blur">
         <button
           type="button"
-          class="p-1.5 -ml-1.5 rounded btn-ghost lg:hidden"
+          class="p-1.5 -ms-1.5 rounded btn-ghost lg:hidden"
           :aria-label="t('shell.menu.open')"
           aria-controls="app-sidebar"
           :aria-expanded="sidebarOpen"
@@ -34,10 +34,10 @@
             <span class="sm:hidden">{{ t('shell.search.trigger') }}</span>
             <span class="hidden sm:inline">{{ t('shell.search.placeholder') }}</span>
           </span>
-          <kbd class="hidden md:block ml-auto text-2xs num border border-border rounded px-1.5 py-0.5">{{ shortcut }}</kbd>
+          <kbd class="hidden md:block ms-auto text-2xs num border border-border rounded px-1.5 py-0.5">{{ shortcut }}</kbd>
         </button>
 
-        <div class="ml-auto flex items-center gap-2 sm:gap-4">
+        <div class="ms-auto flex items-center gap-2 sm:gap-4">
           <ClientOnly>
             <span
               v-if="freeleech"

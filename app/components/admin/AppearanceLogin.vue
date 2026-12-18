@@ -6,7 +6,7 @@
           v-for="layout in LOGIN_LAYOUTS"
           :key="layout"
           type="button"
-          class="text-left rounded-lg border p-2 transition-colors"
+          class="text-start rounded-lg border p-2 transition-colors"
           :class="model.login.layout === layout ? 'border-free ring-2 ring-free/30' : 'border-border hover:border-border-hover'"
           :aria-pressed="model.login.layout === layout"
           @click="model = { ...model, login: { ...model.login, layout } }"
@@ -22,7 +22,7 @@
             </div>
             <div v-else-if="layout === 'minimal'" class="w-full p-2 flex flex-col">
               <div class="w-6 h-1 bg-text-muted/50 rounded-full"></div>
-              <div class="flex-1 flex flex-col justify-center gap-1 pl-6">
+              <div class="flex-1 flex flex-col justify-center gap-1 ps-6">
                 <div class="w-10 h-1.5 bg-text-primary/70 rounded-full"></div>
                 <div class="w-14 h-1 bg-border rounded-full"></div>
                 <div class="w-14 h-1 bg-border rounded-full"></div>

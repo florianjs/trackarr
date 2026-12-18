@@ -109,7 +109,7 @@
         >
           <!-- Author Sidebar -->
           <div
-            class="w-full md:w-48 bg-bg-tertiary/30 p-6 border-b md:border-b-0 md:border-r border-border flex flex-row md:flex-col items-center md:items-start gap-4"
+            class="w-full md:w-48 bg-bg-tertiary/30 p-6 border-b md:border-b-0 md:border-e border-border flex flex-row md:flex-col items-center md:items-start gap-4"
           >
             <UserAvatar :name="post.author.username" :url="post.author.avatarUrl" />
             <div class="flex-1 min-w-0">
@@ -143,7 +143,7 @@
               <button
                 v-if="canEditPost(post)"
                 @click="startPostEdit(post)"
-                class="ml-auto opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-text-muted hover:text-text-primary p-1"
+                class="ms-auto opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-text-muted hover:text-text-primary p-1"
                 :title="t('forum.topic.editPost')"
                 :aria-label="t('forum.topic.editPost')"
               >
