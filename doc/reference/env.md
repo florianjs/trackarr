@@ -58,7 +58,7 @@ Without `PG_SUPERUSER` and `PG_SUPERUSER_PASSWORD` (installs from before the rol
 
 ### Security alerts
 
-Brute force (per account and from the tracker), honeypot hits, blocked IPs and impossible upload claims (possible ratio cheats) are listed in the admin dashboard. To be notified as well, set one or more webhooks (production only, unless `ENABLE_DEV_ALERTS=true`). The same alert is sent at most once every 5 minutes per IP, user or account.
+Brute force (per account and from the tracker), honeypot hits, blocked IPs and impossible upload claims (possible ratio cheats) are listed in the admin dashboard. To be notified as well, set one or more webhooks (production only, unless `ENABLE_DEV_ALERTS=true`). The same alert is sent at most once every 5 minutes per IP, user or account. Step by step: [Getting Alerted Outside the Admin Panel](/guide/security#getting-alerted-outside-the-admin-panel).
 
 | Variable               | Description                                                                        | Default |
 | ---------------------- | ---------------------------------------------------------------------------------- | ------- |
@@ -68,6 +68,16 @@ Brute force (per account and from the tracker), honeypot hits, blocked IPs and i
 | `ENABLE_DEV_ALERTS`    | Send webhooks outside production too                                               | `false` |
 | `HONEYPOT_BAN`         | `false`: honeypot paths (`/wp-admin`, `/.env`, `*.php`…) only alert, without blocking the IP (otherwise each probe blocks it for 5 min) | `true` |
 | `UPDATE_CHECK`         | `false`: never read the release list on GitHub. The admin panel then shows no update notice, security updates included | `true` |
+
+### Panic watchdog
+
+Only read when a rule of the [automatic trigger](/guide/remote-panic#automatic-trigger-dead-man-s-switch) is on. The defaults suit most servers.
+
+| Variable                          | Description                                                                                                  | Default |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------- |
+| `PANIC_WATCHDOG_PROBES`           | `host:port` targets (comma separated) used to tell whether the server has Internet. A TCP connection is opened, nothing is sent; reaching one is enough | `1.1.1.1:443,9.9.9.9:443,8.8.8.8:443` |
+| `PANIC_WATCHDOG_IP_URLS`          | URLs (comma separated) that answer with the address the request came from, as plain text or as an `ip=` line | `https://1.1.1.1/cdn-cgi/trace,https://1.0.0.1/cdn-cgi/trace` |
+| `PANIC_WATCHDOG_INTERVAL_SECONDS` | Seconds between two checks (5 to 3600)                                                                       | `60`    |
 
 ## Tracker
 

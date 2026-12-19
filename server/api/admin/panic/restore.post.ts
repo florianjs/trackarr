@@ -33,6 +33,7 @@ import {
   decrypt,
   PANIC_LOCK_ID,
 } from '../../../utils/panic';
+import { openSealedDataKey } from '../../../utils/panicEnvelope';
 import { invalidateBannedIps } from '../../../utils/bannedIps';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../../../tracker/client';
 
@@ -124,10 +125,24 @@ export default defineEventHandler(async (event) => {
   const legacyIv = currentState.encryptionIv
     ? Buffer.from(currentState.encryptionIv, 'base64')
     : undefined;
-  const key = await deriveKey(
+  let key = await deriveKey(
     legacyIv ? admin.panicPasswordHash : panicPassword,
     Buffer.from(currentState.encryptionSalt, 'base64')
   );
+
+  // Remote run: the data was encrypted with a random key, sealed for a private
+  // key that the password-derived key opens (server/utils/panicEnvelope.ts)
+  if (currentState.sealedKey && currentState.sealedPrivateKey) {
+    try {
+      key = openSealedDataKey(currentState.sealedKey, currentState.sealedPrivateKey, key);
+    } catch (err) {
+      console.error('[Panic] Sealed data key not opened:', err);
+      throw createError({
+        statusCode: 500,
+        message: 'Restore failed. Database left encrypted and unchanged.',
+      });
+    }
+  }
 
   // Single transaction: any decryption failure rolls everything back so the
   // data stays recoverable instead of being half restored.
@@ -439,6 +454,8 @@ export default defineEventHandler(async (event) => {
           encryptedAt: null,
           encryptionSalt: null,
           encryptionIv: null,
+          sealedKey: null,
+          sealedPrivateKey: null,
         })
         .where(eq(panicState.id, 'singleton'));
     });

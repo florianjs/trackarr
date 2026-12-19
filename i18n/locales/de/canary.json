@@ -1,0 +1,37 @@
+{
+  "canary": {
+    "pageTitle": "Warrant Canary",
+    "title": "Warrant Canary",
+    "what": "Ein Warrant Canary ist eine datierte Erklärung, dass diese Seite keine geheime Anordnung erhalten hat: keine Durchsuchung, keine Beschlagnahme, keine Anfrage nach Mitgliederdaten, keine Schweigepflicht. Er muss regelmäßig erneuert werden. Läuft er ab oder verschwindet er, gehen Sie davon aus, dass etwas geschehen ist, das das Team Ihnen möglicherweise nicht sagen darf.",
+    "validText": "Diese Erklärung gilt bis {date}.",
+    "expiredText": "Diese Erklärung ist am {date} abgelaufen und wurde nicht erneuert. Betrachten Sie sie als zurückgezogen.",
+    "noneText": "Diese Seite veröffentlicht derzeit keinen Warrant Canary. Falls es früher einen gab, verstehen Sie sein Fehlen als Warnung.",
+    "published": "Veröffentlicht am {date}",
+    "verify": "Ist die Erklärung signiert, prüfen Sie die Signatur mit dem öffentlichen Schlüssel des Teams, den Sie aus einer anderen Quelle als dieser Seite beziehen.",
+    "birdAlt": "Warrant Canary: gültig bis {date}",
+    "signIn": "Anmelden",
+    "admin": {
+      "title": "Warrant Canary",
+      "intro": "Eine öffentliche, datierte Erklärung, dass die Seite keine geheime Anordnung erhalten hat. Sie läuft ab, wenn Sie sie nicht erneuern. Solange sie gilt, erscheint ein gelber Kanarienvogel in der Fußzeile: Ihn zu entfernen oder ablaufen zu lassen, ist das Signal.",
+      "panicNote": "Der Panikmodus entfernt den Canary. Veröffentlichen Sie ihn nach einer Wiederherstellung erneut, sofern er noch zutrifft.",
+      "statusNone": "Nicht veröffentlicht",
+      "statusValid": "Gültig bis {date}",
+      "statusExpired": "Abgelaufen seit {date}",
+      "statement": "Erklärung",
+      "statementHint": "Reiner Text, genau so angezeigt wie geschrieben. Für eine Erklärung, die niemand sonst fälschen kann, signieren Sie sie auf Ihrem eigenen Rechner (gpg --clearsign) und fügen Sie den gesamten signierten Block ein.",
+      "template": "Beispiel einfügen",
+      "templateText": "Diese Seite und ihr Team haben erhalten:\n\n- keinerlei Durchsuchung oder Beschlagnahme\n- keine Anfrage nach Mitgliederdaten\n- keine Anordnung, über das Genannte zu schweigen\n\nDiese Erklärung wird regelmäßig erneuert. Läuft sie ab oder verschwindet sie, gilt sie nicht mehr.",
+      "validDays": "Gültig für (Tage)",
+      "validDaysHint": "Erneuern Sie vor Ablauf dieser Frist, sonst verschwindet der Kanarienvogel.",
+      "publish": "Veröffentlichen",
+      "renew": "Erneut veröffentlichen (erneuern)",
+      "remove": "Entfernen",
+      "removeConfirm": "Warrant Canary entfernen? Mitglieder werden sein Fehlen als Warnung verstehen.",
+      "saved": "Canary veröffentlicht",
+      "removed": "Canary entfernt",
+      "failed": "Canary konnte nicht gespeichert werden",
+      "retry": "Erneut versuchen",
+      "view": "Öffentliche Seite ansehen"
+    }
+  }
+}

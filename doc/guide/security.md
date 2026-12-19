@@ -69,7 +69,7 @@ The version is bumped when:
 - a moderator or admin bans the account (sessions stay revoked after an unban)
 - the user clicks **Sign out other devices** in the account menu (the current session is kept)
 
-Panic mode does not sign anyone out: the admin needs their session to reach the restore form, since nobody can log in while verifiers are encrypted.
+Panic mode does not sign anyone out: an admin still signed in reaches the restore form in the admin panel, since nobody can log in while verifiers are encrypted. Without a session, the public `/emergency` page offers the same restore with the panic password (see [Remote Panic Trigger](/guide/remote-panic#restoring)).
 
 ## Member Content
 
@@ -103,6 +103,42 @@ Admins are alerted (admin panel, and Discord or Slack when a webhook is set) on:
 - upload claims no connection could carry, or larger than a swarm could take
 
 A trap path requested by a visitor's browser because a page embedded it (an image, a redirect) is answered `404` without a block: otherwise anyone able to show a member an image could lock them out.
+
+### Getting Alerted Outside the Admin Panel
+
+Alerts are always listed in **Admin → Security → Security alerts** (the last 200). That only helps if you are looking at it. A webhook pushes each alert to a place you already watch, which matters most for the alerts you want to act on at once: a wrong [emergency link](/guide/remote-panic), the trigger armed or disarmed, panic mode started.
+
+Three destinations, any combination:
+
+| Variable | Receives |
+|----------|----------|
+| `DISCORD_WEBHOOK_URL` | A Discord message with the title, severity and details |
+| `SLACK_WEBHOOK_URL` | The same as a Slack message |
+| `SECURITY_WEBHOOK_URL` | The raw alert as JSON, for anything else (ntfy, a script, your own monitoring) |
+
+**Setup**
+
+1. Create the webhook: in Discord, **Channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL**. In Slack, an **Incoming Webhook** of a Slack app. Use a private channel: alerts carry client addresses.
+2. On the server, add it to `.env` and restart the app:
+
+```bash
+cd /opt/trackarr
+sudo sed -i '/^#\? *DISCORD_WEBHOOK_URL=/d' .env
+printf '\nDISCORD_WEBHOOK_URL=%s\n' 'https://discord.com/api/webhooks/...' | sudo tee -a .env > /dev/null
+sudo docker compose -f docker-compose.prod.yml up -d app
+```
+
+3. Test it: from a connection you can afford to see blocked for 5 minutes (a phone on mobile data), type `https://your-domain.com/wp-admin` in the address bar. The page answers *not found*, and a *Honeypot path probed* alert must arrive within seconds. Typing matters: a trap path reached by clicking a link on another page is not treated as a scan.
+
+The installer keeps these values when you run it again.
+
+**Good to know**
+
+- The same alert is sent at most once every 5 minutes per address, user or account, across all app nodes.
+- Webhooks are only called in production.
+- The JSON sent to `SECURITY_WEBHOOK_URL` holds `type`, `severity`, `title`, `description`, `timestamp` and, when known, `ip`, `userAgent`, `endpoint` and `details`.
+- A webhook that fails is logged (`Failed to send security alert to webhook`) and not retried. The alert stays in the admin panel.
+- Releases up to v1.8.0 accepted these variables in `.env` without passing them to the app: no webhook was ever called. Update, then restart the app as above.
 
 ## Security Updates
 
@@ -138,7 +174,7 @@ For maintainers: the notes are the body of the `release/vX.Y.Z` pull request. Pu
 
 Every action a moderator or an admin takes is recorded: who, when, what, on whom, with a one-line summary. Passkeys, API keys, wallet keys and URLs are redacted before anything is stored. Admins read the log in **Admin → Security → Audit log**, newest first, filtered by action or by staff member.
 
-Three kinds of event also raise a [security alert](#attack-detection): an account made admin, a change to where payments are received, and anything about panic mode, failed panic passwords included. A stolen admin session that redirects sign-up payments or promotes an accomplice does not go unnoticed.
+Three kinds of event also raise a [security alert](#attack-detection): an account made admin, a change to where payments are received, and anything about panic mode: failed panic passwords, the [remote trigger](/guide/remote-panic) armed, disarmed or called with a wrong token, and any change to its automatic rules. A stolen admin session that redirects sign-up payments or promotes an accomplice does not go unnoticed.
 
 Members acting on their own content are not logged. In panic mode the summaries are encrypted with the rest.
 
@@ -170,6 +206,8 @@ It covers SSH (keys only, no password for `root`), fail2ban, automatic security 
 - [Zero-Knowledge Authentication](/guide/zero-knowledge-auth): How passwords are never transmitted
 - [Two-Factor Authentication](/guide/two-factor): Authenticator codes, recovery, staff requirement
 - [Panic Mode](/guide/panic-mode): Emergency data encryption
+- [Remote Panic Trigger](/guide/remote-panic): Start panic mode from a secret link, without a session
+- [Warrant Canary](/guide/warrant-canary): Public statement that no secret order was received
 - [Honeypots](/guide/honeypots): Traps for scanners and bots
 - [Community Safeguards](/guide/safeguards): Hateful words filter and multi-account guard
 - [Backup & Restore](/guide/backup-restore): Encrypted backups and restore tests

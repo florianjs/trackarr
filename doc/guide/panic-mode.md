@@ -52,6 +52,12 @@ To activate Panic Mode:
 
 Encryption begins immediately and cannot be interrupted.
 
+### Without the Admin Panel
+
+Away from your computer, or without a session? Arm the [Remote Panic Trigger](/guide/remote-panic) beforehand: a secret link then starts panic mode from any device, without signing in and without the panic password. Restoring still needs the panic password.
+
+The same trigger has an optional [dead man's switch](/guide/remote-panic#automatic-trigger-dead-man-s-switch): the server encrypts itself after a set time without Internet, or when its public address changes. It is the only way to start panic mode on a server that was unplugged and taken away.
+
 ## What Gets Encrypted
 
 Everything below is encrypted in a single database transaction: a crash midway leaves the data unchanged.
@@ -100,7 +106,7 @@ Logs that hold passkeys or IPs are deleted from Redis, not encrypted, and are **
 
 ### While Encrypted
 
-The site keeps running, but nobody can log in (verifiers are encrypted) and the tracker refuses every announce (passkeys are encrypted). IP bans are inactive since banned IPs are encrypted too. Members already logged in may keep posting: posts, comments, messages and shouts written meanwhile stay in clear and are kept as is on restore, like accounts registered meanwhile. Uploads are refused until restore, torrents cannot be edited and categories cannot be deleted. The payment watcher is paused: invoices are not checked and unpaid accounts are not purged until restore.
+The site keeps running, but nobody can log in (verifiers are encrypted) and the tracker refuses every announce (passkeys are encrypted). IP bans are inactive since banned IPs are encrypted too. Members already logged in may keep posting: posts, comments, messages and shouts written meanwhile stay in clear and are kept as is on restore, like accounts registered meanwhile. Uploads are refused until restore, torrents cannot be edited and categories cannot be deleted. The payment watcher is paused: invoices are not checked and unpaid accounts are not purged until restore. The [warrant canary](/guide/warrant-canary) is removed when panic mode starts and is not published again by the restore.
 
 ## Restoration
 
@@ -112,6 +118,8 @@ To restore from Panic Mode:
 
 The system will decrypt all data and return to normal operation.
 
+Nobody can sign in while the data is encrypted. If no admin session is left open, open `/emergency` on your site: the page has a **Restore the database** form that needs only the panic password.
+
 ## Encryption Details
 
 | Component | Algorithm |
@@ -120,6 +128,8 @@ The system will decrypt all data and return to normal operation.
 | Encryption | AES-256-GCM |
 | IV | 12 bytes random, per value |
 | Authentication | GCM tag (prevents tampering) |
+
+A run started by the [remote trigger](/guide/remote-panic) uses a random key instead of one derived from the panic password, sealed for a key pair that only the panic password opens: see its [encryption details](/guide/remote-panic#encryption-details).
 
 ## Use Cases
 

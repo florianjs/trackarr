@@ -106,6 +106,17 @@ services:
       PAYMENT_CHECK_INTERVAL: ${PAYMENT_CHECK_INTERVAL:-60000}
       # Posters from TMDB, fetched by the server (empty: upload only)
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      # Security alerts: also sent to these webhooks (empty: admin panel only)
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      SECURITY_WEBHOOK_URL: ${SECURITY_WEBHOOK_URL:-}
+      # false: honeypot paths only alert, without blocking the address
+      HONEYPOT_BAN: ${HONEYPOT_BAN:-}
+      # Panic watchdog: what the app probes to know it still has Internet and
+      # its usual public address (empty: built-in defaults)
+      PANIC_WATCHDOG_PROBES: ${PANIC_WATCHDOG_PROBES:-}
+      PANIC_WATCHDOG_IP_URLS: ${PANIC_WATCHDOG_IP_URLS:-}
+      PANIC_WATCHDOG_INTERVAL_SECONDS: ${PANIC_WATCHDOG_INTERVAL_SECONDS:-}
     expose:
       - "3000"
     volumes:

@@ -13,7 +13,9 @@ import {
   getFooterLinks,
   getFooterTagline,
   isShoutboxEnabled,
+  getWarrantCanary,
 } from '../utils/settings';
+import { canaryExpiresAt } from '../../shared/utils/canary';
 import { sanitizeRichText } from '../utils/sanitize';
 
 /**
@@ -32,10 +34,11 @@ export default defineEventHandler(async () => {
   const authSubtitle = await getAuthSubtitle();
   const footerText = await getFooterText();
   const pageTitleSuffix = await getPageTitleSuffix();
-  const [footerLinks, footerTagline, shoutboxEnabled] = await Promise.all([
+  const [footerLinks, footerTagline, shoutboxEnabled, canary] = await Promise.all([
     getFooterLinks(),
     getFooterTagline(),
     isShoutboxEnabled(),
+    getWarrantCanary(),
   ]);
 
   // Rich text fields are rendered with v-html: sanitize on the way out so
@@ -55,5 +58,7 @@ export default defineEventHandler(async () => {
     footerLinks, // Validated: known icons, http(s)/mailto URLs only
     footerTagline, // Plain text; null = default, '' = hidden
     shoutboxEnabled, // Hides the shoutbox link and widget when off
+    // Yellow canary of the footer: shown while this date is in the future
+    canaryValidUntil: canary ? canaryExpiresAt(canary).toISOString() : null,
   };
 });
