@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { type AuthUserState, requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
@@ -8,6 +9,7 @@ import { getReleaseStatus } from '../../../utils/releaseStatus';
 import { passwordProofSchema, validateBody } from '../../../utils/schemas';
 import { burnSecondFactor, requireSecondFactorProof, secondFactorAlreadyUsed } from '../../../utils/twoFactor';
 import { getWebUpdateStatus, writeUpdateRequest } from '../../../utils/webUpdate';
+import { claimOwned, releaseClaim } from '../../../redis/claim';
 import { redis } from '../../../redis/client';
 import { RELEASE_TAG_RE, type WebUpdateBlocker, webUpdateBlocker } from '../../../../shared/utils/webUpdate';
 
@@ -61,15 +63,16 @@ export default defineEventHandler(async (event) => {
   }
 
   // Two admins at the same second: one request
-  const first = await redis.set('updates:request', session.user.id, 'EX', 30, 'NX');
-  if (first !== 'OK') throw refuse('in-progress');
+  const claimed = await claimOwned(redis, 'updates:request', 30_000, randomBytes(16).toString('hex'));
+  if (!claimed) throw refuse('in-progress');
 
   try {
     await writeUpdateRequest(body.version);
   } catch (error) {
     console.error('Update request not written:', (error as Error).message);
     // Nothing was asked: the next try must not be told one is in progress
-    await redis.del('updates:request').catch(() => {});
+    // (only this attempt's claim: one that expired and was taken since is not ours)
+    await releaseClaim(redis, 'updates:request', claimed).catch(() => {});
     throw refuse('no-agent');
   }
 
