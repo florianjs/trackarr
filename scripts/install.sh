@@ -36,6 +36,8 @@ BUNDLED_MONERO_RPC="http://monero-wallet-rpc:18083"
 # Nightly database backup (optional, see the Backup & Restore guide)
 BACKUP_ENABLED="${BACKUP_ENABLED:-}"
 BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
+# Torrent posters from TMDB (optional, see the Posters guide)
+TMDB_API_KEY="${TMDB_API_KEY:-}"
 
 # Database defaults
 DB_NAME="${DB_NAME:-trackarr}"
@@ -136,6 +138,11 @@ is_email() {
 # An age public key (the private one starts with AGE-SECRET-KEY-)
 is_age_recipient() {
     [[ $1 =~ ^age1[a-z0-9]{50,}$ ]]
+}
+
+# A TMDB v3 API key (32 hex) or v4 read access token (JWT)
+is_tmdb_key() {
+    [[ $1 =~ ^[0-9a-fA-F]{32}$ || $1 =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]]
 }
 
 # ask VAR "Label" default validator "error message"
@@ -285,6 +292,8 @@ prompt_configuration() {
         DB_NAME=${DB_NAME:-trackarr}
         # Backups (optional): the key and the nightly timer survive a re-run
         BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-$(existing_value BACKUP_AGE_RECIPIENT)}
+        # Posters (optional): the TMDB key survives a re-run
+        TMDB_API_KEY=${TMDB_API_KEY:-$(existing_value TMDB_API_KEY)}
         if [[ -z $BACKUP_ENABLED ]] && systemctl is-enabled --quiet trackarr-backup.timer 2> /dev/null; then
             BACKUP_ENABLED=true
         fi
@@ -297,6 +306,11 @@ prompt_configuration() {
             LEGACY_MONITORING=true
         fi
     fi
+    # Written by hand as TMDB_API_KEY="..." or followed by "# a comment": keep
+    # the key only (its first word), as Compose reads it
+    TMDB_API_KEY=${TMDB_API_KEY//[\"\']/}
+    TMDB_API_KEY=${TMDB_API_KEY#"${TMDB_API_KEY%%[![:space:]]*}"}
+    TMDB_API_KEY=${TMDB_API_KEY%%[[:space:]]*}
 
     if [[ $ASSUME_YES == true ]]; then
         [[ -n $DOMAIN ]] || die "DOMAIN is required with --yes (e.g. DOMAIN=example.com)"
@@ -315,6 +329,10 @@ prompt_configuration() {
         if [[ -n $BACKUP_AGE_RECIPIENT ]]; then
             is_age_recipient "$BACKUP_AGE_RECIPIENT" \
                 || die "BACKUP_AGE_RECIPIENT must be an age public key (age1...)"
+        fi
+        if [[ -n $TMDB_API_KEY ]]; then
+            is_tmdb_key "$TMDB_API_KEY" \
+                || die "TMDB_API_KEY must be a TMDB API key (32 hex characters) or read access token"
         fi
     else
         echo ""
@@ -358,6 +376,20 @@ prompt_configuration() {
         else
             BACKUP_ENABLED=false
         fi
+        echo ""
+        echo -e "  ${DIM}Posters: the server can fetch torrent posters from TMDB (free API key at${NC}"
+        echo -e "  ${DIM}https://www.themoviedb.org/settings/api). Without one, posters are upload only.${NC}"
+        local tmdb_key tmdb_hint="Enter to skip"
+        [[ -n $TMDB_API_KEY ]] && tmdb_hint="Enter to keep the current one"
+        while true; do
+            read -rp "  TMDB API key for posters (${tmdb_hint}): " tmdb_key
+            tmdb_key=${tmdb_key// /}
+            if [[ -z $tmdb_key ]] || is_tmdb_key "$tmdb_key"; then
+                TMDB_API_KEY=${tmdb_key:-$TMDB_API_KEY}
+                break
+            fi
+            log_error "Not a TMDB API key (32 hex characters) or read access token"
+        done
         if [[ -z $MONITORING_PASSWORD && -z $KEEP_MONITORING_PASSWORD && $LEGACY_MONITORING != true ]]; then
             while true; do
                 read -rsp "  Monitoring login password, 8+ characters (Enter to generate one): " MONITORING_PASSWORD
@@ -448,6 +480,11 @@ confirm_plan() {
     echo -e "    Firewall             allow SSH (port ${SSH_PORT}), HTTP and HTTPS only"
     if [[ $MONERO_ENABLED == true ]]; then
         echo -e "    Monero payments      view-only wallet, node ${MONERO_DAEMON_ADDRESS}"
+    fi
+    if [[ -n $TMDB_API_KEY ]]; then
+        echo -e "    Posters              upload or TMDB"
+    else
+        echo -e "    Posters              upload only (no TMDB key)"
     fi
     if [[ $BACKUP_ENABLED != true ]]; then
         echo -e "    Backups              ${YELLOW}none${NC} (by hand: scripts/backup.sh)"
@@ -711,6 +748,8 @@ create_env_file() {
         value=$(existing_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
             value=$BACKUP_AGE_RECIPIENT
+        elif [[ $name == TMDB_API_KEY ]]; then
+            value=$TMDB_API_KEY
         fi
         if [[ -n $value ]]; then
             OPTIONAL_ENV+="${name}=${value}"$'\n'

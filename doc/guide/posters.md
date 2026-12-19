@@ -26,18 +26,17 @@ Every poster is re-encoded by the server: WebP, 500 px wide at most (never enlar
 
 ## Setup
 
-1. Create a free account on [themoviedb.org](https://www.themoviedb.org/), then an API key under *Settings → API*.
-2. Add it to `.env`, then restart the app:
+1. Create a free account on [themoviedb.org](https://www.themoviedb.org/), then an API key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api).
+2. Paste it when the installer asks for the *TMDB API key for posters* (Enter skips it). On an existing install, run `sudo ./scripts/install.sh` again, or add it to `.env` and restart the app:
 
 ```bash
-TMDB_API_KEY=your-key-or-read-access-token
+cd /opt/trackarr
+sudo sed -i '/^#\? *TMDB_API_KEY=/d' .env
+printf '\nTMDB_API_KEY=%s\n' 'your-key' | sudo tee -a .env > /dev/null
+sudo docker compose -f docker-compose.prod.yml up -d app
 ```
 
-```bash
-docker compose -f docker-compose.prod.yml up -d app
-```
-
-The installer keeps this value when you run it again.
+The installer keeps this value when you run it again. With `--yes` (no questions), pass it in the environment: `sudo TMDB_API_KEY=your-key ./scripts/install.sh --yes`.
 
 ## Panic mode
 
