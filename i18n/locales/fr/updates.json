@@ -25,6 +25,49 @@
       "beforeUpdating": "Avant la mise à jour",
       "empty": "Pas de notes pour cette version.",
       "openOnGithub": "Ouvrir sur GitHub"
+    },
+    "web": {
+      "title": "Mettre à jour depuis cette page",
+      "intro": "Installe {version} sur le serveur, comme les commandes ci-dessous mais sans SSH. Le site est indisponible quelques minutes.",
+      "button": "Mettre à jour vers {version}",
+      "passwordLabel": "Votre mot de passe",
+      "codeLabel": "Code de double authentification",
+      "confirmHint": "Votre mot de passe est redemandé : une session ouverte ne doit pas suffire à redémarrer le site.",
+      "backupHint": "Avant la mise à jour, le serveur conserve la version actuelle et tente de sauvegarder la base de données. Si la mise à jour échoue, la version précédente est remise en place quand c'est possible. Vérifiez que vous disposez d'une sauvegarde récente.",
+      "confirm": "Installer {version} maintenant",
+      "cancel": "Annuler",
+      "wrongPassword": "Mot de passe incorrect",
+      "wrongCode": "Code de double authentification incorrect",
+      "codeRequired": "Saisissez le code de votre application d'authentification",
+      "requestFailed": "La mise à jour n'a pas pu être lancée",
+      "actionRequired": "Cette mise à jour demande d'abord une étape manuelle : suivez les notes ci-dessus et mettez à jour en SSH.",
+      "requested": "Demande envoyée, en attente du serveur…",
+      "unanswered": "Le serveur n'a pas répondu. Vérifiez sur le serveur que le service de mise à jour tourne : {command}",
+      "running": "Mise à jour vers {version}",
+      "step": {
+        "checking": "Vérification de la version…",
+        "installing": "Construction et redémarrage, 5 à 10 minutes. Le site est hors ligne un instant.",
+        "rollingBack": "La mise à jour a échoué : retour à {version}…"
+      },
+      "reconnecting": "Trackarr redémarre. Cette page se reconnecte toute seule…",
+      "stillDown": "Le site ne répond plus depuis 10 minutes. Vérifiez sur le serveur : {command}",
+      "done": "Mis à jour vers {version} le {date}",
+      "failed": "La mise à jour vers {version} n'a pas abouti",
+      "failedRequest": "La dernière demande de mise à jour a été refusée",
+      "failure": {
+        "invalid": "Le serveur n'a pas compris la demande, ou elle était trop ancienne. Réessayez.",
+        "cooldown": "Une autre mise à jour a tourné il y a moins de 10 minutes. Patientez un peu, puis réessayez.",
+        "fetch": "Le serveur n'a pas pu télécharger les versions. Réessayez plus tard.",
+        "unknownRelease": "Cette version est introuvable dans le dépôt depuis lequel ce serveur a été installé.",
+        "notNewer": "Cette version n'est pas plus récente que celle qui tourne.",
+        "localState": "Le code sur le serveur a été modifié à la main, ou n'est pas sur la branche main : mettez à jour en SSH.",
+        "unchanged": "Rien n'a été remplacé : le site tourne toujours en {version}.",
+        "rolledBack": "La version précédente, {version}, a été remise en place.",
+        "broken": "La version précédente n'a pas pu être remise en place automatiquement. Vérifiez le site, puis sur le serveur : {command}",
+        "interrupted": "La mise à jour a été interrompue (serveur redémarré, ou plus d'une heure). Vérifiez le site, puis sur le serveur : {command}"
+      },
+      "logHint": "Détails sur le serveur : {command}",
+      "enableHint": "Pour mettre à jour depuis cette page avec un bouton, relancez l'installateur sur le serveur et répondez oui à « Allow updates from the admin panel? »."
     }
   }
 }

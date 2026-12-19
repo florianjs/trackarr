@@ -34,6 +34,8 @@ export enum SecurityAlertType {
   PANIC_PASSWORD_FAILURE = 'panic_password_failure',
   // A published release fixes a vulnerability and is not installed here
   SECURITY_UPDATE_AVAILABLE = 'security_update_available',
+  // An admin started an update from the admin panel
+  SYSTEM_UPDATE_REQUESTED = 'system_update_requested',
 }
 
 // Severity mapping
@@ -55,6 +57,7 @@ const SEVERITY_MAP: Record<SecurityAlertType, SecurityAlert['severity']> = {
   [SecurityAlertType.PANIC_MODE]: 'critical',
   [SecurityAlertType.PANIC_PASSWORD_FAILURE]: 'high',
   [SecurityAlertType.SECURITY_UPDATE_AVAILABLE]: 'high',
+  [SecurityAlertType.SYSTEM_UPDATE_REQUESTED]: 'high',
 };
 
 /**

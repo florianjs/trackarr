@@ -25,6 +25,49 @@
       "beforeUpdating": "Before updating",
       "empty": "No notes for this release.",
       "openOnGithub": "Open on GitHub"
+    },
+    "web": {
+      "title": "Update from this page",
+      "intro": "Installs {version} on the server, like the commands below but without SSH. The site goes offline for a few minutes.",
+      "button": "Update to {version}",
+      "passwordLabel": "Your password",
+      "codeLabel": "Two-factor code",
+      "confirmHint": "Your password is asked again: an open session alone must not be enough to restart the site.",
+      "backupHint": "Before the update, the server keeps the version running now and tries to save the database. If the update fails, the previous version is put back when possible. Make sure you have a recent backup of your own.",
+      "confirm": "Install {version} now",
+      "cancel": "Cancel",
+      "wrongPassword": "Wrong password",
+      "wrongCode": "Wrong two-factor code",
+      "codeRequired": "Enter the code from your authenticator app",
+      "requestFailed": "The update could not be started",
+      "actionRequired": "This update needs a manual step first: follow the notes above and update over SSH.",
+      "requested": "Request sent, waiting for the server…",
+      "unanswered": "The server did not answer. Check there that the update service is running: {command}",
+      "running": "Updating to {version}",
+      "step": {
+        "checking": "Checking the release…",
+        "installing": "Building and restarting, 5 to 10 minutes. The site goes offline for a moment.",
+        "rollingBack": "The update failed: going back to {version}…"
+      },
+      "reconnecting": "Trackarr is restarting. This page reconnects by itself…",
+      "stillDown": "The site has not answered for 10 minutes. Check on the server: {command}",
+      "done": "Updated to {version} on {date}",
+      "failed": "The update to {version} did not go through",
+      "failedRequest": "The last update request was refused",
+      "failure": {
+        "invalid": "The server did not understand the request, or it was too old. Try again.",
+        "cooldown": "Another update ran less than 10 minutes ago. Wait a little, then try again.",
+        "fetch": "The server could not download the releases. Try again later.",
+        "unknownRelease": "This release was not found in the repository this server was installed from.",
+        "notNewer": "This release is not newer than the version running.",
+        "localState": "The code on the server was edited by hand, or is not on the main branch: update over SSH.",
+        "unchanged": "Nothing was replaced: the site still runs {version}.",
+        "rolledBack": "The previous version, {version}, was put back.",
+        "broken": "The previous version could not be put back automatically. Check the site, then on the server: {command}",
+        "interrupted": "The update was cut short (server restarted, or it took over an hour). Check the site, then on the server: {command}"
+      },
+      "logHint": "Details on the server: {command}",
+      "enableHint": "To update from this page with a button, run the installer again on the server and answer yes to \"Allow updates from the admin panel?\"."
     }
   }
 }

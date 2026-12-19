@@ -25,6 +25,49 @@
       "beforeUpdating": "Antes de actualizar",
       "empty": "Esta versión no tiene notas.",
       "openOnGithub": "Abrir en GitHub"
+    },
+    "web": {
+      "title": "Actualizar desde esta página",
+      "intro": "Instala {version} en el servidor, como los comandos de abajo pero sin SSH. El sitio no está disponible durante unos minutos.",
+      "button": "Actualizar a {version}",
+      "passwordLabel": "Tu contraseña",
+      "codeLabel": "Código de doble factor",
+      "confirmHint": "Se vuelve a pedir tu contraseña: una sesión abierta no debe bastar para reiniciar el sitio.",
+      "backupHint": "Antes de la actualización, el servidor conserva la versión actual e intenta guardar la base de datos. Si la actualización falla, se restaura la versión anterior cuando es posible. Compruebe que dispone de una copia de seguridad reciente.",
+      "confirm": "Instalar {version} ahora",
+      "cancel": "Cancelar",
+      "wrongPassword": "Contraseña incorrecta",
+      "wrongCode": "Código de doble factor incorrecto",
+      "codeRequired": "Introduce el código de tu aplicación de autenticación",
+      "requestFailed": "No se pudo iniciar la actualización",
+      "actionRequired": "Esta actualización necesita antes un paso manual: sigue las notas de arriba y actualiza por SSH.",
+      "requested": "Solicitud enviada, esperando al servidor…",
+      "unanswered": "El servidor no respondió. Comprueba allí que el servicio de actualización está en marcha: {command}",
+      "running": "Actualizando a {version}",
+      "step": {
+        "checking": "Comprobando la versión…",
+        "installing": "Compilando y reiniciando, de 5 a 10 minutos. El sitio queda fuera de línea un momento.",
+        "rollingBack": "La actualización falló: volviendo a {version}…"
+      },
+      "reconnecting": "Trackarr se está reiniciando. Esta página se reconecta sola…",
+      "stillDown": "El sitio no responde desde hace 10 minutos. Comprueba en el servidor: {command}",
+      "done": "Actualizado a {version} el {date}",
+      "failed": "La actualización a {version} no se completó",
+      "failedRequest": "La última solicitud de actualización fue rechazada",
+      "failure": {
+        "invalid": "El servidor no entendió la solicitud, o era demasiado antigua. Inténtalo de nuevo.",
+        "cooldown": "Hubo otra actualización hace menos de 10 minutos. Espera un poco y vuelve a intentarlo.",
+        "fetch": "El servidor no pudo descargar las versiones. Inténtalo más tarde.",
+        "unknownRelease": "Esta versión no se encontró en el repositorio desde el que se instaló este servidor.",
+        "notNewer": "Esta versión no es más reciente que la que está en marcha.",
+        "localState": "El código del servidor se editó a mano, o no está en la rama main: actualiza por SSH.",
+        "unchanged": "No se reemplazó nada: el sitio sigue en {version}.",
+        "rolledBack": "Se restauró la versión anterior, {version}.",
+        "broken": "La versión anterior no se pudo restaurar automáticamente. Comprueba el sitio y luego, en el servidor: {command}",
+        "interrupted": "La actualización se interrumpió (el servidor se reinició, o duró más de una hora). Comprueba el sitio y luego, en el servidor: {command}"
+      },
+      "logHint": "Detalles en el servidor: {command}",
+      "enableHint": "Para actualizar desde esta página con un botón, vuelve a ejecutar el instalador en el servidor y responde sí a «Allow updates from the admin panel?»."
     }
   }
 }
