@@ -768,7 +768,9 @@ create_env_file() {
     # existing .env says is kept, read before the file is rewritten below
     local name value
     OPTIONAL_ENV=""
-    for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS; do
+    for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
+        DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL SECURITY_WEBHOOK_URL HONEYPOT_BAN \
+        PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS; do
         value=$(existing_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
             value=$BACKUP_AGE_RECIPIENT
@@ -858,7 +860,11 @@ ${BESZEL_ENV}
 # monitoring site, space separated (unset: everyone). TMDB_API_KEY: TMDB API
 # key or read access token, to fetch torrent posters (unset: upload only).
 # BACKUP_*: settings of
-# scripts/backup.sh (see the Backup & Restore guide)
+# scripts/backup.sh (see the Backup & Restore guide).
+# DISCORD_WEBHOOK_URL, SLACK_WEBHOOK_URL, SECURITY_WEBHOOK_URL: where security
+# alerts are also sent (unset: admin panel only). HONEYPOT_BAN=false: trap
+# paths only alert, without blocking the address. PANIC_WATCHDOG_*: what the
+# panic watchdog probes (unset: built-in defaults, see the Remote Panic guide)
 ${OPTIONAL_ENV}
 EOF
 
@@ -1162,6 +1168,94 @@ harden_host() {
 # =============================================================================
 # PRINT SUMMARY
 # =============================================================================
+# One entry of the "keep this safe" list: number, title, when it is shown
+keep_item() {
+    echo -e "  ${YELLOW}${BOLD}[$1]${NC} ${BOLD}$2${NC}  ${DIM}$3${NC}"
+}
+
+# Everything the operator must keep, last on screen and framed so that it is
+# not lost in the scroll. Plain ASCII: it must survive any terminal and a copy
+# into a text file. Secrets the installer does not hold (panic password,
+# emergency link) are listed with where they come from: both are created in
+# the browser, after the first account exists.
+print_keep_safe() {
+    local rule="  ########################################################################"
+    local n=0
+
+    echo -e "${YELLOW}${BOLD}${rule}${NC}"
+    echo -e "${YELLOW}${BOLD}  ##${NC}"
+    echo -e "${YELLOW}${BOLD}  ##   KEEP THIS SAFE${NC}"
+    echo -e "${YELLOW}${BOLD}  ##${NC}"
+    echo -e "${YELLOW}${BOLD}  ##${NC}   Copy it to a password manager now, away from this server."
+    echo -e "${YELLOW}${BOLD}  ##${NC}   Lose it and you can lose the site. Leak it and someone else runs it."
+    echo -e "${YELLOW}${BOLD}  ##${NC}"
+    echo -e "${YELLOW}${BOLD}${rule}${NC}"
+    echo ""
+
+    n=$((n + 1))
+    if [[ $LEGACY_MONITORING == true ]]; then
+        keep_item "$n" "MONITORING LOGIN (Beszel)" "unchanged"
+        echo -e "      Address    ${CYAN}https://${MONITORING_DOMAIN}${NC}"
+        echo -e "      Your existing Beszel account (the browser login prompt is gone)"
+    else
+        if [[ -n $KEEP_MONITORING_PASSWORD ]]; then
+            keep_item "$n" "MONITORING LOGIN (Beszel)" "unchanged"
+        else
+            keep_item "$n" "MONITORING LOGIN (Beszel)" "password shown only now"
+        fi
+        echo -e "      Address    ${CYAN}https://${MONITORING_DOMAIN}${NC}"
+        echo -e "      Email      ${CYAN}${BESZEL_ADMIN_EMAIL}${NC}"
+        if [[ -n $KEEP_MONITORING_PASSWORD ]]; then
+            echo -e "      Password   unchanged (BESZEL_ADMIN_PASSWORD in .env)"
+        else
+            echo -e "      Password   ${CYAN}${MONITORING_PASSWORD}${NC}"
+        fi
+    fi
+    echo ""
+
+    n=$((n + 1))
+    keep_item "$n" "SERVER SECRETS" "two paths to copy off this server"
+    echo -e "      ${CYAN}${INSTALL_DIR}/.env${NC}"
+    echo -e "      ${CYAN}${INSTALL_DIR}/secrets/${NC}"
+    echo -e "      Database, Redis and session keys: without them the database cannot"
+    echo -e "      be opened, and a backup is useless."
+    echo ""
+
+    if [[ -n ${BACKUP_AGE_RECIPIENT:-} ]]; then
+        n=$((n + 1))
+        keep_item "$n" "BACKUP KEY (age)" "on your computer, not here"
+        echo -e "      Backups are encrypted for your public key. The private key"
+        echo -e "      (AGE-SECRET-KEY-...) never came to this server: lose it and every"
+        echo -e "      backup is unreadable."
+        echo ""
+    fi
+
+    n=$((n + 1))
+    if [[ $REUSED_SECRETS == true ]]; then
+        keep_item "$n" "PANIC PASSWORD" "chosen when the first account was registered"
+    else
+        keep_item "$n" "PANIC PASSWORD" "you choose it in the next step"
+        echo -e "      Asked when you register the first account (the admin)."
+    fi
+    echo -e "      Never stored, never reset: without it, data encrypted by panic mode"
+    echo -e "      is lost for good. Keep it apart from the emergency link below."
+    echo ""
+
+    n=$((n + 1))
+    keep_item "$n" "EMERGENCY LINK (remote panic trigger)" "created in the admin panel"
+    echo -e "      It needs the panic password, so the installer cannot create it."
+    echo -e "      Signed in as admin: ${CYAN}Admin > Security > Remote panic trigger${NC},"
+    echo -e "      then ${CYAN}Arm the trigger${NC}. The link, and the command with its token"
+    echo -e "      (for a webhook or a script), are shown once. Whoever holds them can"
+    echo -e "      encrypt the whole site: keep a copy away from this server and from"
+    echo -e "      the computer you administer it with."
+    echo -e "      Guide: ${CYAN}${DOCS_URL}/guide/remote-panic${NC}"
+    echo ""
+
+    echo -e "${YELLOW}${BOLD}${rule}${NC}"
+    echo ""
+}
+
 print_summary() {
     echo ""
     echo -e "${GREEN}${BOLD}  ✓ Trackarr is running${NC}"
@@ -1170,18 +1264,6 @@ print_summary() {
     echo -e "    Website       ${CYAN}https://${DOMAIN}${NC}"
     echo -e "    Announce URL  ${CYAN}https://${TRACKER_DOMAIN}/announce${NC}"
     echo -e "    Monitoring    ${CYAN}https://${MONITORING_DOMAIN}${NC}"
-    echo ""
-    echo -e "  ${BOLD}Monitoring login${NC} (Beszel)"
-    if [[ $LEGACY_MONITORING == true ]]; then
-        echo -e "    Your existing Beszel account (the browser login prompt is gone)"
-    else
-        echo -e "    Email         ${CYAN}${BESZEL_ADMIN_EMAIL}${NC}"
-        if [[ -n $KEEP_MONITORING_PASSWORD ]]; then
-            echo -e "    Password      unchanged (BESZEL_ADMIN_PASSWORD in .env)"
-        else
-            echo -e "    Password      ${CYAN}${MONITORING_PASSWORD}${NC}"
-        fi
-    fi
     echo ""
     echo -e "  ${BOLD}Next steps${NC}"
     if [[ $REUSED_SECRETS == true ]]; then
@@ -1218,14 +1300,13 @@ print_summary() {
         echo -e "    own, once (about a minute offline): ${CYAN}sudo ${INSTALL_DIR}/scripts/db-split-role.sh${NC}"
         echo ""
     fi
-    echo -e "  ${YELLOW}!${NC} Back up ${BOLD}${INSTALL_DIR}/.env${NC} and ${BOLD}${INSTALL_DIR}/secrets/${NC}: without them"
-    echo -e "    the database cannot be opened."
+    print_keep_safe
     echo -e "  ${DIM}Docs: ${DOCS_URL} · Install log: ${LOG_FILE}${NC}"
     echo ""
 
     # A generated password is shown once, nowhere else
     if [[ $GENERATED_MONITORING_PASSWORD == true && $ASSUME_YES != true ]]; then
-        read -rp "  Press Enter once the monitoring password is saved... " _
+        read -rp "  Press Enter once everything above is saved... " _
     fi
 }
 
