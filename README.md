@@ -177,6 +177,19 @@ The encryption key is derived from the panic password itself, so the database al
 - **Docker** & Docker Compose (the installer builds the app and the Rust tracker images)
 - For development outside Docker: **Node.js** 22+ and **npm** for the app, **Rust** 1.95+ for the tracker
 
+#### Optional
+
+- **TMDB API key**, to fetch torrent posters from TMDB: free, create one at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) (an account is needed). The installer asks for it (Enter to skip) and stores it in `.env` as `TMDB_API_KEY`. Without it, posters can still be uploaded. The server downloads each poster once and serves it itself: visitors never contact TMDB. See the [Posters guide](https://florianjs.github.io/trackarr/guide/posters).
+
+  To add or change the key later, on the server (replace `your-key`):
+
+  ```bash
+  cd /opt/trackarr
+  sudo sed -i '/^#\? *TMDB_API_KEY=/d' .env
+  echo 'TMDB_API_KEY=your-key' | sudo tee -a .env > /dev/null
+  sudo docker compose -f docker-compose.prod.yml up -d app
+  ```
+
 #### DNS Configuration (Required before installation)
 
 > **IMPORTANT**: Before running the installer, you must configure your DNS records to point to your VPS IP address.
