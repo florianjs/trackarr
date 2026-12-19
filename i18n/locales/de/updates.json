@@ -33,7 +33,7 @@
       "passwordLabel": "Dein Passwort",
       "codeLabel": "Zwei-Faktor-Code",
       "confirmHint": "Dein Passwort wird erneut abgefragt: Eine offene Sitzung allein darf nicht reichen, um die Seite neu zu starten.",
-      "backupHint": "Die laufende Version wird aufbewahrt und die Datenbank vorher gesichert. Schlägt das Update fehl, wird die vorherige Version wiederhergestellt, wenn möglich.",
+      "backupHint": "Vor dem Update bewahrt der Server die laufende Version auf und versucht, die Datenbank zu sichern. Schlägt das Update fehl, wird die vorherige Version wiederhergestellt, wenn möglich. Stellen Sie sicher, dass Sie ein aktuelles eigenes Backup haben.",
       "confirm": "{version} jetzt installieren",
       "cancel": "Abbrechen",
       "wrongPassword": "Falsches Passwort",

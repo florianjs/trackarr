@@ -33,7 +33,7 @@
       "passwordLabel": "Tu contraseña",
       "codeLabel": "Código de doble factor",
       "confirmHint": "Se vuelve a pedir tu contraseña: una sesión abierta no debe bastar para reiniciar el sitio.",
-      "backupHint": "La versión actual se conserva y la base de datos se guarda antes. Si la actualización falla, se restaura la versión anterior cuando es posible.",
+      "backupHint": "Antes de la actualización, el servidor conserva la versión actual e intenta guardar la base de datos. Si la actualización falla, se restaura la versión anterior cuando es posible. Compruebe que dispone de una copia de seguridad reciente.",
       "confirm": "Instalar {version} ahora",
       "cancel": "Cancelar",
       "wrongPassword": "Contraseña incorrecta",

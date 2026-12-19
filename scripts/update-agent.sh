@@ -44,6 +44,8 @@ REQUEST_DIR="$STATE_DIR/request"
 REQUEST_FILE="$REQUEST_DIR/request"
 STATUS_DIR="$STATE_DIR/status"
 STATUS_FILE="$STATUS_DIR/status.json"
+# A second name for the request, where only root can change it (see claim_request)
+CLAIMED="$STATE_DIR/claimed"
 # When the last update started (the time of this file)
 STAMP_FILE="$STATE_DIR/last-run"
 # The user the app runs as in its container (Dockerfile: nuxtjs)
@@ -76,6 +78,15 @@ read_request() {
     [[ -f $1 && ! -L $1 ]] || return 1
     line=$(timeout 5 head -c 64 -- "$1" 2> /dev/null) || return 1
     parse_request "$line"
+}
+
+# The request folder belongs to the app container, which could swap the file
+# for a link between a check and a read. The same file under a second name,
+# in a folder only root can write to, cannot be swapped. A link is given its
+# second name as a link (never followed), a folder gets none.
+claim_request() {
+    rm -rf -- "$CLAIMED"
+    ln -P -- "$REQUEST_FILE" "$CLAIMED" 2> /dev/null
 }
 
 # file_age FILE: seconds since it was written
@@ -173,16 +184,21 @@ is_release() {
 
 # The update did not go through: leave the server on a version that works
 recover() {
-    local now_running app tracker
+    local now_running app tracker restored=yes
     now_running=$(running_version) || now_running=""
     if [[ $now_running == "$FROM" ]]; then
         # Nothing was replaced. The build may have renamed its new images
         # "latest": give that name back to the ones running, or the next
         # restart would start the new version with the old settings
-        app=$(container_image trackarr-app) && docker tag "$app" trackarr:latest || true
-        tracker=$(container_image trackarr-tracker) && docker tag "$tracker" trackarr-tracker:latest || true
-        git checkout -q "$ORIGINAL_REF" || log_error "Could not go back to $ORIGINAL_REF: git checkout $ORIGINAL_REF"
-        if wait_until_healthy; then finish failed unchanged; else finish failed broken; fi
+        app=$(container_image trackarr-app) && docker tag "$app" trackarr:latest || restored=""
+        tracker=$(container_image trackarr-tracker) && docker tag "$tracker" trackarr-tracker:latest || restored=""
+        if ! git checkout -q "$ORIGINAL_REF"; then
+            log_error "Could not go back to $ORIGINAL_REF: git checkout $ORIGINAL_REF"
+            restored=""
+        fi
+        # "unchanged" is only said when everything was put back
+        [[ -n $restored ]] || log_error "The site still runs $FROM, but the server was not put back as it was"
+        if [[ -n $restored ]] && wait_until_healthy; then finish failed unchanged; else finish failed broken; fi
     fi
 
     write_status running rolling-back
@@ -238,20 +254,25 @@ handle_request() {
         sleep 0.2
     done
 
-    if request=$(read_request "$REQUEST_FILE"); then
-        age=$(file_age "$REQUEST_FILE") && ((age <= REQUEST_MAX_AGE)) || request=""
+    if claim_request && request=$(read_request "$CLAIMED"); then
+        age=$(file_age "$CLAIMED") && ((age <= REQUEST_MAX_AGE)) || request=""
     fi
-    # Taken: it is never run twice. Whatever else was put there goes with it.
+    rm -rf -- "$CLAIMED"
     STARTED_AT=$(timestamp)
-    drop_requests
-
-    [[ -n $request ]] || finish failed invalid
+    if [[ -z $request ]]; then
+        drop_requests
+        finish failed invalid
+    fi
     TARGET=${request% *}
     REQUEST_ID=${request#* }
+    # Answered before the request is removed: the admin panel sees the
+    # request or this answer at every moment, never the result of an older run
+    write_status running checking
+    # Taken: it is never run twice. Whatever else was put there goes with it.
+    drop_requests
     log_info "Update to $TARGET asked from the admin panel"
 
     ! in_cooldown || finish failed cooldown
-    write_status running checking
 
     cd "$PROJECT_DIR"
     [[ -f .env ]] || finish failed local-state

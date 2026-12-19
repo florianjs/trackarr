@@ -96,6 +96,54 @@ describe('read_request', () => {
   });
 });
 
+describe('claim_request', () => {
+  const request = join(stateDir, 'request', 'request');
+  const claimed = join(stateDir, 'claimed');
+  const clear = () => {
+    rmSync(request, { recursive: true, force: true });
+    rmSync(claimed, { recursive: true, force: true });
+  };
+
+  it('gives the request a second name the app container cannot swap', () => {
+    clear();
+    writeFileSync(request, `v1.7.2 ${ID}\n`);
+    expect(bash(`claim_request && cat "$CLAIMED"`)).toEqual({ status: 0, out: `v1.7.2 ${ID}` });
+    // Swapped for a link after the claim: what is read is still the file claimed
+    const outside = join(work, 'swapped');
+    writeFileSync(outside, 'v9.9.9 fedcba9876543210\n');
+    rmSync(request);
+    symlinkSync(outside, request);
+    expect(bash(`[[ -f $CLAIMED && ! -L $CLAIMED ]] && cat "$CLAIMED"`)).toEqual({ status: 0, out: `v1.7.2 ${ID}` });
+    clear();
+  });
+
+  it('never follows a link put at the place of the request', () => {
+    clear();
+    const outside = join(work, 'linked');
+    writeFileSync(outside, `v1.7.2 ${ID}\n`);
+    symlinkSync(outside, request);
+    // The link is claimed as a link, and a link is not read
+    expect(bash(`claim_request; read_request "$CLAIMED"`).status).toBe(1);
+    clear();
+  });
+
+  it('claims nothing from a folder, or from nothing', () => {
+    clear();
+    expect(bash('claim_request').status).not.toBe(0);
+    mkdirSync(request);
+    expect(bash('claim_request').status).not.toBe(0);
+    clear();
+  });
+
+  it('forgets the claim of the run before', () => {
+    clear();
+    writeFileSync(claimed, `v1.7.1 ${ID}\n`);
+    writeFileSync(request, `v1.7.2 ${ID}\n`);
+    expect(bash(`claim_request && cat "$CLAIMED"`).out).toBe(`v1.7.2 ${ID}`);
+    clear();
+  });
+});
+
 describe('drop_requests', () => {
   const requests = join(stateDir, 'request');
 

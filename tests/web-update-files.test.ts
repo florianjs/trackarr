@@ -114,17 +114,26 @@ describe('request, written by the app', () => {
     expect(await getWebUpdateStatus()).toMatchObject({ state: 'running', step: 'installing', from: 'v1.7.1' });
   });
 
-  it('forgets a request nobody took, so that it does not run days later', async () => {
+  it('counts a request nobody took as nothing, and the next request replaces it', async () => {
     await writeUpdateRequest('v1.7.2');
     const old = (Date.now() - REQUEST_MAX_AGE_MS - 60_000) / 1000;
     utimesSync(requestFile, old, old);
     expect((await getWebUpdateStatus()).state).toBe('idle');
-    expect(readdirSync(requestDir)).toEqual([]);
+    // Reading the status deletes nothing: a delete decided on an earlier
+    // read could remove a request written since
+    expect(readdirSync(requestDir)).toEqual(['request']);
+
+    await writeUpdateRequest('v1.7.3');
+    expect(readdirSync(requestDir)).toEqual(['request']);
+    expect(readFileSync(requestFile, 'utf8')).toMatch(/^v1\.7\.3 [a-f0-9]{16}\n$/);
+    expect((await getWebUpdateStatus()).state).toBe('requested');
+    rmSync(requestFile);
   });
 
-  it('removes a request file that is not one', async () => {
+  it('counts a request file that is not one as nothing', async () => {
     writeFileSync(requestFile, 'garbage\n');
     expect((await getWebUpdateStatus()).state).toBe('idle');
-    expect(readdirSync(requestDir)).toEqual([]);
+    expect(readdirSync(requestDir)).toEqual(['request']);
+    rmSync(requestFile);
   });
 });

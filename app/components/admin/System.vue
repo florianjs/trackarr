@@ -406,6 +406,9 @@ const following = ref(false);
 const unreachableSince = ref(0);
 const lastTryAt = ref(0);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
+// False once the admin left this page: a request still on its way must not
+// start the polling again, or reload the page they went to
+let mounted = true;
 
 function applyUpdateInfo(data: UpdateInfo) {
   updateDirectory.value = data.directory;
@@ -415,9 +418,12 @@ function applyUpdateInfo(data: UpdateInfo) {
 
 async function loadUpdateInfo() {
   try {
-    applyUpdateInfo(await $fetch<UpdateInfo>('/api/admin/system/update'));
+    const info = await $fetch<UpdateInfo>('/api/admin/system/update');
+    if (!mounted) return;
+    applyUpdateInfo(info);
     unreachableSince.value = 0;
   } catch (error) {
+    if (!mounted) return;
     lastTryAt.value = Date.now();
     if (following.value) unreachableSince.value ||= lastTryAt.value;
     else console.error('Failed to fetch update information:', error);
@@ -427,6 +433,7 @@ async function loadUpdateInfo() {
 
 function followUpdate() {
   clearTimeout(pollTimer);
+  if (!mounted) return;
   const state = web.value?.state;
   if ((state && isUpdateInProgress(state)) || unreachableSince.value) {
     following.value = true;
@@ -439,7 +446,10 @@ function followUpdate() {
 }
 
 onMounted(loadUpdateInfo);
-onBeforeUnmount(() => clearTimeout(pollTimer));
+onBeforeUnmount(() => {
+  mounted = false;
+  clearTimeout(pollTimer);
+});
 
 const webBusy = computed(
   () => (!!web.value && isUpdateInProgress(web.value.state)) || unreachableSince.value > 0
@@ -541,6 +551,12 @@ async function startUpdate() {
       startError.value = t('updates.web.wrongCode');
     } else {
       startError.value = failure.data?.message || t('updates.web.requestFailed');
+      // No answer at all: the request may have been written before the
+      // connection dropped. If the agent took it, follow it.
+      if (!failure.statusCode) {
+        await loadUpdateInfo();
+        if (webBusy.value) closeConfirm();
+      }
     }
     // A password proof and a code are good for one try
     code.value = '';
@@ -551,6 +567,8 @@ async function startUpdate() {
 
 function toggleUpdateInstructions() {
   showUpdateInstructions.value = !showUpdateInstructions.value;
+  // Not loaded yet (the first try failed): tried again when they are opened
+  if (showUpdateInstructions.value && !updateScript.value) void loadUpdateInfo();
 }
 
 async function copyCommand(command: string) {

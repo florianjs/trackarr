@@ -68,6 +68,8 @@ export default defineEventHandler(async (event) => {
     await writeUpdateRequest(body.version);
   } catch (error) {
     console.error('Update request not written:', (error as Error).message);
+    // Nothing was asked: the next try must not be told one is in progress
+    await redis.del('updates:request').catch(() => {});
     throw refuse('no-agent');
   }
 

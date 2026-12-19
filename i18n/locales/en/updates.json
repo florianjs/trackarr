@@ -33,7 +33,7 @@
       "passwordLabel": "Your password",
       "codeLabel": "Two-factor code",
       "confirmHint": "Your password is asked again: an open session alone must not be enough to restart the site.",
-      "backupHint": "The version running now is kept and the database is saved first. If the update fails, the previous version is put back when possible.",
+      "backupHint": "Before the update, the server keeps the version running now and tries to save the database. If the update fails, the previous version is put back when possible. Make sure you have a recent backup of your own.",
       "confirm": "Install {version} now",
       "cancel": "Cancel",
       "wrongPassword": "Wrong password",

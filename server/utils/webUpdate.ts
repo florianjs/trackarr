@@ -51,20 +51,19 @@ async function readPendingRequest(now: number): Promise<PendingRequest | null> {
   const file = await readSmallFile(requestPath(), 64);
   if (!file) return null;
   const request = parseUpdateRequest(file.text);
-  // Never taken: removed, so that an agent switched back on days later does
-  // not run it (the agent refuses an old request too)
-  if (!request || now - file.mtimeMs > REQUEST_MAX_AGE_MS) {
-    await unlink(requestPath()).catch(() => {});
-    return null;
-  }
+  // Never taken, or not a request: counted as nothing. It is left there (a
+  // delete decided on this read could remove a request written since): the
+  // agent refuses it and removes it, and the next request replaces it.
+  if (!request || now - file.mtimeMs > REQUEST_MAX_AGE_MS) return null;
   return { ...request, at: file.mtimeMs };
 }
 
 export async function getWebUpdateStatus(now: number = Date.now()): Promise<WebUpdateStatus> {
-  const [status, pending] = await Promise.all([
-    readSmallFile(statusPath(), MAX_STATUS_BYTES),
-    readPendingRequest(now),
-  ]);
+  // The request first, then the status: the agent writes its answer before
+  // it removes the request, so a request that is gone means the status read
+  // after it is the answer to it, not the result of an older update
+  const pending = await readPendingRequest(now);
+  const status = await readSmallFile(statusPath(), MAX_STATUS_BYTES);
   return webUpdateStatus(status ? parseAgentStatus(status.text) : null, pending, now);
 }
 

@@ -33,7 +33,7 @@
       "passwordLabel": "La tua password",
       "codeLabel": "Codice a due fattori",
       "confirmHint": "La password viene chiesta di nuovo: una sessione aperta non deve bastare per riavviare il sito.",
-      "backupHint": "La versione attuale viene conservata e il database viene salvato prima. Se l'aggiornamento fallisce, la versione precedente viene ripristinata quando possibile.",
+      "backupHint": "Prima dell'aggiornamento, il server conserva la versione attuale e prova a salvare il database. Se l'aggiornamento fallisce, la versione precedente viene ripristinata quando possibile. Verifica di avere un backup recente.",
       "confirm": "Installa {version} ora",
       "cancel": "Annulla",
       "wrongPassword": "Password errata",

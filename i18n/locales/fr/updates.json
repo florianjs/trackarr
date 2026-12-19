@@ -33,7 +33,7 @@
       "passwordLabel": "Votre mot de passe",
       "codeLabel": "Code de double authentification",
       "confirmHint": "Votre mot de passe est redemandé : une session ouverte ne doit pas suffire à redémarrer le site.",
-      "backupHint": "La version actuelle est conservée et la base de données est sauvegardée avant. Si la mise à jour échoue, la version précédente est remise en place quand c'est possible.",
+      "backupHint": "Avant la mise à jour, le serveur conserve la version actuelle et tente de sauvegarder la base de données. Si la mise à jour échoue, la version précédente est remise en place quand c'est possible. Vérifiez que vous disposez d'une sauvegarde récente.",
       "confirm": "Installer {version} maintenant",
       "cancel": "Annuler",
       "wrongPassword": "Mot de passe incorrect",
