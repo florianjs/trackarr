@@ -32,7 +32,7 @@ Every poster is re-encoded by the server: WebP, 500 px wide at most (never enlar
 ```bash
 cd /opt/trackarr
 sudo sed -i '/^#\? *TMDB_API_KEY=/d' .env
-echo 'TMDB_API_KEY=your-key' | sudo tee -a .env > /dev/null
+printf '\nTMDB_API_KEY=%s\n' 'your-key' | sudo tee -a .env > /dev/null
 sudo docker compose -f docker-compose.prod.yml up -d app
 ```
 

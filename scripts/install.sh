@@ -306,6 +306,8 @@ prompt_configuration() {
             LEGACY_MONITORING=true
         fi
     fi
+    # Written by hand as TMDB_API_KEY="..." (or with spaces): keep the key only
+    TMDB_API_KEY=${TMDB_API_KEY//[\"\' ]/}
 
     if [[ $ASSUME_YES == true ]]; then
         [[ -n $DOMAIN ]] || die "DOMAIN is required with --yes (e.g. DOMAIN=example.com)"
