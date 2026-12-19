@@ -79,7 +79,7 @@
     </section>
 
     <!-- Latest posters (issue #168), hidden while no torrent has one -->
-    <PosterSlider />
+    <PosterSlider ref="posterSlider" />
 
     <!-- Note from the staff (Admin > Branding > Welcome message) -->
     <section v-if="data?.welcomeMessage" class="card p-4 flex gap-3">
@@ -176,7 +176,7 @@
       </div>
     </div>
 
-    <UploadTorrentModal :is-open="showUpload" @close="showUpload = false" @uploaded="refresh()" />
+    <UploadTorrentModal :is-open="showUpload" @close="showUpload = false" @uploaded="refresh(); posterSlider?.refresh()" />
   </div>
 </template>
 
@@ -233,6 +233,7 @@ const siteNumbers = computed(() => {
 useHead({ title: () => t('shell.nav.home') });
 
 const showUpload = ref(false);
+const posterSlider = useTemplateRef<{ refresh: () => Promise<void> }>('posterSlider');
 
 const account = computed(
   () =>

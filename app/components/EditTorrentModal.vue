@@ -394,6 +394,7 @@ function insertMarkdown(type: string) {
 async function save() {
   isSaving.value = true;
   error.value = null;
+  const posterChoice = poster.value;
 
   try {
     await fetch(`/api/torrents/${props.torrent.infoHash}`, {
@@ -415,11 +416,17 @@ async function save() {
       return res.json();
     });
     // After the PATCH: a TMDB lookup uses the ids just saved
-    await applyPosterChoice(props.torrent.infoHash, poster.value).catch((err: { data?: { message?: string } }) => {
-      throw new Error(t('poster.saveFailed', { reason: err.data?.message ?? '' }));
-    });
-
+    const failed = await applyPosterChoice(props.torrent.infoHash, posterChoice).then(
+      () => null,
+      (err: { data?: { message?: string } }) => t('poster.saveFailed', { reason: err.data?.message ?? '' })
+    );
+    // The other changes are saved: the page reloads even if the poster failed
     emit('saved');
+    if (failed) {
+      // Stay open so the poster can be retried
+      error.value = failed;
+      return;
+    }
     close();
   } catch (err: unknown) {
     const fetchError = err as { message?: string };

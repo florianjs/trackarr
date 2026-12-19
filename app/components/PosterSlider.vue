@@ -30,9 +30,11 @@
 
 <script setup lang="ts">
 const { t } = useI18n();
-const { data: posters } = await useFetch<{ infoHash: string; name: string; poster: string }[]>('/api/posters/latest');
+const { data: posters, refresh } = await useFetch<{ infoHash: string; name: string; poster: string }[]>('/api/posters/latest');
 
 const track = ref<HTMLElement | null>(null);
+// The home page reloads the list after an upload
+defineExpose({ refresh });
 
 /** One screen of posters forward or back, in reading order (RTL aware) */
 function scroll(step: 1 | -1) {

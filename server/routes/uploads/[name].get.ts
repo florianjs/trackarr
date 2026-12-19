@@ -32,8 +32,14 @@ export default defineEventHandler(async (event) => {
     "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"
   );
   setHeader(event, 'Content-Length', data.length);
-  // Names are random and never reused, so the content never changes
-  setHeader(event, 'Cache-Control', 'public, max-age=86400, immutable');
+  // Names are random and never reused, so the content never changes. Posters
+  // show what a torrent is and panic mode encrypts them in place: browser
+  // cache only, never a shared cache (CDN, proxy) that would keep serving them
+  setHeader(
+    event,
+    'Cache-Control',
+    name.startsWith('poster-') ? 'private, max-age=3600' : 'public, max-age=86400, immutable'
+  );
 
   return data;
 });

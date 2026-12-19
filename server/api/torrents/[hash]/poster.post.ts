@@ -1,11 +1,8 @@
 import { randomBytes } from 'crypto';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db, schema } from '../../../db';
-import { deletePosters, optimizePoster, PosterError, POSTER_MAX_INPUT_BYTES } from '../../../utils/poster';
-import { requirePosterEditor } from '../../../utils/posterAccess';
+import { optimizePoster, PosterError, POSTER_MAX_INPUT_BYTES } from '../../../utils/poster';
+import { replacePoster, requirePosterEditor } from '../../../utils/posterAccess';
 import { downloadTmdbPoster, findTmdbTitle } from '../../../utils/tmdb';
-import { saveUpload } from '../../../utils/uploads';
 
 const tmdbSchema = z.object({
   source: z.literal('tmdb'),
@@ -56,9 +53,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const name = `poster-${randomBytes(8).toString('hex')}.webp`;
-  await saveUpload(name, webp);
-  await db.update(schema.torrents).set({ poster: name }).where(eq(schema.torrents.id, torrent.id));
-  await deletePosters([torrent.poster]);
-
+  await replacePoster(torrent.id, { name, data: webp });
   return { poster: name };
 });

@@ -584,6 +584,8 @@ async function upload() {
 
   isUploading.value = true;
   error.value = null;
+  // Snapshot: the modal could be reset while the request runs
+  const posterChoice = poster.value;
 
   try {
     const formData = new FormData();
@@ -608,8 +610,8 @@ async function upload() {
 
     // The torrent exists from here: a poster failure is only reported
     posterError.value = null;
-    if (poster.value.kind !== 'keep') {
-      await applyPosterChoice(response.data.infoHash, poster.value).catch((err: { data?: { message?: string } }) => {
+    if (posterChoice.kind !== 'keep') {
+      await applyPosterChoice(response.data.infoHash, posterChoice).catch((err: { data?: { message?: string } }) => {
         posterError.value = t('poster.saveFailed', { reason: err.data?.message ?? '' });
       });
     }

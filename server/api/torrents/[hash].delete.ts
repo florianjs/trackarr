@@ -55,8 +55,12 @@ export default defineEventHandler(async (event) => {
   }
 
   // Delete from PostgreSQL
-  await db.delete(torrents).where(eq(torrents.infoHash, infoHash));
-  await deletePosters([existing.poster]);
+  // The poster read back from the deleted row: panic mode may have unlinked it
+  const deleted = await db
+    .delete(torrents)
+    .where(eq(torrents.infoHash, infoHash))
+    .returning({ poster: torrents.poster });
+  await deletePosters(deleted.map((t) => t.poster));
 
   // A staff member removing someone else's torrent goes to the audit log
   if (!isOwner) {
