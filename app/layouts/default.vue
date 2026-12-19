@@ -104,6 +104,16 @@
           <span v-if="footerTagline" class="text-text-muted/80">{{ footerTagline }}</span>
         </div>
         <div class="flex items-center gap-4">
+          <!-- Yellow canary: here while the warrant canary stands, gone otherwise -->
+          <NuxtLink
+            v-if="canaryAlive"
+            to="/canary"
+            :title="canaryTitle"
+            :aria-label="canaryTitle"
+            class="text-yellow-400 hover:text-yellow-300 transition-colors"
+          >
+            <Icon name="ph:bird-fill" class="block text-lg" />
+          </NuxtLink>
           <a
             v-for="link in footerLinks"
             :key="link.url"
@@ -126,6 +136,7 @@
 
 <script setup lang="ts">
 import type { FooterLink } from '~~/shared/utils/footerLinks';
+import { isCanaryAlive } from '~~/shared/utils/canary';
 
 const { t, locale } = useI18n();
 const { user, clear, fetch } = useUserSession();
@@ -204,7 +215,23 @@ const { data: branding } = await useSharedFetch<{
   footerLinks?: FooterLink[];
   footerTagline?: string | null;
   shoutboxEnabled?: boolean;
+  canaryValidUntil?: string | null;
 }>('/api/branding');
+
+// Warrant canary (/canary): the bird shows only while the statement stands.
+// Checked after mount, against the reader's clock: the server render and a
+// page left open for days must not disagree with it.
+const canaryAlive = ref(false);
+const canaryTitle = computed(() =>
+  branding.value?.canaryValidUntil
+    ? t('canary.birdAlt', { date: formatDate(branding.value.canaryValidUntil) })
+    : ''
+);
+const checkCanary = () => {
+  canaryAlive.value = isCanaryAlive(branding.value?.canaryValidUntil);
+};
+onMounted(checkCanary);
+watch([() => branding.value?.canaryValidUntil, () => route.path], checkCanary);
 
 // Footer links and tagline are editable by admins (Admin > Branding)
 const footerLinks = computed(

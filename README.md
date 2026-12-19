@@ -50,6 +50,8 @@ Built with Nuxt 4 • Rust • PostgreSQL • Redis
 | Auto IP blacklisting             | AES-256-GCM protected data                   |
 | Sanitized user content (XSS)     | Full restoration with the panic password     |
 | Hashed peer IPs in logs & stats  | Unrecoverable without password               |
+| Honeypots for scanners and bots  | Remote panic link, no session needed         |
+| Staff audit log                  | Warrant canary, expires unless renewed       |
 
 ---
 
@@ -155,6 +157,11 @@ stateDiagram-v2
 1. The **first admin** sets a panic password at registration (12 characters minimum). Only its hash is stored.
 2. **Activate**: Admin → Security → Panic → confirm with the panic password.
 3. **Restore**: enter the panic password. Works signed out, rate limited against brute force.
+
+Two companions, both in **Admin → Security**:
+
+- **[Remote panic trigger](https://florianjs.github.io/trackarr/guide/remote-panic)**: a secret link starts panic mode from any device, with no session and no panic password. The server keeps only a public key, so it can encrypt but never decrypt: restoring still needs the panic password. An optional dead man's switch fires it on the server itself after N minutes without Internet, or when the public address changes.
+- **[Warrant canary](https://florianjs.github.io/trackarr/guide/warrant-canary)**: a public, dated statement that no secret order was received, with a yellow canary in the footer. It expires unless you renew it, and panic mode removes it: its absence is the signal.
 
 The encryption key is derived from the panic password itself, so the database alone is never enough to decrypt. Encryption and restoration each run in a single transaction: a failure leaves the database unchanged.
 

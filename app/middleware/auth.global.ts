@@ -10,6 +10,11 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   const publicRoutes = ['/auth/login', '/auth/register'];
   const isPublicRoute = publicRoutes.includes(to.path);
 
+  // Open to everyone, signed in or not: the remote panic page (the admin may
+  // have no session left) and the warrant canary (anyone must be able to check it)
+  const openRoutes = ['/emergency', '/canary'];
+  const isOpenRoute = openRoutes.includes(to.path);
+
   // Setup state and fresh session stats come from /api/auth/status. On
   // client-side navigation, skip it once setup is done (it never comes back)
   // unless the last refresh is older than a minute.
@@ -52,6 +57,8 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     }
     return;
   }
+
+  if (isOpenRoute) return;
 
   // If not authenticated and trying to access protected route
   if (!loggedIn.value && !isPublicRoute) {

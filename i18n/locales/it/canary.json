@@ -1,0 +1,37 @@
+{
+  "canary": {
+    "pageTitle": "Warrant canary",
+    "title": "Warrant canary",
+    "what": "Un warrant canary è una dichiarazione datata che attesta che questo sito non ha ricevuto alcun ordine segreto: nessuna perquisizione, nessun sequestro, nessuna richiesta di dati sui membri, nessun obbligo di silenzio. Va rinnovato regolarmente. Se scade o scompare, considera che sia successo qualcosa che lo staff potrebbe non avere il permesso di dirti.",
+    "validText": "Questa dichiarazione vale fino al {date}.",
+    "expiredText": "Questa dichiarazione è scaduta il {date} e non è stata rinnovata. Considerala ritirata.",
+    "noneText": "Questo sito al momento non pubblica alcun warrant canary. Se prima lo faceva, leggi la sua assenza come un avvertimento.",
+    "published": "Pubblicato il {date}",
+    "verify": "Se la dichiarazione è firmata, verifica la firma con la chiave pubblica dello staff, ottenuta da una fonte diversa da questo sito.",
+    "birdAlt": "Warrant canary: valido fino al {date}",
+    "signIn": "Accedi",
+    "admin": {
+      "title": "Warrant canary",
+      "intro": "Una dichiarazione pubblica e datata che attesta che il sito non ha ricevuto alcun ordine segreto. Scade se non la rinnovi. Finché vale, nel piè di pagina compare un canarino giallo: rimuoverla, o lasciarla scadere, è il segnale.",
+      "panicNote": "La modalità di emergenza rimuove il canary. Pubblicalo di nuovo dopo un ripristino, se è ancora vero.",
+      "statusNone": "Non pubblicato",
+      "statusValid": "Valido fino al {date}",
+      "statusExpired": "Scaduto dal {date}",
+      "statement": "Dichiarazione",
+      "statementHint": "Testo semplice, mostrato esattamente come scritto. Per una dichiarazione che nessun altro possa falsificare, firmala sul tuo computer (gpg --clearsign) e incolla l'intero blocco firmato.",
+      "template": "Inserisci un esempio",
+      "templateText": "Questo sito e il suo staff hanno ricevuto:\n\n- nessuna perquisizione o sequestro di alcun tipo\n- nessuna richiesta di dati sui membri\n- nessun ordine di tacere su quanto sopra\n\nQuesta dichiarazione viene rinnovata regolarmente. Se scade o scompare, considera che non sia più vera.",
+      "validDays": "Valido per (giorni)",
+      "validDaysHint": "Rinnova prima di questo termine, altrimenti il canarino scompare.",
+      "publish": "Pubblica",
+      "renew": "Pubblica di nuovo (rinnova)",
+      "remove": "Rimuovi",
+      "removeConfirm": "Rimuovere il warrant canary? I membri leggeranno la sua assenza come un avvertimento.",
+      "saved": "Canary pubblicato",
+      "removed": "Canary rimosso",
+      "failed": "Impossibile salvare il canary",
+      "retry": "Riprova",
+      "view": "Vedi la pagina pubblica"
+    }
+  }
+}

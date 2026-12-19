@@ -1,0 +1,37 @@
+{
+  "canary": {
+    "pageTitle": "Warrant canary",
+    "title": "Warrant canary",
+    "what": "A warrant canary is a dated statement that this site has received no secret order: no search, no seizure, no request for member data, no order to stay silent. It has to be renewed regularly. If it expires or disappears, assume that something happened that the staff may not be allowed to tell you.",
+    "validText": "This statement stands until {date}.",
+    "expiredText": "This statement expired on {date} and was not renewed. Consider it withdrawn.",
+    "noneText": "This site publishes no warrant canary at the moment. If it used to, read its absence as a warning.",
+    "published": "Published on {date}",
+    "verify": "If the statement is signed, check the signature with the staff's public key, obtained from somewhere other than this site.",
+    "birdAlt": "Warrant canary: valid until {date}",
+    "signIn": "Sign in",
+    "admin": {
+      "title": "Warrant canary",
+      "intro": "A public, dated statement that the site received no secret order. It expires unless you renew it. A yellow canary shows in the footer while it stands: removing it, or letting it expire, is the signal.",
+      "panicNote": "Panic mode removes the canary. Publish it again after a restore, if it still holds.",
+      "statusNone": "Not published",
+      "statusValid": "Valid until {date}",
+      "statusExpired": "Expired since {date}",
+      "statement": "Statement",
+      "statementHint": "Plain text, shown exactly as written. For a statement nobody else can forge, sign it on your own computer (gpg --clearsign) and paste the whole signed block.",
+      "template": "Insert an example",
+      "templateText": "This site and its staff have received:\n\n- no search or seizure of any kind\n- no request for member data\n- no order to stay silent about any of the above\n\nThis statement is renewed regularly. If it expires or disappears, assume it no longer holds.",
+      "validDays": "Valid for (days)",
+      "validDaysHint": "Renew before this delay, or the canary disappears.",
+      "publish": "Publish",
+      "renew": "Publish again (renew)",
+      "remove": "Remove",
+      "removeConfirm": "Remove the warrant canary? Members will read its absence as a warning.",
+      "saved": "Canary published",
+      "removed": "Canary removed",
+      "failed": "Could not save the canary",
+      "retry": "Retry",
+      "view": "View the public page"
+    }
+  }
+}

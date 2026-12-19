@@ -393,6 +393,24 @@ export const panicState = pgTable('panic_state', {
   encryptedAt: timestamp('encrypted_at'),
   encryptionSalt: text('encryption_salt'), // For key derivation (base64)
   encryptionIv: text('encryption_iv'), // AES-GCM IV (base64)
+  // Remote trigger only (server/utils/panicEnvelope.ts): the random data key
+  // sealed with the public key, and the private key encrypted under the panic
+  // password (its salt is encryptionSalt). Null: the key is derived from the
+  // panic password and encryptionSalt.
+  sealedKey: text('sealed_key'),
+  sealedPrivateKey: text('sealed_private_key'),
+});
+
+// Armed remote panic trigger (one row). Nothing here decrypts anything: a
+// token hash, a public key, and a private key only the panic password opens.
+// A trigger consumes the row.
+export const panicRemote = pgTable('panic_remote', {
+  id: text('id').primaryKey().default('singleton'), // Always one row
+  tokenHash: text('token_hash').notNull(), // SHA-256 of the link's token (hex)
+  publicKey: text('public_key').notNull(), // X25519, SPKI DER (base64)
+  sealedPrivateKey: text('sealed_private_key').notNull(), // iv:ct:tag
+  salt: text('salt').notNull(), // scrypt salt of the private key's key (base64)
+  armedAt: timestamp('armed_at').defaultNow().notNull(),
 });
 
 // ============================================================================

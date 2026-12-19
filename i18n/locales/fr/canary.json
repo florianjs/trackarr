@@ -1,0 +1,37 @@
+{
+  "canary": {
+    "pageTitle": "Warrant canary",
+    "title": "Warrant canary",
+    "what": "Un warrant canary est une déclaration datée attestant que ce site n'a reçu aucune injonction secrète : ni perquisition, ni saisie, ni demande de données sur ses membres, ni obligation de se taire. Il doit être renouvelé régulièrement. S'il expire ou disparaît, considérez qu'il s'est passé quelque chose que l'équipe n'a peut-être pas le droit de vous dire.",
+    "validText": "Cette déclaration vaut jusqu'au {date}.",
+    "expiredText": "Cette déclaration a expiré le {date} et n'a pas été renouvelée. Considérez-la comme retirée.",
+    "noneText": "Ce site ne publie aucun warrant canary pour le moment. S'il en publiait un, lisez son absence comme un avertissement.",
+    "published": "Publié le {date}",
+    "verify": "Si la déclaration est signée, vérifiez la signature avec la clé publique de l'équipe, obtenue ailleurs que sur ce site.",
+    "birdAlt": "Warrant canary : valide jusqu'au {date}",
+    "signIn": "Se connecter",
+    "admin": {
+      "title": "Warrant canary",
+      "intro": "Une déclaration publique et datée attestant que le site n'a reçu aucune injonction secrète. Elle expire si vous ne la renouvelez pas. Un canari jaune s'affiche en pied de page tant qu'elle vaut : la retirer, ou la laisser expirer, est le signal.",
+      "panicNote": "Le mode panique retire le canary. Republiez-le après une restauration, s'il est toujours vrai.",
+      "statusNone": "Non publié",
+      "statusValid": "Valide jusqu'au {date}",
+      "statusExpired": "Expiré depuis le {date}",
+      "statement": "Déclaration",
+      "statementHint": "Texte brut, affiché exactement tel quel. Pour une déclaration que personne d'autre ne peut falsifier, signez-la sur votre propre ordinateur (gpg --clearsign) et collez tout le bloc signé.",
+      "template": "Insérer un exemple",
+      "templateText": "Ce site et son équipe ont reçu :\n\n- aucune perquisition ni saisie d'aucune sorte\n- aucune demande de données sur les membres\n- aucune obligation de se taire sur ce qui précède\n\nCette déclaration est renouvelée régulièrement. Si elle expire ou disparaît, considérez qu'elle n'est plus vraie.",
+      "validDays": "Valable (jours)",
+      "validDaysHint": "Renouvelez avant ce délai, sinon le canari disparaît.",
+      "publish": "Publier",
+      "renew": "Republier (renouveler)",
+      "remove": "Retirer",
+      "removeConfirm": "Retirer le warrant canary ? Les membres liront son absence comme un avertissement.",
+      "saved": "Canary publié",
+      "removed": "Canary retiré",
+      "failed": "Impossible d'enregistrer le canary",
+      "retry": "Réessayer",
+      "view": "Voir la page publique"
+    }
+  }
+}

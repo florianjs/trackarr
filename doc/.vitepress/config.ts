@@ -68,6 +68,8 @@ export default defineConfig({
             { text: 'Zero-Knowledge Auth', link: '/guide/zero-knowledge-auth' },
             { text: 'Two-Factor Auth', link: '/guide/two-factor' },
             { text: 'Panic Mode', link: '/guide/panic-mode' },
+            { text: 'Remote Panic Trigger', link: '/guide/remote-panic' },
+            { text: 'Warrant Canary', link: '/guide/warrant-canary' },
             { text: 'Honeypots', link: '/guide/honeypots' },
             { text: 'Community Safeguards', link: '/guide/safeguards' },
           ],

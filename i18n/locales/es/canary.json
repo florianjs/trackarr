@@ -1,0 +1,37 @@
+{
+  "canary": {
+    "pageTitle": "Warrant canary",
+    "title": "Warrant canary",
+    "what": "Un warrant canary es una declaración fechada de que este sitio no ha recibido ninguna orden secreta: ni registro, ni incautación, ni petición de datos de los miembros, ni obligación de guardar silencio. Debe renovarse con regularidad. Si caduca o desaparece, asume que ha ocurrido algo que el equipo quizá no tenga permitido contarte.",
+    "validText": "Esta declaración es válida hasta el {date}.",
+    "expiredText": "Esta declaración caducó el {date} y no se renovó. Considérala retirada.",
+    "noneText": "Este sitio no publica ningún warrant canary por ahora. Si antes lo hacía, interpreta su ausencia como una advertencia.",
+    "published": "Publicado el {date}",
+    "verify": "Si la declaración está firmada, comprueba la firma con la clave pública del equipo, obtenida en un lugar distinto de este sitio.",
+    "birdAlt": "Warrant canary: válido hasta el {date}",
+    "signIn": "Iniciar sesión",
+    "admin": {
+      "title": "Warrant canary",
+      "intro": "Una declaración pública y fechada de que el sitio no ha recibido ninguna orden secreta. Caduca si no la renuevas. Mientras sea válida, se muestra un canario amarillo en el pie de página: retirarla, o dejarla caducar, es la señal.",
+      "panicNote": "El modo pánico retira el canary. Publícalo de nuevo tras una restauración, si sigue siendo cierto.",
+      "statusNone": "No publicado",
+      "statusValid": "Válido hasta el {date}",
+      "statusExpired": "Caducado desde el {date}",
+      "statement": "Declaración",
+      "statementHint": "Texto plano, mostrado exactamente como se escribe. Para una declaración que nadie más pueda falsificar, fírmala en tu propio ordenador (gpg --clearsign) y pega todo el bloque firmado.",
+      "template": "Insertar un ejemplo",
+      "templateText": "Este sitio y su equipo han recibido:\n\n- ningún registro ni incautación de ningún tipo\n- ninguna petición de datos de los miembros\n- ninguna orden de guardar silencio sobre lo anterior\n\nEsta declaración se renueva con regularidad. Si caduca o desaparece, asume que ya no es cierta.",
+      "validDays": "Válido durante (días)",
+      "validDaysHint": "Renueva antes de este plazo o el canario desaparecerá.",
+      "publish": "Publicar",
+      "renew": "Publicar de nuevo (renovar)",
+      "remove": "Retirar",
+      "removeConfirm": "¿Retirar el warrant canary? Los miembros interpretarán su ausencia como una advertencia.",
+      "saved": "Canary publicado",
+      "removed": "Canary retirado",
+      "failed": "No se pudo guardar el canary",
+      "retry": "Reintentar",
+      "view": "Ver la página pública"
+    }
+  }
+}

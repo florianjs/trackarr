@@ -13,7 +13,12 @@
     <!-- Hateful words filter, multi-account guard -->
     <AdminSafeguards />
 
+    <!-- Public statement that no secret order was received -->
+    <AdminCanary />
+
     <AdminPanic />
+    <!-- Panic mode from a secret link, without a session -->
+    <AdminPanicRemote />
     <AdminAuditLog />
   </div>
 </template>

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
+import { parseCanary, type WarrantCanary } from '../../shared/utils/canary';
 import { db } from '../db';
 import { settings } from '../db/schema';
 import { invalidateTracker } from '../tracker/client';
@@ -93,6 +94,10 @@ export const SETTINGS_KEYS = {
   APPEARANCE: 'appearance',
   // Paid sign-up: JSON (shared/utils/paidRegistration.ts)
   PAID_REGISTRATION: 'paid_registration',
+  // Warrant canary: JSON (shared/utils/canary.ts). Absent: no canary
+  WARRANT_CANARY: 'warrant_canary',
+  // Panic watchdog: JSON (shared/utils/panicWatchdog.ts). Absent: off
+  PANIC_WATCHDOG: 'panic_watchdog',
 } as const;
 
 const settingsCache = new Map<
@@ -608,6 +613,13 @@ export async function getFooterLinks(): Promise<FooterLink[]> {
  */
 export async function getFooterTagline(): Promise<string | null> {
   return getSetting(SETTINGS_KEYS.FOOTER_TAGLINE);
+}
+
+/**
+ * Warrant canary, or null when none is published (shared/utils/canary.ts)
+ */
+export async function getWarrantCanary(): Promise<WarrantCanary | null> {
+  return parseCanary(await getSetting(SETTINGS_KEYS.WARRANT_CANARY));
 }
 
 /**
