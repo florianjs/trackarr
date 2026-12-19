@@ -5,6 +5,8 @@ import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { validateBody, adminCategorySchema } from '../../../utils/schemas';
+import { isUniqueViolation } from '../../../utils/dbErrors';
+import { categorySlug } from '../../../../shared/utils/categorySlug';
 
 export default defineEventHandler(async (event) => {
   // Rate limit admin endpoints
@@ -19,13 +21,10 @@ export default defineEventHandler(async (event) => {
   const name = body.name.trim();
   const parentId = body.parentId || null;
 
-  // Generate slug, prefixing with parent slug if subcategory
-  let slug =
-    body.slug ||
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
+  // Generate slug, prefixing with parent slug if subcategory. The id is part
+  // of it when the name has no Latin letters (shared/utils/categorySlug.ts).
+  const id = randomUUID();
+  let slug = body.slug || categorySlug(name, id);
 
   // If this is a subcategory, validate parent exists
   if (parentId) {
@@ -45,7 +44,6 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const id = randomUUID();
     const [category] = await db
       .insert(schema.categories)
       .values({
@@ -67,9 +65,8 @@ export default defineEventHandler(async (event) => {
     });
 
     return category;
-  } catch (error: any) {
-    if (error.code === '23505') {
-      // Unique violation
+  } catch (error) {
+    if (isUniqueViolation(error)) {
       throw createError({
         statusCode: 409,
         message: 'Category already exists',
