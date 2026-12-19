@@ -24,11 +24,18 @@ const bodySchema = z.object({
  * Restore needs the panic password, as always.
  */
 export default defineEventHandler(async (event) => {
-  // Public endpoint: strict brute-force protection
-  await protectEndpoint(event, 'auth');
-
   const parsed = bodySchema.safeParse(await readBody(event));
   const token = parsed.success ? parsed.data.token : null;
+
+  // The token is checked before the limiter, which then only counts requests
+  // that do not carry it. The limiter is per address and shared with the other
+  // panic endpoints: counted first, anyone behind the same address as the
+  // admin (a VPN exit, an office) could fill it and get the real link refused
+  // at the one moment it is needed. 256 random bits need no limiter to stay
+  // out of reach of guessing.
+  const armed = token ? await db.query.panicRemote.findFirst() : undefined;
+  const remote = token && armed && remoteTokenMatches(token, armed.tokenHash) ? armed : null;
+  if (!remote) await protectEndpoint(event, 'auth');
 
   // Already encrypted: the job is done. Also the answer to a retry after a
   // proxy timeout, whose token was spent by the first request. Says nothing
@@ -38,8 +45,7 @@ export default defineEventHandler(async (event) => {
     return { success: true, alreadyEncrypted: true };
   }
 
-  const remote = await db.query.panicRemote.findFirst();
-  if (!token || !remote || !remoteTokenMatches(token, remote.tokenHash)) {
+  if (!remote) {
     // Same answer whether the trigger is armed or not
     await logAdminAction(event, null, {
       action: 'panic.remote.failed',

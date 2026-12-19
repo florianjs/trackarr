@@ -223,7 +223,8 @@ By default the server opens a TCP connection to three well-known public resolver
 
 | Risk | Protection |
 |------|------------|
-| Guessing the token | 256 random bits. The endpoint allows 5 requests per 5 minutes per address, and repeat offenders are blocked |
+| Guessing the token | 256 random bits: out of reach of guessing at any speed. Wrong tokens are still limited to 5 per 5 minutes per address, and repeat offenders are blocked |
+| Someone filling the limiter so that your link is refused | The link is checked before the limiter: a request carrying the right token is never counted and never rate limited |
 | Token read from server logs | It travels in the URL fragment (after `#`), which browsers never send. The page sends it in the body of a `POST` |
 | Link preview (chat app, mail scanner) fetching the page | The page load does nothing: only the button sends the request |
 | Token read from the database or a backup | Only its SHA-256 is stored |
@@ -238,6 +239,7 @@ Read these before relying on the trigger:
 - **A leaked link is a denial of service.** Its holder can encrypt the site whenever they want. You get it back with the panic password, but the site is down meanwhile. Rotate the link if in doubt.
 - **The server must be reachable.** The link is an HTTP request to your server. If the server is switched off, unplugged from the network, or its domain no longer points to it, the request never arrives and nothing is encrypted. The [automatic trigger](#automatic-trigger-dead-man-s-switch) covers the server that is still running but cut off.
 - **It protects a running server, not a disk.** Panic mode encrypts the data when it runs. A server that is powered off and copied without ever starting again was never told to encrypt anything. Only full-disk encryption on the host (LUKS, or your provider's encrypted volumes) protects data at rest. Use both.
+- **An address blocked by the site is blocked for the link too.** The site blocks an address that floods it or probes [trap paths](/guide/honeypots), for every page. If you share that address with whoever caused the block (a VPN or Tor exit, an office), the link is refused from there until the block ends: use another connection, such as mobile data.
 - **Backups are not touched.** Panic mode encrypts the live database. Backups made before keep the data as it was: see [Backup & Restore](/guide/backup-restore) for encrypted backups.
 - What panic mode leaves in clear is listed in [Panic Mode](/guide/panic-mode#what-stays-in-clear). The trigger changes nothing to that list.
 
