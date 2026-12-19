@@ -1209,5 +1209,32 @@
       "seededTorrents": "シード中のトレント",
       "shared": "共有データ量"
     }
+  },
+  "poster": {
+    "label": "ポスター",
+    "choose": "画像を選択",
+    "fromIds": "TMDb / IMDb ID を使う",
+    "search": "TMDB で検索",
+    "remove": "削除",
+    "searchPlaceholder": "映画またはシリーズのタイトル",
+    "searchButton": "検索",
+    "noResults": "結果なし",
+    "movie": "映画",
+    "tv": "シリーズ",
+    "noPoster": "TMDB にポスターがありません",
+    "privacy": "ポスターはサーバーが一度だけダウンロードしてここに保存します。ブラウザが TMDB に接続することはありません。",
+    "fromTmdbTitle": "TMDB のポスター：{title}",
+    "fromTmdbIds": "TMDB のポスター（上の ID で検索）",
+    "willRemove": "ポスターは削除されます",
+    "current": "現在のポスター",
+    "none": "ポスターなし",
+    "badType": "PNG、JPEG、WebP のみ",
+    "tooLarge": "画像が大きすぎます（最大 10 MB）",
+    "searchFailed": "TMDB の検索に失敗しました",
+    "saveFailed": "ポスターを保存できませんでした：{reason}",
+    "alt": "{name} のポスター",
+    "latest": "最新のポスター",
+    "previous": "前へ",
+    "next": "次へ"
   }
 }

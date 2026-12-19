@@ -156,6 +156,12 @@
 
             <MediaIdsFields v-model="mediaIds" />
 
+            <PosterField
+              v-model="poster"
+              :has-media-ids="Boolean(mediaIds.imdbId.trim() || mediaIds.tmdbId.trim())"
+              @pick-tmdb="(id) => { if (!mediaIds.tmdbId.trim()) mediaIds.tmdbId = String(id) }"
+            />
+
             <!-- Description -->
             <div class="space-y-2">
               <div class="flex items-center justify-between ms-1">
@@ -300,6 +306,7 @@
                 <p class="text-xs text-text-muted mt-1 font-mono">
                   {{ t('upload.successHint') }}
                 </p>
+                <p v-if="posterError" class="text-xs text-error mt-1">{{ posterError }}</p>
               </div>
             </div>
 
@@ -359,6 +366,7 @@
 </template>
 
 <script setup lang="ts">
+import { applyPosterChoice, type PosterChoice } from '~/utils/posterChoice';
 const { t } = useI18n();
 
 interface TorrentResult {
@@ -394,6 +402,8 @@ const error = ref<string | null>(null);
 const copied = ref(false);
 const customName = ref('');
 const mediaIds = ref({ imdbId: '', tmdbId: '', tvdbId: '' });
+const poster = ref<PosterChoice>({ kind: 'keep' });
+const posterError = ref<string | null>(null);
 const announceUrl = ref<string | null>(null);
 const announceCopied = ref(false);
 const config = useRuntimeConfig();
@@ -472,6 +482,8 @@ function reset() {
   description.value = '';
   customName.value = '';
   mediaIds.value = { imdbId: '', tmdbId: '', tvdbId: '' };
+  poster.value = { kind: 'keep' };
+  posterError.value = null;
   isPreview.value = false;
   result.value = null;
   error.value = null;
@@ -572,6 +584,8 @@ async function upload() {
 
   isUploading.value = true;
   error.value = null;
+  // Snapshot: the modal could be reset while the request runs
+  const posterChoice = poster.value;
 
   try {
     const formData = new FormData();
@@ -593,6 +607,14 @@ async function upload() {
       method: 'POST',
       body: formData,
     });
+
+    // The torrent exists from here: a poster failure is only reported
+    posterError.value = null;
+    if (posterChoice.kind !== 'keep') {
+      await applyPosterChoice(response.data.infoHash, posterChoice).catch((err: { data?: { message?: string } }) => {
+        posterError.value = t('poster.saveFailed', { reason: err.data?.message ?? '' });
+      });
+    }
 
     result.value = response;
     emit('uploaded');

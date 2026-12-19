@@ -11,6 +11,7 @@ import { requireAuthSession } from '../../utils/adminAuth';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { invalidateTrackerTorrent } from '~~/server/tracker/client';
 import { logAdminAction } from '~~/server/utils/adminLog';
+import { deletePosters } from '../../utils/poster';
 
 export default defineEventHandler(async (event) => {
   // Rate limit mutations
@@ -54,7 +55,12 @@ export default defineEventHandler(async (event) => {
   }
 
   // Delete from PostgreSQL
-  await db.delete(torrents).where(eq(torrents.infoHash, infoHash));
+  // The poster read back from the deleted row: panic mode may have unlinked it
+  const deleted = await db
+    .delete(torrents)
+    .where(eq(torrents.infoHash, infoHash))
+    .returning({ poster: torrents.poster });
+  await deletePosters(deleted.map((t) => t.poster));
 
   // A staff member removing someone else's torrent goes to the audit log
   if (!isOwner) {

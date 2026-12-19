@@ -201,6 +201,7 @@ services:
       # Other sites' trackers, written as fallback tiers into .torrent files
       TRACKER_BACKUP_HTTP_URLS: ${TRACKER_BACKUP_HTTP_URLS:-}
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
       # Tracker service private API (swarm peers, status)
       TRACKER_INTERNAL_URL: http://tracker:8090
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
@@ -256,6 +257,7 @@ services:
       REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_PASSWORD}
       REDIS_COMMAND_TIMEOUT_MS: "5000"
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
       # Behind Caddy, which sets X-Forwarded-For: trust that one proxy
       TRACKER_TRUST_PROXY: "true"

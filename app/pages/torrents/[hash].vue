@@ -6,6 +6,14 @@
 
     <!-- Header -->
     <header class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+      <div class="flex gap-4 min-w-0">
+      <img
+        v-if="torrent.poster"
+        :src="`/uploads/${torrent.poster}`"
+        :alt="t('poster.alt', { name: torrent.name })"
+        class="w-24 sm:w-32 aspect-[2/3] shrink-0 self-start rounded-md object-cover border border-border bg-bg-tertiary"
+        loading="lazy"
+      />
       <div class="min-w-0">
         <h1 class="text-xl sm:text-2xl font-semibold tracking-tight break-words">{{ torrent.name }}</h1>
         <p class="mt-1.5 text-sm text-text-muted">
@@ -36,6 +44,7 @@
             class="text-xs px-2 py-0.5 rounded-full border border-border text-text-secondary hover:text-text-primary hover:border-border-hover inline-flex items-center gap-1"
           >{{ link.label }}<Icon name="ph:arrow-square-out" aria-hidden="true" /></a>
         </div>
+      </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -292,6 +301,7 @@ interface TorrentDetail {
   imdbId: string | null;
   tmdbId: number | null;
   tvdbId: number | null;
+  poster: string | null;
   isApproved: boolean;
   createdAt: string;
   tags: { id: string; name: string }[];
@@ -336,6 +346,7 @@ const editableTorrent = computed(() => ({
   imdbId: torrent.value?.imdbId ?? null,
   tmdbId: torrent.value?.tmdbId ?? null,
   tvdbId: torrent.value?.tvdbId ?? null,
+  poster: torrent.value?.poster ?? null,
 }));
 
 const externalLinks = computed(() => {

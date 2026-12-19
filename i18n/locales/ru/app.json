@@ -1209,5 +1209,32 @@
       "seededTorrents": "Торренты на раздаче",
       "shared": "Отдано данных"
     }
+  },
+  "poster": {
+    "label": "Постер",
+    "choose": "Выбрать изображение",
+    "fromIds": "Использовать ID TMDb / IMDb",
+    "search": "Искать на TMDB",
+    "remove": "Убрать",
+    "searchPlaceholder": "Название фильма или сериала",
+    "searchButton": "Искать",
+    "noResults": "Ничего не найдено",
+    "movie": "Фильм",
+    "tv": "Сериал",
+    "noPoster": "На TMDB нет постера",
+    "privacy": "Сервер скачивает постер один раз и хранит его здесь: ваш браузер никогда не обращается к TMDB.",
+    "fromTmdbTitle": "Постер с TMDB: {title}",
+    "fromTmdbIds": "Постер с TMDB по ID выше",
+    "willRemove": "Постер будет удалён",
+    "current": "Текущий постер",
+    "none": "Нет постера",
+    "badType": "Только PNG, JPEG или WebP",
+    "tooLarge": "Изображение слишком большое (макс. 10 МБ)",
+    "searchFailed": "Поиск на TMDB не удался",
+    "saveFailed": "Не удалось сохранить постер: {reason}",
+    "alt": "Постер: {name}",
+    "latest": "Новые постеры",
+    "previous": "Назад",
+    "next": "Вперёд"
   }
 }

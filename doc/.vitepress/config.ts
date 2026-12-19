@@ -50,6 +50,7 @@ export default defineConfig({
             { text: 'Appearance', link: '/guide/appearance' },
             { text: 'Paid Registration', link: '/guide/paid-registration' },
             { text: 'Upload Assistant', link: '/guide/upload-assistant' },
+            { text: 'Posters', link: '/guide/posters' },
             { text: 'Monitoring', link: '/guide/monitoring' },
             { text: 'Server Sizing', link: '/guide/server-sizing' },
             { text: 'Backup & Restore', link: '/guide/backup-restore' },

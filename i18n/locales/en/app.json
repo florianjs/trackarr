@@ -1209,5 +1209,32 @@
       "seededTorrents": "Seeded torrents",
       "shared": "Data shared"
     }
+  },
+  "poster": {
+    "label": "Poster",
+    "choose": "Choose an image",
+    "fromIds": "Use the TMDb / IMDb id",
+    "search": "Search TMDB",
+    "remove": "Remove",
+    "searchPlaceholder": "Title of the movie or show",
+    "searchButton": "Search",
+    "noResults": "No result",
+    "movie": "Movie",
+    "tv": "TV show",
+    "noPoster": "No poster on TMDB",
+    "privacy": "The poster is downloaded once by the server and stored here: your browser never contacts TMDB.",
+    "fromTmdbTitle": "Poster from TMDB: {title}",
+    "fromTmdbIds": "Poster from TMDB, found with the ids above",
+    "willRemove": "The poster will be removed",
+    "current": "Current poster",
+    "none": "No poster",
+    "badType": "PNG, JPEG or WebP only",
+    "tooLarge": "Image too large (10 MB max)",
+    "searchFailed": "TMDB search failed",
+    "saveFailed": "The poster could not be saved: {reason}",
+    "alt": "Poster of {name}",
+    "latest": "Latest posters",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

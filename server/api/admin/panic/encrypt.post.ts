@@ -19,6 +19,7 @@ import {
   ipAppeals,
   shoutMutes,
   adminActions,
+  uploads,
 } from '../../../db/schema';
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
@@ -154,8 +155,24 @@ export default defineEventHandler(async (event) => {
         imdbId: torrent.imdbId,
         tmdbId: torrent.tmdbId,
         tvdbId: torrent.tvdbId,
+        poster: torrent.poster,
       });
       const encryptedMeta = encrypt(originalMeta, key);
+
+      // The poster shows what the torrent is: its image is encrypted in
+      // place (served as an opaque file) and unlinked until restore
+      if (torrent.poster) {
+        const [image] = await tx.select().from(uploads).where(eq(uploads.name, torrent.poster));
+        if (image) {
+          await tx
+            .update(uploads)
+            .set({
+              contentType: 'application/octet-stream',
+              data: Buffer.from(encrypt(image.data.toString('base64'), key), 'utf8'),
+            })
+            .where(eq(uploads.name, image.name));
+        }
+      }
 
       // Encrypt the .torrent file (Buffer -> base64 -> encrypt -> Buffer)
       let encryptedTorrentData: Buffer | null = null;
@@ -180,6 +197,7 @@ export default defineEventHandler(async (event) => {
           imdbId: null,
           tmdbId: null,
           tvdbId: null,
+          poster: null,
         })
         .where(eq(torrents.id, torrent.id));
     }

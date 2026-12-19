@@ -1209,5 +1209,32 @@
       "seededTorrents": "Torrents con seed",
       "shared": "Datos compartidos"
     }
+  },
+  "poster": {
+    "label": "Póster",
+    "choose": "Elegir una imagen",
+    "fromIds": "Usar el id de TMDb / IMDb",
+    "search": "Buscar en TMDB",
+    "remove": "Quitar",
+    "searchPlaceholder": "Título de la película o serie",
+    "searchButton": "Buscar",
+    "noResults": "Sin resultados",
+    "movie": "Película",
+    "tv": "Serie",
+    "noPoster": "Sin póster en TMDB",
+    "privacy": "El servidor descarga el póster una sola vez y lo guarda aquí: tu navegador nunca contacta con TMDB.",
+    "fromTmdbTitle": "Póster de TMDB: {title}",
+    "fromTmdbIds": "Póster de TMDB, encontrado con los ids de arriba",
+    "willRemove": "Se quitará el póster",
+    "current": "Póster actual",
+    "none": "Sin póster",
+    "badType": "Solo PNG, JPEG o WebP",
+    "tooLarge": "Imagen demasiado grande (10 MB máx.)",
+    "searchFailed": "La búsqueda en TMDB falló",
+    "saveFailed": "No se pudo guardar el póster: {reason}",
+    "alt": "Póster de {name}",
+    "latest": "Últimos pósters",
+    "previous": "Anterior",
+    "next": "Siguiente"
   }
 }

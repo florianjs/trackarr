@@ -3,6 +3,7 @@ import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { logAdminAction } from '~~/server/utils/adminLog';
 import { and, eq } from 'drizzle-orm';
 import { invalidateTrackerTorrents } from '~~/server/tracker/client';
+import { deletePosters } from '../../../../utils/poster';
 
 export default defineEventHandler(async (event) => {
   const session = await requireModeratorSession(event);
@@ -30,7 +31,9 @@ export default defineEventHandler(async (event) => {
       id: schema.torrents.id,
       name: schema.torrents.name,
       uploaderId: schema.torrents.uploaderId,
+      poster: schema.torrents.poster,
     });
+  await deletePosters([deletedTorrent?.poster]);
 
   if (!deletedTorrent) {
     throw createError({

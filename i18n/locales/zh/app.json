@@ -1209,5 +1209,32 @@
       "seededTorrents": "做种中的种子",
       "shared": "共享数据量"
     }
+  },
+  "poster": {
+    "label": "海报",
+    "choose": "选择图片",
+    "fromIds": "使用 TMDb / IMDb ID",
+    "search": "在 TMDB 搜索",
+    "remove": "移除",
+    "searchPlaceholder": "电影或剧集标题",
+    "searchButton": "搜索",
+    "noResults": "无结果",
+    "movie": "电影",
+    "tv": "剧集",
+    "noPoster": "TMDB 上没有海报",
+    "privacy": "海报由服务器下载一次并保存在本站：你的浏览器不会访问 TMDB。",
+    "fromTmdbTitle": "TMDB 海报：{title}",
+    "fromTmdbIds": "TMDB 海报，通过上方的 ID 查找",
+    "willRemove": "海报将被移除",
+    "current": "当前海报",
+    "none": "无海报",
+    "badType": "仅支持 PNG、JPEG 或 WebP",
+    "tooLarge": "图片过大（最大 10 MB）",
+    "searchFailed": "TMDB 搜索失败",
+    "saveFailed": "无法保存海报：{reason}",
+    "alt": "{name} 的海报",
+    "latest": "最新海报",
+    "previous": "上一个",
+    "next": "下一个"
   }
 }

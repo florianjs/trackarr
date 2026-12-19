@@ -100,6 +100,10 @@ describe('request bodies', () => {
     expect(bodyProblem({ method: 'POST', upload: true, contentType: 'application/json', contentLength: '5000000' })?.statusCode).toBe(413);
 
     expect(isUploadRoute('POST', '/api/torrents')).toBe(true);
+    expect(isUploadRoute('POST', `/api/torrents/${'ab'.repeat(20)}/poster`)).toBe(true);
+    expect(isUploadRoute('POST', `/api/torrents/${'ab'.repeat(20)}/tags`)).toBe(false);
+    expect(isUploadRoute('POST', '/api/torrents/x/poster')).toBe(false);
+    expect(isUploadRoute('DELETE', `/api/torrents/${'ab'.repeat(20)}/poster`)).toBe(false);
     expect(isUploadRoute('post', '/api/users/me/avatar/')).toBe(true);
     expect(isUploadRoute('POST', '/api/auth/login')).toBe(false);
     expect(isUploadRoute('POST', '/api/torrents/abc/comments')).toBe(false);
