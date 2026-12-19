@@ -130,6 +130,8 @@ sudo ./scripts/install.sh
 
 The installer keeps the secrets, the data and the monitoring pairing. If the new version does not work, [roll back](./rollback.md).
 
+A release with no manual step can also be installed with a button on that page, without SSH, when the server opted in: see [Updating from the admin panel](./getting-started.md#updating-from-the-admin-panel). The app gets no access to Docker or to the host for it, and a release with a manual step is never offered there.
+
 For maintainers: the notes are the body of the `release/vX.Y.Z` pull request. Put security fixes under `## Security` and anything an admin must do under `## Upgrade notes`; nothing else is needed.
 
 ## Staff Audit Log

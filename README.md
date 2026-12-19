@@ -374,6 +374,8 @@ git pull origin main
 sudo ./scripts/install.sh
 ```
 
+> **Without SSH**: answer yes to "Allow updates from the admin panel?" in the installer, and admins get an update button in Admin, Security, Version & Updates. The app gets no access to Docker or to the server: a small root service checks every request and only installs a newer official release ([details](https://florianjs.github.io/trackarr/guide/getting-started#updating-from-the-admin-panel)).
+>
 > **Note**: The installer keeps your settings, secrets and data, rebuilds the app and the tracker with the latest code, and checks that both answer. Schema changes are applied automatically at startup.
 >
 > **Upgrading to the Rust tracker?** The tracker now runs as a separate `tracker` service. Add a shared token to `.env` before rebuilding, or the stack will not start: `echo "TRACKER_INTERNAL_TOKEN=$(openssl rand -hex 32)" >> .env`, then `docker compose -f docker-compose.prod.yml up -d --build`. Swarms refill as clients re-announce (up to 10 minutes); transfer between the last announce before the upgrade and the first one after is not credited.

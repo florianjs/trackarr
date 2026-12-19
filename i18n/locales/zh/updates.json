@@ -25,6 +25,49 @@
       "beforeUpdating": "更新前",
       "empty": "此版本没有说明。",
       "openOnGithub": "在 GitHub 上打开"
+    },
+    "web": {
+      "title": "从此页面更新",
+      "intro": "在服务器上安装 {version}，与下方命令效果相同，但无需 SSH。网站将有几分钟无法访问。",
+      "button": "更新到 {version}",
+      "passwordLabel": "你的密码",
+      "codeLabel": "两步验证码",
+      "confirmHint": "需要再次输入密码：仅凭已登录的会话不应足以重启网站。",
+      "backupHint": "当前运行的版本会被保留，数据库会先行备份。如果更新失败，将尽可能恢复到之前的版本。",
+      "confirm": "立即安装 {version}",
+      "cancel": "取消",
+      "wrongPassword": "密码错误",
+      "wrongCode": "两步验证码错误",
+      "codeRequired": "请输入身份验证器应用中的验证码",
+      "requestFailed": "无法启动更新",
+      "actionRequired": "此更新需要先执行一个手动步骤：请按上方说明操作，并通过 SSH 更新。",
+      "requested": "请求已发送，正在等待服务器…",
+      "unanswered": "服务器没有响应。请在服务器上确认更新服务正在运行：{command}",
+      "running": "正在更新到 {version}",
+      "step": {
+        "checking": "正在检查版本…",
+        "installing": "正在构建并重启，需要 5 到 10 分钟。网站会短暂离线。",
+        "rollingBack": "更新失败：正在回退到 {version}…"
+      },
+      "reconnecting": "Trackarr 正在重启。此页面会自动重新连接…",
+      "stillDown": "网站已 10 分钟没有响应。请在服务器上检查：{command}",
+      "done": "已于 {date} 更新到 {version}",
+      "failed": "更新到 {version} 未能完成",
+      "failedRequest": "上一次更新请求被拒绝",
+      "failure": {
+        "invalid": "服务器无法识别该请求，或请求已过期。请重试。",
+        "cooldown": "不到 10 分钟前已运行过一次更新。请稍候再试。",
+        "fetch": "服务器无法下载版本信息。请稍后再试。",
+        "unknownRelease": "在此服务器的安装来源仓库中找不到该版本。",
+        "notNewer": "该版本并不比正在运行的版本新。",
+        "localState": "服务器上的代码被手动修改过，或不在 main 分支上：请通过 SSH 更新。",
+        "unchanged": "没有替换任何内容：网站仍在运行 {version}。",
+        "rolledBack": "已恢复到之前的版本 {version}。",
+        "broken": "无法自动恢复到之前的版本。请检查网站，然后在服务器上运行：{command}",
+        "interrupted": "更新被中断（服务器重启，或耗时超过一小时）。请检查网站，然后在服务器上运行：{command}"
+      },
+      "logHint": "服务器上的详细信息：{command}",
+      "enableHint": "要在此页面一键更新，请在服务器上重新运行安装程序，并对“Allow updates from the admin panel?”回答 yes。"
     }
   }
 }

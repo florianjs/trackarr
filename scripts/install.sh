@@ -38,6 +38,10 @@ BACKUP_ENABLED="${BACKUP_ENABLED:-}"
 BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
 # Torrent posters from TMDB (optional, see the Posters guide)
 TMDB_API_KEY="${TMDB_API_KEY:-}"
+# Updates from the admin panel (optional, see Updating in the Getting Started guide)
+WEB_UPDATE="${WEB_UPDATE:-}"
+# Shared with the app container (docker-compose.prod.yml) and the update agent
+UPDATE_STATE_DIR="/var/lib/trackarr-update"
 
 # Database defaults
 DB_NAME="${DB_NAME:-trackarr}"
@@ -46,7 +50,7 @@ DB_USER="${DB_USER:-tracker}"
 # --yes, or no terminal to ask on: values come from the environment
 ASSUME_YES=false
 
-TOTAL_STEPS=11
+TOTAL_STEPS=12
 STEP=0
 
 # =============================================================================
@@ -297,6 +301,10 @@ prompt_configuration() {
         if [[ -z $BACKUP_ENABLED ]] && systemctl is-enabled --quiet trackarr-backup.timer 2> /dev/null; then
             BACKUP_ENABLED=true
         fi
+        # Updates from the admin panel (optional): the agent survives a re-run
+        if [[ -z $WEB_UPDATE ]] && systemctl is-enabled --quiet trackarr-update.path 2> /dev/null; then
+            WEB_UPDATE=true
+        fi
         # Beszel only reads its login on the first start: keep it as is
         KEEP_MONITORING_PASSWORD=$(existing_value BESZEL_ADMIN_PASSWORD)
         BESZEL_ADMIN_EMAIL=$(existing_value BESZEL_ADMIN_EMAIL)
@@ -375,6 +383,17 @@ prompt_configuration() {
             done
         else
             BACKUP_ENABLED=false
+        fi
+        echo ""
+        echo -e "  ${DIM}Updates: an admin can install a new release from the admin panel (password${NC}"
+        echo -e "  ${DIM}and two-factor code asked again). A small root service on this server then${NC}"
+        echo -e "  ${DIM}runs this installer for the newest release. Without it: updates over SSH.${NC}"
+        local web_update_default=n
+        [[ $WEB_UPDATE == true ]] && web_update_default=y
+        if confirm "Allow updates from the admin panel?" "$web_update_default"; then
+            WEB_UPDATE=true
+        else
+            WEB_UPDATE=false
         fi
         echo ""
         echo -e "  ${DIM}Posters: the server can fetch torrent posters from TMDB (free API key at${NC}"
@@ -492,6 +511,11 @@ confirm_plan() {
         echo -e "    Backups              every night, encrypted with age"
     else
         echo -e "    Backups              every night, ${YELLOW}not encrypted${NC}"
+    fi
+    if [[ $WEB_UPDATE == true ]]; then
+        echo -e "    Updates              from the admin panel, or over SSH"
+    else
+        echo -e "    Updates              over SSH only"
     fi
     echo ""
     log_info "Next: install Docker if needed, build Trackarr (5-10 minutes) and start it."
@@ -1034,6 +1058,69 @@ EOF
 }
 
 # =============================================================================
+# UPDATES FROM THE ADMIN PANEL (opt-in)
+# =============================================================================
+# The app cannot update itself (no access to Docker or to the host). It drops
+# a request in a folder; systemd then starts scripts/update-agent.sh as root,
+# which checks the request and runs this installer for that release.
+setup_web_update() {
+    step "Updates from the admin panel"
+
+    if [[ $WEB_UPDATE != true ]]; then
+        if systemctl is-enabled --quiet trackarr-update.path 2> /dev/null; then
+            systemctl disable --now trackarr-update.path >> "$LOG_FILE" 2>&1 || true
+            log_info "Updates from the admin panel switched off"
+        fi
+        rm -f /etc/systemd/system/trackarr-update.path /etc/systemd/system/trackarr-update.service
+        systemctl daemon-reload >> "$LOG_FILE" 2>&1 || true
+        # Without a status file, the admin panel shows the SSH commands only
+        rm -f "$UPDATE_STATE_DIR/status/status.json"
+        log_info "Updates are done over SSH: ${CYAN}cd ${INSTALL_DIR} && git pull origin main && sudo ./scripts/install.sh${NC}"
+        return 0
+    fi
+
+    cat > /etc/systemd/system/trackarr-update.service << EOF
+[Unit]
+Description=Trackarr update asked from the admin panel
+Requires=docker.service
+After=docker.service
+# Never given up on: the agent paces itself (a pause after every refusal), and
+# a service systemd stopped starting would leave the admin panel without answer
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=$INSTALL_DIR
+Environment=HOME=/root
+ExecStart=/bin/bash $INSTALL_DIR/scripts/update-agent.sh
+# Cut short (restart, timeout): the admin panel is told so
+ExecStopPost=/bin/bash $INSTALL_DIR/scripts/update-agent.sh --settle
+TimeoutStartSec=3600
+EOF
+    cat > /etc/systemd/system/trackarr-update.path << EOF
+[Unit]
+Description=Watch for a Trackarr update asked from the admin panel
+
+[Path]
+# The folder, not the request file in it: the app container owns what is in
+# there, and a link in a loop at a watched path stops systemd from watching
+DirectoryNotEmpty=$UPDATE_STATE_DIR/request
+Unit=trackarr-update.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    # Restarted, not only started: an update may have changed what it watches
+    if { bash "$INSTALL_DIR/scripts/update-agent.sh" --init && systemctl daemon-reload \
+        && systemctl enable trackarr-update.path && systemctl restart trackarr-update.path; } >> "$LOG_FILE" 2>&1; then
+        log_success "Admins can install a new release from the admin panel (Security, Version & Updates)"
+        log_info "What an update did: ${CYAN}journalctl -u trackarr-update${NC}"
+    else
+        log_warn "Could not set up updates from the admin panel: see $LOG_FILE"
+    fi
+}
+
+# =============================================================================
 # SERVER HARDENING (optional, never changes sshd without asking)
 # =============================================================================
 harden_host() {
@@ -1173,6 +1260,7 @@ main() {
     start_services
     create_systemd_service
     setup_backups
+    setup_web_update
     harden_host
     print_summary
 }
@@ -1210,6 +1298,10 @@ uninstall() {
     # Nightly backup timer; the backups themselves are never deleted here
     systemctl disable --now trackarr-backup.timer 2>/dev/null || true
     rm -f /etc/systemd/system/trackarr-backup.service /etc/systemd/system/trackarr-backup.timer
+    # Update agent and the folders it shares with the app
+    systemctl disable --now trackarr-update.path 2>/dev/null || true
+    rm -f /etc/systemd/system/trackarr-update.path /etc/systemd/system/trackarr-update.service
+    rm -rf "$UPDATE_STATE_DIR"
     systemctl daemon-reload
     log_success "Service removed"
     if [[ -d /var/backups/trackarr ]]; then
@@ -1256,6 +1348,8 @@ Environment variables:
                       /var/backups/trackarr (kept on re-runs)
   BACKUP_AGE_RECIPIENT   age public key (age1...) the dumps are encrypted
                       for; unset, they are not encrypted
+  WEB_UPDATE          true: admins can install a new release from the admin
+                      panel (kept on re-runs); otherwise updates over SSH
   INSTALL_DIR         Installation directory (default: /opt/trackarr)
   REPO_URL            Git repository URL
   BRANCH              Git branch to check out (default: main)

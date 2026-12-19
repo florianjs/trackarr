@@ -154,6 +154,20 @@ The installer keeps your settings, secrets and data, rebuilds the app and the tr
 `sudo ./scripts/rollback.sh --list` shows the releases you can go back to, in seconds for the last ones: see [Rolling Back](/guide/rollback).
 :::
 
+### Updating from the admin panel
+
+Optional. Answer yes to **Allow updates from the admin panel?** when you run the installer (or `WEB_UPDATE=true` with `--yes`). Admins then get an **Update to vX.Y.Z** button in **Admin, Security, Version & Updates** when a new release is out. It runs the same installer as the commands above, and the page follows the update until the site is back.
+
+How it works, and what it cannot do:
+
+- The app has no access to Docker or to the server. It writes one line (the release it asks for) in a folder; a small root service on the server (`scripts/update-agent.sh`, started by systemd) picks it up.
+- That service does not trust the line. It only ever installs a release tagged on the `main` branch of the repository your server was cloned from, strictly newer than the version running, at most once every 10 minutes, and never on a copy edited by hand. The worst a stolen admin account can do with it is install the newest release.
+- Before asking, the admin types their password again, and their two-factor code when two-factor is on. The request is written to the admin log and sent to your alert channels.
+- A release whose notes list a manual step ("Action required") is not offered: do that one over SSH, following its notes.
+- If the update fails before anything is replaced, the code is put back. If it fails after, the previous version is restored when the database did not change in between; otherwise the page tells you to look at the server ([Rolling Back](/guide/rollback)).
+
+What an update did: `journalctl -u trackarr-update`. To switch it off, run the installer again and answer no: the button goes away and the service is removed.
+
 ::: warning Upgrading to the Rust tracker
 The tracker now runs as a separate service (`trackarr-tracker`). Installations created before this change must add a shared token to `.env` before rebuilding, otherwise the stack does not start:
 

@@ -25,6 +25,49 @@
       "beforeUpdating": "Prima di aggiornare",
       "empty": "Nessuna nota per questa versione.",
       "openOnGithub": "Apri su GitHub"
+    },
+    "web": {
+      "title": "Aggiorna da questa pagina",
+      "intro": "Installa {version} sul server, come i comandi qui sotto ma senza SSH. Il sito non è disponibile per qualche minuto.",
+      "button": "Aggiorna a {version}",
+      "passwordLabel": "La tua password",
+      "codeLabel": "Codice a due fattori",
+      "confirmHint": "La password viene chiesta di nuovo: una sessione aperta non deve bastare per riavviare il sito.",
+      "backupHint": "La versione attuale viene conservata e il database viene salvato prima. Se l'aggiornamento fallisce, la versione precedente viene ripristinata quando possibile.",
+      "confirm": "Installa {version} ora",
+      "cancel": "Annulla",
+      "wrongPassword": "Password errata",
+      "wrongCode": "Codice a due fattori errato",
+      "codeRequired": "Inserisci il codice della tua app di autenticazione",
+      "requestFailed": "Impossibile avviare l'aggiornamento",
+      "actionRequired": "Questo aggiornamento richiede prima un passaggio manuale: segui le note qui sopra e aggiorna via SSH.",
+      "requested": "Richiesta inviata, in attesa del server…",
+      "unanswered": "Il server non ha risposto. Controlla lì che il servizio di aggiornamento sia attivo: {command}",
+      "running": "Aggiornamento a {version}",
+      "step": {
+        "checking": "Verifica della versione…",
+        "installing": "Compilazione e riavvio, da 5 a 10 minuti. Il sito va offline per un momento.",
+        "rollingBack": "L'aggiornamento è fallito: ritorno a {version}…"
+      },
+      "reconnecting": "Trackarr si sta riavviando. Questa pagina si ricollega da sola…",
+      "stillDown": "Il sito non risponde da 10 minuti. Controlla sul server: {command}",
+      "done": "Aggiornato a {version} il {date}",
+      "failed": "L'aggiornamento a {version} non è andato a buon fine",
+      "failedRequest": "L'ultima richiesta di aggiornamento è stata rifiutata",
+      "failure": {
+        "invalid": "Il server non ha capito la richiesta, oppure era troppo vecchia. Riprova.",
+        "cooldown": "Un altro aggiornamento è stato eseguito meno di 10 minuti fa. Aspetta un po’ e riprova.",
+        "fetch": "Il server non ha potuto scaricare le versioni. Riprova più tardi.",
+        "unknownRelease": "Questa versione non è stata trovata nel repository da cui è stato installato questo server.",
+        "notNewer": "Questa versione non è più recente di quella in esecuzione.",
+        "localState": "Il codice sul server è stato modificato a mano, oppure non è sul ramo main: aggiorna via SSH.",
+        "unchanged": "Nulla è stato sostituito: il sito usa ancora {version}.",
+        "rolledBack": "La versione precedente, {version}, è stata ripristinata.",
+        "broken": "Non è stato possibile ripristinare automaticamente la versione precedente. Controlla il sito, poi sul server: {command}",
+        "interrupted": "L'aggiornamento è stato interrotto (server riavviato, oppure è durato più di un'ora). Controlla il sito, poi sul server: {command}"
+      },
+      "logHint": "Dettagli sul server: {command}",
+      "enableHint": "Per aggiornare da questa pagina con un pulsante, esegui di nuovo l'installer sul server e rispondi sì a «Allow updates from the admin panel?»."
     }
   }
 }

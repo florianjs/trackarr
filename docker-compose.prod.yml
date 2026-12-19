@@ -110,6 +110,11 @@ services:
       - "3000"
     volumes:
       - uploads_data:/app/public/uploads
+      # Updates asked from the admin panel (opt-in, scripts/update-agent.sh on
+      # the host): the app drops a request in the first folder and can only
+      # read the agent's answer in the second. No Docker socket, no host access.
+      - /var/lib/trackarr-update/request:/run/trackarr-update/request
+      - /var/lib/trackarr-update/status:/run/trackarr-update/status:ro
     networks:
       - trackarr-public
       - trackarr-internal

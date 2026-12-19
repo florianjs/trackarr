@@ -25,6 +25,49 @@
       "beforeUpdating": "Vor dem Update",
       "empty": "Keine Hinweise zu dieser Version.",
       "openOnGithub": "Auf GitHub öffnen"
+    },
+    "web": {
+      "title": "Von dieser Seite aus aktualisieren",
+      "intro": "Installiert {version} auf dem Server, wie die Befehle unten, aber ohne SSH. Die Seite ist einige Minuten nicht erreichbar.",
+      "button": "Auf {version} aktualisieren",
+      "passwordLabel": "Dein Passwort",
+      "codeLabel": "Zwei-Faktor-Code",
+      "confirmHint": "Dein Passwort wird erneut abgefragt: Eine offene Sitzung allein darf nicht reichen, um die Seite neu zu starten.",
+      "backupHint": "Die laufende Version wird aufbewahrt und die Datenbank vorher gesichert. Schlägt das Update fehl, wird die vorherige Version wiederhergestellt, wenn möglich.",
+      "confirm": "{version} jetzt installieren",
+      "cancel": "Abbrechen",
+      "wrongPassword": "Falsches Passwort",
+      "wrongCode": "Falscher Zwei-Faktor-Code",
+      "codeRequired": "Gib den Code aus deiner Authenticator-App ein",
+      "requestFailed": "Das Update konnte nicht gestartet werden",
+      "actionRequired": "Dieses Update braucht zuerst einen manuellen Schritt: Folge den Hinweisen oben und aktualisiere per SSH.",
+      "requested": "Anfrage gesendet, warte auf den Server…",
+      "unanswered": "Der Server hat nicht geantwortet. Prüfe dort, ob der Update-Dienst läuft: {command}",
+      "running": "Update auf {version}",
+      "step": {
+        "checking": "Version wird geprüft…",
+        "installing": "Bauen und Neustart, 5 bis 10 Minuten. Die Seite ist kurz offline.",
+        "rollingBack": "Das Update ist fehlgeschlagen: zurück zu {version}…"
+      },
+      "reconnecting": "Trackarr startet neu. Diese Seite verbindet sich von selbst wieder…",
+      "stillDown": "Die Seite antwortet seit 10 Minuten nicht. Prüfe auf dem Server: {command}",
+      "done": "Am {date} auf {version} aktualisiert",
+      "failed": "Das Update auf {version} ist nicht durchgelaufen",
+      "failedRequest": "Die letzte Update-Anfrage wurde abgelehnt",
+      "failure": {
+        "invalid": "Der Server hat die Anfrage nicht verstanden, oder sie war zu alt. Versuche es erneut.",
+        "cooldown": "Vor weniger als 10 Minuten lief ein anderes Update. Warte kurz und versuche es dann erneut.",
+        "fetch": "Der Server konnte die Versionen nicht herunterladen. Versuche es später erneut.",
+        "unknownRelease": "Diese Version wurde im Repository, aus dem dieser Server installiert wurde, nicht gefunden.",
+        "notNewer": "Diese Version ist nicht neuer als die laufende.",
+        "localState": "Der Code auf dem Server wurde von Hand geändert oder liegt nicht auf dem Branch main: Aktualisiere per SSH.",
+        "unchanged": "Nichts wurde ersetzt: Die Seite läuft weiter mit {version}.",
+        "rolledBack": "Die vorherige Version, {version}, wurde wiederhergestellt.",
+        "broken": "Die vorherige Version konnte nicht automatisch wiederhergestellt werden. Prüfe die Seite, dann auf dem Server: {command}",
+        "interrupted": "Das Update wurde abgebrochen (Server neu gestartet oder länger als eine Stunde). Prüfe die Seite, dann auf dem Server: {command}"
+      },
+      "logHint": "Details auf dem Server: {command}",
+      "enableHint": "Um von dieser Seite aus per Knopf zu aktualisieren, führe den Installer auf dem Server erneut aus und antworte mit Ja auf „Allow updates from the admin panel?“."
     }
   }
 }
