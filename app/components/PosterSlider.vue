@@ -30,11 +30,14 @@
 
 <script setup lang="ts">
 const { t } = useI18n();
+// Before the await: the home page reloads the list after an upload
+let reload: () => Promise<void> = async () => {};
+defineExpose({ refresh: () => reload() });
+
 const { data: posters, refresh } = await useFetch<{ infoHash: string; name: string; poster: string }[]>('/api/posters/latest');
 
 const track = ref<HTMLElement | null>(null);
-// The home page reloads the list after an upload
-defineExpose({ refresh });
+reload = refresh;
 
 /** One screen of posters forward or back, in reading order (RTL aware) */
 function scroll(step: 1 | -1) {

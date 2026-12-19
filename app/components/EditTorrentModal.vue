@@ -263,7 +263,6 @@ function loadForm(torrent: TorrentData) {
   selectedCategoryId.value = torrent.categoryId || '';
   description.value = torrent.description || '';
   name.value = torrent.name;
-  poster.value = { kind: 'keep' };
   mediaIds.value = {
     imdbId: torrent.imdbId ?? '',
     tmdbId: torrent.tmdbId?.toString() ?? '',
@@ -298,6 +297,8 @@ watch(
   (isOpen) => {
     if (isOpen && props.torrent) {
       loadForm(props.torrent);
+      // Only on opening: the reload after a failed poster keeps the choice
+      poster.value = { kind: 'keep' };
       isPreview.value = false;
       error.value = null;
     }
