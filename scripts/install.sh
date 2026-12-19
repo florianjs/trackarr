@@ -306,8 +306,11 @@ prompt_configuration() {
             LEGACY_MONITORING=true
         fi
     fi
-    # Written by hand as TMDB_API_KEY="..." (or with spaces): keep the key only
-    TMDB_API_KEY=${TMDB_API_KEY//[\"\' ]/}
+    # Written by hand as TMDB_API_KEY="..." or followed by "# a comment": keep
+    # the key only (its first word), as Compose reads it
+    TMDB_API_KEY=${TMDB_API_KEY//[\"\']/}
+    TMDB_API_KEY=${TMDB_API_KEY#"${TMDB_API_KEY%%[![:space:]]*}"}
+    TMDB_API_KEY=${TMDB_API_KEY%%[[:space:]]*}
 
     if [[ $ASSUME_YES == true ]]; then
         [[ -n $DOMAIN ]] || die "DOMAIN is required with --yes (e.g. DOMAIN=example.com)"
