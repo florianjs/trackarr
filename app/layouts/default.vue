@@ -220,18 +220,20 @@ const { data: branding } = await useSharedFetch<{
 
 // Warrant canary (/canary): the bird shows only while the statement stands.
 // Checked after mount, against the reader's clock: the server render and a
-// page left open for days must not disagree with it.
-const canaryAlive = ref(false);
+// page left open for days must not disagree with it. While the bird shows,
+// the server is asked again now and then: a canary withdrawn by an admin
+// must leave the pages that are already open.
+const canaryNow = useCanaryClock(() =>
+  branding.value?.canaryValidUntil ? refreshNuxtData('shared:/api/branding') : undefined
+);
+const canaryAlive = computed(
+  () => canaryNow.value !== null && isCanaryAlive(branding.value?.canaryValidUntil, canaryNow.value)
+);
 const canaryTitle = computed(() =>
   branding.value?.canaryValidUntil
     ? t('canary.birdAlt', { date: formatDate(branding.value.canaryValidUntil) })
     : ''
 );
-const checkCanary = () => {
-  canaryAlive.value = isCanaryAlive(branding.value?.canaryValidUntil);
-};
-onMounted(checkCanary);
-watch([() => branding.value?.canaryValidUntil, () => route.path], checkCanary);
 
 // Footer links and tagline are editable by admins (Admin > Branding)
 const footerLinks = computed(

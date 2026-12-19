@@ -162,7 +162,7 @@ It uses the armed trigger: the server holds a public key, so it can encrypt by i
 | Rule | Fires when | Covers |
 |------|------------|--------|
 | **No Internet** | The server reached none of its probe targets for N minutes in a row (5 to 1440) | Unplugged from the network. Started again somewhere without a network |
-| **Public address changed** | The server sees itself answering from another public address, three checks in a row | Started again behind another connection: an office, a lab, another data centre |
+| **Public address changed** | The server sees itself answering from another public address, three readable checks in a row (a check that cannot read the address neither counts nor clears the count) | Started again behind another connection: an office, a lab, another data centre |
 
 Together they cover a server restarted elsewhere: over there it either has no Internet (first rule) or goes out through another address (second rule). The delay of the first rule starts again from zero at every start of the app, so a server powered on in an isolated room encrypts itself N minutes after it boots.
 
@@ -176,9 +176,11 @@ Checks run every minute. Each app node checks its own connection.
    - **Encrypt when the public address of the server changes**
 3. Click **Save**.
 
-Saving checks that a rule would not fire right away: the "no Internet" rule is refused if the server cannot reach its probe targets now (outgoing connections blocked by a firewall, for instance), and the address rule is refused if the server cannot read its public address. When the address rule is turned on, the current address becomes the reference. Only its hash is stored, and the admin panel never shows it.
+Saving checks that a rule would not fire right away: the "no Internet" rule is refused if the server cannot reach its probe targets now (outgoing connections blocked by a firewall, for instance), and the address rule is refused if the server cannot read its public address, or already answers from another address than the recorded one. When the address rule is turned on, the current address becomes the reference. Only its hash is stored, and the admin panel never shows it.
 
 Every change of the rules alerts all admins and is written to the audit log.
+
+Disarming the trigger, replacing the link or changing a rule is obeyed at once, even by a check that was already running: right before encrypting, the server looks again at the trigger and at the rule it is about to act on.
 
 ### Choosing the Delay
 
@@ -197,8 +199,8 @@ A false alarm costs downtime, not data: you restore with the panic password and 
 The watchdog consumed the armed trigger, like the link would have. Once the server is back in your hands:
 
 1. Restore with the panic password (see [Restoring](#restoring)).
-2. Arm the trigger again: the rules stay saved and become active again.
-3. If the server legitimately moved to another address, click **Record the current address instead**.
+2. If the server legitimately moved to another address, click **Record the current address instead** first. The rules stayed saved with the old address: armed again as they are, the address rule would fire once more a few checks later.
+3. Arm the trigger again: the rules become active again.
 
 The audit log holds an entry saying which rule fired. The alert only reaches your webhooks if the server still had a way out at that moment.
 

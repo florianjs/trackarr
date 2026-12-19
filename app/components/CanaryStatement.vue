@@ -46,14 +46,16 @@ interface PublicCanary {
 
 const { t } = useI18n();
 
-const { data: canary } = await useFetch<PublicCanary>('/api/canary');
+const { data: canary, refresh } = await useFetch<PublicCanary>('/api/canary');
 
-// Judged against the reader's clock too: a page left open must not keep
-// showing "valid" past the expiry
+// Judged against the reader's clock too, which ticks: a page left open must
+// not keep showing "valid" past the expiry, nor a statement that was withdrawn
+const now = useCanaryClock(() => refresh());
 const status = computed<CanaryStatus>(() => {
   if (!canary.value || canary.value.status === 'none') return 'none';
+  // The server's "expired" stands whatever this clock says
   if (canary.value.status === 'expired') return 'expired';
-  return isCanaryAlive(canary.value.expiresAt) ? 'valid' : 'expired';
+  return isCanaryAlive(canary.value.expiresAt, now.value ?? new Date()) ? 'valid' : 'expired';
 });
 
 const statusText = computed(() => {

@@ -7,10 +7,12 @@ import {
   getPanicWatchdog,
   hashIp,
   probeOnline,
+  readPanicWatchdog,
 } from '../utils/panicWatchdog';
 import {
   WATCHDOG_FRESH,
   isWatchdogActive,
+  watchdogRuleStands,
   watchdogStep,
   type WatchdogMemory,
   type WatchdogReason,
@@ -69,20 +71,30 @@ export default defineNitroPlugin(() => {
       memory = step.memory;
       if (!step.fire) return;
 
-      console.warn(`[Panic watchdog] ${REASONS[step.fire]}: starting panic mode`);
-      await runSealedPanic(remote);
+      const reason = step.fire;
+      console.warn(`[Panic watchdog] ${REASONS[reason]}: starting panic mode`);
+      // The probes above took seconds. Under the lock of panic mode, the arm
+      // must still be the one read before them and the rule must still stand:
+      // an admin who disarmed or changed the rules meanwhile is obeyed.
+      const outcome = await runSealedPanic(remote, async (tx) =>
+        watchdogRuleStands(await readPanicWatchdog(tx), config, reason)
+      );
       memory = { ...WATCHDOG_FRESH };
+      if (outcome !== 'encrypted') {
+        console.warn(`[Panic watchdog] Not started (${outcome}): the trigger or its rules changed meanwhile`);
+        return;
+      }
 
       // Written after the encryption, so in clear; nobody acted
       await logAdminAction(null, null, {
         action: 'panic.encrypt.watchdog',
-        summary: `Panic mode started by the watchdog: ${REASONS[step.fire]}`,
-        metadata: { reason: step.fire },
+        summary: `Panic mode started by the watchdog: ${REASONS[reason]}`,
+        metadata: { reason },
       });
       // Reaches the webhooks only if the server still has a way out
       void sendSecurityAlert(SecurityAlertType.PANIC_MODE, {
         title: 'Panic mode started (watchdog)',
-        description: `The database was encrypted by the panic watchdog: ${REASONS[step.fire]}. Restore it with the panic password.`,
+        description: `The database was encrypted by the panic watchdog: ${REASONS[reason]}. Restore it with the panic password.`,
         endpoint: 'panic-watchdog',
       }, 'encrypt').catch(() => {});
     } catch (err) {

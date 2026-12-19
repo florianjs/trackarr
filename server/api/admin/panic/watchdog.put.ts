@@ -53,17 +53,28 @@ export default defineEventHandler(async (event) => {
   let ipHash: string | null = null;
   let ipRecordedAt: string | null = null;
   if (body.ipChange) {
+    // Read on every save, also when the recorded address is kept: a rule that
+    // cannot be checked, or that already sees another address, would be saved
+    // only to encrypt the site a few checks later
+    const ip = await detectPublicIp();
+    if (!ip) {
+      throw createError({
+        statusCode: 400,
+        message: 'Could not read the public address of the server: this rule cannot be turned on.',
+      });
+    }
+    const seen = hashIp(ip);
     if (current.ipHash && !body.recordIp) {
-      ({ ipHash, ipRecordedAt } = current);
-    } else {
-      const ip = await detectPublicIp();
-      if (!ip) {
+      if (seen !== current.ipHash) {
         throw createError({
           statusCode: 400,
-          message: 'Could not read the public address of the server: this rule cannot be turned on.',
+          message:
+            'The server no longer answers from the recorded address: this rule would encrypt the site. Record the current address instead.',
         });
       }
-      ipHash = hashIp(ip);
+      ({ ipHash, ipRecordedAt } = current);
+    } else {
+      ipHash = seen;
       ipRecordedAt = new Date().toISOString();
     }
   }
@@ -87,12 +98,12 @@ export default defineEventHandler(async (event) => {
     metadata: { offlineMinutes: config.offlineMinutes, ipChange: config.ipChange },
   });
   // Turning it on lets an outage encrypt the site; turning it off is what
-  // someone who wants the site unprotected would do
+  // someone who wants the site unprotected would do. One alert per change.
   void sendSecurityAlert(SecurityAlertType.PANIC_MODE, {
     title: 'Panic watchdog changed',
     description: `${session.user.username} set the panic watchdog: ${summary.join(', ') || 'off'}`,
     endpoint: '/api/admin/panic/watchdog',
-  }, 'watchdog').catch(() => {});
+  }, `watchdog:${Date.now()}`).catch(() => {});
 
   return publicWatchdog(config);
 });

@@ -3,12 +3,14 @@ import {
   WATCHDOG_FRESH,
   WATCHDOG_IP_MISMATCH_CHECKS,
   WATCHDOG_OFF,
+  canonicalIp,
   extractIp,
   isWatchdogActive,
   parseIpUrls,
   parseOfflineMinutes,
   parseProbeTargets,
   parseWatchdog,
+  watchdogRuleStands,
   watchdogStep,
   type WatchdogConfig,
   type WatchdogMemory,
@@ -90,7 +92,28 @@ describe('watchdog: public address changed', () => {
   });
 
   it('keeps the count across an offline spell', () => {
+    // On purpose: someone holding the server decides when it has a network.
+    // Clearing the count at every cut would let them keep the rule from
+    // ever firing by never leaving the server online for three checks.
     expect(run(config({ offlineMinutes: 0 }), [moved, moved, offline, offline, moved]).reason).toBe('ip_change');
+  });
+
+  it('starts the count again when another address is recorded', () => {
+    // Two checks saw the server away from HOME, then the admin recorded where
+    // it is now: checks against the new reference start from zero
+    let memory: WatchdogMemory = { ...WATCHDOG_FRESH };
+    for (const minute of [0, 1]) {
+      memory = watchdogStep(config(), memory, { now: minute * MINUTE, ...moved }).memory;
+    }
+    expect(memory.ipMismatches).toBe(2);
+
+    const recorded = config({ ipHash: ELSEWHERE });
+    const third = 'c'.repeat(64);
+    const next = watchdogStep(recorded, memory, { now: 2 * MINUTE, online: true, ipHash: third });
+    expect(next.fire).toBeNull();
+    expect(next.memory.ipMismatches).toBe(1);
+    // And at the recorded address nothing is counted at all
+    expect(watchdogStep(recorded, memory, { now: 2 * MINUTE, ...moved }).memory.ipMismatches).toBe(0);
   });
 
   it('never fires when the rule is off or no address was recorded', () => {
@@ -107,6 +130,24 @@ describe('watchdog: at home', () => {
   it('does nothing when off', () => {
     expect(isWatchdogActive(WATCHDOG_OFF)).toBe(false);
     expect(run(WATCHDOG_OFF, [...Array(50).fill(offline), ...Array(50).fill(moved)]).reason).toBeNull();
+  });
+});
+
+describe('watchdogRuleStands', () => {
+  it('holds while the rule that fired is unchanged', () => {
+    expect(watchdogRuleStands(config(), config(), 'offline')).toBe(true);
+    expect(watchdogRuleStands(config(), config(), 'ip_change')).toBe(true);
+    // The other rule may change freely
+    expect(watchdogRuleStands(config({ ipChange: false }), config(), 'offline')).toBe(true);
+    expect(watchdogRuleStands(config({ offlineMinutes: 0 }), config(), 'ip_change')).toBe(true);
+  });
+
+  it('falls when the rule was turned off or changed meanwhile', () => {
+    expect(watchdogRuleStands(WATCHDOG_OFF, config(), 'offline')).toBe(false);
+    expect(watchdogRuleStands(WATCHDOG_OFF, config(), 'ip_change')).toBe(false);
+    expect(watchdogRuleStands(config({ offlineMinutes: 60 }), config(), 'offline')).toBe(false);
+    expect(watchdogRuleStands(config({ ipHash: ELSEWHERE }), config(), 'ip_change')).toBe(false);
+    expect(watchdogRuleStands(config({ ipChange: false }), config(), 'ip_change')).toBe(false);
   });
 });
 
@@ -152,7 +193,13 @@ describe('parseOfflineMinutes', () => {
 describe('extractIp', () => {
   it('reads a bare address', () => {
     expect(extractIp('203.0.113.7\n')).toBe('203.0.113.7');
-    expect(extractIp('2001:DB8::1f\n')).toBe('2001:db8::1f');
+    expect(extractIp('2001:DB8::1f\n')).toBe('2001:db8:0:0:0:0:0:1f');
+    expect(extractIp('Your address is 203.0.113.7.')).toBe('203.0.113.7');
+  });
+
+  it('reads IPv6 with several groups after the gap', () => {
+    expect(extractIp('ip=2606:4700::6810:1234\n')).toBe('2606:4700:0:0:0:0:6810:1234');
+    expect(extractIp('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2:3:4:5:6');
   });
 
   it('reads the ip line of a trace answer', () => {
@@ -167,10 +214,30 @@ describe('extractIp', () => {
   });
 });
 
+describe('canonicalIp', () => {
+  it('gives one spelling to every way of writing an address', () => {
+    const same = ['2001:db8::1', '2001:0db8:0:0:0:0:0:1', '2001:DB8:0000::0001', '[2001:db8::1]'];
+    expect(new Set(same.map(canonicalIp))).toEqual(new Set(['2001:db8:0:0:0:0:0:1']));
+    expect(canonicalIp('::1')).toBe('0:0:0:0:0:0:0:1');
+    expect(canonicalIp('2001:db8::')).toBe('2001:db8:0:0:0:0:0:0');
+    expect(canonicalIp('::ffff:192.0.2.1')).toBe('0:0:0:0:0:ffff:c000:201');
+    expect(canonicalIp('fe80::1%eth0')).toBe('fe80:0:0:0:0:0:0:1');
+    expect(canonicalIp(' 203.0.113.7 ')).toBe('203.0.113.7');
+  });
+
+  it('refuses what is not an address', () => {
+    for (const value of ['', 'nope', '1.2.3', '256.1.1.1', '1:2:3', '1::2::3', '12345::1',
+      '1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7::8', 'g::1', '::1.2.3']) {
+      expect(canonicalIp(value), value).toBeNull();
+    }
+  });
+});
+
 describe('probe settings', () => {
   it('has defaults that need no configuration', () => {
     expect(parseProbeTargets(undefined).length).toBeGreaterThanOrEqual(2);
     expect(parseProbeTargets('')).toEqual(parseProbeTargets(undefined));
+    expect(parseIpUrls(undefined).length).toBeGreaterThanOrEqual(1);
     expect(parseIpUrls(undefined).every((url) => url.startsWith('https://'))).toBe(true);
   });
 

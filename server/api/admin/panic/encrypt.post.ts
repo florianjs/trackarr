@@ -81,7 +81,10 @@ export default defineEventHandler(async (event) => {
   const key = await deriveKey(panicPassword, Buffer.from(salt, 'base64'));
 
   // One transaction, one run at a time (server/utils/panicRun.ts)
-  await encryptEverything(key, { salt });
+  const outcome = await encryptEverything(key, { salt });
+  if (outcome !== 'encrypted') {
+    throw createError({ statusCode: 400, message: 'Database is already encrypted' });
+  }
 
   // Written after the encryption, so in clear: it names nobody but the actor
   await logAdminAction(event, session.user, {

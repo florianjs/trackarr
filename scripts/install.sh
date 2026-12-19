@@ -1216,9 +1216,11 @@ print_keep_safe() {
     n=$((n + 1))
     keep_item "$n" "SERVER SECRETS" "two paths to copy off this server"
     echo -e "      ${CYAN}${INSTALL_DIR}/.env${NC}"
-    echo -e "      ${CYAN}${INSTALL_DIR}/secrets/${NC}"
-    echo -e "      Database, Redis and session keys: without them the database cannot"
-    echo -e "      be opened, and a backup is useless."
+    echo -e "      ${CYAN}${INSTALL_DIR}/secrets/${NC} (the same secrets, one per file)"
+    echo -e "      A backup restores on a new server without them, but two of these values"
+    echo -e "      cannot be made again: lose IP_HASH_SECRET and IP bans and abuse history"
+    echo -e "      are void, lose NUXT_SESSION_SECRET and every member is logged out."
+    echo -e "      Guide: ${CYAN}${DOCS_URL}/guide/backup-restore${NC}"
     echo ""
 
     if [[ -n ${BACKUP_AGE_RECIPIENT:-} ]]; then

@@ -80,9 +80,11 @@ export interface WatchdogMemory {
   offlineSince: number | null;
   /** Checks in a row that saw another public address */
   ipMismatches: number;
+  /** Recorded address (hash) those checks were compared with */
+  reference: string | null;
 }
 
-export const WATCHDOG_FRESH: WatchdogMemory = { offlineSince: null, ipMismatches: 0 };
+export const WATCHDOG_FRESH: WatchdogMemory = { offlineSince: null, ipMismatches: 0, reference: null };
 
 export interface WatchdogObservation {
   now: number;
@@ -103,40 +105,116 @@ export function watchdogStep(
   memory: WatchdogMemory,
   seen: WatchdogObservation
 ): { memory: WatchdogMemory; fire: WatchdogReason | null } {
+  // Mismatches counted against another reference say nothing about this one:
+  // an admin who just recorded the new address starts from zero
+  const reference = config.ipChange ? config.ipHash : null;
+  let ipMismatches = memory.reference === reference ? memory.ipMismatches : 0;
+
   if (!seen.online) {
     const offlineSince = memory.offlineSince ?? seen.now;
     const limit = config.offlineMinutes * 60_000;
     return {
       // Offline says nothing about the address: the count is kept
-      memory: { offlineSince, ipMismatches: memory.ipMismatches },
+      memory: { offlineSince, ipMismatches, reference },
       fire: config.offlineMinutes > 0 && seen.now - offlineSince >= limit ? 'offline' : null,
     };
   }
 
-  let ipMismatches = memory.ipMismatches;
-  if (config.ipChange && config.ipHash && seen.ipHash) {
-    ipMismatches = seen.ipHash === config.ipHash ? 0 : ipMismatches + 1;
+  // An address that could not be read neither counts nor clears the count
+  if (reference && seen.ipHash) {
+    ipMismatches = seen.ipHash === reference ? 0 : ipMismatches + 1;
   }
   return {
-    memory: { offlineSince: null, ipMismatches },
+    memory: { offlineSince: null, ipMismatches, reference },
     // Several checks in a row: one odd answer of the address service is not a move
     fire: config.ipChange && ipMismatches >= WATCHDOG_IP_MISMATCH_CHECKS ? 'ip_change' : null,
   };
 }
 
-const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/;
-const IPV6_RE = /(?<![0-9a-f:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{0,4}(?![0-9a-f:])|(?<![0-9a-f:])(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{1,4}(?![0-9a-f:])/i;
+/**
+ * Whether the rule a check decided to fire on is still the one stored. Asked
+ * again right before encrypting: an admin who turned the rule off, changed
+ * the delay or recorded another address while the check was running is obeyed.
+ */
+export function watchdogRuleStands(
+  now: WatchdogConfig,
+  decidedWith: WatchdogConfig,
+  reason: WatchdogReason
+): boolean {
+  if (reason === 'offline') {
+    return now.offlineMinutes > 0 && now.offlineMinutes === decidedWith.offlineMinutes;
+  }
+  return now.ipChange && now.ipHash !== null && now.ipHash === decidedWith.ipHash;
+}
+
+const IPV4_PART = '(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)';
+const IPV4_RE = new RegExp(`^${IPV4_PART}(?:\\.${IPV4_PART}){3}$`);
+
+function ipv4Groups(text: string): number[] | null {
+  if (!IPV4_RE.test(text)) return null;
+  const [a = 0, b = 0, c = 0, d = 0] = text.split('.').map(Number);
+  return [(a << 8) | b, (c << 8) | d];
+}
+
+/** Hex groups of one side of an IPv6 address; the last may be a dotted IPv4 */
+function ipv6Groups(side: string, last: boolean): number[] | null {
+  if (side === '') return [];
+  const groups: number[] = [];
+  const parts = side.split(':');
+  for (const [index, part] of parts.entries()) {
+    if (last && index === parts.length - 1 && part.includes('.')) {
+      const tail = ipv4Groups(part);
+      if (!tail) return null;
+      groups.push(...tail);
+    } else if (/^[0-9a-f]{1,4}$/.test(part)) {
+      groups.push(parseInt(part, 16));
+    } else {
+      return null;
+    }
+  }
+  return groups;
+}
+
+/**
+ * One spelling per address, or null when `value` is not an address: IPv4 as
+ * is, IPv6 as its eight groups without leading zeros (`2001:db8:0:0:0:0:0:1`).
+ * `::` may stand anywhere, for any number of groups.
+ */
+export function canonicalIp(value: string): string | null {
+  const text = value.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (IPV4_RE.test(text)) return text.split('.').map(Number).join('.');
+  if (!text.includes(':')) return null;
+
+  const [left = '', right, ...more] = text.split('::');
+  if (more.length > 0) return null;
+  const compressed = right !== undefined;
+  const head = ipv6Groups(left, !compressed);
+  const tail = right === undefined ? [] : ipv6Groups(right, true);
+  if (!head || !tail) return null;
+
+  const missing = 8 - head.length - tail.length;
+  // `::` stands for at least one group; without it all eight are written
+  if (compressed ? missing < 1 : missing !== 0) return null;
+  return [...head, ...Array<number>(missing).fill(0), ...tail]
+    .map((group) => group.toString(16))
+    .join(':');
+}
 
 /**
  * Public address in the answer of an "what is my address" service: a bare
  * address, or a `ip=...` line among others (Cloudflare trace format).
+ * Returned in its canonical spelling.
  */
 export function extractIp(body: string): string | null {
   const text = body.slice(0, 4096);
   const line = text.split('\n').find((entry) => entry.trim().toLowerCase().startsWith('ip='));
-  const candidate = (line ? line.slice(line.indexOf('=') + 1) : text).trim();
-  const match = IPV4_RE.exec(candidate) ?? IPV6_RE.exec(candidate);
-  return match ? match[0].toLowerCase() : null;
+  const candidate = line ? line.slice(line.indexOf('=') + 1) : text;
+  for (const word of candidate.split(/[^0-9a-fA-F:.%\[\]]+/)) {
+    // A sentence may end right after the address
+    const ip = canonicalIp(word.replace(/[.:]+$/, (end) => (end.startsWith('::') ? end : '')));
+    if (ip) return ip;
+  }
+  return null;
 }
 
 // ============================================================================

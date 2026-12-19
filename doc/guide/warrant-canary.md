@@ -131,14 +131,14 @@ Renewing restarts the delay from now, not from the previous expiry.
 
 Do nothing. Do not renew. The statement expires, the bird disappears, the page says the statement was not renewed.
 
-To send the signal at once instead of waiting for the expiry, click **Remove**: the bird disappears immediately and the page warns that an absent canary is a warning.
+To send the signal at once instead of waiting for the expiry, click **Remove**: the bird disappears and the page warns that an absent canary is a warning. `/canary` changes at once. The bird of a page that a member already has open follows within 5 minutes, or at their next page load.
 
 Never edit the statement into something false to keep the bird alive, and never renew a statement that is no longer true. A canary is worth exactly as much as the certainty that you would let it die.
 
 ## For Members: Reading and Verifying
 
 - **Bird in the footer**: the statement stands. Click it to read the statement.
-- **No bird**: the canary expired, was removed, or was never published. Open `/canary` to see which.
+- **No bird**: the canary expired, was removed, or was never published. Open `/canary`: an expired statement is still shown, with the date it stopped being renewed. A removed statement and one that was never published look the same (*no canary*), so note for yourself that the site had one.
 - **Signed statement**: do not trust the page alone. Verify the signature with the staff's public key, obtained from somewhere other than the site:
 
 ```bash

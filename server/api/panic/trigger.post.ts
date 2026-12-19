@@ -45,8 +45,8 @@ export default defineEventHandler(async (event) => {
     return { success: true, alreadyEncrypted: true };
   }
 
-  if (!remote) {
-    // Same answer whether the trigger is armed or not
+  // Same answer whether the trigger is armed or not
+  const refuse = async (): Promise<never> => {
     await logAdminAction(event, null, {
       action: 'panic.remote.failed',
       summary: 'Wrong token on the remote panic trigger',
@@ -58,9 +58,15 @@ export default defineEventHandler(async (event) => {
       endpoint: '/api/panic/trigger',
     }).catch(() => {});
     throw createError({ statusCode: 401, message: 'Invalid token' });
-  }
+  };
+  if (!remote) return refuse();
 
-  await runSealedPanic(remote);
+  const outcome = await runSealedPanic(remote);
+  // Another request with the same link won the lock: the job is done
+  if (outcome === 'already_encrypted') return { success: true, alreadyEncrypted: true };
+  // Disarmed or replaced between the check above and the lock: the token
+  // this request carries is not the link any more
+  if (outcome === 'revoked') return refuse();
 
   // Written after the encryption, so in clear; no session, no name
   await logAdminAction(event, null, {

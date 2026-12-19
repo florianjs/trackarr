@@ -25,7 +25,7 @@ import { encryptField, encryptJson, encryptList, encrypt, PANIC_LOCK_ID } from '
 import { generateDataKey, sealDataKey } from './panicEnvelope';
 import { purgePanicRedisData } from './panicPurge';
 import { invalidateBannedIps } from './bannedIps';
-import { SETTINGS_KEYS, deleteSetting } from './settings';
+import { SETTINGS_KEYS, deleteSetting, forgetSetting } from './settings';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../tracker/client';
 
 /** How the data key of a run can be found again on restore */
@@ -38,31 +38,66 @@ export interface PanicRunState {
    * panic password decrypts. Absent: the data key is derived from the panic
    * password and the salt.
    */
-  envelope?: { sealedKey: string; sealedPrivateKey: string };
+  envelope?: {
+    sealedKey: string;
+    sealedPrivateKey: string;
+    /**
+     * Token hash of the arm this run was started with. The run only goes on
+     * if that arm is still the current one once it holds the lock: an admin
+     * who disarmed or replaced the link meanwhile is obeyed.
+     */
+    tokenHash: string;
+    /** Last word of the caller, asked under the lock (the watchdog's rules) */
+    stillWanted?: (tx: PanicTx) => Promise<boolean>;
+  };
+}
+
+/** A transaction of this app's database */
+export type PanicTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * - `encrypted`: this call encrypted the database
+ * - `already_encrypted`: another run got there first, nothing was changed
+ * - `revoked`: the arm or the rule behind a remote run no longer stands,
+ *   nothing was changed
+ */
+export type PanicRunOutcome = 'encrypted' | 'already_encrypted' | 'revoked';
+
+/**
+ * Run `fn` in a transaction that holds the lock of panic mode. Everything
+ * that decides whether a run may start (arming, disarming, the watchdog's
+ * rules, the canary) writes under it: such a write either lands before a run
+ * looks, and is obeyed, or waits for the run to end.
+ */
+export function withPanicLock<T>(fn: (tx: PanicTx) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`);
+    return fn(tx);
+  });
 }
 
 /**
  * Panic mode: encrypt all sensitive data with `key`, in one transaction.
  * Shared by the admin panel (key derived from the typed panic password) and
- * the remote trigger (random key, sealed). Throws 400 when already encrypted.
+ * the remote trigger (random key, sealed).
  */
-export async function encryptEverything(key: Buffer, run: PanicRunState): Promise<void> {
+export async function encryptEverything(key: Buffer, run: PanicRunState): Promise<PanicRunOutcome> {
   const { salt } = run;
   const sealedKey = run.envelope?.sealedKey ?? null;
   const sealedPrivateKey = run.envelope?.sealedPrivateKey ?? null;
 
   // Single transaction: a crash halfway must not leave the DB half encrypted
   // without the salt saved.
-  await db.transaction(async (tx) => {
-    // One run at a time: a second request (a retry after a proxy timeout)
-    // would encrypt the ciphertext again and overwrite the salt of the first
-    await tx.execute(sql`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`);
+  // One run at a time: a second request (a retry after a proxy timeout)
+  // would encrypt the ciphertext again and overwrite the salt of the first
+  const outcome = await withPanicLock<PanicRunOutcome>(async (tx) => {
     const [state] = await tx.select().from(panicState).limit(1);
-    if (state?.isEncrypted) {
-      throw createError({
-        statusCode: 400,
-        message: 'Database is already encrypted',
-      });
+    if (state?.isEncrypted) return 'already_encrypted';
+
+    if (run.envelope) {
+      const [arm] = await tx.select({ tokenHash: panicRemote.tokenHash }).from(panicRemote).limit(1);
+      if (!arm || arm.tokenHash !== run.envelope.tokenHash) return 'revoked';
+      if (run.envelope.stillWanted && !(await run.envelope.stillWanted(tx))) return 'revoked';
     }
 
     // =====================================================================
@@ -343,9 +378,19 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
         },
       });
 
+    // The warrant canary stops with panic mode: a statement that nothing
+    // happened must not outlive the emergency. In the same transaction, so
+    // that an encrypted site never keeps one. Publishing it again is a choice.
+    await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY, tx);
+
     // A remote trigger works once: its token is spent with this run
     if (run.envelope) await tx.delete(panicRemote);
+    return 'encrypted';
   });
+  if (outcome !== 'encrypted') return outcome;
+
+  // Committed: a read that raced the transaction may have cached the canary
+  forgetSetting(SETTINGS_KEYS.WARRANT_CANARY);
 
   // Passkeys and torrents changed: drop tracker caches
   invalidateTrackerUsers();
@@ -360,13 +405,7 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
     console.error('[Panic] Redis logs not purged:', err);
   }
 
-  // The warrant canary stops with panic mode: a statement that nothing
-  // happened must not outlive the emergency. Publishing it again is a choice.
-  try {
-    await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY);
-  } catch (err) {
-    console.error('[Panic] Warrant canary not removed:', err);
-  }
+  return 'encrypted';
 }
 
 /**
@@ -375,18 +414,19 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
  * The data key is random and sealed with the public key made at arming: this
  * server cannot decrypt what it just encrypted.
  */
-export async function runSealedPanic(remote: {
-  salt: string;
-  publicKey: string;
-  sealedPrivateKey: string;
-}): Promise<void> {
+export async function runSealedPanic(
+  remote: { salt: string; publicKey: string; sealedPrivateKey: string; tokenHash: string },
+  stillWanted?: (tx: PanicTx) => Promise<boolean>
+): Promise<PanicRunOutcome> {
   const dataKey = generateDataKey();
   try {
-    await encryptEverything(dataKey, {
+    return await encryptEverything(dataKey, {
       salt: remote.salt,
       envelope: {
         sealedKey: sealDataKey(dataKey, remote.publicKey),
         sealedPrivateKey: remote.sealedPrivateKey,
+        tokenHash: remote.tokenHash,
+        stillWanted,
       },
     });
   } finally {

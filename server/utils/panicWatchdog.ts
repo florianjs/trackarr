@@ -1,7 +1,17 @@
 import { createHash } from 'crypto';
 import { connect } from 'net';
-import { SETTINGS_KEYS, deleteSetting, getSetting, setSetting } from './settings';
+import { withPanicLock } from './panicRun';
 import {
+  SETTINGS_KEYS,
+  deleteSetting,
+  forgetSetting,
+  getSetting,
+  getSettingFresh,
+  setSetting,
+  type SettingsExecutor,
+} from './settings';
+import {
+  canonicalIp,
   extractIp,
   isWatchdogActive,
   parseIpUrls,
@@ -61,19 +71,35 @@ export async function detectPublicIp(): Promise<string | null> {
  * never returns the address of the origin server (it may sit behind a proxy).
  */
 export function hashIp(ip: string): string {
-  return createHash('sha256').update(ip.trim().toLowerCase(), 'utf8').digest('hex');
+  // One spelling per address: `2001:db8::1` and `2001:0db8:0:0:0:0:0:1` are
+  // the same place and must not read as a move
+  const address = canonicalIp(ip) ?? ip.trim().toLowerCase();
+  return createHash('sha256').update(address, 'utf8').digest('hex');
 }
 
 export async function getPanicWatchdog(): Promise<WatchdogConfig> {
   return parseWatchdog(await getSetting(SETTINGS_KEYS.PANIC_WATCHDOG));
 }
 
+/** The rules as the database holds them now, for a decision made under the panic lock */
+export async function readPanicWatchdog(executor: SettingsExecutor): Promise<WatchdogConfig> {
+  return parseWatchdog(await getSettingFresh(SETTINGS_KEYS.PANIC_WATCHDOG, executor));
+}
+
+/**
+ * Written under the lock of panic mode: once this returns, a watchdog check
+ * that was in flight with the old rules can no longer encrypt (it reads them
+ * again under the same lock).
+ */
 export async function setPanicWatchdog(config: WatchdogConfig): Promise<void> {
-  if (!isWatchdogActive(config)) {
-    await deleteSetting(SETTINGS_KEYS.PANIC_WATCHDOG);
-    return;
-  }
-  await setSetting(SETTINGS_KEYS.PANIC_WATCHDOG, JSON.stringify(config));
+  await withPanicLock(async (tx) => {
+    if (isWatchdogActive(config)) {
+      await setSetting(SETTINGS_KEYS.PANIC_WATCHDOG, JSON.stringify(config), tx);
+    } else {
+      await deleteSetting(SETTINGS_KEYS.PANIC_WATCHDOG, tx);
+    }
+  });
+  forgetSetting(SETTINGS_KEYS.PANIC_WATCHDOG);
 }
 
 /** What the admin panel may know: never the address or its hash */

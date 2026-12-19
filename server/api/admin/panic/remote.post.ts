@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { db } from '../../../db';
-import { panicRemote } from '../../../db/schema';
+import { panicRemote, panicState } from '../../../db/schema';
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
 import { getClientIP, protectEndpoint } from '../../../utils/rateLimit';
 import { checkPanicPassword } from '../../../utils/panicPassword';
+import { withPanicLock } from '../../../utils/panicRun';
 import {
   createEnvelope,
   generateRemoteToken,
@@ -71,22 +72,36 @@ export default defineEventHandler(async (event) => {
     salt: envelope.salt,
     armedAt,
   };
-  await db
-    .insert(panicRemote)
-    .values({ id: 'singleton', ...row })
-    .onConflictDoUpdate({ target: panicRemote.id, set: row });
+  // Under the lock of panic mode, with the state read again: a run that
+  // started while the password was being checked must not be followed by a
+  // new arm that would outlive the restore
+  const stored = await withPanicLock(async (tx) => {
+    const [now] = await tx.select({ isEncrypted: panicState.isEncrypted }).from(panicState).limit(1);
+    if (now?.isEncrypted) return false;
+    await tx
+      .insert(panicRemote)
+      .values({ id: 'singleton', ...row })
+      .onConflictDoUpdate({ target: panicRemote.id, set: row });
+    return true;
+  });
+  if (!stored) {
+    throw createError({
+      statusCode: 400,
+      message: 'Database is encrypted: restore it first',
+    });
+  }
 
   await logAdminAction(event, session.user, {
     action: 'panic.remote.arm',
     summary: `${session.user.username} armed the remote panic trigger (new link)`,
   });
   // Arming gives whoever holds the link the power to take the site down:
-  // every admin should know it happened
+  // every admin should know it happened, each time (one alert per arm)
   void sendSecurityAlert(SecurityAlertType.PANIC_MODE, {
     title: 'Remote panic trigger armed',
     description: `${session.user.username} created a new remote panic link. Any earlier link stopped working.`,
     endpoint: '/api/admin/panic/remote',
-  }, 'remote-arm').catch(() => {});
+  }, `remote-arm:${armedAt.getTime()}`).catch(() => {});
 
   return { armed: true, armedAt: armedAt.toISOString(), token };
 });

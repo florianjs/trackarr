@@ -10,7 +10,7 @@
 
     <div v-if="fetchError && !canary" class="card-body flex flex-wrap items-center justify-between gap-3 text-sm">
       <span class="text-error">{{ t('canary.admin.failed') }}</span>
-      <button type="button" class="btn text-xs" :disabled="pending" @click="() => refresh()">
+      <button type="button" class="btn text-xs" :disabled="pending" @click="retry">
         {{ t('canary.admin.retry') }}
       </button>
     </div>
@@ -116,6 +116,18 @@ const { data: canary, error: fetchError, pending, refresh } = await useFetch<Pub
 
 const statement = ref(canary.value?.statement ?? '');
 const validDays = ref<number>(canary.value?.validDays ?? CANARY_DEFAULT_DAYS);
+
+// The first load failed and the editor opened empty: once Retry succeeds, fill
+// it with the published statement, or renewing it would be impossible. Never
+// afterwards: what the admin is typing is not overwritten.
+let loaded = !fetchError.value;
+async function retry() {
+  await refresh();
+  if (loaded || fetchError.value) return;
+  loaded = true;
+  statement.value = canary.value?.statement ?? '';
+  validDays.value = canary.value?.validDays ?? CANARY_DEFAULT_DAYS;
+}
 const saving = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
 
@@ -123,9 +135,11 @@ const canPublish = computed(
   () => statement.value.trim().length > 0 && parseValidDays(validDays.value) !== null
 );
 
+// The clock ticks: a page left open shows "expired" at the expiry
+const now = useCanaryClock();
 const status = computed<CanaryStatus>(() => {
   if (!canary.value?.statement) return 'none';
-  return isCanaryAlive(canary.value.expiresAt) ? 'valid' : 'expired';
+  return isCanaryAlive(canary.value.expiresAt, now.value ?? new Date()) ? 'valid' : 'expired';
 });
 
 const statusText = computed(() => {

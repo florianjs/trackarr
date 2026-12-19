@@ -3,7 +3,9 @@ import { db } from '../../../db';
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { validateBody } from '../../../utils/schemas';
-import { SETTINGS_KEYS, setSetting } from '../../../utils/settings';
+import { panicState } from '../../../db/schema';
+import { withPanicLock } from '../../../utils/panicRun';
+import { SETTINGS_KEYS, forgetSetting, setSetting } from '../../../utils/settings';
 import {
   CANARY_MAX_DAYS,
   CANARY_MAX_STATEMENT,
@@ -42,7 +44,21 @@ export default defineEventHandler(async (event) => {
     publishedAt: new Date().toISOString(),
     validDays: body.validDays,
   };
-  await setSetting(SETTINGS_KEYS.WARRANT_CANARY, JSON.stringify(canary));
+  // Written under the lock of panic mode, with the state read again: a run
+  // that started meanwhile removes the canary, and this must not bring it back
+  const published = await withPanicLock(async (tx) => {
+    const [now] = await tx.select({ isEncrypted: panicState.isEncrypted }).from(panicState).limit(1);
+    if (now?.isEncrypted) return false;
+    await setSetting(SETTINGS_KEYS.WARRANT_CANARY, JSON.stringify(canary), tx);
+    return true;
+  });
+  forgetSetting(SETTINGS_KEYS.WARRANT_CANARY);
+  if (!published) {
+    throw createError({
+      statusCode: 400,
+      message: 'Database is encrypted: restore it before publishing a canary',
+    });
+  }
 
   await logAdminAction(event, session.user, {
     action: 'canary.publish',

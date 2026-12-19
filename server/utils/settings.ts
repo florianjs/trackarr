@@ -112,7 +112,23 @@ export type SettingsExecutor = typeof db | Parameters<Parameters<typeof db.trans
 // One read per key at a time: callers arriving while it runs share its answer
 const pendingReads = new Map<string, Promise<string | null>>();
 
+// Bumped at every write of a key: a read that started before the write must
+// not put what it saw back in the cache (a removed warrant canary would be
+// served as valid for another minute)
+const generations = new Map<string, number>();
+
+/**
+ * Drop what this process remembers of a setting. Done by every write here;
+ * call it yourself after the commit when the write went through a transaction.
+ */
+export function forgetSetting(key: string): void {
+  generations.set(key, (generations.get(key) ?? 0) + 1);
+  settingsCache.delete(key);
+  pendingReads.delete(key);
+}
+
 async function readSetting(key: string, executor: SettingsExecutor): Promise<string | null> {
+  const generation = generations.get(key) ?? 0;
   const result = await executor
     .select()
     .from(settings)
@@ -120,8 +136,22 @@ async function readSetting(key: string, executor: SettingsExecutor): Promise<str
     .limit(1);
 
   const value = result[0]?.value ?? null;
-  settingsCache.set(key, { value, timestamp: Date.now() });
+  if ((generations.get(key) ?? 0) === generation) {
+    settingsCache.set(key, { value, timestamp: Date.now() });
+  }
   return value;
+}
+
+/**
+ * Read a setting from the database, ignoring and leaving alone the cache: for
+ * the few answers that must not lag behind a write made by another app node.
+ */
+export async function getSettingFresh(
+  key: string,
+  executor: SettingsExecutor = db
+): Promise<string | null> {
+  const result = await executor.select().from(settings).where(eq(settings.key, key)).limit(1);
+  return result[0]?.value ?? null;
 }
 
 /**
@@ -145,17 +175,25 @@ export async function getSetting(
 
   let read = pendingReads.get(key);
   if (!read) {
-    read = readSetting(key, db).finally(() => pendingReads.delete(key));
+    const started: Promise<string | null> = readSetting(key, db).finally(() => {
+      if (pendingReads.get(key) === started) pendingReads.delete(key);
+    });
+    read = started;
     pendingReads.set(key, read);
   }
   return read;
 }
 
 /**
- * Set a setting value
+ * Set a setting value. Inside a transaction, pass it as `executor` and call
+ * forgetSetting after the commit.
  */
-export async function setSetting(key: string, value: string): Promise<void> {
-  await db
+export async function setSetting(
+  key: string,
+  value: string,
+  executor: SettingsExecutor = db
+): Promise<void> {
+  await executor
     .insert(settings)
     .values({ key, value, updatedAt: new Date() })
     .onConflictDoUpdate({
@@ -164,7 +202,7 @@ export async function setSetting(key: string, value: string): Promise<void> {
     });
 
   // Invalidate cache
-  settingsCache.delete(key);
+  forgetSetting(key);
   invalidateTracker('settings');
 }
 
@@ -185,16 +223,17 @@ export async function setSettings(values: Record<string, string>): Promise<void>
     }
   });
 
-  for (const key of Object.keys(values)) settingsCache.delete(key);
+  for (const key of Object.keys(values)) forgetSetting(key);
   invalidateTracker('settings');
 }
 
 /**
- * Remove a setting so its getter falls back to the default
+ * Remove a setting so its getter falls back to the default. Inside a
+ * transaction, pass it as `executor` and call forgetSetting after the commit.
  */
-export async function deleteSetting(key: string): Promise<void> {
-  await db.delete(settings).where(eq(settings.key, key));
-  settingsCache.delete(key);
+export async function deleteSetting(key: string, executor: SettingsExecutor = db): Promise<void> {
+  await executor.delete(settings).where(eq(settings.key, key));
+  forgetSetting(key);
 }
 
 /**
@@ -620,6 +659,14 @@ export async function getFooterTagline(): Promise<string | null> {
  */
 export async function getWarrantCanary(): Promise<WarrantCanary | null> {
   return parseCanary(await getSetting(SETTINGS_KEYS.WARRANT_CANARY));
+}
+
+/**
+ * The same, read from the database: for the canary page, where a statement
+ * withdrawn through another app node must be gone at once, not a minute later
+ */
+export async function getWarrantCanaryFresh(): Promise<WarrantCanary | null> {
+  return parseCanary(await getSettingFresh(SETTINGS_KEYS.WARRANT_CANARY));
 }
 
 /**
