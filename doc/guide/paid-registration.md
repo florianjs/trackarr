@@ -10,6 +10,10 @@ Verification is self-hosted: no payment processor, and **no spend key on the ser
 | Monero  | A new subaddress per invoice                      | Your view-only `monero-wallet-rpc`                        |
 | Solana  | Your address, with a Solana Pay `reference` key   | Solana JSON-RPC (`getSignaturesForAddress`)               |
 
+::: warning Public ledgers (Bitcoin and Solana)
+Bitcoin and Solana are **public, transparent ledgers**: anyone who knows a receiving address (or sees a transaction on-chain) can trace payments made to it and link deposits over time. **Monero** hides amounts and addresses. For a Monero-only setup, enable Monero alone in **Admin → Payments** and leave Bitcoin and Solana disabled.
+:::
+
 ## Setup
 
 Bitcoin and Solana need nothing on the server: everything is set in the admin panel, and the database schema is updated when the app starts. Monero runs one extra container, a view-only wallet, which the [installer](#installer) sets up.
@@ -49,7 +53,7 @@ The app asks a **view-only** wallet for a new subaddress per invoice and reads i
 After a restart of the wallet service, the app reopens the wallet by itself.
 
 ::: tip Choosing a node
-The wallet only reads the chain through the node: a public remote node works (it sees which blocks the wallet asks for, not your keys), your own `monerod` is better for privacy. `Confirmations required` defaults to 10 (the Monero unlock time).
+The wallet only reads the chain through the node: a public remote node works (it sees which blocks the wallet asks for and your server's IP, not your keys). For better privacy, run your own `monerod` (or reach a remote node over Tor/I2P). The bundled `monero-wallet-rpc` has no published port and is only reachable inside Docker. `Confirmations required` defaults to 10 (the Monero unlock time).
 :::
 
 ::: details Using your own monero-wallet-rpc
