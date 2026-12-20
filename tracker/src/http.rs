@@ -41,6 +41,12 @@ async fn announce(
         Ok(request) => request,
         Err(reason) => return fail(reason),
     };
+    let user_agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|value| value.to_str().ok());
+    if !tracker.config.clients.allows(&request.peer_id, user_agent) {
+        return fail("Client not allowed");
+    }
     let forwarded = forwarded_for(&headers);
     let Some(ip) = client_ip(remote, forwarded.as_deref(), tracker.config.trusted_hops) else {
         return fail("invalid ip");
