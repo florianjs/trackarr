@@ -188,15 +188,24 @@
     "redo": "Rehacer"
   },
   "markdown": {
-    "descriptionLabel": "Descripción (Markdown)",
+    "description": "Descripción",
     "preview": "Vista previa",
     "bold": "Negrita",
     "italic": "Cursiva",
+    "underline": "Subrayado",
     "link": "Enlace",
     "image": "Imagen",
     "list": "Lista",
     "quote": "Cita",
     "code": "Código",
+    "spoiler": "Spoiler",
+    "alignLeft": "Alinear a la izquierda",
+    "alignCenter": "Centrar",
+    "alignRight": "Alinear a la derecha",
+    "alignJustify": "Justificar",
+    "emoji": "Emoji",
+    "textSize": "Tamaño",
+    "syntaxHint": "Sintaxis que insertan los botones. Una descripción con etiquetas BBCode se muestra entera como BBCode",
     "descriptionPlaceholder": "Introduce la descripción del torrent, imágenes, etc...",
     "nothingToPreview": "Nada que previsualizar",
     "placeholders": {
@@ -206,7 +215,11 @@
       "image": "texto alternativo",
       "list": "elemento de la lista",
       "quote": "cita",
-      "code": "código"
+      "code": "código",
+      "underline": "texto subrayado",
+      "strike": "texto tachado",
+      "spoiler": "texto oculto",
+      "text": "texto"
     }
   },
   "torrents": {
