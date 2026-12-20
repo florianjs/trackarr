@@ -462,7 +462,7 @@ services:
   # Paid registration in Monero: view-only wallet (sees incoming payments,
   # cannot spend), created from Admin > Payments. COMPOSE_PROFILES=monero
   monero-wallet-rpc:
-    image: ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.5.4
+    image: ghcr.io/sethforprivacy/simple-monero-wallet-rpc:v0.18.5.5
     container_name: trackarr-monero-wallet-rpc
     profiles: [monero]
     restart: unless-stopped
