@@ -302,7 +302,7 @@ services:
   # CONNECTION POOLING - PgBouncer
   # =============================================================================
   pgbouncer:
-    image: edoburu/pgbouncer:v1.26.0-p0
+    image: edoburu/pgbouncer:v1.26.1-p0
     container_name: trackarr-pgbouncer
     restart: always
     environment:
@@ -413,7 +413,7 @@ services:
   # BESZEL_AGENT_KEY / BESZEL_AGENT_TOKEN with COMPOSE_PROFILES=monitoring,
   # then `docker compose -f docker-compose.prod.yml up -d`.
   beszel:
-    image: henrygd/beszel:0.21.0
+    image: henrygd/beszel:0.21.2
     container_name: trackarr-beszel
     restart: always
     environment:
@@ -436,7 +436,7 @@ services:
           memory: 128M
 
   beszel-agent:
-    image: henrygd/beszel-agent:0.21.0
+    image: henrygd/beszel-agent:0.21.2
     container_name: trackarr-beszel-agent
     # Starts once paired (exits without a key): COMPOSE_PROFILES=monitoring
     profiles: [monitoring]
