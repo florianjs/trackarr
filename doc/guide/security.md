@@ -137,7 +137,7 @@ The installer keeps these values when you run it again.
 - The same alert is sent at most once every 5 minutes per address, user or account, across all app nodes.
 - Webhooks are only called in production.
 - The JSON sent to `SECURITY_WEBHOOK_URL` holds `type`, `severity`, `title`, `description`, `timestamp` and, when known, `ip`, `userAgent`, `endpoint` and `details`.
-- A webhook that fails is logged (`Failed to send security alert to webhook`) and not retried. The alert stays in the admin panel.
+- A webhook has 10 seconds to answer. One that fails or does not answer in time is logged (`Failed to send security alert to webhook`, `Error sending security alert to webhook`) and not retried. The alert stays in the admin panel.
 - Releases up to v1.8.0 accepted these variables in `.env` without passing them to the app: no webhook was ever called. Update, then restart the app as above.
 
 ## Security Updates
