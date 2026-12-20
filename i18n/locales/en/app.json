@@ -188,15 +188,24 @@
     "redo": "Redo"
   },
   "markdown": {
-    "descriptionLabel": "Description (Markdown)",
+    "description": "Description",
     "preview": "Preview",
     "bold": "Bold",
     "italic": "Italic",
+    "underline": "Underline",
     "link": "Link",
     "image": "Image",
     "list": "List",
     "quote": "Quote",
     "code": "Code",
+    "spoiler": "Spoiler",
+    "alignLeft": "Align left",
+    "alignCenter": "Center",
+    "alignRight": "Align right",
+    "alignJustify": "Justify",
+    "emoji": "Emoji",
+    "textSize": "Size",
+    "syntaxHint": "Syntax the buttons insert. A description holding BBCode tags is shown as BBCode as a whole",
     "descriptionPlaceholder": "Enter torrent description, images, etc...",
     "nothingToPreview": "Nothing to preview",
     "placeholders": {
@@ -206,7 +215,11 @@
       "image": "alt text",
       "list": "list item",
       "quote": "quote",
-      "code": "code"
+      "code": "code",
+      "underline": "underlined text",
+      "strike": "struck text",
+      "spoiler": "hidden text",
+      "text": "text"
     }
   },
   "torrents": {
