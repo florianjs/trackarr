@@ -3,7 +3,7 @@
     <section v-if="part==='hero'" class="feature" :class="{ portrait: showPrints }" :aria-label="t('appearance.home.hero')">
       <div v-for="(slide, i) in slides" :key="slide.href || slide.image" class="scene"
         :class="{ showing: i === index, blurred: !slide.backdrop }" aria-hidden="true">
-        <img :src="slide.backdrop || slide.image" alt="" :fetchpriority="i === index ? 'high' : 'low'" />
+        <img v-if="i === index || prepared.has(i)" :src="slide.backdrop || slide.image" alt="" :fetchpriority="i === index ? 'high' : 'low'" />
       </div>
       <div class="stage">
         <div class="copy" :style="{ '--blur': (home.blur ?? 34) + 'px' }">
@@ -103,6 +103,17 @@ watchEffect((cleanup) => {
 });
 const index = ref(0);
 const playing = ref(false);
+// Keep visited images mounted for the crossfade. Only fetch one slide ahead
+// during autoplay, and leave the initial bandwidth to the visible artwork.
+const prepared = reactive(new Set<number>());
+watchEffect((cleanup) => {
+  if (props.part !== 'hero' || !props.slides.length) return;
+  prepared.add(index.value);
+  if (!playing.value || props.slides.length < 2) return;
+  const next = (index.value + 1) % props.slides.length;
+  const timer = setTimeout(() => prepared.add(next), 3500);
+  cleanup(() => clearTimeout(timer));
+});
 const current = computed(() => props.slides[index.value] ?? props.slides[0]!);
 // Reserve the same artwork area across mixed poster-only and wide releases.
 const showPrints = computed(() => props.slides.some(slide => !slide.backdrop || (props.home.showPoster && slide.image !== slide.backdrop)));
@@ -132,7 +143,11 @@ function select(i: number) {
 }
 
 watch(() => [props.slides[0]?.image, props.slides.length] as const, ([image, length], [previous]) => {
-  if (image !== previous || index.value >= length) index.value = 0;
+  if (image !== previous || index.value >= length) {
+    prepared.clear();
+    index.value = 0;
+    if (length) prepared.add(0);
+  }
 });
 onMounted(() => {
   if (props.part !== 'hero') return;
