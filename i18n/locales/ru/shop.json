@@ -139,11 +139,11 @@
       "delete": "Удалить",
       "confirmDelete": "Удалить «{name}»?",
       "grant": "Начислить или списать бонусы",
-      "grantUser": "ID пользователя",
+      "grantUser": "Имя пользователя (или ID)",
       "grantAmount": "Количество (отрицательное — списать)",
       "grantReason": "Причина",
       "grantSubmit": "Применить",
-      "granted": "Баланс обновлён: {points} бон."
+      "granted": "Баланс {username} обновлён: {points} бон."
     },
     "nav": {
       "shop": "Магазин",

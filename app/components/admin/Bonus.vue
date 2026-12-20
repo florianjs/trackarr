@@ -107,7 +107,7 @@
       <div class="card-body grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
         <label class="space-y-1 sm:col-span-1">
           <span class="text-xs font-bold text-text-muted">{{ t('bonus.admin.grantUser') }}</span>
-          <input v-model="grant.userId" type="text" class="input w-full !py-2 text-xs font-mono" />
+          <input v-model="grant.user" type="text" autocomplete="off" class="input w-full !py-2 text-xs font-mono" />
         </label>
         <label class="space-y-1">
           <span class="text-xs font-bold text-text-muted">{{ t('bonus.admin.grantAmount') }}</span>
@@ -117,7 +117,7 @@
           <span class="text-xs font-bold text-text-muted">{{ t('bonus.admin.grantReason') }}</span>
           <input v-model="grant.reason" type="text" maxlength="200" class="input w-full !py-2 text-xs" />
         </label>
-        <button class="btn btn-primary !py-2 text-xs" :disabled="saving || !grant.userId || !grant.amount || !grant.reason.trim()" @click="applyGrant">
+        <button class="btn btn-primary !py-2 text-xs" :disabled="saving || !grant.user.trim() || !grant.amount || !grant.reason.trim()" @click="applyGrant">
           {{ t('bonus.admin.grantSubmit') }}
         </button>
       </div>
@@ -169,7 +169,7 @@ const { data: items, refresh: refreshItems } = await useFetch<ShopItem[]>('/api/
 const saving = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
 const draft = ref<Draft | null>(null);
-const grant = reactive({ userId: '', amount: 0, reason: '' });
+const grant = reactive({ user: '', amount: 0, reason: '' });
 
 async function run(fn: () => Promise<string | void>) {
   saving.value = true;
@@ -243,13 +243,13 @@ function deleteItem(item: ShopItem) {
 
 function applyGrant() {
   return run(async () => {
-    const res = await $fetch<{ points: number }>(`/api/admin/users/${grant.userId.trim()}/bonus`, {
+    const res = await $fetch<{ points: number; username: string | null }>('/api/admin/bonus/grant', {
       method: 'POST',
-      body: { amount: grant.amount, reason: grant.reason.trim() },
+      body: { user: grant.user.trim(), amount: grant.amount, reason: grant.reason.trim() },
     });
     grant.amount = 0;
     grant.reason = '';
-    return t('bonus.admin.granted', { points: Math.floor(res.points) });
+    return t('bonus.admin.granted', { username: res.username ?? grant.user.trim(), points: Math.floor(res.points) });
   });
 }
 </script>
