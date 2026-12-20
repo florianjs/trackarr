@@ -14,10 +14,11 @@ import {
 export default defineEventHandler(async (event) => {
   await requireAdminSession(event);
 
+  const hourly = getTorznabRequestsByHour();
   const [stats, topUsers, requestsByHour, rateLimitHits] = await Promise.all([
-    getTorznabStats(),
+    getTorznabStats(hourly),
     getTorznabTopUsers(10),
-    getTorznabRequestsByHour(24),
+    hourly,
     getTorznabRateLimitHits(),
   ]);
 

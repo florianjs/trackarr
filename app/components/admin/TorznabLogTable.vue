@@ -120,8 +120,6 @@ interface LogEntry {
   passkey: string;
   function: string;
   query?: string;
-  ip: string;
-  userAgent?: string;
   responseTime: number;
   resultCount: number;
   error?: string;

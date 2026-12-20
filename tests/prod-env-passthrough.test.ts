@@ -65,6 +65,13 @@ describe('optional production settings', () => {
     expect(reference).toContain(`\`${name}\``);
   });
 
+  it('keeps demo restrictions across upgrades and leaves them off by default', () => {
+    expect(appService).toContain('      TRACKARR_DEMO: ${TRACKARR_DEMO:-false}\n');
+    expect(keptNames).toContain('TRACKARR_DEMO');
+    expect(example).toContain('TRACKARR_DEMO=false');
+    expect(reference).toContain('`TRACKARR_DEMO`');
+  });
+
   // Read by Caddy, not by the app
   it('CADDY_PROTOCOLS reaches Caddy, survives the installer and is documented', () => {
     const caddy = compose.slice(compose.indexOf('\n  caddy:\n'), compose.indexOf('\n  app:\n'));

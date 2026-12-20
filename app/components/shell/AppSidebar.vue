@@ -67,6 +67,7 @@
               :class="isActive(item) && 'bg-bg-hover text-text-primary font-medium'"
               :title="compact ? t(item.label) : undefined"
               :aria-current="isActive(item) ? 'page' : undefined"
+              prefetch-on="interaction"
               :no-prefetch="preview"
               @click.capture="follow($event, item.to, item.label)"
             >

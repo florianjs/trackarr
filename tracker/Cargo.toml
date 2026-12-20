@@ -5,7 +5,6 @@ edition = "2024"
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "json"] }
-chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 deadpool-postgres = "0.15.0"
 fastrand = "2.5.0"
 futures-util = "0.3.34"
@@ -18,6 +17,7 @@ redis = { version = "1.7.1", default-features = false, features = ["tokio-comp",
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.1"
+time = { version = "0.3.55", features = ["parsing"] }
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
 tokio-postgres = "0.7.18"
 tower = "0.5.3"

@@ -1,5 +1,5 @@
 import { and, desc, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
-import { matchRelease, releaseIdentity, type Release, type Version } from '../../shared/utils/mediaVersions';
+import { countVersions, matchRelease, releaseIdentity, type Release, type Version } from '../../shared/utils/mediaVersions';
 import { db, schema } from '../db';
 import { getStatsMany } from '../redis/cache';
 
@@ -26,15 +26,10 @@ function byMedia(rows: Release[]) {
 // One indexed lookup for all identified releases on a catalogue page.
 export async function versionCounts(rows: Release[]) {
   const match = byMedia(rows);
-  const counts = new Map<string, number>();
-  if (!match) return counts;
+  if (!match) return new Map<string, number>();
   const candidates = await db.select(fields).from(t).leftJoin(c,eq(c.id,t.categoryId))
     .where(and(visible,match));
-  for (const row of rows) {
-    const n = candidates.filter(other => matchRelease(row,other)==='exact').length;
-    if (n) counts.set(row.infoHash, n+1);
-  }
-  return counts;
+  return countVersions(rows, candidates);
 }
 
 export async function otherVersions(row: Release): Promise<Version[]> {

@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use chrono::Utc;
 use deadpool_postgres::Pool;
+use time::OffsetDateTime;
 
 use crate::abuse::{self, FailureLimiter};
 use crate::config::Config;
@@ -97,7 +97,7 @@ impl Tracker {
 
     /// What abuse events carry instead of the address
     fn hash_ip(&self, ip: IpAddr) -> String {
-        hash_ip(&self.ip_secret, ip, Utc::now())
+        hash_ip(&self.ip_secret, ip, OffsetDateTime::now_utc())
     }
 
     pub fn settings(&self) -> Arc<Settings> {
@@ -140,7 +140,7 @@ impl Tracker {
             self.record_failure(ip, started);
         }
         let settings = self.settings();
-        let freeleech = settings.freeleech_active(Utc::now());
+        let freeleech = settings.freeleech_active(OffsetDateTime::now_utc());
 
         // Credit not flushed yet still counts towards the ratio
         let user = user.map(|user| {

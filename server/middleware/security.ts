@@ -74,6 +74,9 @@ function isValidPath(pathname: string): boolean {
  */
 function applySecurityHeaders(event: any): void {
   const headers: Record<string, string> = {
+    // Session pages, API keys and personalised downloads must not be stored.
+    // Public assets and public capabilities set their own policy.
+    'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'X-XSS-Protection': '1; mode=block',

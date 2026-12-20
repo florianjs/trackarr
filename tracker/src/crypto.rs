@@ -4,8 +4,8 @@
 
 use std::net::IpAddr;
 
-use chrono::{DateTime, Utc};
 use sha2::{Digest, Sha256};
+use time::OffsetDateTime;
 
 use crate::config::read_secret;
 
@@ -62,8 +62,8 @@ fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
     outer.finalize().into()
 }
 
-pub fn hash_ip(secret: &str, ip: IpAddr, now: DateTime<Utc>) -> String {
-    let message = format!("{}:{ip}", now.format("%Y-%m-%d"));
+pub fn hash_ip(secret: &str, ip: IpAddr, now: OffsetDateTime) -> String {
+    let message = format!("{}:{ip}", now.to_offset(time::UtcOffset::UTC).date());
     let digest = hmac_sha256(secret.as_bytes(), message.as_bytes());
     hex(&digest[..8])
 }
@@ -84,9 +84,11 @@ mod tests {
     #[test]
     fn matches_node_hash_ip() {
         // From Node: createHmac("sha256", secret).update("2026-10-19:<ip>").digest("hex").slice(0, 16)
-        let now = DateTime::parse_from_rfc3339("2026-10-19T23:30:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
+        let now = OffsetDateTime::parse(
+            "2026-10-20T01:30:00+02:00",
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap();
         assert_eq!(
             hash_ip("secret-value", "1.2.3.4".parse().unwrap(), now),
             "a3a270d1356c9471"

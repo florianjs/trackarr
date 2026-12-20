@@ -35,9 +35,13 @@ export function releaseIdentity(row: Release) {
 // Never infer identity from a title alone. TV packs without an explicit
 // episode/season scope are ambiguous even when the series ID is shared.
 export function matchRelease(a: Release, b: Release) {
+  return compareReleases(a, b, releaseIdentity(a), releaseIdentity(b));
+}
+
+type Identity = ReturnType<typeof releaseIdentity>;
+
+function compareReleases(a: Release, b: Release, left: Identity, right: Identity) {
   if (a.infoHash === b.infoHash) return;
-  const left = releaseIdentity(a);
-  const right = releaseIdentity(b);
   if (left.series !== right.series || (left.series && (!left.scope || left.scope !== right.scope))) return;
   const group = a.versionGroup ?? a.id;
   let shared = !!group && group === (b.versionGroup ?? b.id);
@@ -48,6 +52,32 @@ export function matchRelease(a: Release, b: Release) {
   }
   if (shared) return 'exact';
   if (left.movie && right.movie && left.title && left.title === right.title && left.year === right.year) return 'suggested';
+}
+
+// A shared series ID can return an entire show's catalogue. Parse each
+// candidate once and only compare releases in the same episode scope.
+export function countVersions(rows: Release[], candidates: Release[]) {
+  const groups = new Map<string, { row: Release; identity: Identity }[]>();
+  for (const row of candidates) {
+    const identity = releaseIdentity(row);
+    if (identity.series && !identity.scope) continue;
+    const key = identity.scope ?? '';
+    const group = groups.get(key) ?? [];
+    group.push({ row, identity });
+    groups.set(key, group);
+  }
+
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const left = releaseIdentity(row);
+    if (left.series && !left.scope) continue;
+    let count = 1;
+    for (const candidate of groups.get(left.scope ?? '') ?? []) {
+      if (compareReleases(row, candidate.row, left, candidate.identity) === 'exact') count++;
+    }
+    if (count > 1) counts.set(row.infoHash, count);
+  }
+  return counts;
 }
 
 export function releaseFeatures(raw: string) {
