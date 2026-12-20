@@ -219,7 +219,8 @@ export async function sendToWebhook(
       );
     }
   } catch (error) {
-    securityLogger.error({ error }, 'Error sending security alert to webhook');
+    // `err`: the key the logger serializes (name, message), e.g. TimeoutError
+    securityLogger.error({ err: error }, 'Error sending security alert to webhook');
   }
 }
 
