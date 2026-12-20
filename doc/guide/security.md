@@ -209,5 +209,6 @@ It covers SSH (keys only, no password for `root`), fail2ban, automatic security 
 - [Remote Panic Trigger](/guide/remote-panic): Start panic mode from a secret link, without a session
 - [Warrant Canary](/guide/warrant-canary): Public statement that no secret order was received
 - [Honeypots](/guide/honeypots): Traps for scanners and bots
+- [Tor Onion & Zero Egress](/guide/tor-onion): Running behind a Tor onion service without ACME, and disabling outbound calls
 - [Community Safeguards](/guide/safeguards): Hateful words filter and multi-account guard
 - [Backup & Restore](/guide/backup-restore): Encrypted backups and restore tests

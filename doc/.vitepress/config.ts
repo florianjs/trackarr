@@ -71,6 +71,7 @@ export default defineConfig({
             { text: 'Remote Panic Trigger', link: '/guide/remote-panic' },
             { text: 'Warrant Canary', link: '/guide/warrant-canary' },
             { text: 'Honeypots', link: '/guide/honeypots' },
+            { text: 'Tor Onion & Zero Egress', link: '/guide/tor-onion' },
             { text: 'Community Safeguards', link: '/guide/safeguards' },
           ],
         },
