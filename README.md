@@ -276,7 +276,7 @@ docker compose logs -f app
 | **Staff**          | Every moderator and admin action in an audit log, alerts when admin rights or payment details change |
 | **Redis**          | Password auth, command restrictions, memory limits         |
 | **Network**        | Only Caddy is published, proxy headers trusted only from `TRUSTED_PROXIES`, trap paths for scanners |
-| **Privacy**        | Hashed IPs in peer stats and alerts, no client address and no passkey in access logs. The last login IP is kept per user for IP bans, and peer IPs live in the tracker's memory while a peer is active. |
+| **Privacy**        | Hashed IPs in peer stats and alerts, no client address and no passkey in access logs. The last login IP is kept per user for IP bans (`STORE_LAST_LOGIN_IP=false` keeps none), and peer IPs live in the tracker's memory while a peer is active. |
 
 ### Rate Limits
 

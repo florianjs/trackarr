@@ -3,6 +3,7 @@ import { db } from '../db';
 import { users } from '../db/schema';
 import { shouldHoldForSharedIp, type IpSubject } from '../../shared/utils/multiAccount';
 import { isMultiAccountGuardEnabled } from './settings';
+import { storesLastLoginIp } from './lastLoginIp';
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -28,8 +29,10 @@ export async function detectSharedIp(
   self: IpSubject,
   executor: Executor = db
 ): Promise<boolean> {
+  // No stored address to compare with: the guard cannot see anything
+  if (!ip || !storesLastLoginIp()) return false;
   // Read on the caller's connection: see getSetting() about transactions
-  if (!ip || !(await isMultiAccountGuardEnabled(executor))) return false;
+  if (!(await isMultiAccountGuardEnabled(executor))) return false;
   if (!shouldHoldForSharedIp(self, [{ isBanned: false, ipHold: false, ipExempt: false }])) return false;
 
   const [peer] = await executor

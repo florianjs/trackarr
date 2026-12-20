@@ -95,6 +95,8 @@ services:
       NUXT_PUBLIC_TRACKER_HTTP_URL: ${TRACKER_HTTP_URL:-http://localhost:8080/announce}
       # Security: Secret for hashing peer IPs
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
+      # false: the last sign-in address of an account is never stored
+      STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
       # Registration proof of work, in bits (empty: built-in default)
       POW_DIFFICULTY: ${POW_DIFFICULTY:-}
       # Tracker service private API (swarm peers, status)

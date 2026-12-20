@@ -7,6 +7,7 @@ import { FAKE_CHALLENGE_MARKER } from '../../utils/crypto';
 import { isHoneypotFilled } from '../../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../../utils/alerts';
 import { detectSharedIp, lockSharedIp } from '../../utils/multiAccount';
+import { lastLoginIpToStore } from '../../utils/lastLoginIp';
 import { invalidateTrackerUsers } from '../../tracker/client';
 import {
   burnVerifierCheck,
@@ -176,7 +177,7 @@ export default defineEventHandler(async (event) => {
       .update(users)
       .set({
         lastSeen: new Date(),
-        lastIp: clientIp,
+        lastIp: lastLoginIpToStore(clientIp),
         ...(detected ? { ipHold: sql`not ${users.ipExempt}` } : {}),
       })
       .where(eq(users.id, user.id))

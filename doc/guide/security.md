@@ -88,10 +88,36 @@ Forum posts, comments, private messages and shoutbox messages are rendered as pl
 
 ## IP Privacy
 
-- Peer lists, statistics and security alerts carry a SHA-256 hash of the address, salted with `IP_HASH_SECRET` and the date
+- Peer lists, statistics and security alerts carry a keyed hash of the address: HMAC-SHA256 under `IP_HASH_SECRET`, with the date in the message. The same address gives another hash every day, so hashes cannot be followed over time, and the server refuses to start in production with a secret shorter than 32 characters
 - Caddy access logs keep no client address, and query strings lose `passkey` and `apikey`
 - The last sign-in address is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it
 - Peer addresses live in the tracker's memory while a peer is active, since other peers need them to connect
+
+### Keeping No Sign-In Address
+
+Set this in `.env` and run the installer again (or restart the app):
+
+```bash
+STORE_LAST_LOGIN_IP=false
+```
+
+From then on no sign-in address is written to the database, and the ones stored before are erased when the server starts. What you give up:
+
+- the [multi-account guard](./safeguards.md#multi-account-guard) holds nobody: it has no address to compare. **Admin → Safeguards** says so under its switch
+- banning a member no longer bans their address with them
+
+Addresses banned before stay banned: they are a list of their own, not tied to an account.
+
+### Tor Browser
+
+Trackarr works in Tor Browser, with these limits:
+
+- **JavaScript is required.** Signing in, signing up and the Proof of Work run in the browser (Web Crypto). The "Safest" security level turns JavaScript off: use "Standard" or "Safer"
+- **Signing up takes longer.** The Proof of Work runs slower there than in an ordinary browser
+- **Nothing is remembered between sessions.** Tor Browser erases cookies when it closes: members sign in again each time, and the browser is no longer "known" for the account. If the account is under a guessing attack at that moment, the member waits like everyone else until the attack stops (see [Login Protection](#login-protection))
+- **Exit addresses are shared.** A rate limit or a block earned by someone else on the same exit applies to the member too, and the multi-account guard sees every member behind that exit as one address. A community of Tor users should turn the guard off
+
+Trackarr itself is not reachable as an onion service.
 
 ## Attack Detection
 

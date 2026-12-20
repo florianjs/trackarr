@@ -55,6 +55,7 @@ Without `PG_SUPERUSER` and `PG_SUPERUSER_PASSWORD` (installs from before the rol
 | `RATE_LIMIT_WINDOW` | Rate limit window (seconds)                                                                         | `60`              |
 | `RATE_LIMIT_MAX`    | Max requests per window                                                                             | `100`             |
 | `SESSION_MAX_AGE`   | Session lifetime (seconds)                                                                          | `604800` (7 days) |
+| `STORE_LAST_LOGIN_IP` | `false`: the last sign-in address of an account is never stored, see [IP Privacy](../guide/security.md#ip-privacy) | `true` |
 
 ### Security alerts
 

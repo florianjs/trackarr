@@ -10,6 +10,7 @@
       "saveWords": "単語を保存",
       "multiAccount": "同一 IP の複数アカウントをブロック",
       "multiAccountHint": "他のアカウントが使用中の IP から登録またはログインしたアカウントは保留になります。本人は異議申し立て（家族、同居人）ができ、スタッフが承認または却下します。",
+      "multiAccountNoIp": "このサーバーはログイン元アドレスを保存しません（STORE_LAST_LOGIN_IP=false）。比較する対象がないため、どのアカウントも保留になりません。",
       "openAppeals": "保留中のアカウントを確認",
       "saved": "保存しました",
       "descriptions": {

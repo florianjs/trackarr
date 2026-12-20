@@ -768,7 +768,7 @@ create_env_file() {
     # existing .env says is kept, read before the file is rewritten below
     local name value
     OPTIONAL_ENV=""
-    for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
+    for name in MONITORING_ALLOWED_IPS STORE_LAST_LOGIN_IP TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
         DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL SECURITY_WEBHOOK_URL HONEYPOT_BAN \
         PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS; do
         value=$(existing_value "$name")
@@ -857,7 +857,8 @@ ${BESZEL_LOGIN}
 ${BESZEL_ENV}
 
 # Optional. MONITORING_ALLOWED_IPS: addresses or CIDR ranges allowed on the
-# monitoring site, space separated (unset: everyone). TMDB_API_KEY: TMDB API
+# monitoring site, space separated (unset: everyone). STORE_LAST_LOGIN_IP=false:
+# the last sign-in address of an account is never stored. TMDB_API_KEY: TMDB API
 # key or read access token, to fetch torrent posters (unset: upload only).
 # BACKUP_*: settings of
 # scripts/backup.sh (see the Backup & Restore guide).

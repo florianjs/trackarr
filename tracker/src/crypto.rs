@@ -1,10 +1,12 @@
-//! IP hashing, identical to `hashIP` in `server/utils/crypto.ts`: SHA-256
-//! with a daily salt, 16 hex chars. Raw IPs never leave the tracker.
+//! IP hashing, identical to `hashIP` in `server/utils/crypto.ts`:
+//! HMAC-SHA256 under `IP_HASH_SECRET` with the date in the message, 16 hex
+//! chars. Raw IPs never leave the tracker.
 
 use std::net::IpAddr;
 
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
+use hmac::{Hmac, KeyInit, Mac};
+use sha2::Sha256;
 
 use crate::config::read_secret;
 
@@ -33,9 +35,11 @@ pub fn ip_hash_secret() -> Result<String, String> {
 }
 
 pub fn hash_ip(secret: &str, ip: IpAddr, now: DateTime<Utc>) -> String {
-    let input = format!("{secret}:{}:{ip}", now.format("%Y-%m-%d"));
-    let digest = Sha256::digest(input.as_bytes());
-    hex(&digest[..8])
+    // HMAC takes a key of any length: this never fails
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC key of any length");
+    mac.update(format!("{}:{ip}", now.format("%Y-%m-%d")).as_bytes());
+    hex(&mac.finalize().into_bytes()[..8])
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -53,17 +57,18 @@ mod tests {
 
     #[test]
     fn matches_node_hash_ip() {
-        // From Node: sha256("secret-value:2026-10-19:<ip>").slice(0, 16)
+        // Same vectors as tests/ip-hash.test.ts:
+        // hmac_sha256("secret-value", "2026-10-19:<ip>"), first 16 hex chars
         let now = DateTime::parse_from_rfc3339("2026-10-19T23:30:00Z")
             .unwrap()
             .with_timezone(&Utc);
         assert_eq!(
             hash_ip("secret-value", "1.2.3.4".parse().unwrap(), now),
-            "71c3fe563ea5b0b4"
+            "a3a270d1356c9471"
         );
         assert_eq!(
             hash_ip("secret-value", "2001:db8::1".parse().unwrap(), now),
-            "5dc880d82d939686"
+            "327812ae81f6ab14"
         );
     }
 

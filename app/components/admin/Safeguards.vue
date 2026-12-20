@@ -57,6 +57,9 @@
           {{ t('safeguards.admin.multiAccount') }}
         </label>
         <p class="text-xs text-text-muted">{{ t('safeguards.admin.multiAccountHint') }}</p>
+        <p v-if="form.lastLoginIpStored === false" class="text-xs text-warning" data-testid="multi-account-no-ip">
+          {{ t('safeguards.admin.multiAccountNoIp') }}
+        </p>
         <NuxtLink to="/mod/appeals" class="inline-flex items-center gap-1 text-xs text-text-muted hover:text-text-primary underline underline-offset-2">
           {{ t('safeguards.admin.openAppeals') }}
         </NuxtLink>
@@ -70,6 +73,8 @@ interface Safeguards {
   slurFilter: boolean;
   slurWords: string;
   multiAccountGuard: boolean;
+  /** false: the server keeps no sign-in address (STORE_LAST_LOGIN_IP=false) */
+  lastLoginIpStored?: boolean;
 }
 
 const { t } = useI18n();

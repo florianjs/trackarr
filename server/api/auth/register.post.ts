@@ -19,6 +19,7 @@ import { validateBody, registerSchema } from '../../utils/schemas';
 import { verifyPoWSolution } from '../../utils/pow';
 import { getClientIP, protectEndpoint } from '../../utils/rateLimit';
 import { detectSharedIp, lockSharedIp } from '../../utils/multiAccount';
+import { lastLoginIpToStore } from '../../utils/lastLoginIp';
 
 // Serializes registrations so the first-user (admin) check and invite
 // consumption cannot race.
@@ -216,7 +217,7 @@ export default defineEventHandler(async (event) => {
       passkey,
       isAdmin: isFirstUser,
       isModerator: false,
-      lastIp: clientIp,
+      lastIp: lastLoginIpToStore(clientIp),
       uploaded: starterUpload,
       invitesRemaining: isFirstUser ? 10 : defaultInvites,
       panicPasswordHash,
