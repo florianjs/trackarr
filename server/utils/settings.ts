@@ -1,3 +1,4 @@
+import { isDemoMode } from './demo';
 import { TRACKARR_LOGO } from '../../shared/utils/brand';
 import { eq } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
@@ -314,7 +315,7 @@ export async function setStaffTwoFactorRequired(required: boolean): Promise<void
  * Check if the shoutbox is enabled (on by default)
  */
 export async function isShoutboxEnabled(): Promise<boolean> {
-  return (await getSetting(SETTINGS_KEYS.SHOUTBOX_ENABLED)) !== 'false';
+  return !isDemoMode() && (await getSetting(SETTINGS_KEYS.SHOUTBOX_ENABLED)) !== 'false';
 }
 
 /**

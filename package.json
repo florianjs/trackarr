@@ -11,6 +11,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
+    "seed:demo": "tsx scripts/seed-demo.ts",
     "db:push": "./scripts/db-push.sh",
     "db:generate": "npx drizzle-kit generate",
     "db:studio": "npx drizzle-kit studio",

@@ -9,6 +9,7 @@ interface TorrentResult {
 }
 
 const { t } = useI18n();
+const demo = useDemoMode();
 useHead({ title: () => t('upload.title') });
 const { data: categories } = await useSharedFetch<CategoryNode[]>('/api/categories');
 const categoryId = ref('');
@@ -142,13 +143,13 @@ async function upload() {
       <h1>{{ t(result.data.isApproved === undefined ? 'upload.duplicate' : result.data.isApproved ? 'upload.successHint' : 'torrents.table.pending') }}</h1>
       <p class="break-words">{{ result.data.name }} · {{ formatSize(result.data.size) }}</p>
       <code class="break-all">{{ result.data.infoHash }}</code>
-      <p v-if="result.data.isApproved !== undefined">{{ t('upload.seed') }}</p>
+      <p v-if="!demo && result.data.isApproved !== undefined">{{ t('upload.seed') }}</p>
       <p v-if="posterError" role="alert" class="text-danger">{{ posterError }}</p>
       <div class="flex flex-wrap justify-center gap-3">
         <NuxtLink to="/torrents" class="btn btn-secondary">{{ t('torrents.list.title') }}</NuxtLink>
-        <a v-if="result.data.isApproved" :href="`/api/torrents/${result.data.infoHash}/download`" class="btn btn-secondary" download>
+        <TorrentDownload v-if="result.data.isApproved" :hash="result.data.infoHash" class="btn btn-secondary">
           <Icon name="ph:download-simple" />.torrent
-        </a>
+        </TorrentDownload>
         <NuxtLink :to="`/torrents/${result.data.infoHash}`" class="btn btn-primary">{{ t('upload.viewDetails') }}</NuxtLink>
       </div>
     </div>

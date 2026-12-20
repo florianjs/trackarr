@@ -176,7 +176,7 @@ const groups = computed<NavGroup[]>(() => [
 const navigation = useAdminNavigation();
 const admin = computed(() => !props.preview && user.value?.isAdmin && navigation.active.value);
 const visibleGroups = computed<NavGroup[]>(() =>
-  admin.value ? navigation.groups : groups.value.filter(
+  admin.value ? navigation.groups.value : groups.value.filter(
     (g) => !g.staff || user.value?.isAdmin || user.value?.isModerator
   )
 );

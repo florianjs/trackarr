@@ -5,6 +5,7 @@ import {
   END_MARKER,
   README_PATH,
   START_MARKER,
+  includeCredits,
   renderSection,
   replaceSection,
   selectContributors,
@@ -124,6 +125,14 @@ describe('replaceSection', () => {
       )
     ).toThrow();
   });
+});
+
+it('preserves new credits while GitHub catches up after a merge', () => {
+  const original = selectContributors([user('old', 2, 1), user('new', 1, 2)], 'owner');
+  const readme = renderSection(original);
+  const current = [{ ...user('renamed', 3, 1), id: 1 }, { ...user('third', 2, 3), id: 3 }];
+  expect(includeCredits(readme, current, 'owner').map(c => [c.login, c.commits]))
+    .toEqual([['renamed', 3], ['third', 2], ['new', 1]]);
 });
 
 describe('the repository', () => {

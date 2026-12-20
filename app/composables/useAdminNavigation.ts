@@ -13,11 +13,12 @@ export function useAdminNavigation() {
       exact: true,
     };
   }
-  const groups = [
+  const demo = useDemoMode();
+  const groups = computed(() => [
     { label: '', items: [page('dashboard', 'squares-four-fill')] },
     { label: 'shell.groups.community', items: [
       page('users', 'users'), page('roles', 'identification-badge'), page('invites', 'envelope-simple'),
-      page('shoutbox', 'chats-circle', 'shoutbox.adminNav'),
+      ...(demo.value === false ? [page('shoutbox', 'chats-circle', 'shoutbox.adminNav')] : []),
     ] },
     { label: 'admin.layout.content', items: [
       page('reports', 'flag'), page('hnr', 'lightning'), page('categories', 'folders'), page('tags', 'tag'),
@@ -31,9 +32,9 @@ export function useAdminNavigation() {
       page('appearance', 'palette', 'appearance.nav'), page('torznab', 'plugs'),
       page('security', 'shield-check', 'safeguards.adminNav'),
     ] },
-  ];
-  const pages = groups.flatMap(group => group.items);
-  const current = computed(() => pages.find(item => route.path.replace(/\/$/, '') === item.to));
+  ]);
+  const pages = computed(() => groups.value.flatMap(group => group.items));
+  const current = computed(() => pages.value.find(item => route.path.replace(/\/$/, '') === item.to));
 
   // Also index the names of controls inside a section, e.g. "ratio" or "2FA".
   function section(id: string, label: string, icon: string, terms: string[] = []) {
@@ -79,7 +80,7 @@ export function useAdminNavigation() {
     '/admin/roles': ['admin.layout.permissions','admin.layout.auto','admin.layout.volume'],
     '/admin/bonus': ['bonus.admin.grant','bonus.admin.types.avatar_frame','bonus.admin.types.profile_banner','bonus.admin.types.name_color'],
   };
-  const destinations = computed(() => pages.flatMap(item => [
+  const destinations = computed(() => pages.value.flatMap(item => [
     { key: item.to, to: item.to, label: t(item.label), icon: item.icon, keywords: [item.description,...(extraTerms[item.to] ?? [])].map(key=>t(key)).join(' '), meta: '' },
     ...(sections[item.to] ?? []).map(tab => {
       const to = item.to + '?section=' + tab.id;

@@ -1,5 +1,7 @@
 {
   "common": {
+    "demoDownloads": "Les téléchargements sont désactivés sur la démo.",
+    "demoChat": "La shoutbox est désactivée sur la démo.",
     "categoryExists": "Cette catégorie existe déjà.",
     "confirm": "Confirmer",
     "language": "Langue",

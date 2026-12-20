@@ -1,5 +1,7 @@
 {
   "common": {
+    "demoDownloads": "デモではダウンロードできません。",
+    "demoChat": "デモではチャットを利用できません。",
     "categoryExists": "このカテゴリはすでに存在します。",
     "confirm": "確認",
     "language": "言語",
