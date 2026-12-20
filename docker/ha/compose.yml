@@ -59,7 +59,7 @@ services:
   # Redis Sentinel - elects the Redis master (one per site, witness included)
   # ===========================================================================
   sentinel:
-    image: redis:7.4
+    image: redis:8.0
     restart: always
     network_mode: host
     entrypoint: ["/bin/sh", "/ha/sentinel-entrypoint.sh"]
@@ -133,7 +133,7 @@ services:
   # Redis - master/replica, role decided by Sentinel
   # ===========================================================================
   redis:
-    image: redis:7.4
+    image: redis:8.0
     profiles: [node]
     restart: always
     network_mode: host
