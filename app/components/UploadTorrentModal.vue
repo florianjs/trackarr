@@ -161,6 +161,7 @@
               :has-media-ids="Boolean(mediaIds.imdbId.trim() || mediaIds.tmdbId.trim())"
               @pick-tmdb="(id) => { if (!mediaIds.tmdbId.trim()) mediaIds.tmdbId = String(id) }"
             />
+            <PosterField banner v-model="banner" />
 
             <!-- Description -->
             <DescriptionEditor ref="descriptionEditor" v-model="description" />
@@ -295,6 +296,7 @@ const error = ref<string | null>(null);
 const copied = ref(false);
 const customName = ref('');
 const mediaIds = ref({ imdbId: '', tmdbId: '', tvdbId: '' });
+const banner = ref<PosterChoice>({ kind: 'keep' });
 const poster = ref<PosterChoice>({ kind: 'keep' });
 const posterError = ref<string | null>(null);
 const announceUrl = ref<string | null>(null);
@@ -370,6 +372,7 @@ function reset() {
   customName.value = '';
   mediaIds.value = { imdbId: '', tmdbId: '', tvdbId: '' };
   poster.value = { kind: 'keep' };
+  banner.value = { kind: 'keep' };
   posterError.value = null;
   descriptionEditor.value?.showEditor();
   result.value = null;
@@ -410,6 +413,7 @@ async function upload() {
   error.value = null;
   // Snapshot: the modal could be reset while the request runs
   const posterChoice = poster.value;
+  const bannerChoice = banner.value;
 
   try {
     const formData = new FormData();
@@ -440,6 +444,9 @@ async function upload() {
       });
     }
 
+    await applyPosterChoice(response.data.infoHash, bannerChoice, 'banner').catch(() => {
+      posterError.value = [posterError.value, t('appearance.home.bannerFailed')].filter(Boolean).join(' ');
+    });
     result.value = response;
     emit('uploaded');
   } catch (err: unknown) {

@@ -32,8 +32,9 @@ export default defineEventHandler(async (event) => {
       name: schema.torrents.name,
       uploaderId: schema.torrents.uploaderId,
       poster: schema.torrents.poster,
+      banner: schema.torrents.banner,
     });
-  await deletePosters([deletedTorrent?.poster]);
+  await deletePosters([deletedTorrent?.poster, deletedTorrent?.banner]);
 
   if (!deletedTorrent) {
     throw createError({

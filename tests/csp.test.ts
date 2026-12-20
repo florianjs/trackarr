@@ -13,6 +13,14 @@ describe('buildCsp', () => {
   it('keeps unsafe-inline in development for Vite', () => {
     expect(scriptSrc(buildCsp(undefined, true))).toContain("'unsafe-inline'");
   });
+
+  it('only forces HTTPS for assets in production', () => {
+    expect(buildCsp(undefined, true)).not.toContain('upgrade-insecure-requests');
+    expect(buildCsp(undefined, true)).toContain('ws://127.0.0.1:9777/__ws');
+    expect(buildCsp(undefined, false)).not.toContain('ws://');
+    expect(buildCsp(undefined, false)).toContain('upgrade-insecure-requests');
+    expect(buildCsp('abc', false)).toContain('upgrade-insecure-requests');
+  });
 });
 
 describe('createCspNonce', () => {

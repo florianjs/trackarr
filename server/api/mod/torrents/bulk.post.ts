@@ -66,8 +66,8 @@ export default defineEventHandler(async (event) => {
       const deleted = await db
         .delete(schema.torrents)
         .where(inSelection)
-        .returning({ infoHash: schema.torrents.infoHash, poster: schema.torrents.poster });
-      await deletePosters(deleted.map((t) => t.poster));
+        .returning({ infoHash: schema.torrents.infoHash, poster: schema.torrents.poster, banner: schema.torrents.banner });
+      await deletePosters(deleted.flatMap((t) => [t.poster, t.banner]));
 
       if (deleted.length) {
         try {

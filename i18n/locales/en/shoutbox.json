@@ -3,6 +3,7 @@
     "title": "Shoutbox",
     "nav": "Shoutbox",
     "channels": "Channels",
+    "latest": "Latest message",
     "loadEarlier": "Load earlier messages",
     "empty": "No messages yet. Say hi!",
     "staff": "Staff",

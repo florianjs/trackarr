@@ -9,6 +9,8 @@
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
+@import '@fontsource/inter/800.css';
+@import '@fontsource/space-grotesk/700.css';
 @import '@fontsource/space-grotesk/400.css';
 @import '@fontsource/space-grotesk/500.css';
 @import '@fontsource/space-grotesk/600.css';
@@ -235,4 +237,69 @@
     @apply font-mono text-2xs;
     max-width: 120px;
   }
+}
+
+/* Keep the same content column in the dashboard and the full-screen preview. */
+.app-content {
+  --gutter: clamp(16px, 3vw, 56px);
+}
+.showcase-page {
+  container-type: inline-size;
+}
+/* Do not cover staff announcements or security banners. */
+.app-content > .glass + .showcase-page:not(:has(.home-notices)) { --overlap: 56px; margin-top: -56px }
+.app-content > .floating + .showcase-page:not(:has(.home-notices)) { --overlap: 68px; margin-top: -68px }
+
+.modern-dashboard { padding-bottom:32px }
+.modern-dashboard > :not(:first-child) { margin-inline:var(--gutter) }
+
+/* The member shell shares the selected design across routes. Keep Classic
+   and the sign-in layout independent from these component defaults. */
+@layer components {
+  [data-design="cinema"] { --tint:#c8b7ff; --room-radius:14px; --control-radius:22px; --display:'Space Grotesk',sans-serif }
+  [data-design="crystal"] { --tint:#93ede2; --room-radius:20px; --control-radius:16px; --display:'Space Grotesk',sans-serif }
+  [data-design="gallery"] { --tint:#ffda8b; --room-radius:12px; --control-radius:10px; --display:'Space Grotesk',sans-serif }
+  [data-design="editorial"] { --tint:rgb(var(--contrast)); --room-radius:4px; --control-radius:4px; --display:'Source Serif 4',serif }
+
+  [data-design]:not([data-design="classic"]) {
+    --site-tone:color-mix(in srgb,var(--tint) 48%,rgb(var(--ink)));
+    background-image:radial-gradient(ellipse at 86% 0%,color-mix(in srgb,var(--tint) 8%,transparent),transparent 46rem);
+  }
+  :where([data-design]:not([data-design="classic"])) .card {
+    border-radius:var(--room-radius);
+    background-image:linear-gradient(125deg,rgb(var(--ink)/.025),transparent 45%);
+  }
+  :where([data-design]:not([data-design="classic"])) :is(.card-header,.data-table th) {
+    background:rgb(var(--ink)/.018);
+    color:rgb(var(--ink-2));
+  }
+  :where([data-design]:not([data-design="classic"])) .card-header h2 { font-family:var(--display); color:rgb(var(--ink)); font-size:16px }
+  :where([data-design]:not([data-design="classic"])) :is(.btn,.app-bar > button) { border-radius:var(--control-radius) }
+  :where([data-design]:not([data-design="classic"])) .input { border-radius:min(var(--control-radius),10px) }
+  :where([data-design]:not([data-design="classic"])) .btn-primary {
+    background:linear-gradient(135deg,#ffffff42,transparent),var(--tint);
+    color:#191825;
+    border:1px solid #ffffff47;
+  }
+  [data-design="editorial"] .btn-primary { background:var(--tint); color:rgb(var(--contrast-inv)) }
+  :where([data-design]:not([data-design="classic"])) .btn-primary:hover { filter:brightness(1.07) }
+  :where([data-design]:not([data-design="classic"])) .btn-secondary {
+    background:linear-gradient(145deg,rgb(var(--ink)/.075),rgb(var(--ink)/.025));
+    border-color:rgb(var(--ink)/.15);
+  }
+  :where([data-design]:not([data-design="classic"])) .btn-secondary:hover { border-color:var(--site-tone) }
+  :where([data-design]:not([data-design="classic"])) main:not(.showcase-page) h1 {
+    font-family:var(--display); letter-spacing:-.03em;
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] {
+    background-image:linear-gradient(155deg,color-mix(in srgb,var(--tint) 6%,transparent),transparent 40%);
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] nav a {
+    padding:9px 12px; border-radius:min(var(--room-radius),12px);
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] nav a[aria-current="page"] {
+    background:color-mix(in srgb,var(--site-tone) 13%,transparent); color:var(--site-tone);
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] nav a[aria-current="page"] .iconify { color:inherit }
+  :where([data-design="crystal"]) .card { background-color:rgb(var(--surface)/.83); border-color:rgb(var(--ink)/.13) }
 }

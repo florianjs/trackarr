@@ -6,5 +6,8 @@ import { getAppearance } from '../utils/settings';
  * every page including the login page (no auth required)
  */
 export default defineEventHandler(async () => {
-  return getAppearance();
+  const appearance = await getAppearance();
+  // Never publish a private torrent identifier on the login page.
+  const { bannerHash: _private, ...home } = appearance.home;
+  return { ...appearance, home };
 });

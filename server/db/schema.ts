@@ -178,6 +178,7 @@ export const torrents = pgTable(
     tvdbId: integer('tvdb_id'),
     // Upload name of the poster (poster-<hex>.webp), issue #168
     poster: text('poster'),
+    banner: text('banner'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [

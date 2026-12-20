@@ -102,6 +102,8 @@ describe('request bodies', () => {
     expect(isUploadRoute('POST', '/api/torrents')).toBe(true);
     expect(isUploadRoute('POST', `/api/torrents/${'ab'.repeat(20)}/poster`)).toBe(true);
     expect(isUploadRoute('POST', `/api/torrents/${'ab'.repeat(20)}/tags`)).toBe(false);
+    expect(isUploadRoute('POST', `/api/torrents/${'ab'.repeat(20)}/banner`)).toBe(true);
+    expect(isUploadRoute('POST', '/api/torrents/x/banner')).toBe(false);
     expect(isUploadRoute('POST', '/api/torrents/x/poster')).toBe(false);
     expect(isUploadRoute('DELETE', `/api/torrents/${'ab'.repeat(20)}/poster`)).toBe(false);
     expect(isUploadRoute('post', '/api/users/me/avatar/')).toBe(true);

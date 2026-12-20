@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-2">
-    <label class="text-xs font-medium text-text-muted ms-1">{{ t('poster.label') }} ({{ t('common.optional') }})</label>
+    <label class="text-xs font-medium text-text-muted ms-1">{{ t(banner ? 'appearance.home.banner' : 'poster.label') }} ({{ t('common.optional') }})</label>
     <div class="flex gap-3">
       <!-- Preview: local file or the stored poster, never a TMDB URL -->
-      <div class="w-20 shrink-0 aspect-[2/3] rounded-md border border-border bg-bg-tertiary overflow-hidden flex items-center justify-center">
+      <div :class="banner ? 'w-32 aspect-[5/2] self-start' : 'w-20 aspect-[2/3]'" class="shrink-0 rounded-md border border-border bg-bg-tertiary overflow-hidden flex items-center justify-center">
         <img v-if="previewUrl" :src="previewUrl" alt="" class="w-full h-full object-cover" />
         <Icon v-else-if="model.kind === 'tmdb'" name="ph:film-strip" class="text-2xl text-text-muted" aria-hidden="true" />
         <Icon v-else name="ph:image" class="text-2xl text-text-muted" aria-hidden="true" />
@@ -15,7 +15,7 @@
           <label class="btn btn-secondary !py-1.5 !px-3 text-xs cursor-pointer">
             <Icon name="ph:upload-simple" aria-hidden="true" />
             {{ t('poster.choose') }}
-            <input type="file" class="sr-only" :accept="POSTER_ACCEPT" @change="onFile" />
+            <input type="file" class="sr-only" :aria-label="t(banner ? 'appearance.home.banner' : 'poster.choose')" :accept="POSTER_ACCEPT" @change="onFile" />
           </label>
           <button
             v-if="tmdbEnabled && hasMediaIds"
@@ -102,14 +102,15 @@ const props = defineProps<{
   /** Stored poster (edit form) */
   current?: string | null;
   /** The form has a TMDb or IMDb id the server can look up */
-  hasMediaIds: boolean;
+  hasMediaIds?: boolean;
+  banner?: boolean;
 }>();
 const emit = defineEmits<{ pickTmdb: [id: number] }>();
 const model = defineModel<PosterChoice>({ required: true });
 
 const { t, locale, localeProperties } = useI18n();
 const { data: tmdb } = useFetch<{ enabled: boolean }>('/api/tmdb/status', { server: false });
-const tmdbEnabled = computed(() => tmdb.value?.enabled === true);
+const tmdbEnabled = computed(() => !props.banner && tmdb.value?.enabled === true);
 
 const fileUrl = ref<string | null>(null);
 const fileError = ref<string | null>(null);
@@ -138,8 +139,9 @@ const status = computed(() => {
     case 'tmdb':
       return model.value.label ? t('poster.fromTmdbTitle', { title: model.value.label }) : t('poster.fromTmdbIds');
     case 'remove':
-      return t('poster.willRemove');
+      return t(props.banner ? 'appearance.home.bannerRemoved' : 'poster.willRemove');
     default:
+      if (props.banner) return 'PNG, JPEG, WebP · 10 MB · 3:1';
       return props.current ? t('poster.current') : t('poster.none');
   }
 });

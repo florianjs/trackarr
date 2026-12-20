@@ -4,6 +4,9 @@
       <Icon name="ph:arrow-left" class="rtl:-scale-x-100" aria-hidden="true" />{{ t('torrents.detail.backToIndex') }}
     </NuxtLink>
 
+    <img v-if="torrent.banner" :src="`/uploads/${torrent.banner}`" alt=""
+      class="w-full aspect-[3/1] max-h-80 object-cover rounded-lg border border-border" />
+
     <!-- Header -->
     <header class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
       <div class="flex gap-4 min-w-0">
@@ -302,6 +305,7 @@ interface TorrentDetail {
   tmdbId: number | null;
   tvdbId: number | null;
   poster: string | null;
+  banner: string | null;
   isApproved: boolean;
   createdAt: string;
   tags: { id: string; name: string }[];
@@ -347,6 +351,7 @@ const editableTorrent = computed(() => ({
   tmdbId: torrent.value?.tmdbId ?? null,
   tvdbId: torrent.value?.tvdbId ?? null,
   poster: torrent.value?.poster ?? null,
+  banner: torrent.value?.banner ?? null,
 }));
 
 const externalLinks = computed(() => {

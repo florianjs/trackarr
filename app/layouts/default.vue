@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-bg-primary text-text-primary">
+  <div class="min-h-screen bg-bg-primary text-text-primary" :data-design="home.design">
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[70] btn btn-primary"
@@ -7,60 +7,30 @@
       {{ t('shell.skip') }}
     </a>
 
-    <ShellAppSidebar :open="sidebarOpen" :branding="branding ?? null" @close="sidebarOpen = false" />
-
-    <div class="lg:ps-60 min-h-screen flex flex-col">
-      <!-- Top bar -->
-      <header class="sticky top-0 z-20 h-14 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b border-border bg-bg-primary/90 backdrop-blur">
-        <button
-          type="button"
-          class="p-1.5 -ms-1.5 rounded btn-ghost lg:hidden"
-          :aria-label="t('shell.menu.open')"
-          aria-controls="app-sidebar"
-          :aria-expanded="sidebarOpen"
-          @click="sidebarOpen = true"
-        >
-          <Icon name="ph:list" class="block text-lg" />
-        </button>
-
-        <!-- Search opens the command palette (⌘K or /) -->
-        <button
-          type="button"
-          class="flex-1 max-w-md flex items-center gap-2.5 h-9 px-3 rounded border border-border bg-bg-secondary text-sm text-text-muted hover:border-border-hover transition-colors"
-          @click="paletteOpen = true"
-        >
-          <Icon name="ph:magnifying-glass" aria-hidden="true" />
-          <span class="truncate">
-            <span class="sm:hidden">{{ t('shell.search.trigger') }}</span>
-            <span class="hidden sm:inline">{{ t('shell.search.placeholder') }}</span>
+    <ShellFrame :home="home" :branding="branding ?? null" @search="paletteOpen = true">
+      <template #tools>
+        <ClientOnly>
+          <span
+            v-if="freeleech"
+            class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-free/15 text-free text-xs font-medium"
+            :title="freeleechLabel"
+          >
+            <Icon name="ph:gift" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ freeleechLabel }}</span>
           </span>
-          <kbd class="hidden md:block ms-auto text-2xs num border border-border rounded px-1.5 py-0.5">{{ shortcut }}</kbd>
-        </button>
+        </ClientOnly>
 
-        <div class="ms-auto flex items-center gap-2 sm:gap-4">
-          <ClientOnly>
-            <span
-              v-if="freeleech"
-              class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-free/15 text-free text-xs font-medium"
-              :title="freeleechLabel"
-            >
-              <Icon name="ph:gift" aria-hidden="true" />
-              <span class="hidden sm:inline">{{ freeleechLabel }}</span>
-            </span>
-          </ClientOnly>
+        <ShellTransferMeter
+          v-if="user"
+          class="hidden sm:flex"
+          :uploaded="transfer?.uploaded ?? user.uploaded"
+          :downloaded="transfer?.downloaded ?? user.downloaded"
+          :freeleech="Boolean(freeleech)"
+          @refresh="refreshStats"
+        />
 
-          <ShellTransferMeter
-            v-if="user"
-            class="hidden sm:flex"
-            :uploaded="transfer?.uploaded ?? user.uploaded"
-            :downloaded="transfer?.downloaded ?? user.downloaded"
-            :freeleech="Boolean(freeleech)"
-            @refresh="refreshStats"
-          />
-
-          <ShellUserMenu @logout="handleLogout" />
-        </div>
-      </header>
+        <ShellUserMenu @logout="handleLogout" />
+      </template>
 
       <!-- A published security release is not installed yet (admins only) -->
       <ClientOnly>
@@ -91,7 +61,10 @@
         </div>
       </ClientOnly>
 
-      <main id="main" class="flex-1 w-full max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8">
+      <main
+        id="main" class="flex-1 w-full min-w-0"
+        :class="home.design !== 'classic' && route.path === '/' ? 'showcase-page' : route.path === '/shoutbox' ? 'p-3 sm:p-5' : 'max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8'"
+      >
         <slot />
       </main>
 
@@ -128,29 +101,36 @@
           </a>
         </div>
       </footer>
-    </div>
+    </ShellFrame>
 
     <ShellCommandPalette v-model:open="paletteOpen" />
+    <DevControls v-if="DevControls && route.path === '/'" v-model="devHome" :home="home" />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { FooterLink } from '~~/shared/utils/footerLinks';
 import { isCanaryAlive } from '~~/shared/utils/canary';
+import { homeSettingsKey, withHomeOverride, type HomeOverride } from '~/utils/home';
 
 const { t, locale } = useI18n();
 const { user, clear, fetch } = useUserSession();
 const router = useRouter();
 const route = useRoute();
 
-const sidebarOpen = ref(false);
+const appearance = useAppearance();
+// Keep the site's saved appearance (including admin drafts) independent of local tests.
+const DevControls = import.meta.dev
+  ? defineAsyncComponent(() => import('~/components/HomeDevControls.vue'))
+  : null;
+const devHome = import.meta.dev
+  ? useCookie<HomeOverride | null>('trackarr_dev_home', { sameSite: 'lax', path: '/' })
+  : ref(null);
+const home = computed(() => import.meta.dev
+  ? withHomeOverride(appearance.value.home, devHome.value)
+  : appearance.value.home);
+provide(homeSettingsKey, home);
 const paletteOpen = ref(false);
-watch(() => route.fullPath, () => (sidebarOpen.value = false));
-
-const shortcut = ref('Ctrl K');
-onMounted(() => {
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.value = '⌘K';
-});
 
 // ---------------------------------------------------------------------------
 // Global freeleech. Reloaded when the user changes (sign in/out) and every

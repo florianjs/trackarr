@@ -59,8 +59,8 @@ export default defineEventHandler(async (event) => {
   const deleted = await db
     .delete(torrents)
     .where(eq(torrents.infoHash, infoHash))
-    .returning({ poster: torrents.poster });
-  await deletePosters(deleted.map((t) => t.poster));
+    .returning({ poster: torrents.poster, banner: torrents.banner });
+  await deletePosters(deleted.flatMap((t) => [t.poster, t.banner]));
 
   // A staff member removing someone else's torrent goes to the audit log
   if (!isOwner) {

@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
-import { optimizePoster, PosterError, POSTER_MAX_INPUT_BYTES } from '../../../utils/poster';
-import { replacePoster, requirePosterEditor } from '../../../utils/posterAccess';
+import { optimizePoster, PosterError } from '../../../utils/poster';
+import { readArtwork, replacePoster, requirePosterEditor } from '../../../utils/posterAccess';
 import { downloadTmdbPoster, findTmdbTitle } from '../../../utils/tmdb';
 
 const tmdbSchema = z.object({
@@ -24,14 +24,7 @@ export default defineEventHandler(async (event) => {
   let input: Uint8Array;
   const type = getHeader(event, 'content-type') ?? '';
   if (type.startsWith('multipart/form-data')) {
-    const length = Number(getHeader(event, 'content-length') || 0);
-    if (!length) throw createError({ statusCode: 411, message: 'Content-Length required' });
-    if (length > POSTER_MAX_INPUT_BYTES + 64 * 1024) {
-      throw createError({ statusCode: 413, message: 'Image too large (max 10MB)' });
-    }
-    const file = (await readMultipartFormData(event))?.find((f) => f.name === 'image');
-    if (!file?.data?.length) throw createError({ statusCode: 400, message: 'No image uploaded' });
-    input = file.data;
+    input = await readArtwork(event);
   } else {
     const body = tmdbSchema.safeParse(await readBody(event));
     if (!body.success) throw createError({ statusCode: 400, message: 'Invalid request' });

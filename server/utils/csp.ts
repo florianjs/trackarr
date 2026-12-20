@@ -28,11 +28,12 @@ export function buildCsp(nonce?: string, dev = import.meta.dev): string {
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    dev ? "connect-src 'self' ws://127.0.0.1:9777/__ws ws://localhost:9777/__ws" : "connect-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    'upgrade-insecure-requests',
+    // Safari otherwise requests Vite assets over HTTPS from the HTTP dev server.
+    ...(dev ? [] : ['upgrade-insecure-requests']),
   ].join('; ');
 }
 

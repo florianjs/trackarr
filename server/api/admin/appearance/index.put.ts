@@ -23,6 +23,7 @@ export default defineEventHandler(async (event) => {
   const current = await getAppearance();
   const appearance = {
     ...body,
+    home: current.home, // Only an explicit publication replaces the live design.
     login: { layout: body.login.layout, image: current.login.image },
     images: current.images,
     texts,

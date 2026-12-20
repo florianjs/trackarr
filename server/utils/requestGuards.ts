@@ -91,8 +91,8 @@ const UPLOAD_ROUTES = new Set([
   '/api/admin/appearance/image',
 ]);
 
-// Poster of a torrent (issue #168), the only upload route with a parameter
-const POSTER_ROUTE = /^\/api\/torrents\/[0-9a-fA-F]{40}\/poster$/;
+// Artwork uploads accept files only on valid torrent paths
+const POSTER_ROUTE = /^\/api\/torrents\/[0-9a-fA-F]{40}\/(?:poster|banner)$/;
 
 export function isUploadRoute(method: string, pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '');

@@ -8,14 +8,15 @@
   />
 
   <aside
-    id="app-sidebar"
+    :id="preview ? 'preview-sidebar' : 'app-sidebar'"
+    @keydown.esc.stop="emit('close')"
     class="fixed inset-y-0 start-0 z-50 w-60 flex flex-col bg-bg-secondary border-e border-border transition-transform lg:translate-x-0 lg:rtl:translate-x-0 lg:z-30"
     :class="open ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full invisible lg:visible'"
     :aria-label="t('shell.menu.label')"
   >
     <!-- Brand -->
     <div class="h-14 shrink-0 flex items-center gap-2.5 px-4 border-b border-border">
-      <NuxtLink to="/" class="flex items-center gap-2.5 min-w-0" @click="emit('close')">
+      <NuxtLink to="/" :no-prefetch="preview" class="flex items-center gap-2.5 min-w-0" @click.capture="follow($event, '/', 'shell.nav.home')">
         <span
           class="w-7 h-7 shrink-0 rounded flex items-center justify-center overflow-hidden"
           :class="branding?.siteLogoImage ? 'bg-paper' : 'bg-white'"
@@ -56,7 +57,8 @@
               class="group flex items-center gap-2.5 px-2 py-1.5 rounded text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
               :class="isActive(item) && 'bg-bg-hover text-text-primary font-medium'"
               :aria-current="isActive(item) ? 'page' : undefined"
-              @click="emit('close')"
+              :no-prefetch="preview"
+              @click.capture="follow($event, item.to, item.label)"
             >
               <Icon
                 :name="item.icon"
@@ -82,6 +84,8 @@
 </template>
 
 <script setup lang="ts">
+import type { HomeBranding } from '~/utils/home';
+
 interface NavItem {
   to: string;
   label: string;
@@ -97,16 +101,18 @@ interface NavGroup {
 
 const props = defineProps<{
   open: boolean;
-  branding: {
-    siteName?: string;
-    siteLogo?: string;
-    siteLogoImage?: string | null;
-    siteNameColor?: string | null;
-    siteNameBold?: boolean;
-    shoutboxEnabled?: boolean;
-  } | null;
+  preview?: boolean;
+  branding: HomeBranding | null;
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; preview: [path: string, label: string] }>();
+
+function follow(event: MouseEvent, path: string, label: string) {
+  if (props.preview) {
+    event.preventDefault();
+    emit('preview', path, label);
+  }
+  emit('close');
+}
 
 const { t } = useI18n();
 const route = useRoute();
@@ -138,7 +144,7 @@ const groups = computed<NavGroup[]>(() => [
       { to: '/messages', label: 'messages.nav', icon: 'ph:chat-circle-text', badge: 'messages' },
       { to: '/shop', label: 'shell.nav.shop', icon: 'ph:coins' },
       { to: '/invites', label: 'shell.nav.invites', icon: 'ph:envelope-simple' },
-      ...(user.value ? [{ to: `/users/${user.value.id}`, label: 'shell.nav.profile', icon: 'ph:user' }] : []),
+      ...(user.value || props.preview ? [{ to: `/users/${user.value?.id ?? "preview"}`, label: 'shell.nav.profile', icon: 'ph:user' }] : []),
     ],
   },
   {
@@ -158,6 +164,7 @@ const visibleGroups = computed(() =>
 );
 
 function isActive(item: NavItem): boolean {
+  if (props.preview) return item.to === '/';
   return item.exact ? route.path === item.to : route.path === item.to || route.path.startsWith(`${item.to}/`);
 }
 </script>

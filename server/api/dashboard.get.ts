@@ -5,6 +5,8 @@ import { getUserActivity } from '../redis/userActivity';
 import { getUserHnrCount } from '../utils/hnr';
 import { sanitizeRichText } from '../utils/sanitize';
 import { getBonusSettings, getWelcomeMessage } from '../utils/settings';
+import { homeAnnouncements } from '../utils/shoutbox';
+import type { AuthUserState } from '../utils/adminAuth';
 
 /**
  * GET /api/dashboard
@@ -13,7 +15,7 @@ import { getBonusSettings, getWelcomeMessage } from '../utils/settings';
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
 
-  const [account, activity, hnr, bonus, welcome, latest, bounties, topics] =
+  const [account, activity, hnr, bonus, welcome, announcements, latest, bounties, topics] =
     await Promise.all([
       db.query.users.findFirst({
         where: eq(schema.users.id, user.id),
@@ -23,6 +25,7 @@ export default defineEventHandler(async (event) => {
       getUserHnrCount(user.id),
       getBonusSettings(),
       getWelcomeMessage(),
+      homeAnnouncements({ ...user, roleId: (event.context.authUser as AuthUserState).roleId }),
       db.query.torrents.findMany({
         where: and(eq(schema.torrents.isActive, true), eq(schema.torrents.isApproved, true)),
         columns: { infoHash: true, name: true, size: true, createdAt: true },
@@ -53,6 +56,7 @@ export default defineEventHandler(async (event) => {
   );
 
   return {
+    announcements,
     account: {
       uploaded: account?.uploaded ?? 0,
       downloaded: account?.downloaded ?? 0,

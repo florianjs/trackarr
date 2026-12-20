@@ -13,8 +13,8 @@ export const POSTER_ACCEPT = 'image/png,image/jpeg,image/webp';
 export const POSTER_MAX_BYTES = 10 * 1024 * 1024;
 
 /** Apply the choice to a saved torrent; returns the new poster name (or null) */
-export async function applyPosterChoice(infoHash: string, choice: PosterChoice): Promise<string | null | undefined> {
-  const url = `/api/torrents/${infoHash}/poster`;
+export async function applyPosterChoice(infoHash: string, choice: PosterChoice, kind: 'poster' | 'banner' = 'poster'): Promise<string | null | undefined> {
+  const url = `/api/torrents/${infoHash}/${kind}`;
   if (choice.kind === 'keep') return undefined;
   if (choice.kind === 'remove') {
     await $fetch(url, { method: 'DELETE' });
@@ -23,8 +23,9 @@ export async function applyPosterChoice(infoHash: string, choice: PosterChoice):
   if (choice.kind === 'file') {
     const form = new FormData();
     form.append('image', choice.file);
-    return (await $fetch<{ poster: string }>(url, { method: 'POST', body: form })).poster;
+    return (await $fetch<Record<string, string>>(url, { method: 'POST', body: form }))[kind];
   }
+  if (kind === 'banner') throw new Error('Banners require a local file');
   return (
     await $fetch<{ poster: string }>(url, {
       method: 'POST',

@@ -245,7 +245,34 @@ const paletteOverrideSchema = z
   .strict();
 const imageSchema = z.string().regex(APPEARANCE_IMAGE_RE).nullable();
 
+export const HOME_DESIGNS = ['cinema', 'crystal', 'gallery', 'editorial', 'classic'] as const;
+export const HOME_HEADERS = ['auto', 'glass', 'floating', 'solid'] as const;
+export const homeSchema = z.object({
+  design: z.enum(HOME_DESIGNS),
+  header: z.enum(HOME_HEADERS),
+  source: z.enum(['auto', 'manual']),
+  title: z.string().trim().max(80),
+  description: z.string().trim().max(280),
+  rotate: z.boolean(),
+  bannerHash: z.string().regex(/^[a-f0-9]{40}$/).optional(),
+  showPoster: z.boolean().optional(),
+  blur: z.number().int().min(0).max(64).optional(),
+  fan: z.boolean().optional(),
+  imageLeft: z.boolean().optional(),
+  compactPosters: z.boolean().optional(),
+});
+export type HomeSettings = z.infer<typeof homeSchema>;
+
+export function resolveHeader(home: HomeSettings) {
+  if (home.header !== 'auto') return home.header;
+  return ({
+    cinema: 'glass', crystal: 'floating', gallery: 'floating',
+    editorial: 'solid', classic: 'classic',
+  } as const)[home.design];
+}
+
 const sections = {
+  home: homeSchema,
   preset: z.enum(PRESET_IDS),
   colors: z.object({ light: paletteOverrideSchema, dark: paletteOverrideSchema }),
   fonts: z.object({ sans: z.enum(SANS_IDS), heading: z.enum(SANS_IDS), mono: z.enum(MONO_IDS) }),
@@ -263,6 +290,7 @@ export const appearanceSchema = z.object(sections);
 export type Appearance = z.infer<typeof appearanceSchema>;
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  home: { design: 'classic', header: 'auto', source: 'auto', title: '', description: '', rotate: false },
   preset: 'default',
   colors: { light: {}, dark: {} },
   fonts: { sans: 'plex', heading: 'plex', mono: 'plex' },

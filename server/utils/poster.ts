@@ -16,14 +16,16 @@ const MAX_INPUT_PIXELS = 50_000_000;
 
 export const POSTER_NAME_RE = /^poster-[a-f0-9]{16}\.webp$/;
 
+export const BANNER_NAME_RE = /^banner-[a-f0-9]{16}\.webp$/;
+
 export class PosterError extends Error {}
 
 /**
- * PNG, JPEG or WebP in, WebP out: at most 500 px wide (never enlarged),
+ * PNG, JPEG or WebP in, WebP out: at most 500 px wide for posters or 2400 for banners (never enlarged),
  * EXIF orientation applied, metadata (GPS, camera...) dropped. Only the
  * first frame of an animated image is kept.
  */
-export async function optimizePoster(input: Uint8Array): Promise<Buffer> {
+export async function optimizePoster(input: Uint8Array, kind: 'poster' | 'banner' = 'poster'): Promise<Buffer> {
   if (input.length > POSTER_MAX_INPUT_BYTES) throw new PosterError('Image too large (max 10MB)');
   const type = detectImage(input);
   if (!type || type.kind === 'gif') throw new PosterError('Invalid image. Allowed: PNG, JPEG, WebP');
@@ -31,8 +33,8 @@ export async function optimizePoster(input: Uint8Array): Promise<Buffer> {
   try {
     return await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
       .rotate()
-      .resize({ width: POSTER_WIDTH, height: POSTER_MAX_HEIGHT, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: POSTER_QUALITY, effort: 5 })
+      .resize({ width: kind === 'banner' ? 2400 : POSTER_WIDTH, height: kind === 'banner' ? 1350 : POSTER_MAX_HEIGHT, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: kind === 'banner' ? 86 : POSTER_QUALITY, effort: 5 })
       .toBuffer();
   } catch {
     throw new PosterError('Invalid image');
@@ -43,7 +45,7 @@ export async function optimizePoster(input: Uint8Array): Promise<Buffer> {
 export async function deletePosters(names: (string | null | undefined)[]): Promise<void> {
   const { deleteUpload } = await import('./uploads');
   for (const name of names) {
-    if (!name || !POSTER_NAME_RE.test(name)) continue;
+    if (!name || (!POSTER_NAME_RE.test(name) && !BANNER_NAME_RE.test(name))) continue;
     await deleteUpload(name).catch(() => {});
   }
 }

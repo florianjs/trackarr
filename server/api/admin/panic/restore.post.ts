@@ -49,6 +49,7 @@ interface PanicTorrentMeta {
   tmdbId?: number | null;
   tvdbId?: number | null;
   poster?: string | null;
+  banner?: string | null;
 }
 
 /**
@@ -202,7 +203,7 @@ export default defineEventHandler(async (event) => {
         let originalImdbId: string | null = torrent.imdbId;
         let originalTmdbId: number | null = torrent.tmdbId;
         let originalTvdbId: number | null = torrent.tvdbId;
-        let originalPoster: string | null = torrent.poster;
+        const artwork = { poster: torrent.poster, banner: torrent.banner };
 
         if (panicMetaMatch) {
           // Extract and decrypt metadata
@@ -217,16 +218,18 @@ export default defineEventHandler(async (event) => {
           if ('imdbId' in meta) originalImdbId = meta.imdbId ?? null;
           if ('tmdbId' in meta) originalTmdbId = meta.tmdbId ?? null;
           if ('tvdbId' in meta) originalTvdbId = meta.tvdbId ?? null;
-          if (meta.poster) {
+          for (const kind of ['poster', 'banner'] as const) {
+            const name = meta[kind];
+            if (!name) continue;
             // Encrypted in place by panic mode: decrypt the image back
-            const [image] = await tx.select().from(uploads).where(eq(uploads.name, meta.poster));
+            const [image] = await tx.select().from(uploads).where(eq(uploads.name, name));
             if (image) {
               const data = Buffer.from(decrypt(image.data.toString('utf8'), key, legacyIv), 'base64');
               await tx
                 .update(uploads)
                 .set({ contentType: 'image/webp', data })
                 .where(eq(uploads.name, image.name));
-              originalPoster = meta.poster;
+              artwork[kind] = name;
             }
           }
 
@@ -260,7 +263,7 @@ export default defineEventHandler(async (event) => {
             imdbId: originalImdbId,
             tmdbId: originalTmdbId,
             tvdbId: originalTvdbId,
-            poster: originalPoster,
+            ...artwork,
           })
           .where(eq(torrents.id, torrent.id));
       }

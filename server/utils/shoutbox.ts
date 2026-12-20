@@ -5,7 +5,7 @@
 
 import type { H3Event } from 'h3';
 import { randomUUID } from 'crypto';
-import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { SETTINGS_KEYS, getSetting, isShoutboxEnabled, setSetting } from './settings';
@@ -42,6 +42,24 @@ export async function requireShoutViewer(event: H3Event): Promise<ShoutViewer> {
     isModerator: user.isModerator,
     roleId,
   };
+}
+
+/** Only the built-in announcements channel, even if an admin renamed it. */
+export async function homeAnnouncements(viewer: ShoutViewer) {
+  if (!(await isShoutboxEnabled())) return [];
+  const { shoutChannels: c, shoutMessages: m, users } = schema;
+  const rows = await db
+    .select({ channel: c, id: m.id, body: m.body, createdAt: m.createdAt, author: users.username })
+    .from(c)
+    .innerJoin(m, eq(m.channelId, c.id))
+    .innerJoin(users, eq(users.id, m.userId))
+    .where(and(eq(c.slug, 'announcements'), eq(users.isAdmin, true), isNull(m.deletedAt)))
+    .orderBy(desc(m.createdAt))
+    .limit(3);
+
+  return rows.flatMap(({ channel, ...message }) =>
+    canReadChannel(channel, viewer) ? [{ ...message, channelName: channel.name }] : []
+  );
 }
 
 // Channel names are data, not translations: English like the default locale,

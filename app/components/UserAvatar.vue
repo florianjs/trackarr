@@ -16,5 +16,8 @@ const props = defineProps<{
   size?: 'sm' | 'md';
 }>();
 
-const initial = computed(() => (props.name?.trim()[0] ?? '?').toUpperCase());
+const initial = computed(() => {
+  const parts = props.name?.trim().split(/[ _.-]+/u).filter(Boolean) ?? [];
+  return parts.slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase() || '?';
+});
 </script>

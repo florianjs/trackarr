@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
   setHeader(
     event,
     'Cache-Control',
-    name.startsWith('poster-') ? 'private, max-age=3600' : 'public, max-age=86400, immutable'
+    (name.startsWith('poster-') || name.startsWith('banner-')) ? 'private, max-age=3600' : 'public, max-age=86400, immutable'
   );
 
   return data;

@@ -1,0 +1,94 @@
+<template>
+  <div v-if="downloads.length || comments.length" class="rankings" :class="design">
+    <section v-if="downloads.length">
+      <header>
+        <h2>{{ t('appearance.home.downloads') }}</h2>
+        <span>{{ t('appearance.home.scope') }}</span>
+      </header>
+      <ol class="charts">
+        <li v-for="({ film, count }, index) in downloads" :key="film.href">
+          <NuxtLink :to="film.href!" class="rank">
+            <b aria-hidden="true">{{ (index + 1).toLocaleString(locale) }}</b>
+            <img loading="lazy" :src="film.image" alt="" />
+            <div>
+              <strong>{{ film.name }}</strong>
+              <span><Icon name="ph:download-simple-bold" />{{ count.toLocaleString(locale) }}</span>
+            </div>
+          </NuxtLink>
+        </li>
+      </ol>
+    </section>
+    <section v-if="comments.length">
+      <header>
+        <h2>{{ t('appearance.home.discussed') }}</h2>
+        <span>{{ t('appearance.home.scope') }}</span>
+      </header>
+      <ul class="discussions">
+        <li v-for="{ film, count } in comments" :key="film.href">
+          <NuxtLink :to="film.href!" class="story">
+            <img loading="lazy" :src="film.backdrop || film.image" alt="" />
+            <span><Icon name="ph:chat-circle-dots-fill" />{{ count.toLocaleString(locale) }}</span>
+            <strong>{{ film.name }}</strong>
+          </NuxtLink>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { posterFilms, type HomePoster } from '~/utils/home';
+import type { HomeSettings } from '~~/shared/utils/appearance';
+
+defineProps<{ design: HomeSettings['design'] }>();
+const { t, locale } = useI18n();
+type Row = HomePoster & { downloads: number; comments: number };
+defineExpose({ refresh: () => refresh() });
+const { data, refresh } = await useFetch<{ downloads: Row[]; comments: Row[] }>('/api/posters/rankings', { key: 'home:rankings' });
+
+function entries(key: 'downloads' | 'comments') {
+  return computed(() => data.value?.[key].flatMap(row =>
+    posterFilms([row]).map(film => ({ film, count: row[key] }))) ?? []);
+}
+const downloads = entries('downloads');
+const comments = entries('comments');
+</script>
+
+<style scoped>
+.rankings { container-type:inline-size; display:grid; gap:32px; padding-block:8px }
+header { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; margin-bottom:16px }
+h2 { font:700 clamp(22px,2.1cqw,34px)/1.2 'Space Grotesk',sans-serif; letter-spacing:-.04em }
+header span { color:rgb(var(--ink-2)); font-size:12px }
+.charts,.discussions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 2cqw }
+.rank { display:flex; align-items:center; gap:14px; padding-block:6px; border-bottom:1px solid rgb(var(--line)) }
+.rank b { font:700 72px/1 'Space Grotesk',sans-serif; letter-spacing:-.09em; color:rgb(var(--free)/.16); -webkit-text-stroke:1px rgb(var(--free)/.85); width:.65em; transition:color .25s }
+.rank img { width:clamp(56px,6cqw,88px); aspect-ratio:2/3; object-fit:cover; border-radius:8px }
+.rank div { min-width:0 }
+strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:clamp(16px,1.4cqw,22px) }
+.rank span,.story span { display:inline-flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums; font-size:14px }
+.rank span { margin-top:5px; color:rgb(var(--free)) }
+.rank:is(:hover,:focus-visible) b { color:rgb(var(--free)) }
+.story { isolation:isolate; display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; position:relative; overflow:hidden; aspect-ratio:2/1; padding:16px; border-radius:16px; color:white; background:#14151b }
+.story img,.story:after { position:absolute; inset:0; width:100%; height:100%; z-index:-1; object-fit:cover; transition:transform .55s }
+.story:after { content:''; background:linear-gradient(transparent 25%,#080712e6) }
+.story:is(:hover,:focus-visible) img { transform:scale(1.055) }
+.story strong { max-width:100%; font-size:clamp(20px,2cqw,32px); line-height:1.15 }
+.story span { padding:4px 10px; border-radius:30px; border:1px solid #fff4; background:#0007; backdrop-filter:blur(14px) }
+.editorial h2,.editorial strong { font-family:'Source Serif 4',serif; font-weight:500 }
+.editorial .story,.editorial .rank img { border-radius:0 }
+.crystal .rank { padding:12px; border:1px solid rgb(var(--ink)/.12); border-radius:18px; background:linear-gradient(115deg,rgb(var(--free)/.1),rgb(var(--surface)/.5)) }
+.gallery .story { aspect-ratio:1.55 }
+.classic h2 { font-family:inherit; font-weight:500; font-size:16px; letter-spacing:0 }
+.classic .rank b { font-size:36px }
+.classic .rank img { width:42px }
+@container (max-width:880px) { .charts { grid-template-columns:repeat(2,minmax(0,1fr)) } .story { aspect-ratio:1.4; padding:12px } }
+@container (max-width:650px) {
+  .rank { gap:7px; flex-wrap:wrap; align-content:start; height:100% }
+  .rank b { font-size:48px }
+  .rank div { flex-basis:100% }
+  .rank img { width:46px }
+  .discussions { grid-template-columns:minmax(0,1fr) }
+  .story,.gallery .story { aspect-ratio:2.6 }
+}
+@media (prefers-reduced-motion:reduce) { .story img,.rank b { transition:none } .story:is(:hover,:focus-visible) img { transform:none } }
+</style>

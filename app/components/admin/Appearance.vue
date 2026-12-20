@@ -16,7 +16,7 @@
             <Icon :name="tab.icon" />{{ t(`appearance.tabs.${tab.id}`) }}
           </button>
         </div>
-        <div class="flex items-center gap-2">
+        <div v-if="current !== 'home'" class="flex items-center gap-2">
           <span v-if="dirty" class="text-xs text-leech">{{ t('appearance.unsaved') }}</span>
           <button type="button" class="btn btn-secondary" :disabled="!dirty || saving" @click="discard">
             {{ t('appearance.discard') }}
@@ -29,12 +29,13 @@
       </div>
       <!-- Locked while saving: the response replaces the draft -->
       <div class="card-body transition-opacity" :class="{ 'opacity-60': saving }" role="tabpanel" :inert="saving">
-        <p class="text-xs text-text-muted mb-4">{{ t('appearance.previewHint') }}</p>
+        <p v-if="current !== 'home'" class="text-xs text-text-muted mb-4">{{ t('appearance.previewHint') }}</p>
         <AdminAppearanceTheme v-if="current === 'theme'" v-model="draft" />
         <AdminAppearanceTypography v-else-if="current === 'typography'" v-model="draft" />
         <AdminAppearanceImages v-else-if="current === 'images'" :appearance="saved" @uploaded="onImage" />
         <AdminAppearanceLogin v-else-if="current === 'login'" v-model="draft" />
-        <AdminAppearanceTexts v-else v-model="draft" />
+        <AdminAppearanceTexts v-else-if="current === 'texts'" v-model="draft" />
+        <AdminAppearanceHome v-if="homeVisited" v-show="current === 'home'" :live="saved.home" @published="onPublished" />
       </div>
     </div>
   </div>
@@ -42,14 +43,16 @@
 
 <script setup lang="ts">
 import { useNotificationStore } from '~/stores/notifications';
-import type { Appearance } from '~~/shared/utils/appearance';
+import type { Appearance, HomeSettings } from '~~/shared/utils/appearance';
 
 const { t } = useI18n();
 const notifications = useNotificationStore();
 const appearance = useAppearance();
+const devOverride = import.meta.dev ? useCookie('trackarr_dev_home', { path: '/' }) : ref(null);
 
 const tabs = [
   { id: 'theme', icon: 'ph:palette' },
+  { id: 'home', icon: 'ph:film-strip' },
   { id: 'typography', icon: 'ph:text-aa' },
   { id: 'images', icon: 'ph:image' },
   { id: 'login', icon: 'ph:sign-in' },
@@ -57,20 +60,24 @@ const tabs = [
 ] as const;
 const current = ref<(typeof tabs)[number]['id']>('theme');
 
+// Preserve unsaved home settings while the admin compares other tabs.
+const homeVisited = ref(false);
+watch(current, tab => { if (tab === 'home') homeVisited.value = true; });
+
 // What the server holds, and the edited copy previewed on the whole site
-const saved = ref<Appearance>(structuredClone(toRaw(appearance.value)));
-const draft = ref<Appearance>(structuredClone(toRaw(appearance.value)));
+const saved = ref<Appearance>(copyAppearance(appearance.value));
+const draft = ref<Appearance>(copyAppearance(appearance.value));
 const dirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(saved.value));
 
-watch(draft, (value) => (appearance.value = structuredClone(toRaw(value))), { deep: true });
+watch(draft, (value) => (appearance.value = copyAppearance(value)), { deep: true });
 
 // Leaving without saving drops the preview
 onBeforeUnmount(() => {
-  appearance.value = structuredClone(toRaw(saved.value));
+  appearance.value = copyAppearance(saved.value);
 });
 
 function discard() {
-  draft.value = structuredClone(toRaw(saved.value));
+  draft.value = copyAppearance(saved.value);
 }
 
 const saving = ref(false);
@@ -80,7 +87,7 @@ async function save() {
   try {
     const result = await $fetch<Appearance>('/api/admin/appearance', { method: 'PUT', body: draft.value });
     saved.value = result;
-    draft.value = structuredClone(result);
+    draft.value = copyAppearance(result);
     notifications.success(t('appearance.saved'));
     // Removed text overrides stay merged in vue-i18n until the app reloads
     if (textsChanged) reloadNuxtApp({ force: true });
@@ -90,6 +97,12 @@ async function save() {
   } finally {
     saving.value = false;
   }
+}
+
+function onPublished(home: HomeSettings) {
+  saved.value.home = { ...home };
+  draft.value.home = { ...home };
+  if (import.meta.dev) devOverride.value = null;
 }
 
 // Images are stored on upload: update both copies, keep other edits pending
