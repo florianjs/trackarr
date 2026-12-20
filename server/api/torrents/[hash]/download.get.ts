@@ -2,6 +2,7 @@ import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
 import bencode from 'bencode';
 import { personalizeAnnounce, trackerBackupUrls } from '../../../utils/announce';
+import { torrentContentDisposition } from '../../../../shared/utils/downloadFilename';
 
 export default defineEventHandler(async (event) => {
   // Require authentication
@@ -74,12 +75,9 @@ export default defineEventHandler(async (event) => {
 
   const personalizedData = bencode.encode(decoded);
 
-  // Sanitize filename
-  const filename = torrent.name.replace(/[^a-zA-Z0-9._-]/g, '_') + '.torrent';
-
   // Set headers for download
   setHeader(event, 'Content-Type', 'application/x-bittorrent');
-  setHeader(event, 'Content-Disposition', `attachment; filename="${filename}"`);
+  setHeader(event, 'Content-Disposition', torrentContentDisposition(torrent.name));
   setHeader(event, 'Content-Length', personalizedData.length);
 
   return personalizedData;
