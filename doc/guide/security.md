@@ -193,6 +193,8 @@ sudo ./scripts/db-split-role.sh
 
 Redis holds what must be fast and may be lost: rate limit counters, temporary address blocks, security alerts waiting for the admin panel, Torznab request logs and the counters the tracker publishes. Accounts, torrents, ratios and permanent IP bans are in PostgreSQL.
 
+On a single-server install (`docker-compose.prod.yml`):
+
 | Point | Setting |
 |-------|---------|
 | **Access** | No published port, internal Docker network only, password read from a file (never on a command line) |
@@ -201,7 +203,9 @@ Redis holds what must be fast and may be lost: rate limit counters, temporary ad
 | **Persistence** | Append-only file written every second, plus snapshots, in the `redis_data` volume. Temporary blocks therefore survive a restart |
 | **At rest** | Not encrypted. [Panic mode](./panic-mode.md) deletes the keys that hold passkeys, addresses or search queries (Torznab logs and statistics, the alert inbox, tracker abuse events) instead of encrypting them |
 
-Rate limit and block keys expire by themselves within 24 hours. To keep nothing of Redis on disk, encrypt the disk of the server: turning persistence off would also drop every temporary block at each restart.
+A temporary block ends within 24 hours. Its entry can stay in Redis longer: it is removed the next time that address shows up, or when the whole list has seen no new block for 24 hours. To keep nothing of Redis on disk, encrypt the disk of the server: turning persistence off would also drop every temporary block at each restart.
+
+The [high-availability](./high-availability.md) stack differs: Redis listens on the private address of its node, `CONFIG` stays enabled because Sentinel needs it, and no memory limit is set.
 
 ## Reverse Proxy
 

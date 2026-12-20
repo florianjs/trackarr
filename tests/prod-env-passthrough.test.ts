@@ -57,6 +57,9 @@ describe('optional production settings', () => {
 
   // A floating tag stays at the version of the first install: updates never pull
   it.each(['docker-compose.prod.yml', 'docker/ha/compose.yml'])('%s pins Caddy to an exact version', (file) => {
-    expect(read(file)).toMatch(/image: caddy:\d+\.\d+\.\d+-alpine\n/);
+    // The image line of the caddy service itself, not a comment
+    const images = read(file).match(/^\s+image: caddy:.*$/gm) ?? [];
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatch(/^\s+image: caddy:\d+\.\d+\.\d+-alpine$/);
   });
 });
