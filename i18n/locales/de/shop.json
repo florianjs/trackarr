@@ -139,11 +139,11 @@
       "delete": "Löschen",
       "confirmDelete": "„{name}“ löschen?",
       "grant": "Punkte vergeben oder abziehen",
-      "grantUser": "Benutzer-ID",
+      "grantUser": "Benutzername (oder ID)",
       "grantAmount": "Betrag (negativ zum Abziehen)",
       "grantReason": "Grund",
       "grantSubmit": "Anwenden",
-      "granted": "Guthaben aktualisiert: {points} Pkt."
+      "granted": "Guthaben von {username} aktualisiert: {points} Pkt."
     },
     "nav": {
       "shop": "Shop",

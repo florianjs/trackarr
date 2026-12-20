@@ -139,11 +139,11 @@
       "delete": "删除",
       "confirmDelete": "删除“{name}”？",
       "grant": "发放或扣除魔力值",
-      "grantUser": "用户 ID",
+      "grantUser": "用户名（或用户 ID）",
       "grantAmount": "数量（负数为扣除）",
       "grantReason": "原因",
       "grantSubmit": "执行",
-      "granted": "余额已更新：{points} 魔力"
+      "granted": "{username} 的余额已更新：{points} 魔力"
     },
     "nav": {
       "shop": "商城",

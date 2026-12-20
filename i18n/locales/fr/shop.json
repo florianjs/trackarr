@@ -139,11 +139,11 @@
       "delete": "Supprimer",
       "confirmDelete": "Supprimer « {name} » ?",
       "grant": "Ajouter ou retirer des points",
-      "grantUser": "ID utilisateur",
+      "grantUser": "Nom d'utilisateur (ou ID)",
       "grantAmount": "Montant (négatif pour retirer)",
       "grantReason": "Raison",
       "grantSubmit": "Appliquer",
-      "granted": "Solde mis à jour : {points} pts"
+      "granted": "Solde de {username} mis à jour : {points} pts"
     },
     "nav": {
       "shop": "Boutique",

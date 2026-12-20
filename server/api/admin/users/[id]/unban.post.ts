@@ -31,13 +31,33 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Update user status
-  await db.update(users).set({ isBanned: false }).where(eq(users.id, userId));
+  // Update user status and remove the address ban recorded at ban time.
+  // Fall back to lastIp for bans created before banned_ip existed. Lock the
+  // row so a concurrent ban's record is seen and not left behind.
+  const { bannedIp } = await db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ bannedIp: users.bannedIp, lastIp: users.lastIp })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (!locked) {
+      throw createError({
+        statusCode: 404,
+        message: 'User not found',
+      });
+    }
 
-  // Unban their IP if available
-  if (user.lastIp) {
-    await db.delete(bannedIps).where(eq(bannedIps.ip, user.lastIp));
-  }
+    const bannedIp = locked.bannedIp ?? locked.lastIp ?? null;
+    await tx
+      .update(users)
+      .set({ isBanned: false, bannedIp: null })
+      .where(eq(users.id, userId));
+
+    if (bannedIp) {
+      await tx.delete(bannedIps).where(eq(bannedIps.ip, bannedIp));
+    }
+    return { bannedIp };
+  });
 
   // Tracker caches the row for a few seconds
   invalidateTrackerUsers();
@@ -47,8 +67,8 @@ export default defineEventHandler(async (event) => {
     action: 'user.unban',
     targetType: 'user',
     targetId: user.id,
-    summary: `Unbanned ${user.username}${user.lastIp ? ' and their last IP address' : ''}`,
-    metadata: { ipUnbanned: Boolean(user.lastIp) },
+    summary: `Unbanned ${user.username}${bannedIp ? ' and their last IP address' : ''}`,
+    metadata: { ipUnbanned: Boolean(bannedIp) },
   });
 
   return { success: true };

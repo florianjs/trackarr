@@ -188,15 +188,24 @@
     "redo": "Wiederholen"
   },
   "markdown": {
-    "descriptionLabel": "Beschreibung (Markdown)",
+    "description": "Beschreibung",
     "preview": "Vorschau",
     "bold": "Fett",
     "italic": "Kursiv",
+    "underline": "Unterstrichen",
     "link": "Link",
     "image": "Bild",
     "list": "Liste",
     "quote": "Zitat",
     "code": "Code",
+    "spoiler": "Spoiler",
+    "alignLeft": "Linksbündig",
+    "alignCenter": "Zentriert",
+    "alignRight": "Rechtsbündig",
+    "alignJustify": "Blocksatz",
+    "emoji": "Emoji",
+    "textSize": "Größe",
+    "syntaxHint": "Syntax, die die Schaltflächen einfügen. Eine Beschreibung mit BBCode-Tags wird vollständig als BBCode angezeigt",
     "descriptionPlaceholder": "Torrent-Beschreibung, Bilder usw. eingeben...",
     "nothingToPreview": "Keine Vorschau verfügbar",
     "placeholders": {
@@ -206,7 +215,11 @@
       "image": "Alternativtext",
       "list": "Listeneintrag",
       "quote": "Zitat",
-      "code": "Code"
+      "code": "Code",
+      "underline": "unterstrichener Text",
+      "strike": "durchgestrichener Text",
+      "spoiler": "verborgener Text",
+      "text": "Text"
     }
   },
   "torrents": {

@@ -146,6 +146,13 @@ export async function clearSecurityAlerts(): Promise<void> {
   await redis.del(INBOX_KEY);
 }
 
+/**
+ * Longest wait for a webhook to answer. Without it an endpoint that accepts
+ * the connection and never answers holds the caller for minutes, and the
+ * tracker alerts, which are sent one after the other, queue up behind it.
+ */
+export const WEBHOOK_TIMEOUT_MS = 10_000;
+
 async function sendToWebhooks(alert: SecurityAlert): Promise<void> {
   const webhooks: string[] = [];
 
@@ -175,7 +182,7 @@ async function sendToWebhooks(alert: SecurityAlert): Promise<void> {
   );
 }
 
-async function sendToWebhook(
+export async function sendToWebhook(
   webhookUrl: string,
   alert: SecurityAlert
 ): Promise<void> {
@@ -200,7 +207,10 @@ async function sendToWebhook(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
+    // The answer is not read: free the connection whatever its size
+    await response.body?.cancel().catch(() => {});
 
     if (!response.ok) {
       securityLogger.error(
@@ -209,7 +219,8 @@ async function sendToWebhook(
       );
     }
   } catch (error) {
-    securityLogger.error({ error }, 'Error sending security alert to webhook');
+    // `err`: the key the logger serializes (name, message), e.g. TimeoutError
+    securityLogger.error({ err: error }, 'Error sending security alert to webhook');
   }
 }
 

@@ -64,6 +64,7 @@ export default defineConfig({
           text: 'Security',
           items: [
             { text: 'Overview', link: '/guide/security' },
+            { text: 'Threat Model', link: '/guide/threat-model' },
             { text: 'Audits & Tests', link: '/guide/security-audits' },
             { text: 'Zero-Knowledge Auth', link: '/guide/zero-knowledge-auth' },
             { text: 'Two-Factor Auth', link: '/guide/two-factor' },
@@ -71,6 +72,7 @@ export default defineConfig({
             { text: 'Remote Panic Trigger', link: '/guide/remote-panic' },
             { text: 'Warrant Canary', link: '/guide/warrant-canary' },
             { text: 'Honeypots', link: '/guide/honeypots' },
+            { text: 'Anti-Cheat', link: '/guide/anti-cheat' },
             { text: 'Community Safeguards', link: '/guide/safeguards' },
           ],
         },

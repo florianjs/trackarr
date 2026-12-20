@@ -139,11 +139,11 @@
       "delete": "حذف",
       "confirmDelete": "حذف \"{name}\"؟",
       "grant": "منح نقاط أو سحبها",
-      "grantUser": "معرّف المستخدم",
+      "grantUser": "اسم المستخدم (أو المعرّف)",
       "grantAmount": "المقدار (سالب للسحب)",
       "grantReason": "السبب",
       "grantSubmit": "تطبيق",
-      "granted": "تم تحديث الرصيد: {points} نقطة"
+      "granted": "تم تحديث رصيد {username}: {points} نقطة"
     },
     "nav": {
       "shop": "المتجر",

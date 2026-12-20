@@ -35,6 +35,8 @@ pub struct Config {
     pub max_peers_per_user: u16,
     /// Where swarms are saved on shutdown and loaded on start (disabled if unset)
     pub snapshot_path: Option<std::path::PathBuf>,
+    /// Optional client allowlist (`TRACKER_ALLOWED_CLIENTS`, `TRACKER_ALLOWED_USER_AGENTS`)
+    pub clients: crate::clients::ClientAllowlist,
 }
 
 impl Config {
@@ -66,6 +68,7 @@ impl Config {
                 .ok()
                 .filter(|p| !p.trim().is_empty())
                 .map(Into::into),
+            clients: crate::clients::ClientAllowlist::from_env(),
         })
     }
 }

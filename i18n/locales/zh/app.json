@@ -188,15 +188,24 @@
     "redo": "重做"
   },
   "markdown": {
-    "descriptionLabel": "简介（Markdown）",
+    "description": "描述",
     "preview": "预览",
     "bold": "粗体",
     "italic": "斜体",
+    "underline": "下划线",
     "link": "链接",
     "image": "图片",
     "list": "列表",
     "quote": "引用",
     "code": "代码",
+    "spoiler": "剧透",
+    "alignLeft": "左对齐",
+    "alignCenter": "居中",
+    "alignRight": "右对齐",
+    "alignJustify": "两端对齐",
+    "emoji": "表情",
+    "textSize": "字号",
+    "syntaxHint": "按钮插入的语法。包含 BBCode 标签的描述将整体按 BBCode 显示",
     "descriptionPlaceholder": "输入种子简介、图片等…",
     "nothingToPreview": "没有可预览的内容",
     "placeholders": {
@@ -206,7 +215,11 @@
       "image": "替代文字",
       "list": "列表项",
       "quote": "引用",
-      "code": "代码"
+      "code": "代码",
+      "underline": "下划线文本",
+      "strike": "删除线文本",
+      "spoiler": "隐藏文本",
+      "text": "文本"
     }
   },
   "torrents": {
