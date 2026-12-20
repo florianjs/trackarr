@@ -88,7 +88,8 @@ Forum posts, comments, private messages and shoutbox messages are rendered as pl
 
 ## IP Privacy
 
-- Peer lists, statistics and security alerts carry a keyed hash of the address: HMAC-SHA256 under `IP_HASH_SECRET`, with the date in the message. The same address gives another hash every day, so hashes cannot be followed over time, and the server refuses to start in production with a secret shorter than 32 characters
+- Peer lists, statistics and the alerts raised by the tracker carry a keyed hash of the address: HMAC-SHA256 under `IP_HASH_SECRET`, with the date in the message. The same address gives another hash every day, so hashes cannot be followed over time, and the server refuses to start in production with a secret shorter than 32 characters
+- Two records keep the address itself, both in Redis and deleted by panic mode: the alert inbox of the admin panel (brute force, trap paths), which also sends it to the webhooks you set, and the Torznab request log, which can be turned off in **Admin → Torznab**. The process log never holds it
 - Caddy access logs keep no client address, and query strings lose `passkey` and `apikey`
 - The last sign-in address is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it
 - Peer addresses live in the tracker's memory while a peer is active, since other peers need them to connect
