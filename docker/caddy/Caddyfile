@@ -7,6 +7,13 @@
 
 	# Use staging for testing (remove in production)
 	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+
+	# HTTP/3 (QUIC, UDP 443) is off unless CADDY_PROTOCOLS names h3: one
+	# protocol less to reach from outside, and BitTorrent clients announce
+	# over HTTP/1.1 anyway
+	servers {
+		protocols {$CADDY_PROTOCOLS:h1 h2}
+	}
 }
 
 # Access logs never hold client addresses: Trackarr only keeps hashed IPs

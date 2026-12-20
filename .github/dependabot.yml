@@ -55,6 +55,21 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
 
+  # Images pinned in the compose files (Caddy, PgBouncer, Beszel...)
+  - package-ecosystem: docker-compose
+    directories:
+      - /
+      - /docker/ha
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      compose-minor-and-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+
   # Actions pinned by commit in .github/workflows
   - package-ecosystem: github-actions
     directory: /

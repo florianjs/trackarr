@@ -7,14 +7,18 @@ services:
   # REVERSE PROXY - Caddy with automatic HTTPS
   # =============================================================================
   caddy:
-    image: caddy:2-alpine
+    # Exact version: an update never pulls an image that is already there, so
+    # a floating tag would stay at the Caddy of the first install
+    image: caddy:2.11.9-alpine
     container_name: trackarr-caddy
     restart: always
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp" # HTTP/3
+      - "443:443/udp" # HTTP/3: nothing listens on it unless CADDY_PROTOCOLS has h3
     environment:
+      # h1 h2 by default. "h1 h2 h3" turns HTTP/3 (QUIC, UDP 443) on
+      CADDY_PROTOCOLS: ${CADDY_PROTOCOLS:-h1 h2}
       DOMAIN: ${DOMAIN:-localhost}
       TRACKER_DOMAIN: ${TRACKER_DOMAIN:-tracker.localhost}
       MONITORING_DOMAIN: ${MONITORING_DOMAIN:-monitoring.localhost}

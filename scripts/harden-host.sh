@@ -788,7 +788,8 @@ check_firewall() {
     for port in $SSH_PORTS; do
         needed+="${port}/tcp "
     done
-    needed+="80/tcp 443/tcp 443/udp"
+    # No rule for UDP 443 (HTTP/3, off by default): Docker publishes it past ufw
+    needed+="80/tcp 443/tcp"
     for rule in $needed; do
         ufw_covers "${rule%/*}" "${rule#*/}" || missing+="${rule} "
     done
@@ -807,7 +808,7 @@ check_firewall() {
         local web_missing="" ssh_missing=""
         for rule in $missing; do
             case $rule in
-                80/tcp | 443/tcp | 443/udp) web_missing+="${rule} " ;;
+                80/tcp | 443/tcp) web_missing+="${rule} " ;;
                 *) ssh_missing+="${rule} " ;;
             esac
         done
@@ -967,7 +968,7 @@ What it checks:
                 MaxAuthTries 3, written to ${SSHD_DROPIN_DIR}/${SSHD_DROPIN_NAME}
   Brute force   fail2ban with its sshd jail (or CrowdSec)
   Updates       unattended-upgrades (security updates, no automatic reboot)
-  Firewall      ufw: SSH on its real port, 80/tcp, 443/tcp, 443/udp
+  Firewall      ufw: SSH on its real port, 80/tcp, 443/tcp
   Information   updates waiting, reboot needed
 EOF
 }
