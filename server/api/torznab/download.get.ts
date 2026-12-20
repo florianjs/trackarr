@@ -9,6 +9,7 @@ import { db, schema } from '../../db';
 import { eq } from 'drizzle-orm';
 import bencode from 'bencode';
 import { personalizeAnnounce, trackerBackupUrls } from '../../utils/announce';
+import { torrentContentDisposition } from '../../../shared/utils/downloadFilename';
 import { authenticateTorznab } from './utils/auth';
 import { TORZNAB_ERRORS, buildErrorXml } from './utils/xml';
 import { rateLimit, getClientIP } from '../../utils/rateLimit';
@@ -155,9 +156,6 @@ export default defineEventHandler(async (event) => {
 
   const personalizedData = bencode.encode(decoded);
 
-  // Sanitize filename
-  const filename = torrent.name.replace(/[^a-zA-Z0-9._-]/g, '_') + '.torrent';
-
   // Log the download request
   const loggingEnabled = await getTorznabEnableLogging();
   if (loggingEnabled) {
@@ -176,7 +174,7 @@ export default defineEventHandler(async (event) => {
 
   // Set headers for download
   setHeader(event, 'Content-Type', 'application/x-bittorrent');
-  setHeader(event, 'Content-Disposition', `attachment; filename="${filename}"`);
+  setHeader(event, 'Content-Disposition', torrentContentDisposition(torrent.name));
   setHeader(event, 'Content-Length', personalizedData.length);
 
   return personalizedData;
