@@ -56,6 +56,12 @@ Without `PG_SUPERUSER` and `PG_SUPERUSER_PASSWORD` (installs from before the rol
 | `RATE_LIMIT_MAX`    | Max requests per window                                                                             | `100`             |
 | `SESSION_MAX_AGE`   | Session lifetime (seconds)                                                                          | `604800` (7 days) |
 
+### Reverse proxy
+
+| Variable          | Description                                                                                                  | Default |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ | ------- |
+| `CADDY_PROTOCOLS` | Protocols Caddy serves. `h1 h2 h3` turns HTTP/3 on (QUIC, UDP 443), see [Security](../guide/security.md#reverse-proxy) | `h1 h2` |
+
 ### Security alerts
 
 Brute force (per account and from the tracker), honeypot hits, blocked IPs and impossible upload claims (possible ratio cheats) are listed in the admin dashboard. To be notified as well, set one or more webhooks (production only, unless `ENABLE_DEV_ALERTS=true`). The same alert is sent at most once every 5 minutes per IP, user or account. Step by step: [Getting Alerted Outside the Admin Panel](/guide/security#getting-alerted-outside-the-admin-panel).

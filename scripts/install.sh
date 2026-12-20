@@ -603,17 +603,19 @@ install_docker() {
 configure_firewall() {
     step "Configuring the firewall"
 
+    # No rule for UDP 443: HTTP/3 is off by default, and when it is on Docker
+    # publishes the port past the firewall anyway (like 80 and 443)
     if command -v ufw &> /dev/null; then
         # Rules first, then enable: SSH stays reachable throughout
         run "Allowing SSH (port $SSH_PORT), HTTP and HTTPS" bash -c \
-            "ufw allow $SSH_PORT/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp"
+            "ufw allow $SSH_PORT/tcp && ufw allow 80/tcp && ufw allow 443/tcp"
         run "Enabling ufw" ufw --force enable
         return 0
     fi
 
     if command -v firewall-cmd &> /dev/null && systemctl is-active firewalld &> /dev/null; then
         run "Allowing SSH (port $SSH_PORT), HTTP and HTTPS" bash -c \
-            "firewall-cmd --permanent --add-port=$SSH_PORT/tcp && firewall-cmd --permanent --add-service=http && firewall-cmd --permanent --add-service=https && firewall-cmd --permanent --add-port=443/udp && firewall-cmd --reload"
+            "firewall-cmd --permanent --add-port=$SSH_PORT/tcp && firewall-cmd --permanent --add-service=http && firewall-cmd --permanent --add-service=https && firewall-cmd --reload"
         return 0
     fi
 
@@ -770,7 +772,8 @@ create_env_file() {
     OPTIONAL_ENV=""
     for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
         DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL SECURITY_WEBHOOK_URL HONEYPOT_BAN \
-        PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS; do
+        PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS \
+        CADDY_PROTOCOLS; do
         value=$(existing_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
             value=$BACKUP_AGE_RECIPIENT
@@ -864,7 +867,8 @@ ${BESZEL_ENV}
 # DISCORD_WEBHOOK_URL, SLACK_WEBHOOK_URL, SECURITY_WEBHOOK_URL: where security
 # alerts are also sent (unset: admin panel only). HONEYPOT_BAN=false: trap
 # paths only alert, without blocking the address. PANIC_WATCHDOG_*: what the
-# panic watchdog probes (unset: built-in defaults, see the Remote Panic guide)
+# panic watchdog probes (unset: built-in defaults, see the Remote Panic guide).
+# CADDY_PROTOCOLS=h1 h2 h3: turns HTTP/3 on (UDP 443; unset: HTTP/1.1 and 2)
 ${OPTIONAL_ENV}
 EOF
 

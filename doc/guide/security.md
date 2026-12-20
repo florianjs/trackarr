@@ -189,6 +189,36 @@ sudo ./scripts/backup.sh
 sudo ./scripts/db-split-role.sh
 ```
 
+## Redis
+
+Redis holds what must be fast and may be lost: rate limit counters, temporary address blocks, security alerts waiting for the admin panel, Torznab request logs and the counters the tracker publishes. Accounts, torrents, ratios and permanent IP bans are in PostgreSQL.
+
+| Point | Setting |
+|-------|---------|
+| **Access** | No published port, internal Docker network only, password read from a file (never on a command line) |
+| **Commands** | `FLUSHALL`, `FLUSHDB`, `CONFIG`, `KEYS`, `DEBUG` and `SHUTDOWN` are disabled |
+| **Memory** | 512 MB at most, least recently used keys evicted first (`allkeys-lru`) |
+| **Persistence** | Append-only file written every second, plus snapshots, in the `redis_data` volume. Temporary blocks therefore survive a restart |
+| **At rest** | Not encrypted. [Panic mode](./panic-mode.md) deletes the keys that hold passkeys, addresses or search queries (Torznab logs and statistics, the alert inbox, tracker abuse events) instead of encrypting them |
+
+Rate limit and block keys expire by themselves within 24 hours. To keep nothing of Redis on disk, encrypt the disk of the server: turning persistence off would also drop every temporary block at each restart.
+
+## Reverse Proxy
+
+Caddy is the only container with published ports. Its version is pinned in `docker-compose.prod.yml`: an update of Trackarr brings the Caddy that release was tested with, security fixes included.
+
+HTTP/3 is off by default: Caddy serves HTTP/1.1 and HTTP/2 over TCP 443 and nothing listens on UDP 443. To turn it on, set this in `.env` and run the installer again:
+
+```bash
+CADDY_PROTOCOLS=h1 h2 h3
+```
+
+Ports published by Docker are reachable whatever `ufw` says, so no firewall rule is needed for it.
+
+::: tip Updating from v1.9.0 or earlier
+HTTP/3 was on until v1.9.0. After the update browsers fall back to HTTP/2 by themselves; add the line above to keep HTTP/3.
+:::
+
 ## Host Hardening
 
 The server around Trackarr matters as much as the application: a tracker with SSH open to password guessing is one weak password away from a full compromise. The installer offers to run this check, and it can be run at any time:

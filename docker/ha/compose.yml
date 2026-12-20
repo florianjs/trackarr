@@ -272,14 +272,15 @@ services:
     stop_grace_period: 30s
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine
     profiles: [node]
     restart: always
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"
+      - "443:443/udp" # HTTP/3: nothing listens on it unless CADDY_PROTOCOLS has h3
     environment:
+      CADDY_PROTOCOLS: ${CADDY_PROTOCOLS:-h1 h2}
       DOMAIN: ${DOMAIN:?DOMAIN is required}
       TRACKER_DOMAIN: ${TRACKER_DOMAIN:?TRACKER_DOMAIN is required}
       MONITORING_DOMAIN: ${MONITORING_DOMAIN:-monitoring.localhost}

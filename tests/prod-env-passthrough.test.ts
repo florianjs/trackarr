@@ -44,4 +44,19 @@ describe('optional production settings', () => {
     expect(example).toContain(`# ${name}=`);
     expect(reference).toContain(`\`${name}\``);
   });
+
+  // Read by Caddy, not by the app
+  it('CADDY_PROTOCOLS reaches Caddy, survives the installer and is documented', () => {
+    const caddy = compose.slice(compose.indexOf('\n  caddy:\n'), compose.indexOf('\n  app:\n'));
+    expect(caddy).toContain('      CADDY_PROTOCOLS: ${CADDY_PROTOCOLS:-h1 h2}\n');
+    expect(read('docker/caddy/Caddyfile')).toContain('protocols {$CADDY_PROTOCOLS:h1 h2}');
+    expect(keptNames).toContain('CADDY_PROTOCOLS');
+    expect(example).toContain('# CADDY_PROTOCOLS=');
+    expect(reference).toContain('`CADDY_PROTOCOLS`');
+  });
+
+  // A floating tag stays at the version of the first install: updates never pull
+  it.each(['docker-compose.prod.yml', 'docker/ha/compose.yml'])('%s pins Caddy to an exact version', (file) => {
+    expect(read(file)).toMatch(/image: caddy:\d+\.\d+\.\d+-alpine\n/);
+  });
 });
