@@ -5,6 +5,7 @@
 
 import { BlockList, isIP } from 'net';
 import { z } from 'zod/v4';
+import { sortFields, sortOptions } from '../../shared/utils/catalogFilters';
 import { isReservedUsername } from '../../shared/utils/userModeration';
 
 // ============================================================================
@@ -71,8 +72,8 @@ export const registerSchema = z.object({
       /^[a-zA-Z0-9_-]+$/,
       'Username can only contain letters, numbers, underscores, and hyphens'
     )
-    // Kept for deleted accounts
-    .refine((name) => !isReservedUsername(name), 'This username is reserved'),
+    // The setup exception is checked against the database in register.post.
+    .refine((name) => !isReservedUsername(name, true), 'This username is reserved'),
   // ZKE fields - server never sees password
   // Base64 of 32 bytes: 44 chars. Bounded: the salt is stored and handed
   // back to anyone asking for a login challenge
@@ -106,16 +107,33 @@ export const torrentUploadSchema = z.object({
   description: z.string().max(50000, 'Description too long').optional(),
 });
 
-export const torrentQuerySchema = z.object({
-  page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().positive().max(100).default(20),
+const countFilter = z.coerce.number().int().nonnegative().optional();
+const ageFilter = z.coerce.number().min(0).max(36500).optional();
+const sizeFilter = z.coerce.number().min(0).max(2 ** 32).optional();
+const torrentFilters = z.object({
   categoryId: z.uuid().optional(),
   search: z.string().max(255).optional(),
-  sortBy: z.enum(['uploaded', 'name', 'size']).default('uploaded'),
-  order: z.enum(['asc', 'desc']).default('desc'),
-  // Staff: only torrents waiting for approval
   pending: z.literal('1').optional(),
+  uploader: z.string().trim().max(100).optional(),
+  minAge: ageFilter, maxAge: ageFilter,
+  minSize: sizeFilter, maxSize: sizeFilter,
+  minSeeders: countFilter, maxSeeders: countFilter,
+  minLeechers: countFilter, maxLeechers: countFilter,
+  minCompleted: countFilter, maxCompleted: countFilter,
 });
+
+export const torrentQuerySchema = torrentFilters.extend({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  sortBy: z.enum(sortFields).default('uploaded'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const catalogPresetsSchema = z.array(z.object({
+  name: z.string().trim().min(1).max(50),
+  query: torrentFilters.extend({ sort: z.enum(sortOptions).optional() })
+    .transform(query => Object.fromEntries(Object.entries(query).map(([k, v]) => [k, String(v)]))),
+})).max(30);
 
 export const torrentCommentSchema = z.object({
   content: z
@@ -139,7 +157,7 @@ export const adminBanSchema = z.object({
 });
 
 export const adminCategorySchema = z.object({
-  name: z.string().min(1, 'Category name is required').max(100),
+  name: z.string().trim().min(1, 'Category name is required').max(100),
   slug: z
     .string()
     .max(100)
@@ -229,6 +247,15 @@ export const hexColorSchema = z
 export const adminRoleSchema = z.object({
   name: z.string().trim().min(1, 'Role name is required').max(50),
   color: hexColorSchema.optional(),
+  canUpload: z.boolean().optional(),
+  canInvite: z.boolean().optional(),
+  canCreateTopics: z.boolean().optional(),
+  canReply: z.boolean().optional(),
+  canComment: z.boolean().optional(),
+  canCreateBounties: z.boolean().optional(),
+  minUploads: z.number().int().min(0).max(1000000).optional(),
+  minGib: z.number().int().min(0).max(1000000).optional(),
+  priority: z.number().int().min(0).max(1000000).optional(),
   canUploadWithoutModeration: z.boolean().optional(),
 });
 
@@ -285,7 +312,7 @@ export const adminSettingsSchema = z.object({
 // ============================================================================
 
 export const forumCategorySchema = z.object({
-  name: z.string().min(1, 'Category name is required').max(100),
+  name: z.string().trim().min(1, 'Category name is required').max(100),
   slug: z
     .string()
     .min(1, 'Category slug is required')

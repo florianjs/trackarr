@@ -3,6 +3,7 @@
     "title": "Shoutbox",
     "nav": "Shoutbox",
     "channels": "Kanäle",
+    "latest": "Neueste Nachricht",
     "loadEarlier": "Ältere Nachrichten laden",
     "empty": "Noch keine Nachrichten. Sag Hallo!",
     "staff": "Team",

@@ -26,6 +26,7 @@
       <span class="num text-sm font-medium" :class="ratioClass">{{ ratioLabel }}</span>
     </div>
     <button
+      v-if="!preview"
       type="button"
       class="p-1 rounded btn-ghost"
       :title="t('shell.meter.refresh')"
@@ -38,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{ uploaded: number; downloaded: number; freeleech: boolean }>();
+const props = defineProps<{ uploaded: number; downloaded: number; freeleech: boolean; preview?: boolean }>();
 const emit = defineEmits<{ refresh: [] }>();
 const { t } = useI18n();
 

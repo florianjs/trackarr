@@ -9,6 +9,8 @@
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
+@import '@fontsource/inter/800.css';
+@import '@fontsource/space-grotesk/700.css';
 @import '@fontsource/space-grotesk/400.css';
 @import '@fontsource/space-grotesk/500.css';
 @import '@fontsource/space-grotesk/600.css';
@@ -236,3 +238,95 @@
     max-width: 120px;
   }
 }
+
+/* Keep the same content column in the dashboard and the full-screen preview. */
+.app-content {
+  --gutter: clamp(16px, 3vw, 56px);
+}
+.showcase-page {
+  container-type: inline-size;
+}
+/* Do not cover staff announcements or security banners. */
+.app-content > .glass + .showcase-page:has(.modern-dashboard > .hero:first-child) { --overlap: 56px; margin-top: -56px }
+.app-content > .floating + .showcase-page:has(.modern-dashboard > .hero:first-child) { --overlap: 68px; margin-top: -68px }
+
+.modern-dashboard { padding-bottom:32px }
+.modern-dashboard > :not(.edge) { margin-inline:var(--gutter) }
+.modern-dashboard > * { margin-top:28px }
+.modern-dashboard > :is(.hero,.summary):first-child,.modern-dashboard > .hero + .summary { margin-top:0 }
+
+/* The member shell shares the selected design across routes. Keep Classic
+   and the sign-in layout independent from these component defaults. */
+@layer components {
+  [data-design="cinema"] { --tint:#c8b7ff; --room-radius:14px; --control-radius:22px; --display:'Space Grotesk',sans-serif }
+  [data-design="crystal"] { --tint:#93ede2; --room-radius:20px; --control-radius:16px; --display:'Space Grotesk',sans-serif }
+  [data-design="gallery"] { --tint:#ffda8b; --room-radius:12px; --control-radius:10px; --display:'Space Grotesk',sans-serif }
+  [data-design="editorial"] { --tint:rgb(var(--contrast)); --room-radius:4px; --control-radius:4px; --display:'Source Serif 4',serif }
+
+  [data-design]:not([data-design="classic"]) {
+    --site-tone:color-mix(in srgb,var(--tint) 48%,rgb(var(--ink)));
+    background-image:radial-gradient(ellipse at 86% 0%,color-mix(in srgb,var(--tint) 8%,transparent),transparent 46rem);
+  }
+  :where([data-design]:not([data-design="classic"])) .card {
+    border-radius:var(--room-radius);
+    background-image:linear-gradient(125deg,rgb(var(--ink)/.025),transparent 45%);
+  }
+  :where([data-design]:not([data-design="classic"])) :is(.card-header,.data-table th) {
+    background:rgb(var(--ink)/.018);
+    color:rgb(var(--ink-2));
+  }
+  :where([data-design]:not([data-design="classic"])) .card-header h2 { font-family:var(--display); color:rgb(var(--ink)); font-size:16px }
+  :where([data-design]:not([data-design="classic"])) :is(.btn,.app-bar > button) { border-radius:var(--control-radius) }
+  :where([data-design]:not([data-design="classic"])) .input { border-radius:min(var(--control-radius),10px) }
+  :where([data-design]:not([data-design="classic"])) .btn-primary {
+    background:linear-gradient(135deg,#ffffff42,transparent),var(--tint);
+    color:#191825;
+    border:1px solid #ffffff47;
+  }
+  [data-design="editorial"] .btn-primary { background:var(--tint); color:rgb(var(--contrast-inv)) }
+  :where([data-design]:not([data-design="classic"])) .btn-primary:hover { filter:brightness(1.07) }
+  :where([data-design]:not([data-design="classic"])) .btn-secondary {
+    background:linear-gradient(145deg,rgb(var(--ink)/.075),rgb(var(--ink)/.025));
+    border-color:rgb(var(--ink)/.15);
+  }
+  :where([data-design]:not([data-design="classic"])) .btn-secondary:hover { border-color:var(--site-tone) }
+  :where([data-design]:not([data-design="classic"])) main:not(.showcase-page) h1 {
+    font-family:var(--display); letter-spacing:-.03em;
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] {
+    background-image:linear-gradient(155deg,color-mix(in srgb,var(--tint) 6%,transparent),transparent 40%);
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] nav a {
+    padding:9px 12px; border-radius:min(var(--room-radius),12px);
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] nav a[aria-current="page"] {
+    background:color-mix(in srgb,var(--site-tone) 13%,transparent); color:var(--site-tone);
+  }
+  :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] nav a[aria-current="page"] .iconify { color:inherit }
+  :where([data-design="crystal"]) .card { background-color:rgb(var(--surface)/.83); border-color:rgb(var(--ink)/.13) }
+}
+
+@media (min-width:1024px) {
+  #app-sidebar.compact ~ div { --sidebar-width:72px }
+}
+
+/* Member workspace. Administrative views keep their own layout. */
+.member-page {
+  --tone:var(--site-tone,rgb(var(--ink)));
+  --wash:color-mix(in srgb,var(--tone) 8%,transparent);
+  --inset:clamp(16px,1.7vw,24px);
+}
+.member-page .card-header { padding:16px var(--inset); flex-wrap:wrap }
+.member-page .card-header h2 { display:flex; align-items:center; gap:9px; font-size:17px; font-weight:600 }
+.member-page .card-header h2 .iconify { color:var(--tone); font-size:21px }
+.member-page .card-body { padding:var(--inset) }
+.member-page .input { min-width:0; padding:10px 12px; border-radius:min(var(--room-radius,8px),10px) }
+.member-page .btn:not(.btn-ghost) { min-height:36px }
+.member-page .member-row { padding:18px var(--inset); transition:background-color .18s ease; overflow-wrap:anywhere }
+.member-page .member-row:is(:hover,:focus-within) { background-color:var(--wash) }
+.member-page .member-chip { display:inline-flex; align-items:center; gap:6px; border-radius:12px; background:var(--wash); color:var(--tone); padding:3px 9px; font-size:12px; font-weight:500 }
+.member-page .member-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; font-size:22px; background:var(--wash); color:var(--tone); border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:var(--room-radius,10px) }
+.member-page .member-action { flex:none; display:inline-grid; place-items:center; width:34px; height:34px; border-radius:50%; font-size:17px; color:rgb(var(--ink-2)) }
+.member-page .member-action:hover { background:var(--wash); color:var(--tone) }
+.member-page .member-action.danger:hover { color:rgb(var(--danger)); background:rgb(var(--danger)/.12) }
+.member-page :is(.member-row,.card-header) a:hover { color:var(--tone) }

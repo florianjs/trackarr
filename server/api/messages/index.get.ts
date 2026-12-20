@@ -1,4 +1,5 @@
-import { and, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
+import { listPage } from '~~/shared/utils/listPages';
+import { and, count, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import { db, schema } from '../../db';
 import { isConversationUnread, isConversationVisible } from '../../utils/messageRules';
 
@@ -10,6 +11,9 @@ export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
   const { conversations: c, conversationMembers: cm, privateMessages: pm, users } = schema;
 
+  const value = getQuery(event).page;
+  const slice = listPage(value, value == null ? 100 : 15);
+  const where = and(eq(cm.userId, user.id), or(isNull(cm.hiddenAt), gt(c.lastMessageAt, cm.hiddenAt)));
   const memberships = await db
     .select({
       id: c.id,
@@ -20,12 +24,17 @@ export default defineEventHandler(async (event) => {
     .from(cm)
     .innerJoin(c, eq(c.id, cm.conversationId))
     // Same rule as isConversationVisible, in SQL so hidden rows do not use up the limit
-    .where(and(eq(cm.userId, user.id), or(isNull(cm.hiddenAt), gt(c.lastMessageAt, cm.hiddenAt))))
-    .orderBy(desc(c.lastMessageAt))
-    .limit(100);
+    .where(where)
+    .orderBy(desc(c.lastMessageAt), desc(c.id))
+    .limit(slice.limit)
+    .offset(slice.offset);
+
+  const [total] = value == null ? [] : await db.select({ n: count() }).from(cm)
+    .innerJoin(c, eq(c.id, cm.conversationId)).where(where);
+  const pagination = total && slice.pagination(total.n);
 
   const visible = memberships.filter(isConversationVisible);
-  if (visible.length === 0) return [];
+  if (visible.length === 0) return pagination ? { data: [], pagination } : [];
   const ids = visible.map((m) => m.id);
 
   const [others, lastMessages] = await Promise.all([
@@ -53,7 +62,7 @@ export default defineEventHandler(async (event) => {
   const otherBy = new Map(others.map((o) => [o.conversationId, o]));
   const lastBy = new Map(lastMessages.map((m) => [m.conversationId, m]));
 
-  return visible.map((m) => {
+  const data = visible.map((m) => {
     const last = lastBy.get(m.id);
     const other = otherBy.get(m.id);
     return {
@@ -70,4 +79,5 @@ export default defineEventHandler(async (event) => {
       }),
     };
   });
+  return pagination ? { data, pagination } : data;
 });

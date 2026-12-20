@@ -1,13 +1,6 @@
 <template>
   <div>
-    <div class="mb-6">
-      <h2 class="text-2xl font-semibold tracking-tight text-text-primary">
-        {{ t('twofactor.title') }}
-      </h2>
-      <p class="text-sm text-text-muted mt-0.5">
-        {{ t('twofactor.subtitle') }}
-      </p>
-    </div>
+    <MemberHeading class="mb-6" icon="ph:shield-check-duotone" :title="t('twofactor.title')" :subtitle="t('twofactor.subtitle')" />
 
     <!-- Staff requirement: why a moderator or admin landed here -->
     <div
@@ -23,7 +16,7 @@
       <div class="card-header">
         <div class="flex items-center gap-2">
           <Icon name="ph:shield-check" class="text-text-muted" />
-          <h3 class="text-sm font-medium text-text-primary">{{ t('twofactor.card.title') }}</h3>
+          <h3 class="text-base font-semibold text-text-primary">{{ t('twofactor.card.title') }}</h3>
         </div>
         <span
           v-if="status"
@@ -76,7 +69,7 @@
       <!-- Setup: the secret, then a first code to prove the app holds it -->
       <form v-else-if="setup" class="card-body space-y-5" @submit.prevent="enable">
         <div class="space-y-2">
-          <p class="text-sm font-medium text-text-primary">{{ t('twofactor.setup.step1') }}</p>
+          <p class="text-base font-semibold text-text-primary">{{ t('twofactor.setup.step1') }}</p>
           <p class="text-xs text-text-muted max-w-2xl">{{ t('twofactor.setup.step1Hint') }}</p>
           <label for="totp-secret" class="block text-xs text-text-muted">{{ t('twofactor.setup.secretLabel') }}</label>
           <div class="flex items-center gap-2 max-w-xl">
@@ -110,7 +103,7 @@
         </div>
 
         <div class="space-y-2 pt-4 border-t border-border">
-          <label for="totp-first-code" class="block text-sm font-medium text-text-primary">{{ t('twofactor.setup.step2') }}</label>
+          <label for="totp-first-code" class="block text-base font-semibold text-text-primary">{{ t('twofactor.setup.step2') }}</label>
           <div class="flex flex-wrap items-center gap-2">
             <input
               id="totp-first-code"
@@ -197,7 +190,7 @@
       <!-- Off -->
       <div v-else-if="status" class="card-body space-y-4">
         <p class="text-sm text-text-secondary max-w-2xl">{{ t('twofactor.card.intro') }}</p>
-        <p class="text-sm text-text-muted max-w-2xl">{{ t('twofactor.card.noEmail') }}</p>
+        <p class="text-sm text-text-secondary max-w-2xl">{{ t('twofactor.card.noEmail') }}</p>
         <form class="space-y-3 max-w-sm" @submit.prevent="startSetup">
           <label class="block">
             <span class="block text-xs text-text-muted mb-1">{{ t('twofactor.card.passwordLabel') }}</span>

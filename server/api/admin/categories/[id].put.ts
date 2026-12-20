@@ -9,7 +9,7 @@ import { isUniqueViolation } from '../../../utils/dbErrors';
 import { categorySlug } from '../../../../shared/utils/categorySlug';
 
 const updateCategorySchema = z.object({
-  name: z.string().min(1).max(50),
+  name: z.string().trim().min(1).max(100),
   newznabId: z.coerce.number().int().min(1000).max(9999).nullable().optional(),
 });
 
@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
       });
 
       if (parent) {
-        slug = `${parent.slug}-${slug}`;
+        slug = `${parent.slug.length > 180 ? parent.id : parent.slug}-${slug}`;
       }
     }
   }

@@ -76,7 +76,7 @@ export function isPageInitiated(headers: { site?: string; referer?: string }): b
 
 /** JSON bodies: the largest legitimate one is a 50,000 character post */
 export const MAX_JSON_BODY_BYTES = 1024 * 1024;
-/** File uploads: the largest is a 10 MB screenshot (upload assistant) */
+/** File uploads: 10 MB artwork plus multipart overhead */
 export const MAX_MULTIPART_BODY_BYTES = 11 * 1024 * 1024;
 
 // The routes that take a file. Everywhere else a multipart body is refused:
@@ -85,14 +85,14 @@ export const MAX_MULTIPART_BODY_BYTES = 11 * 1024 * 1024;
 const UPLOAD_ROUTES = new Set([
   '/api/torrents',
   '/api/users/me/avatar',
-  '/api/upload-assistant/screenshot',
+  '/api/admin/trophies',
   '/api/admin/logo',
   '/api/admin/favicon',
   '/api/admin/appearance/image',
 ]);
 
-// Poster of a torrent (issue #168), the only upload route with a parameter
-const POSTER_ROUTE = /^\/api\/torrents\/[0-9a-fA-F]{40}\/poster$/;
+// Artwork uploads accept files only on valid torrent paths
+const POSTER_ROUTE = /^\/api\/torrents\/[0-9a-fA-F]{40}\/(?:poster|banner)$/;
 
 export function isUploadRoute(method: string, pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '');

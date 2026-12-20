@@ -1,10 +1,7 @@
 <div align="center">
 
-# 🌐 Trackarr
+<img src="doc/public/trackarr.webp" width="100%" alt="Trackarr — Run a private BitTorrent tracker on your server and invite your community to share.">
 
-**A modern, high-performance private BitTorrent tracker**
-
-Built with Nuxt 4 • Rust • PostgreSQL • Redis
 
 [![Node.js](https://img.shields.io/badge/Node.js-26+-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?style=flat&logo=nuxtdotjs&logoColor=white)](https://nuxt.com/)
@@ -36,10 +33,10 @@ Built with Nuxt 4 • Rust • PostgreSQL • Redis
 | **Community**                                 | **Automation**                                      |
 | --------------------------------------------- | --------------------------------------------------- |
 | Bonus points earned by seeding & uploading    | Torznab API for Prowlarr, Sonarr & Radarr           |
-| Bonus shop (upload credit, invites, avatars)  | IMDb / TMDb / TheTVDB IDs with ID-based search      |
+| Bonus shop, trophies, animated profiles and avatar frames  | IMDb / TMDb / TheTVDB IDs with ID-based search      |
 | Bounties: request torrents with a points pot  | Personal RSS feeds                                  |
 | Global freeleech (timed or open-ended)        | Torrent moderation queue                            |
-| Forum, comments, reports, invitations, H&R    | UI in 8 languages (EN, FR, ES, DE, IT, ZH, JA, RU)  |
+| Forum, shoutbox, comments, reports, invitations, H&R    | UI in 9 languages (EN, FR, ES, DE, IT, ZH, JA, RU, AR)  |
 | Private messages between members, with blocks | Light & dark themes, ⌘K command palette             |
 | Paid sign-up in Bitcoin, Monero or Solana     | On-chain payment checks, no processor, no spend key |
 | Upload assistant: .torrent, MediaInfo, screens, BBCode | Web or CLI, one file or folder in, published torrent out |

@@ -11,7 +11,7 @@
           </h3>
         </div>
         <button
-          @click="loadPending"
+          @click="loadPending()"
           class="btn btn-ghost !p-2"
           :disabled="isLoading"
           :title="t('common.refresh')"
@@ -108,6 +108,7 @@
           {{ t('admin.pending.allModerated') }}
         </p>
       </div>
+      <ListPagination v-model:page="page" :pages="data?.pagination.pages ?? 0" anchor="main" />
       <div v-if="isLoading" class="flex justify-center py-12">
         <Icon
           name="ph:circle-notch"
@@ -138,20 +139,13 @@ interface PendingTorrent {
   };
 }
 
-const pending = ref<PendingTorrent[]>([]);
-const isLoading = ref(true);
+const { page, clampPage } = useListPage();
+const { data, refresh: loadPending, pending: isLoading } = await useFetch<{
+  data: PendingTorrent[]; pagination: { pages: number };
+}>('/api/mod/torrents/pending', { query: { page } });
+const pending = computed(() => data.value?.data ?? []);
+clampPage(() => data.value?.pagination.pages);
 const processingId = ref<string | null>(null);
-
-async function loadPending() {
-  isLoading.value = true;
-  try {
-    pending.value = await $fetch<PendingTorrent[]>('/api/mod/torrents/pending');
-  } catch (error: any) {
-    console.error('Failed to load pending torrents:', error);
-  } finally {
-    isLoading.value = false;
-  }
-}
 
 async function approve(torrent: PendingTorrent) {
   processingId.value = torrent.id;
@@ -159,16 +153,16 @@ async function approve(torrent: PendingTorrent) {
     await $fetch(`/api/mod/torrents/${torrent.infoHash}/approve`, {
       method: 'POST',
     });
-    pending.value = pending.value.filter((p) => p.id !== torrent.id);
-  } catch (error: any) {
-    alert(error.data?.message || t('admin.pending.approveFailed'));
+    await loadPending();
+  } catch {
+    notifyFailure(t('admin.pending.approveFailed'));
   } finally {
     processingId.value = null;
   }
 }
 
 async function reject(torrent: PendingTorrent) {
-  const reason = prompt(t('admin.pending.rejectPrompt'));
+  const reason = await requestReason(t('admin.pending.rejectPrompt'));
   if (reason === null) return; // User cancelled
 
   processingId.value = torrent.id;
@@ -177,9 +171,9 @@ async function reject(torrent: PendingTorrent) {
       method: 'POST',
       body: { reason },
     });
-    pending.value = pending.value.filter((p) => p.id !== torrent.id);
-  } catch (error: any) {
-    alert(error.data?.message || t('admin.pending.rejectFailed'));
+    await loadPending();
+  } catch {
+    notifyFailure(t('admin.pending.rejectFailed'));
   } finally {
     processingId.value = null;
   }
@@ -204,8 +198,4 @@ function formatDate(dateStr: string): string {
     minute: '2-digit',
   });
 }
-
-onMounted(() => {
-  loadPending();
-});
 </script>

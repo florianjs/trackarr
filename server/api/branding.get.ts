@@ -15,6 +15,7 @@ import {
   isShoutboxEnabled,
   getWarrantCanary,
 } from '../utils/settings';
+import { trophiesEnabled } from '../utils/trophies';
 import { canaryExpiresAt } from '../../shared/utils/canary';
 import { sanitizeRichText } from '../utils/sanitize';
 
@@ -44,6 +45,7 @@ export default defineEventHandler(async () => {
   // Rich text fields are rendered with v-html: sanitize on the way out so
   // values stored before sanitization was added are covered too.
   return {
+    trophiesEnabled: await trophiesEnabled(),
     siteName: sanitizeRichText(siteName),
     siteLogo,
     siteLogoImage,

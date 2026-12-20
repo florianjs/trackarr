@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
           columns: { id: true, name: true },
         },
       },
-      orderBy: [desc(schema.hnrTracking.downloadedAt)],
+      orderBy: [desc(schema.hnrTracking.downloadedAt), desc(schema.hnrTracking.id)],
       limit,
       offset,
     }),

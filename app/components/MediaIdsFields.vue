@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-2">
-    <label
+    <label v-if="!hideTitle"
       class="text-xs font-medium text-text-muted ms-1"
       >{{ t('mediaIds.label') }} ({{ t('common.optional') }})</label
     >
@@ -10,7 +10,7 @@
         type="text"
         class="input w-full !py-2 text-xs font-mono"
         :placeholder="t('mediaIds.imdbPlaceholder')"
-        aria-label="IMDb ID"
+        :aria-label="t('mediaIds.serviceId', { service: 'IMDb' })"
       />
       <input
         v-model="model.tmdbId"
@@ -18,15 +18,15 @@
         inputmode="numeric"
         class="input w-full !py-2 text-xs font-mono"
         :placeholder="t('mediaIds.tmdbPlaceholder')"
-        aria-label="TMDb ID"
+        :aria-label="t('mediaIds.serviceId', { service: 'TMDb' })"
       />
       <input
         v-model="model.tvdbId"
         type="text"
         inputmode="numeric"
         class="input w-full !py-2 text-xs font-mono"
-        placeholder="TheTVDB (81189)"
-        aria-label="TheTVDB ID"
+        :placeholder="t('mediaIds.tvdbPlaceholder')"
+        :aria-label="t('mediaIds.serviceId', { service: 'TheTVDB' })"
       />
     </div>
     <p class="text-xs text-text-muted ms-1">
@@ -42,6 +42,7 @@ export interface MediaIdsModel {
   tvdbId: string;
 }
 
+defineProps<{ hideTitle?: boolean }>();
 const { t } = useI18n();
 const model = defineModel<MediaIdsModel>({ required: true });
 </script>

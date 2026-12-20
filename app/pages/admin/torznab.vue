@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <!-- Stats Overview -->
+    <div v-show="selected === 'config'" class="space-y-5">
     <AdminTorznabStats :stats="data?.stats" :loading="pending" />
 
     <!-- Configuration -->
@@ -10,25 +10,28 @@
       @update="handleConfigUpdate"
     />
 
+    </div>
+
     <!-- Rate Limiting -->
-    <AdminTorznabRateLimiting
+    <AdminTorznabRateLimiting v-show="selected === 'limits'"
       :config="data?.config"
       :loading="pending"
       @update="handleConfigUpdate"
     />
 
     <!-- API Users -->
-    <AdminTorznabUsers />
+    <AdminTorznabUsers v-if="selected === 'users'" />
 
     <!-- Request Logs -->
-    <AdminTorznabLogs />
+    <AdminTorznabLogs v-if="selected === 'logs'" />
 
     <!-- Blacklist -->
-    <AdminTorznabBlacklist />
+    <AdminTorznabBlacklist v-if="selected === 'blacklist'" />
   </div>
 </template>
 
 <script setup lang="ts">
+const { selected } = useAdminNavigation();
 interface TorznabConfig {
   enabled: boolean;
   rateLimitSearch: number;

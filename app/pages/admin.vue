@@ -1,180 +1,89 @@
 <template>
-  <div class="flex flex-col md:flex-row gap-8">
-    <!-- Sidebar -->
-    <aside class="w-full md:w-64 flex-shrink-0">
-      <div class="sticky top-24 space-y-1">
-        <div class="px-3 mb-4">
-          <h2
-            class="text-xs font-bold text-text-muted"
-          >
-            {{ t('admin.layout.title') }}
-          </h2>
-        </div>
-
-        <nav class="space-y-1">
-          <NuxtLink
-            v-for="item in menuItems"
-            :key="item.path"
-            :to="item.path"
-            class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors"
-            :class="[
-              $route.path === item.path
-                ? 'bg-bg-secondary text-text-primary border border-border'
-                : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/50',
-            ]"
-          >
-            <Icon :name="item.icon" class="w-4 h-4" />
-            {{ item.label }}
-          </NuxtLink>
-        </nav>
-
-        <div class="mt-8 px-3">
-          <div
-            class="flex items-center gap-2 text-xs text-text-muted bg-bg-secondary px-2 py-1.5 rounded border border-border"
-          >
-            <span class="relative flex h-2 w-2">
-              <span
-                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"
-              ></span>
-              <span
-                class="relative inline-flex rounded-full h-2 w-2 bg-success"
-              ></span>
-            </span>
-            {{ t('admin.layout.liveFeed') }}
-          </div>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Main Content -->
-    <main class="flex-1 min-w-0">
-      <div class="mb-6">
-        <h1
-          class="text-2xl font-semibold tracking-tight text-text-primary"
-        >
-          {{ currentTitle }}
-        </h1>
-        <p class="text-sm text-text-muted mt-1">
-          {{ currentDescription }}
-        </p>
-      </div>
-
-      <NuxtPage />
-    </main>
+  <div class="admin-page">
+    <div v-if="current && current.to !== '/admin'" class="admin-heading">
+      <h1>{{ t(current.label) }}</h1>
+      <p class="text-text-secondary mt-1">{{ t(current.description) }}</p>
+    </div>
+    <nav v-if="tabs.length && current" class="section-nav" :aria-label="t(current.label)">
+      <NuxtLink v-for="tab in tabs" :key="tab.id" :to="{ path: current.to, query: { section: tab.id } }"
+        :aria-current="selected === tab.id ? 'page' : undefined" :class="{ selected: selected === tab.id }">
+        <Icon :name="tab.icon" />{{ t(tab.label) }}
+      </NuxtLink>
+    </nav>
+    <NuxtPage />
   </div>
 </template>
 
 <script setup lang="ts">
-definePageMeta({
-  middleware: 'admin',
-});
-
+definePageMeta({ middleware: 'admin' });
 const { t } = useI18n();
-const route = useRoute();
-
-const menuItems = computed(() => [
-  {
-    label: t('admin.nav.dashboard.label'),
-    path: '/admin',
-    icon: 'ph:layout',
-    description: t('admin.nav.dashboard.description'),
-  },
-  {
-    label: t('safeguards.adminNav.label'),
-    path: '/admin/security',
-    icon: 'ph:shield-check',
-    description: t('safeguards.adminNav.description'),
-  },
-  {
-    label: t('admin.nav.users.label'),
-    path: '/admin/users',
-    icon: 'ph:users',
-    description: t('admin.nav.users.description'),
-  },
-  {
-    label: t('admin.nav.roles.label'),
-    path: '/admin/roles',
-    icon: 'ph:user-circle-gear',
-    description: t('admin.nav.roles.description'),
-  },
-  {
-    label: t('admin.nav.reports.label'),
-    path: '/admin/reports',
-    icon: 'ph:flag',
-    description: t('admin.nav.reports.description'),
-  },
-  {
-    label: t('admin.nav.categories.label'),
-    path: '/admin/categories',
-    icon: 'ph:folders',
-    description: t('admin.nav.categories.description'),
-  },
-  {
-    label: t('admin.nav.tags.label'),
-    path: '/admin/tags',
-    icon: 'ph:tag',
-    description: t('admin.nav.tags.description'),
-  },
-  {
-    label: t('admin.nav.hnr.label'),
-    path: '/admin/hnr',
-    icon: 'ph:lightning',
-    description: t('admin.nav.hnr.description'),
-  },
-  {
-    label: t('admin.nav.invites.label'),
-    path: '/admin/invites',
-    icon: 'ph:envelope-simple',
-    description: t('admin.nav.invites.description'),
-  },
-  {
-    label: t('admin.nav.torznab.label'),
-    path: '/admin/torznab',
-    icon: 'ph:plug',
-    description: t('admin.nav.torznab.description'),
-  },
-  {
-    label: t('admin.nav.branding.label'),
-    path: '/admin/branding',
-    icon: 'ph:paint-brush',
-    description: t('admin.nav.branding.description'),
-  },
-  {
-    label: t('appearance.nav.label'),
-    path: '/admin/appearance',
-    icon: 'ph:palette',
-    description: t('appearance.nav.description'),
-  },
-  {
-    label: t('admin.nav.settings.label'),
-    path: '/admin/settings',
-    icon: 'ph:gear',
-    description: t('admin.nav.settings.description'),
-  },
-  {
-    label: t('bonus.adminNav.label'),
-    path: '/admin/bonus',
-    icon: 'ph:coins',
-    description: t('bonus.adminNav.description'),
-  },
-  {
-    label: t('payments.adminNav.label'),
-    path: '/admin/payments',
-    icon: 'ph:currency-btc',
-    description: t('payments.adminNav.description'),
-  },
-  {
-    label: t('shoutbox.adminNav.label'),
-    path: '/admin/shoutbox',
-    icon: 'ph:chat-teardrop-dots',
-    description: t('shoutbox.adminNav.description'),
-  },
-]);
-
-const currentItem = computed(
-  () => menuItems.value.find((item) => item.path === route.path) || menuItems.value[0]
-);
-
-const currentTitle = computed(() => currentItem?.value?.label);
-const currentDescription = computed(() => currentItem?.value?.description);
+const { current, tabs, selected } = useAdminNavigation();
+useHead({ title: () => current.value ? t(current.value.label) + ' · ' + t('admin.layout.title') : t('admin.layout.title') });
 </script>
+
+<style>
+/* Keep the member site and the full-screen studio on their own theme. */
+[data-design].admin-shell {
+  --bg:240 245 247; --surface:255 255 255; --raised:242 247 249; --hover:228 240 242;
+  --line:211 224 229; --line-strong:168 194 204; --ink:18 40 51; --ink-2:67 93 105; --ink-3:85 111 123;
+  --free:0 115 109; --site-tone:#00736d; --tint:#56dec7; --room-radius:12px; --control-radius:8px;
+  --display:'Space Grotesk',sans-serif; --font-sans:'IBM Plex Sans',sans-serif;
+  background-image:none; font-family:var(--font-sans);
+}
+:root[data-theme=dark] .admin-shell {
+  --bg:11 20 29; --surface:19 33 44; --raised:26 43 56; --hover:31 53 66;
+  --line:38 58 72; --line-strong:56 82 96; --ink:234 243 249; --ink-2:173 194 207; --ink-3:137 163 179;
+  --free:74 215 190; --site-tone:#62e1c9; --seed:84 212 153; --danger:255 129 135;
+}
+@media(prefers-color-scheme:dark) {
+  :root:not([data-theme=light]) .admin-shell {
+  --bg:11 20 29; --surface:19 33 44; --raised:26 43 56; --hover:31 53 66;
+  --line:38 58 72; --line-strong:56 82 96; --ink:234 243 249; --ink-2:173 194 207; --ink-3:137 163 179;
+  --free:74 215 190; --site-tone:#62e1c9; --seed:84 212 153; --danger:255 129 135;
+  }
+}
+.admin-shell #app-sidebar.admin-sidebar {
+  background:light-dark(#f7fbfc,#101f29); border-color:rgb(var(--line));
+}
+.admin-shell .admin-bar .compact-search { background:rgb(var(--bg)) }
+.admin-shell .admin-bar { border-bottom-color:rgb(var(--line)) }
+.admin-shell .admin-bar .compact-search kbd { color:rgb(var(--ink-2)) }
+.admin-page .btn-primary { background:var(--tint); color:#062724; border-color:transparent }
+.admin-page input { accent-color:var(--site-tone) }
+
+.admin-page {
+  --inset:clamp(16px,1.8vw,26px);
+  --control-radius:9px;
+  --tone:rgb(var(--free));
+  --wash:rgb(var(--free)/.11);
+  --teal:light-dark(#00877f,#4dd4be);
+  --purple:light-dark(#4266c9,#8daaff);
+  --blue:light-dark(#2971c4,#7ab7ff);
+  --gold:light-dark(#ae6504,#f6bb6f);
+}
+.admin-page h1 { font-size:clamp(26px,2.3vw,34px); font-weight:700; line-height:1.2; text-wrap:balance }
+.admin-heading { margin-bottom:22px }
+.admin-page :is(.card,.card-header,.card-body) { min-width:0 }
+.admin-page .card { background-image:none }
+.admin-page .card-header { padding:16px var(--inset); flex-wrap:wrap; border-radius:var(--room-radius) var(--room-radius) 0 0 }
+.admin-page .card-header > div { min-width:0; flex-wrap:wrap; row-gap:10px }
+.admin-page .card-header > .justify-between { flex:1 1 100%; gap:10px }
+.admin-page .card-header h3,.admin-page .panel-title {
+  color:rgb(var(--ink)); font:600 17px/1.35 var(--display); letter-spacing:-.025em;
+}
+.admin-page .card-header :where(div,h3) > .iconify { color:var(--purple); font-size:20px; flex:none }
+.admin-page .card-body { padding:var(--inset) }
+.admin-page .input { min-width:0; padding:10px 12px; font-size:14px; border-radius:9px }
+.admin-page .btn { min-height:36px; font-weight:500; line-height:1.35; font-size:13px }
+.admin-page .btn:focus-visible,.admin-page button:focus-visible { outline:2px solid rgb(var(--free)); outline-offset:3px }
+.admin-page :where(.card-body) p.text-xs.text-text-muted { font-size:13px; line-height:1.55; color:rgb(var(--ink-2)) }
+.section-nav { display:flex; flex-wrap:wrap; gap:4px; padding-bottom:12px; margin-bottom:20px; border-bottom:1px solid rgb(var(--line)) }
+.section-nav a { display:flex; align-items:center; gap:8px; padding:9px 13px; color:rgb(var(--ink-2)); font-weight:500; border-radius:9px; line-height:1.4 }
+.section-nav .iconify { flex:none; font-size:17px }
+.section-nav a:hover { background:rgb(var(--hover)); color:rgb(var(--ink)) }
+.section-nav a.selected { color:var(--site-tone); background:var(--wash) }
+@media(max-width:640px) {
+  .section-nav a { padding:9px; font-size:13px; gap:6px }
+  .admin-page .card-header { gap:8px }
+}
+</style>

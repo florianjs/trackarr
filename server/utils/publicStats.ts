@@ -1,31 +1,30 @@
-/**
- * Site-wide numbers shown on the home page (members, live peers, seeded
- * torrents, data shared). Swarm counts come from the tracker service's
- * published counters; the member totals need a full table aggregate, so the
- * result is cached in Redis and shared by every app node.
- */
-
-import { sql } from 'drizzle-orm';
+import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { getGlobalStats, type GlobalStats } from '../redis/cache';
 
-const CACHE_KEY = 'stats:public';
+const CACHE_KEY = 'stats:catalogue:v1';
 const CACHE_TTL_SEC = 300;
+const HOUR_MS = 3_600_000;
 /** Older counters mean the tracker stopped publishing: do not show them */
 const MAX_AGE_MS = 30 * 60 * 1000;
 
-export interface PublicStats {
+interface CatalogueStats {
   members: number;
-  /** null when the tracker counters are unavailable */
-  activePeers: number | null;
-  seededTorrents: number | null;
+  torrents: number;
+  /** Last 24 one-hour windows, oldest first, ending at updatedAt. */
+  hourly: number[];
   /** Total uploaded by all members, in bytes */
   shared: number;
   updatedAt: string;
 }
 
-/** Live peers and seeded torrents, or nulls when the counters are missing or stale */
+export interface PublicStats extends CatalogueStats {
+  /** null when the tracker counters are unavailable */
+  activePeers: number | null;
+  seededTorrents: number | null;
+}
+
 export function swarmNumbers(stats: GlobalStats, now: number) {
   if (stats.updatedAt === 0 || now - stats.updatedAt > MAX_AGE_MS) {
     return { activePeers: null, seededTorrents: null };
@@ -33,44 +32,64 @@ export function swarmNumbers(stats: GlobalStats, now: number) {
   return { activePeers: stats.peers, seededTorrents: stats.seededTorrents };
 }
 
-async function computePublicStats(): Promise<PublicStats> {
-  const [[totals], swarms] = await Promise.all([
-    db
-      .select({
-        members: sql<number>`count(*)::int`,
-        shared: sql<string>`coalesce(sum(${schema.users.uploaded}), 0)::text`,
-      })
-      .from(schema.users),
+export function hourlySeries(rows: { age: number; count: number }[]) {
+  const hours = Array<number>(24).fill(0);
+  for (const { age, count } of rows) {
+    if (age >= 0 && age < hours.length) hours[23 - age] = count;
+  }
+  return hours;
+}
+
+async function catalogueStats(): Promise<CatalogueStats> {
+  const cached = await redis.get(CACHE_KEY).catch(() => null);
+  if (cached) {
+    try {
+      return JSON.parse(cached) as CatalogueStats;
+    } catch {
+      // Recompute below
+    }
+  }
+
+  const { users, torrents } = schema;
+  const end = new Date();
+  const start = new Date(end.getTime() - 24 * HOUR_MS);
+  const published = and(eq(torrents.isActive, true), eq(torrents.isApproved, true));
+  const [[totals], [catalogue], rows] = await Promise.all([
+    db.select({
+      members: sql<number>`count(*)::int`,
+      shared: sql<string>`coalesce(sum(${users.uploaded}), 0)::text`,
+    }).from(users),
+    db.select({ count: sql<number>`count(*)::int` }).from(torrents).where(published),
+    db.select({
+      age: sql<number>`floor(extract(epoch from (${end.toISOString()}::timestamp - ${torrents.createdAt})) / 3600)::int`,
+      count: sql<number>`count(*)::int`,
+    }).from(torrents)
+      .where(and(published, gt(torrents.createdAt, start), lte(torrents.createdAt, end)))
+      .groupBy(sql`1`),
+  ]);
+
+  const stats = {
+    members: totals.members,
+    shared: Number(totals.shared),
+    torrents: catalogue.count,
+    hourly: hourlySeries(rows),
+    updatedAt: end.toISOString(),
+  };
+  await redis.set(CACHE_KEY, JSON.stringify(stats), 'EX', CACHE_TTL_SEC).catch(() => {});
+  return stats;
+}
+
+// Cache expensive SQL aggregates independently so missing tracker counters
+// neither force a full recount on every request nor delay recovery.
+export async function getPublicStats(): Promise<PublicStats> {
+  const [catalogue, swarms] = await Promise.all([
+    catalogueStats(),
     getGlobalStats()
-      .then((stats) => swarmNumbers(stats, Date.now()))
+      .then(stats => swarmNumbers(stats, Date.now()))
       .catch((err) => {
         console.error('[Stats] Tracker counters unavailable:', err);
         return { activePeers: null, seededTorrents: null };
       }),
   ]);
-  return {
-    members: totals?.members ?? 0,
-    activePeers: swarms.activePeers,
-    seededTorrents: swarms.seededTorrents,
-    // Sum of bigints: read as text, past what an int column holds
-    shared: Number(totals?.shared ?? 0),
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-export async function getPublicStats(): Promise<PublicStats> {
-  const cached = await redis.get(CACHE_KEY).catch(() => null);
-  if (cached) {
-    try {
-      return JSON.parse(cached) as PublicStats;
-    } catch {
-      // Recompute below
-    }
-  }
-  const stats = await computePublicStats();
-  // Never cache a result missing the swarm part: retry on the next request
-  if (stats.activePeers !== null) {
-    await redis.set(CACHE_KEY, JSON.stringify(stats), 'EX', CACHE_TTL_SEC).catch(() => {});
-  }
-  return stats;
+  return { ...catalogue, ...swarms };
 }

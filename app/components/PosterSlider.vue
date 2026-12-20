@@ -1,5 +1,5 @@
 <template>
-  <section v-if="posters?.length" :aria-label="t('poster.latest')">
+  <section v-if="posters.length" :aria-label="t('poster.latest')">
     <div class="flex items-center justify-between mb-2">
       <h2 class="text-xs text-text-muted">{{ t('poster.latest') }}</h2>
       <div class="flex gap-1">
@@ -13,7 +13,7 @@
     </div>
     <!-- CSS scroll snapping: swipe on touch screens, buttons elsewhere -->
     <ul ref="track" class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2">
-      <li v-for="p in posters" :key="p.infoHash" class="snap-start shrink-0 w-28 sm:w-32">
+      <li v-for="p in posters" :key="p.infoHash" class="snap-start shrink-0" :class="compact ? 'w-20 sm:w-24' : 'w-28 sm:w-32'">
         <NuxtLink :to="`/torrents/${p.infoHash}`" class="group block" :title="p.name">
           <img
             :src="`/uploads/${p.poster}`"
@@ -29,13 +29,15 @@
 </template>
 
 <script setup lang="ts">
+defineProps<{ compact?: boolean }>();
 const { t } = useI18n();
 // Before the await: the home page reloads the list after an upload
 let reload: () => Promise<void> = async () => {};
 defineExpose({ refresh: () => reload() });
 
-const { data: posters, refresh } = await useFetch<{ infoHash: string; name: string; poster: string }[]>('/api/posters/latest');
+const { data, refresh } = await useFetch<{ infoHash: string; name: string; poster: string | null }[]>('/api/posters/latest');
 
+const posters = computed(() => data.value?.slice(0, 24).filter(p => p.poster) ?? []);
 const track = ref<HTMLElement | null>(null);
 reload = refresh;
 

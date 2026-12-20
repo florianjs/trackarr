@@ -1,322 +1,83 @@
 <template>
-  <div class="card">
-    <div class="card-header">
-      <div class="flex items-center gap-2">
-        <Icon name="ph:tag-bold" class="text-text-muted" />
-        <h3
-          class="text-sm font-medium text-text-primary"
-        >
-          {{ t('admin.categories.title') }}
-        </h3>
-      </div>
+  <div class="card manager">
+    <div class="card-header flex flex-wrap items-center justify-between gap-3">
+      <h3 class="flex items-center gap-2 text-sm font-medium">
+        <Icon name="ph:folders" />{{ t('admin.categories.title') }}
+      </h3>
+      <button class="btn btn-secondary text-xs" :disabled="isSeeding" @click="seedCategories">
+        <Icon :name="isSeeding ? 'ph:circle-notch' : 'ph:plant'" :class="{ 'animate-spin': isSeeding }" />
+        {{ categories?.length ? t('admin.categories.complete') : t('admin.categories.seed') }}
+      </button>
     </div>
     <div class="card-body">
-      <!-- Add Category Form -->
-      <div class="flex gap-2 mb-6">
-        <select
-          v-model="parentCategoryId"
-          class="input !py-2 text-xs font-bold w-48"
-        >
+      <form class="create" @submit.prevent="addCategory">
+        <select v-model="parentCategoryId" class="input" :aria-label="t('admin.categories.rootCategory')">
           <option :value="null">{{ t('admin.categories.rootCategory') }}</option>
-          <option
-            v-for="category in categories"
-            :key="category.id"
-            :value="category.id"
-          >
-            ↳ {{ category.name }}
-          </option>
+          <option v-for="category in flattenCategories(categories ?? [])" :key="category.id" :value="category.id">{{ category.path }}</option>
         </select>
-        <input
-          v-model="newCategoryName"
-          type="text"
-          :placeholder="
-            parentCategoryId
-              ? t('admin.categories.newSubcategoryPlaceholder')
-              : t('admin.categories.newCategoryPlaceholder')
-          "
-          class="input flex-1 !py-2 text-xs font-bold"
-          @keyup.enter="addCategory"
-        />
-        <input
-          v-model.number="newCategoryNewznabId"
-          type="number"
-          :placeholder="t('admin.categories.newznabId')"
-          min="1000"
-          max="9999"
-          class="input w-28 !py-2 text-xs font-bold"
-          :title="t('admin.categories.newznabIdHint')"
-        />
-        <button
-          class="btn btn-primary !px-6 flex items-center gap-2 font-bold text-xs"
-          :disabled="!newCategoryName.trim() || isAdding"
-          @click="addCategory"
-        >
-          <Icon v-if="isAdding" name="ph:circle-notch" class="animate-spin" />
-          <Icon v-else name="ph:plus-bold" />
-          <span>{{ t('common.add') }}</span>
+        <input ref="nameField" v-model="newCategoryName" maxlength="100" required
+          :placeholder="parentCategoryId ? t('admin.categories.newSubcategoryPlaceholder') : t('admin.categories.newCategoryPlaceholder')"
+          class="input grow" />
+        <input v-model.number="newCategoryNewznabId" type="number" min="1000" max="9999"
+          :placeholder="t('admin.categories.newznabId')" class="input code" :title="t('admin.categories.newznabIdHint')" />
+        <button type="submit" class="btn btn-primary" :disabled="!newCategoryName.trim() || isAdding">
+          <Icon name="ph:plus-bold" />{{ t('common.add') }}
         </button>
-      </div>
-
-      <div
-        v-if="!categories || categories.length === 0"
-        class="text-center py-12 border border-dashed border-border rounded bg-bg-primary/30"
-      >
-        <Icon name="ph:tag" class="text-3xl text-text-muted mb-2" />
-        <p
-          class="text-xs font-bold text-text-muted mb-4"
-        >
-          {{ t('admin.categories.empty') }}
-        </p>
-        <button
-          class="btn btn-primary !px-4 !py-2 text-xs font-bold"
-          :disabled="isSeeding"
-          @click="seedCategories"
-        >
-          <Icon
-            v-if="isSeeding"
-            name="ph:circle-notch"
-            class="animate-spin me-2"
-          />
-          <Icon v-else name="ph:plant" class="me-2" />
-          {{ t('admin.categories.seed') }}
-        </button>
-      </div>
-      <div v-else class="space-y-3">
-        <!-- Root Categories -->
-        <div
-          v-for="category in categories"
-          :key="category.id"
-          class="border border-border rounded overflow-hidden"
-        >
-          <!-- Parent Category -->
-          <div
-            class="flex items-center justify-between p-3 bg-bg-tertiary/50 hover:border-white/20 transition-colors group"
-          >
-            <div class="flex items-center gap-3">
-              <button
-                v-if="category.subcategories?.length"
-                class="w-6 h-6 rounded bg-bg-primary border border-border flex items-center justify-center hover:border-white/30 transition-colors"
-                @click="toggleCategory(category.id)"
-              >
-                <Icon
-                  :name="
-                    expandedCategories.has(category.id)
-                      ? 'ph:caret-down-bold'
-                      : 'ph:caret-right-bold'
-                  "
-                  class="text-text-muted text-xs rtl:-scale-x-100"
-                />
-              </button>
-              <div
-                v-else
-                class="w-6 h-6 rounded bg-bg-primary border border-border flex items-center justify-center"
-              >
-                <Icon name="ph:folder" class="text-text-muted text-xs" />
-              </div>
-              <div class="flex-1">
-                <!-- Edit Mode -->
-                <div
-                  v-if="editingId === category.id"
-                  class="flex items-center gap-2"
-                >
-                  <input
-                    v-model="editingName"
-                    type="text"
-                    class="input !py-1 !px-2 text-xs font-bold w-40"
-                    @keyup.enter="saveEdit(category.id)"
-                    @keyup.escape="cancelEdit"
-                  />
-                  <input
-                    v-model.number="editingNewznabId"
-                    type="number"
-                    :placeholder="t('admin.categories.nzId')"
-                    min="1000"
-                    max="9999"
-                    class="input !py-1 !px-2 text-xs font-bold w-20"
-                    :title="t('admin.categories.newznabIdTitle')"
-                  />
-                  <button
-                    class="p-1 text-success hover:bg-success/10 rounded transition-colors"
-                    :disabled="isSaving"
-                    @click="saveEdit(category.id)"
-                  >
-                    <Icon
-                      v-if="isSaving"
-                      name="ph:circle-notch"
-                      class="animate-spin"
-                    />
-                    <Icon v-else name="ph:check-bold" />
-                  </button>
-                  <button
-                    class="p-1 text-text-muted hover:bg-bg-tertiary rounded transition-colors"
-                    @click="cancelEdit"
-                  >
-                    <Icon name="ph:x-bold" />
-                  </button>
-                </div>
-                <!-- Display Mode -->
-                <template v-else>
-                  <p
-                    class="text-sm font-medium text-text-primary"
-                  >
-                    {{ category.name }}
-                    <span
-                      v-if="category.newznabId"
-                      class="text-text-muted font-mono text-xs ms-2"
-                    >
-                      [{{ category.newznabId }}]
-                    </span>
-                  </p>
-                  <p class="text-xs font-mono text-text-muted">
-                    {{ category.slug }}
-                    <span
-                      v-if="category.subcategories?.length"
-                      class="ms-2 text-text-muted/60"
-                    >
-                      ({{
-                        t(
-                          'admin.categories.subcategoriesCount',
-                          category.subcategories.length
-                        )
-                      }})
-                    </span>
-                  </p>
-                </template>
-              </div>
-            </div>
-            <div
-              v-if="editingId !== category.id"
-              class="flex items-center gap-1 opacity-0 group-hover:opacity-100"
-            >
-              <button
-                class="p-2 text-text-muted hover:text-text-primary transition-colors rounded hover:bg-bg-tertiary"
-                @click="startEdit(category)"
-              >
-                <Icon name="ph:pencil-bold" />
-              </button>
-              <button
-                class="p-2 text-text-muted hover:text-error transition-colors rounded hover:bg-error/10"
-                @click="deleteCategory(category.id)"
-              >
-                <Icon name="ph:trash-bold" />
-              </button>
-            </div>
-          </div>
-
-          <!-- Subcategories -->
-          <div
-            v-if="
-              category.subcategories?.length &&
-              expandedCategories.has(category.id)
-            "
-            class="border-t border-border bg-bg-primary/30"
-          >
-            <div
-              v-for="subcategory in category.subcategories"
-              :key="subcategory.id"
-              class="flex items-center justify-between p-3 ps-12 hover:bg-bg-tertiary/30 transition-colors group border-b border-border/50 last:border-b-0"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-6 h-6 rounded bg-bg-primary border border-border flex items-center justify-center"
-                >
-                  <Icon name="ph:tag" class="text-text-muted text-xs" />
-                </div>
-                <div class="flex-1">
-                  <!-- Edit Mode for Subcategory -->
-                  <div
-                    v-if="editingId === subcategory.id"
-                    class="flex items-center gap-2"
-                  >
-                    <input
-                      v-model="editingName"
-                      type="text"
-                      class="input !py-1 !px-2 text-xs font-bold w-40"
-                      @keyup.enter="saveEdit(subcategory.id)"
-                      @keyup.escape="cancelEdit"
-                    />
-                    <input
-                      v-model.number="editingNewznabId"
-                      type="number"
-                      :placeholder="t('admin.categories.nzId')"
-                      min="1000"
-                      max="9999"
-                      class="input !py-1 !px-2 text-xs font-bold w-20"
-                      :title="t('admin.categories.newznabIdTitle')"
-                    />
-                    <button
-                      class="p-1 text-success hover:bg-success/10 rounded transition-colors"
-                      :disabled="isSaving"
-                      @click="saveEdit(subcategory.id)"
-                    >
-                      <Icon
-                        v-if="isSaving"
-                        name="ph:circle-notch"
-                        class="animate-spin"
-                      />
-                      <Icon v-else name="ph:check-bold" />
-                    </button>
-                    <button
-                      class="p-1 text-text-muted hover:bg-bg-tertiary rounded transition-colors"
-                      @click="cancelEdit"
-                    >
-                      <Icon name="ph:x-bold" />
-                    </button>
-                  </div>
-                  <!-- Display Mode for Subcategory -->
-                  <template v-else>
-                    <p
-                      class="text-sm font-medium text-text-primary"
-                    >
-                      {{ subcategory.name }}
-                      <span
-                        v-if="subcategory.newznabId"
-                        class="text-text-muted font-mono text-xs ms-2"
-                      >
-                        [{{ subcategory.newznabId }}]
-                      </span>
-                    </p>
-                    <p class="text-xs font-mono text-text-muted">
-                      {{ subcategory.slug }}
-                    </p>
-                  </template>
-                </div>
-              </div>
-              <div
-                v-if="editingId !== subcategory.id"
-                class="flex items-center gap-1 opacity-0 group-hover:opacity-100"
-              >
-                <button
-                  class="p-2 text-text-muted hover:text-text-primary transition-colors rounded hover:bg-bg-tertiary"
-                  @click="startEdit(subcategory)"
-                >
-                  <Icon name="ph:pencil-bold" />
-                </button>
-                <button
-                  class="p-2 text-text-muted hover:text-error transition-colors rounded hover:bg-error/10"
-                  @click="deleteCategory(subcategory.id)"
-                >
-                  <Icon name="ph:trash-bold" />
-                </button>
-              </div>
-            </div>
-          </div>
+      </form>
+      <p v-if="!categories?.length" class="py-8 text-center text-sm text-text-muted">{{ t('admin.categories.empty') }}</p>
+      <section v-for="root in categories" :key="root.id" class="tree">
+        <div v-for="row in flattenCategories([root], expandedCategories)"
+          :key="row.id" class="branch" :style="{ '--depth': row.depth }" :title="row.path" :class="{ child: row.parentId }">
+          <template v-if="editingId === row.id">
+            <form class="flex flex-wrap gap-2 w-full" @submit.prevent="saveEdit(row.id)" @keydown.esc="cancelEdit">
+              <input v-model="editingName" class="input grow" maxlength="100" required :aria-label="t('common.name')" />
+              <input v-model.number="editingNewznabId" class="input code" type="number" min="1000" max="9999"
+                :placeholder="t('admin.categories.nzId')" :title="t('admin.categories.newznabIdTitle')" />
+              <button type="submit" class="tool text-seed" :disabled="isSaving" :aria-label="t('common.save')"><Icon name="ph:check-bold" /></button>
+              <button type="button" class="tool" :aria-label="t('common.cancel')" @click="cancelEdit"><Icon name="ph:x-bold" /></button>
+            </form>
+          </template>
+          <template v-else>
+            <button class="root" :aria-expanded="expandedCategories.has(row.id)"
+              :disabled="!row.subcategories?.length" @click="toggleCategory(row.id)">
+              <Icon :name="expandedCategories.has(row.id) ? 'ph:caret-down' : 'ph:caret-right'" class="rtl:-scale-x-100" :class="{ invisible: !row.subcategories?.length }" />
+              <Icon :name="categoryIcon(row.name)" class="symbol" />
+              <span>
+                <strong>{{ row.name }}</strong>
+                <small v-if="row.subcategories?.length">{{ t('admin.categories.subcategoriesCount', row.subcategories.length) }}</small>
+                <small v-else>{{ row.slug }}</small>
+              </span>
+            </button>
+            <span v-if="row.newznabId" class="num text-xs text-text-muted" :title="t('admin.categories.newznabIdTitle')">{{ row.newznabId }}</span>
+            <button class="tool add" :title="t('admin.categories.addSub')"
+              :aria-label="t('admin.categories.addSub') + ' · ' + row.name" @click="chooseParent(row.id)">
+              <Icon name="ph:plus" /><span>{{ t('admin.categories.addSub') }}</span>
+            </button>
+            <button class="tool" :aria-label="t('common.edit') + ' · ' + row.name" :title="t('common.edit')" @click="startEdit(row)">
+              <Icon name="ph:pencil-simple" />
+            </button>
+            <button class="tool remove" :aria-label="t('common.delete') + ' · ' + row.name" :title="t('common.delete')" @click="deleteCategory(row.id)">
+              <Icon name="ph:trash" />
+            </button>
+          </template>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-const { t } = useI18n();
+import { flattenCategories } from '~~/shared/utils/categoryTree';
+import { categoryIcon } from '~/utils/catalog';
 
-interface Subcategory {
-  id: string;
-  name: string;
-  slug: string;
-  parentId: string | null;
-  newznabId: number | null;
-  createdAt: string;
+const { t } = useI18n();
+const notifications = useNotificationStore();
+const nameField = ref<HTMLInputElement>();
+function chooseParent(id: string) {
+  parentCategoryId.value = id;
+  expandedCategories.value.add(id);
+  nameField.value?.focus({ preventScroll: true });
+  nameField.value?.scrollIntoView({ block: 'center' });
 }
 
 interface Category {
@@ -325,12 +86,11 @@ interface Category {
   slug: string;
   parentId: string | null;
   newznabId: number | null;
-  createdAt: string;
-  subcategories?: Subcategory[];
+  subcategories?: Category[];
 }
 
 const { data: categories, refresh } =
-  await useFetch<Category[]>('/api/categories');
+  await useSharedFetch<Category[]>('/api/categories');
 
 const newCategoryName = ref('');
 const newCategoryNewznabId = ref<number | null>(null);
@@ -350,7 +110,7 @@ function toggleCategory(id: string) {
   }
 }
 
-function startEdit(category: Category | Subcategory) {
+function startEdit(category: Category) {
   editingId.value = category.id;
   editingName.value = category.name;
   editingNewznabId.value = category.newznabId;
@@ -367,11 +127,11 @@ async function saveEdit(id: string) {
 
   isSaving.value = true;
   try {
-    await (globalThis as any).$fetch(`/api/admin/categories/${id}`, {
+    await $fetch(`/api/admin/categories/${id}`, {
       method: 'PUT',
       body: {
         name: editingName.value.trim(),
-        newznabId: editingNewznabId.value,
+        newznabId: editingNewznabId.value || null,
       },
     });
     editingId.value = null;
@@ -379,7 +139,7 @@ async function saveEdit(id: string) {
     editingNewznabId.value = null;
     await refresh();
   } catch (error: any) {
-    alert(error.data?.message || t('admin.categories.updateFailed'));
+    notifyFailure(error.statusCode === 409 ? t('common.categoryExists') : t('admin.categories.updateFailed'));
   } finally {
     isSaving.value = false;
   }
@@ -395,7 +155,7 @@ async function addCategory() {
       body: {
         name: newCategoryName.value.trim(),
         parentId: parentCategoryId.value,
-        newznabId: newCategoryNewznabId.value,
+        newznabId: newCategoryNewznabId.value || null,
       },
     });
     newCategoryName.value = '';
@@ -403,52 +163,87 @@ async function addCategory() {
 
     // Expand parent if adding subcategory
     if (parentCategoryId.value) {
-      expandedCategories.value.add(parentCategoryId.value);
+      const parent = flattenCategories(categories.value ?? []).find(c => c.id === parentCategoryId.value);
+      for (const id of [...(parent?.ancestors ?? []), parentCategoryId.value]) expandedCategories.value.add(id);
     }
 
     await refresh();
   } catch (error: any) {
-    alert(error.data?.message || t('admin.categories.addFailed'));
+    notifyFailure(error.statusCode === 409 ? t('common.categoryExists') : t('admin.categories.addFailed'));
   } finally {
     isAdding.value = false;
   }
 }
 
 async function deleteCategory(id: string) {
-  if (!confirm(t('admin.categories.confirmDelete'))) return;
+  if (!await requestConfirmation(t('admin.categories.confirmDelete'))) return;
 
   try {
     await $fetch(`/api/admin/categories/${id}`, {
       method: 'DELETE',
     });
+    if (parentCategoryId.value === id) parentCategoryId.value = null;
     await refresh();
-  } catch (error: any) {
-    alert(error.data?.message || t('admin.categories.deleteFailed'));
+  } catch {
+    notifyFailure(t('admin.categories.deleteFailed'));
   }
 }
 
 const isSeeding = ref(false);
 
 async function seedCategories() {
-  if (
-    !confirm(t('admin.categories.confirmSeed'))
-  )
-    return;
+  if (!await requestConfirmation(categories.value?.length ? t('admin.categories.confirmComplete') : t('admin.categories.confirmSeed'))) return;
 
   isSeeding.value = true;
   try {
-    const result = await (globalThis as any).$fetch(
+    const result = await $fetch(
       '/api/admin/categories/seed',
       {
         method: 'POST',
       }
     );
     await refresh();
-    alert(t('admin.categories.seeded', result.created));
-  } catch (error: any) {
-    alert(error.data?.message || t('admin.categories.seedFailed'));
+    notifications.success(t('admin.categories.seeded', result.created));
+  } catch {
+    notifyFailure(t('admin.categories.seedFailed'));
   } finally {
     isSeeding.value = false;
   }
 }
 </script>
+
+<style scoped>
+.manager { container:manager / inline-size }
+.create,.branch,.root,.tool { display:flex; gap:8px; align-items:center }
+.create select { max-width:min(100%,360px) }
+.create { flex-wrap:wrap; margin-bottom:22px }
+.input { min-width:0; width:auto; font-size:13px }
+.code { width:128px }
+.tree { margin-top:10px; border:1px solid rgb(var(--line)); border-radius:10px; overflow:hidden }
+.branch { min-height:66px; padding:10px 12px; font-size:14px; background:rgb(var(--ink)/.02); overflow-wrap:anywhere }
+.root { flex:1; text-align:start; min-width:0; gap:12px }
+.root .iconify { flex:none }
+.root .symbol { font-size:20px; color:var(--site-tone,rgb(var(--ink-2))) }
+.root:disabled { opacity:1; cursor:default }
+.child { border-top:1px solid rgb(var(--line)/.65); padding-inline-start:min(38%, calc(12px + 30px * var(--depth))); min-height:52px; background:transparent }
+.child:hover { background:rgb(var(--ink)/.035) }
+small { display:block; font-size:12px; color:rgb(var(--ink-2)) }
+.tool { justify-content:center; min-width:32px; height:32px; font-size:16px; border-radius:8px; color:rgb(var(--ink-2)) }
+.tool:hover { background:rgb(var(--ink)/.08); color:rgb(var(--ink)) }
+.remove:hover { color:rgb(var(--danger)) }
+.add { padding:0 10px; margin-inline-start:10px; background:rgb(var(--ink)/.055); color:var(--site-tone,rgb(var(--ink))) }
+.add span:last-child { font-size:12px }
+@container manager (max-width:640px) {
+  .create select,.create .grow { width:100% }
+  .branch { gap:3px; padding:8px }
+  .child { padding-inline-start:min(23%, calc(6px + 14px * var(--depth))) }
+  .root { gap:6px }
+  .add { margin-inline-start:2px; padding:0 }
+  .add span:last-child,.root .symbol { display:none }
+}
+@container manager (max-width:410px) {
+  .branch .num { display:none }
+  .branch form .grow { width:100% }
+  .child { padding-inline-start:min(16%, calc(4px + 10px * var(--depth))) }
+}
+</style>

@@ -39,6 +39,10 @@ export default defineEventHandler(async (event) => {
       });
     }
 
+    if (current.isAdmin && !body.isAdmin && current.username.toLowerCase() === 'admin') {
+      throw createError({ statusCode: 409, message: 'Rename the admin account before removing admin access' });
+    }
+
     // Never leave the instance without an admin able to sign in
     if (!body.isAdmin) {
       const [others] = await tx

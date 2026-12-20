@@ -175,7 +175,7 @@ async function publish() {
 }
 
 async function remove() {
-  if (!confirm(t('canary.admin.removeConfirm'))) return;
+  if (!await requestConfirmation(t('canary.admin.removeConfirm'))) return;
   saving.value = true;
   message.value = null;
   try {

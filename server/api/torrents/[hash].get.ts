@@ -1,5 +1,7 @@
+import { otherVersions } from '../../utils/releaseVersions';
 import { db, schema } from '../../db';
-import { eq } from 'drizzle-orm';
+import { listPage } from '~~/shared/utils/listPages';
+import { count, eq } from 'drizzle-orm';
 import { getPeers, getStats } from '../../redis/cache';
 import { validateParam, infoHashSchema } from '../../utils/schemas';
 
@@ -9,6 +11,9 @@ export default defineEventHandler(async (event) => {
 
   // Validate info hash parameter
   const infoHash = validateParam(event, 'hash', infoHashSchema);
+
+  const value = getQuery(event).commentsPage;
+  const slice = listPage(value, 15);
 
   // Get torrent from DB
   const torrent = await db.query.torrents.findFirst({
@@ -32,7 +37,8 @@ export default defineEventHandler(async (event) => {
             },
           },
         },
-        orderBy: (c, { desc }) => [desc(c.createdAt)],
+        orderBy: (c, { desc }) => [desc(c.createdAt), desc(c.id)],
+        ...(value != null && { limit: slice.limit, offset: slice.offset }),
       },
     },
   });
@@ -52,9 +58,12 @@ export default defineEventHandler(async (event) => {
   }
 
   // Get live data from Redis
-  const [stats, peers] = await Promise.all([
+  const [stats, peers, total, versions] = await Promise.all([
     getStats(infoHash),
     getPeers(infoHash),
+    value == null ? undefined : db.select({ n: count() }).from(schema.torrentComments)
+      .where(eq(schema.torrentComments.torrentId, torrent.id)),
+    torrent.isApproved && torrent.isActive ? otherVersions(torrent) : [],
   ]);
 
   // Extract tags from torrentTags relation
@@ -62,6 +71,8 @@ export default defineEventHandler(async (event) => {
 
   return {
     ...torrent,
+    versions,
+    ...(total && { commentPagination: slice.pagination(total[0]?.n ?? 0) }),
     tags,
     torrentTags: undefined, // Remove the junction table data
     stats: {

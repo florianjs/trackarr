@@ -1,3 +1,8 @@
+import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
+import { sql } from 'drizzle-orm';
+import { PANIC_LOCK_ID } from '../../utils/panic';
+import { MAX_MULTIPART_BODY_BYTES } from '../../utils/requestGuards';
+import { memberImage } from '../../utils/memberImage';
 import { db, schema } from '../../db';
 import { randomUUID } from 'crypto';
 import parseTorrent from 'parse-torrent';
@@ -19,6 +24,7 @@ export default defineEventHandler(async (event) => {
   // Signed-in user, or API key for the upload CLI
   const user = await requireUploader(event);
 
+  const role = await requireRolePermission(user, 'canUpload');
   // Rate limit uploads
   await rateLimit(event, RATE_LIMITS.mutation);
 
@@ -32,8 +38,8 @@ export default defineEventHandler(async (event) => {
   if (!contentLength) {
     throw createError({ statusCode: 411, message: 'Content-Length required' });
   }
-  if (contentLength > MAX_UPLOAD_BYTES) {
-    throw createError({ statusCode: 413, message: 'Upload too large (max 5MB)' });
+  if (contentLength > MAX_MULTIPART_BODY_BYTES) {
+    throw createError({ statusCode: 413, message: 'Upload too large (max 11MB)' });
   }
 
   // Read multipart form data
@@ -59,6 +65,8 @@ export default defineEventHandler(async (event) => {
   const field = (name: string) =>
     formData.find((f) => f.name === name)?.data.toString();
   // Optional display name replacing the one embedded in the file (#42)
+  const versionOf = field('versionOf');
+  if (versionOf && !/^[a-f0-9]{40}$/.test(versionOf)) throw createError({statusCode:400, message:'Invalid source'});
   const customName = field('name')?.trim();
   const media = parseMediaIds({
     imdbId: field('imdbId'),
@@ -71,6 +79,12 @@ export default defineEventHandler(async (event) => {
       statusCode: 400,
       message: 'No .torrent file found in request',
     });
+  }
+
+  const captures = formData.filter(f => f.name === 'screenshot');
+  if (file.data.length > MAX_UPLOAD_BYTES || captures.length > 12 ||
+      captures.some(f => f.data.length > 1024 ** 2)) {
+    throw createError({ statusCode: 413, message: 'Maximum 5 MB per torrent and 12 screenshots of 1 MB each' });
   }
 
   if (media.invalid.length > 0) {
@@ -189,42 +203,66 @@ export default defineEventHandler(async (event) => {
   const id = randomUUID();
   const now = new Date();
 
-  // Check if user can bypass moderation (admins, mods, or users with permission via role)
-  // Need to fetch user's role to check permissions
-  const userWithRole = await db.query.users.findFirst({
-    where: (u, { eq }) => eq(u.id, user.id),
-    with: {
-      role: true,
-    },
+  const canBypassModeration = user.isAdmin || user.isModerator || !!role?.skip;
+
+  const pictures = [];
+  for (const capture of captures) {
+    const data = await memberImage(capture.data, 'shot');
+    pictures.push({ name: 'shot-' + randomUUID() + '.webp', torrentId: id, data });
+  }
+  const gallery = pictures.map(({ name }) => {
+    const url = '/uploads/' + name;
+    return `[url=${url}][img]${url}[/img][/url]`;
   });
+  const body = [description, gallery.length ? '[center]' + gallery.join(' ') + '[/center]' : ''].filter(Boolean).join('\n\n');
+  if (body.length > MAX_DESCRIPTION_LENGTH) throw createError({ statusCode: 400, message: 'Description too long' });
 
-  const canBypassModeration =
-    user.isAdmin ||
-    user.isModerator ||
-    (userWithRole?.role?.canUploadWithoutModeration ?? false);
+  await db.transaction(async tx => {
+    // The site can be locked while the uploaded images are being processed.
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+    const [state] = await tx.select().from(schema.panicState).limit(1);
+    if (state?.isEncrypted) throw createError({ statusCode: 503, message: 'Uploads are disabled while the site is locked' });
+    if (canBypassModeration) await lockRoleRules(tx);
+    let versionGroup: string | null = null;
+    if (versionOf) {
+      const original = await tx.query.torrents.findFirst({
+        where: (t,{eq}) => eq(t.infoHash,versionOf),
+        columns: { id:true, versionGroup:true, isApproved:true, isActive:true, imdbId:true, tmdbId:true, tvdbId:true },
+      });
+      if (!original?.isActive || !original.isApproved) throw createError({statusCode:404,message:'Unknown source'});
+      // A local reference works for independent productions with no public IDs.
+      if ((['imdbId','tmdbId','tvdbId'] as const).some(id =>
+        original[id] && media.ids[id] && original[id] !== media.ids[id]
+      )) throw createError({statusCode:400,message:'Conflicting media identifiers'});
+      versionGroup = original.versionGroup ?? original.id;
+    }
+    await tx.insert(schema.torrents).values({
+      versionGroup,
+      id,
+      infoHash,
+      name,
+      size: totalSize,
+      description: body || null,
+      torrentData: normalized.data,
+      ...media.ids,
+      uploaderId: user.id, // Set uploader from authenticated user
+      categoryId: categoryId || null,
+      isActive: true,
+      isApproved: canBypassModeration,
+      createdAt: now,
+    });
 
-  await db.insert(schema.torrents).values({
-    id,
-    infoHash,
-    name,
-    size: totalSize,
-    description: description || null,
-    torrentData: normalized.data,
-    ...media.ids,
-    uploaderId: user.id, // Set uploader from authenticated user
-    categoryId: categoryId || null,
-    isActive: true,
-    isApproved: canBypassModeration,
-    createdAt: now,
-  });
+    // Initialize stats
+    await tx.insert(schema.torrentStats).values({
+      infoHash,
+      seeders: 0,
+      leechers: 0,
+      completed: 0,
+      updatedAt: now,
+    });
 
-  // Initialize stats
-  await db.insert(schema.torrentStats).values({
-    infoHash,
-    seeders: 0,
-    leechers: 0,
-    completed: 0,
-    updatedAt: now,
+    if (canBypassModeration) await refreshMemberRoles(tx, [user.id]);
+    if (pictures.length) await tx.insert(schema.torrentScreenshots).values(pictures);
   });
 
   if (canBypassModeration) {

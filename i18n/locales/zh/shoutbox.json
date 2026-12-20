@@ -3,6 +3,7 @@
     "title": "群聊区",
     "nav": "群聊区",
     "channels": "频道",
+    "latest": "最新消息",
     "loadEarlier": "加载更早的消息",
     "empty": "还没有消息，来打个招呼吧！",
     "staff": "管理组",

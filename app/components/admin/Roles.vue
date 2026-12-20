@@ -1,240 +1,129 @@
 <template>
-  <div class="card">
-    <div class="card-header">
-      <div class="flex items-center gap-2">
-        <Icon name="ph:user-circle-gear-bold" class="text-text-muted" />
-        <h3
-          class="text-sm font-medium text-text-primary"
-        >
-          {{ t('admin.roles.title') }}
-        </h3>
-      </div>
+  <div class="space-y-5">
+    <div class="flex items-center justify-between flex-wrap gap-3">
+      <NuxtLink class="btn btn-secondary" to="/admin/users"><Icon name="ph:users" />{{ t('admin.nav.users.label') }}</NuxtLink>
+      <button class="btn btn-primary" :disabled="busy" @click="edit()"><Icon name="ph:plus" />{{ t('admin.roles.createTitle') }}</button>
     </div>
-    <div class="card-body">
-      <!-- Create new role form -->
-      <div class="mb-6 p-4 bg-bg-tertiary/50 rounded border border-border">
-        <h4
-          class="text-xs font-bold text-text-muted mb-3"
-        >
-          {{ t('admin.roles.createTitle') }}
-        </h4>
-        <div class="flex flex-wrap gap-3">
-          <input
-            v-model="newRole.name"
-            type="text"
-            :placeholder="t('admin.roles.namePlaceholder')"
-            class="input flex-1 min-w-[150px] !py-2 text-xs"
-          />
-          <div class="flex items-center gap-2">
-            <label class="text-xs font-bold text-text-muted"
-              >{{ t('admin.roles.color') }}</label
-            >
-            <input
-              v-model="newRole.color"
-              type="color"
-              class="w-8 h-8 rounded cursor-pointer border border-border"
-            />
-          </div>
-          <div class="flex items-center gap-2">
-            <label class="text-xs font-bold text-text-muted"
-              >{{ t('admin.roles.skipModeration') }}</label
-            >
-            <button
-              @click="newRole.canUploadWithoutModeration = !newRole.canUploadWithoutModeration"
-              class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none"
-              :class="newRole.canUploadWithoutModeration
-                  ? 'bg-success'
-                  : 'bg-bg-primary border border-border'
-              "
-            >
-              <span
-                class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
-                :class="newRole.canUploadWithoutModeration
-                    ? 'translate-x-5 rtl:-translate-x-5'
-                    : 'translate-x-1 rtl:-translate-x-1'
-                "
-              />
-            </button>
-          </div>
-          <button
-            @click="createRole"
-            :disabled="!newRole.name.trim() || isCreating"
-            class="btn btn-primary !px-4 flex items-center gap-2 font-bold text-xs"
-          >
-            <Icon
-              v-if="isCreating"
-              name="ph:circle-notch"
-              class="animate-spin"
-            />
-            <Icon v-else name="ph:plus-bold" />
-            <span>{{ t('common.create') }}</span>
-          </button>
-        </div>
+    <p v-if="error" role="alert">{{ t('common.error') }}</p>
+    <form v-if="draft" class="card" @submit.prevent="save">
+      <div class="card-header">
+        <h2>{{ draft.id ? t('common.edit') : t('admin.roles.createTitle') }}</h2>
+        <span class="flex items-center gap-2 font-semibold break-all"><i :style="{background:draft.color}" />{{ draft.name }}</span>
       </div>
-
-      <!-- Existing roles list -->
-      <div v-if="roles.length > 0" class="space-y-3">
-        <div
-          v-for="role in roles"
-          :key="role.id"
-          class="flex items-center justify-between p-3 bg-bg-tertiary/50 rounded border border-border"
-        >
-          <div class="flex items-center gap-3">
-            <div
-              class="w-3 h-3 rounded-full"
-              :style="{ backgroundColor: role.color }"
-            />
-            <div>
-              <p
-                class="text-sm font-medium text-text-primary"
-              >
-                {{ role.name }}
-              </p>
-              <p class="text-xs text-text-muted">
-                <span v-if="role.canUploadWithoutModeration" class="text-success"
-                  >{{ t('admin.roles.canBypass') }}</span
-                >
-                <span v-else class="text-text-muted/50"
-                  >{{ t('admin.roles.requiresModeration') }}</span
-                >
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-3">
-            <div class="flex items-center gap-2">
-              <label
-                class="text-xs font-bold text-text-muted"
-                >{{ t('admin.roles.skipMod') }}</label
-              >
-              <button
-                @click="togglePermission(role)"
-                class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none"
-                :class="role.canUploadWithoutModeration
-                    ? 'bg-success'
-                    : 'bg-bg-primary border border-border'
-                "
-              >
-                <span
-                  class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform"
-                  :class="role.canUploadWithoutModeration
-                      ? 'translate-x-5 rtl:-translate-x-5'
-                      : 'translate-x-1 rtl:-translate-x-1'
-                  "
-                />
-              </button>
-            </div>
-            <button
-              @click="deleteRole(role)"
-              class="text-error hover:text-error/80 transition-colors p-1"
-              :title="t('admin.roles.delete')"
-            >
-              <Icon name="ph:trash-bold" class="w-4 h-4" />
+      <fieldset class="card-body space-y-5" :disabled="busy">
+        <div class="flex items-center flex-wrap gap-3">
+          <input ref="field" v-model.trim="draft.name" class="input flex-1 min-w-32" required maxlength="50" :aria-label="t('common.name')" :placeholder="t('admin.roles.namePlaceholder')" />
+          <div class="flex items-center gap-2">
+            <button v-for="color in palette" :key="color" type="button" class="rounded-full w-6 h-6" :style="{background:color}" :aria-label="color" :aria-pressed="color===draft.color" @click="draft.color=color">
+              <Icon v-if="color===draft.color" name="ph:check-bold" class="text-black" />
             </button>
+            <input v-model="draft.color" type="color" class="h-7 w-7 rounded cursor-pointer" :aria-label="t('admin.roles.color')" />
           </div>
         </div>
-      </div>
-      <div
-        v-else-if="!isLoading"
-        class="text-center py-8 border border-dashed border-border rounded bg-bg-primary/30"
-      >
-        <p
-          class="text-xs font-bold text-text-muted"
-        >
-          {{ t('admin.roles.empty') }}
-        </p>
-      </div>
-      <div v-if="isLoading" class="flex justify-center py-8">
-        <Icon name="ph:circle-notch" class="animate-spin text-text-muted" />
+        <h3>{{ t('admin.layout.permissions') }}</h3>
+        <div class="grid md:grid-cols-2 gap-2">
+          <label v-for="(label,key) in rights" :key="key" class="policy" :class="{ 'opacity-60': !draft[key] }">
+            {{ t(label) }}
+            <ToggleSwitch v-model="draft[key]" :aria-label="t(label)" :disabled="key==='canUploadWithoutModeration' && !draft.canUpload" />
+          </label>
+        </div>
+        <div class="border-t border-border pt-4 space-y-3">
+          <label class="inline-flex items-center gap-3 font-semibold">
+            <ToggleSwitch v-model="automatic" :aria-label="t('admin.layout.auto')" />{{ t('admin.layout.auto') }}
+          </label>
+          <template v-if="automatic">
+            <div class="grid sm:grid-cols-3 gap-3">
+              <label v-for="(label,key) in conditions" :key="key" class="text-sm">{{ t(label) }}
+                <input v-model.number="draft[key]" type="number" :min="key==='minUploads'?1:0" max="1000000" required class="input w-full mt-2" />
+              </label>
+            </div>
+            <p class="text-sm text-text-secondary">{{ t('admin.layout.rules') }}</p>
+          </template>
+        </div>
+        <div class="flex justify-end gap-3">
+          <button type="button" class="btn btn-ghost" @click="draft=null">{{ t('common.cancel') }}</button>
+          <button type="submit" class="btn btn-primary" :disabled="!draft.name">{{ t(draft.id?'common.save':'common.create') }}</button>
+        </div>
+      </fieldset>
+    </form>
+    <div v-if="roles?.length" class="card divide-y divide-border">
+      <div v-for="role in roles" :key="role.id" class="flex gap-4 flex-wrap p-5 items-center">
+        <div class="flex-1 min-w-40">
+          <strong class="flex items-center gap-2 break-all"><i :style="{background:role.color}" />{{ role.name }}</strong>
+          <NuxtLink :to="{path:'/admin/users',query:{role:role.id}}" class="text-sm text-free hover:underline">{{ t('admin.nav.users.label') }} · {{ role.members }} ↗</NuxtLink>
+        </div>
+        <div class="text-sm text-text-secondary">
+          {{ t('admin.layout.permissions') }} · {{ keys.filter(key=>role[key]).length }}/{{ keys.length }}
+          <p v-if="role.minUploads">{{ t('rewards.uploads') }} ≥ {{ role.minUploads }} · {{ t('admin.layout.priority') }} {{ role.priority }}
+            <span v-if="role.minGib"> · {{ t('admin.layout.volume') }} ≥ {{ role.minGib }}</span>
+          </p>
+        </div>
+        <button class="btn btn-secondary" :disabled="busy" @click="edit(role)">{{ t('common.edit') }}</button>
+        <button class="btn text-error" :disabled="busy" :aria-label="t('admin.roles.delete') + ' ' + role.name" @click="remove(role)"><Icon name="ph:trash" /></button>
       </div>
     </div>
+    <p v-else-if="!draft">{{ t('admin.roles.empty') }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useNotificationStore } from '~/stores/notifications';
+
+const rights = {
+  canUpload: 'dashboard.upload', canUploadWithoutModeration: 'admin.roles.canBypass',
+  canCreateTopics: 'forum.newTopic.title', canReply: 'rewards.posts',
+  canComment: 'rewards.comments', canCreateBounties: 'bonus.bounties.new', canInvite: 'shell.nav.invites',
+};
+const conditions = { minUploads: 'rewards.uploads', minGib: 'admin.layout.volume', priority: 'admin.layout.priority' };
+type Role = Record<keyof typeof rights, boolean> & Record<keyof typeof conditions, number> &
+  { id: string; name: string; color: string; members: number };
+const keys = Object.keys(rights) as (keyof typeof rights)[];
+const palette = ['#7addc8','#7fb7ff','#c2aaff','#ff93ac','#f7bc75','#d2ee72'];
 const { t } = useI18n();
-
-interface Role {
-  id: string;
-  name: string;
-  color: string;
-  canUploadWithoutModeration: boolean;
-  createdAt: string;
+const notices = useNotificationStore();
+const {data: roles, refresh, error} = await useFetch<Role[]>('/api/admin/roles?counts=1');
+const draft = ref<Role | null>(null);
+const field = ref<HTMLInputElement>();
+const automatic = ref(false);
+const busy = ref(false);
+function edit(role?: Role) {
+  automatic.value = !!role?.minUploads;
+  draft.value = role ? {...role, minUploads: role.minUploads || 1} : {
+    id:'', name:'', color:palette[0]!, members:0, minUploads:1, minGib:0, priority:0,
+    canUpload:true, canUploadWithoutModeration:false, canCreateTopics:true, canReply:true, canComment:true, canCreateBounties:true, canInvite:true,
+  };
+  nextTick(() => { field.value?.focus(); field.value?.scrollIntoView({block:'center'}); });
 }
-
-const roles = ref<Role[]>([]);
-const isLoading = ref(true);
-const isCreating = ref(false);
-
-const newRole = ref({
-  name: '',
-  color: '#6b7280',
-  canUploadWithoutModeration: false,
+if (!roles.value?.length && !error.value) edit();
+watch(() => draft.value?.canUpload, allowed => {
+  if (!allowed && draft.value) draft.value.canUploadWithoutModeration = false;
 });
-
-async function loadRoles() {
-  isLoading.value = true;
+async function save() {
+  if (!draft.value || busy.value) return;
+  const {id, members, ...body} = draft.value;
+  if (!automatic.value) Object.assign(body, {minUploads:0, minGib:0, priority:0});
+  busy.value = true;
   try {
-    roles.value = (await $fetch('/api/admin/roles')) as Role[];
-  } catch (error: any) {
-    console.error('Failed to load roles:', error);
-  } finally {
-    isLoading.value = false;
-  }
+    await $fetch('/api/admin/roles' + (id ? '/' + id : ''), {method:id?'PUT':'POST', body});
+    draft.value = null;
+    await refresh();
+    notices.success(t('common.saved'));
+  } catch { notices.error(t(id?'admin.roles.updateFailed':'admin.roles.createFailed')); }
+  finally { busy.value = false; }
 }
-
-async function createRole() {
-  if (!newRole.value.name.trim() || isCreating.value) return;
-
-  isCreating.value = true;
+async function remove(role: Role) {
+  if (!await requestConfirmation(t('admin.roles.confirmDelete', {name:role.name}))) return;
+  busy.value = true;
   try {
-    const created = (await $fetch('/api/admin/roles', {
-      method: 'POST',
-      body: newRole.value,
-    })) as Role;
-    roles.value.push(created);
-    newRole.value = {
-      name: '',
-      color: '#6b7280',
-      canUploadWithoutModeration: false,
-    };
-  } catch (error: any) {
-    alert(error.data?.message || t('admin.roles.createFailed'));
-  } finally {
-    isCreating.value = false;
-  }
+    await $fetch('/api/admin/roles/'+role.id, {method:'DELETE'});
+    if (draft.value?.id === role.id) draft.value = null;
+    await refresh();
+  } catch { notices.error(t('admin.roles.deleteFailed')); }
+  finally { busy.value = false; }
 }
-
-async function togglePermission(role: Role) {
-  try {
-    const updated = (await $fetch(`/api/admin/roles/${role.id}`, {
-      method: 'PUT',
-      body: {
-        canUploadWithoutModeration: !role.canUploadWithoutModeration,
-      },
-    })) as Role;
-    const index = roles.value.findIndex((r) => r.id === role.id);
-    if (index !== -1) {
-      roles.value[index] = updated;
-    }
-  } catch (error: any) {
-    alert(error.data?.message || t('admin.roles.updateFailed'));
-  }
-}
-
-async function deleteRole(role: Role) {
-  if (!confirm(t('admin.roles.confirmDelete', { name: role.name }))) return;
-
-  try {
-    await $fetch(`/api/admin/roles/${role.id}`, {
-      method: 'DELETE',
-    });
-    roles.value = roles.value.filter((r) => r.id !== role.id);
-  } catch (error: any) {
-    alert(error.data?.message || t('admin.roles.deleteFailed'));
-  }
-}
-
-onMounted(() => {
-  loadRoles();
-});
 </script>
+
+<style scoped>
+.policy { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid rgb(var(--line)); border-radius:10px; font-size:14px }
+i { display:inline-block; width:12px; height:12px; border-radius:50%; flex:none }
+</style>

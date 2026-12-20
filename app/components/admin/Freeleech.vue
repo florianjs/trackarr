@@ -94,8 +94,8 @@ async function save(enabled: boolean) {
   }
 }
 
-function stop() {
-  if (!confirm(t('freeleech.admin.confirmStop'))) return;
+async function stop() {
+  if (!await requestConfirmation(t('freeleech.admin.confirmStop'))) return;
   return save(false);
 }
 </script>

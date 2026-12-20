@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { toWebP } from '~/utils/webp';
 import { useNotificationStore } from '~/stores/notifications';
 import { APPEARANCE_IMAGE_SLOTS, type Appearance, type AppearanceImageSlot } from '~~/shared/utils/appearance';
 
@@ -55,13 +56,12 @@ function upload(slot: AppearanceImageSlot, event: Event) {
 async function send(slot: AppearanceImageSlot, file: File | null) {
   const form = new FormData();
   form.append('slot', slot);
-  if (file) form.append('image', file);
   busy.value = slot;
   try {
+    if (file) form.append('image', await toWebP(file, 'banner'));
     emit('uploaded', await $fetch<Appearance>('/api/admin/appearance/image', { method: 'POST', body: form }));
-  } catch (error) {
-    const message = (error as { data?: { message?: string } }).data?.message;
-    notifications.error(t('appearance.images.failed'), message);
+  } catch {
+    notifications.error(t('appearance.images.failed'));
   } finally {
     busy.value = null;
   }

@@ -19,7 +19,8 @@
           {{ t('admin.branding.livePreview') }}
         </p>
         <div class="flex items-center gap-2.5">
-          <div
+          <KrakenMark v-if="kraken" class="size-8" />
+          <div v-else
             class="w-7 h-7 rounded-sm flex items-center justify-center overflow-hidden"
             :class="{ 'bg-white': !(useCustomImage && siteLogoImage) }"
             :style="
@@ -38,17 +39,18 @@
             <Icon v-else :name="siteLogo" class="text-black text-lg" />
           </div>
           <div class="flex flex-col leading-none">
-            <span
+            <div v-if="kraken && isTrackarrName(siteName, siteNameColor, siteNameBold)" class="text-xl"><KrakenName /></div>
+            <span v-else
               class="text-sm transition-colors"
               :class="{
                 'font-bold': siteNameBold,
                 'font-medium': !siteNameBold,
               }"
               :style="{ color: siteNameColor || '' }"
-              v-html="siteName"
+              v-html="previewText(siteName)"
             ></span>
             <span class="text-xs text-text-muted num"
-              v-html="siteSubtitle"
+              v-html="previewText(siteSubtitle)"
             ></span>
           </div>
         </div>
@@ -158,7 +160,8 @@
           <div
             class="w-10 h-10 bg-bg-tertiary border border-border rounded flex items-center justify-center shrink-0"
           >
-            <Icon :name="siteLogo" class="text-xl text-text-secondary" />
+            <KrakenMark v-if="siteLogo===TRACKARR_LOGO" class="size-6" />
+            <Icon v-else :name="siteLogo" class="text-xl text-text-secondary" />
           </div>
         </div>
 
@@ -171,13 +174,14 @@
           </p>
           <div class="flex flex-wrap gap-2">
             <button
-              v-for="icon in commonIcons"
+              v-for="icon in commonIcons" :aria-label="icon" :title="icon"
               :key="icon"
               @click="siteLogo = icon"
               class="w-9 h-9 bg-bg-tertiary border rounded flex items-center justify-center hover:bg-white/5 transition-colors"
               :class="siteLogo === icon ? 'border-white' : 'border-border'"
             >
-              <Icon :name="icon" class="text-lg text-text-secondary" />
+              <KrakenMark v-if="icon===TRACKARR_LOGO" class="size-6" />
+              <Icon v-else :name="icon" class="text-lg text-text-secondary" />
             </button>
           </div>
         </div>
@@ -470,10 +474,22 @@
 </template>
 
 <script setup lang="ts">
+import DOMPurify from 'dompurify';
+import { isKrakenMark, isTrackarrName, TRACKARR_LOGO } from '~~/shared/utils/brand';
+import { toWebP } from '~/utils/webp';
 const { t } = useI18n();
 
+// The live preview includes unsaved edits, before the server sanitizes them.
+function previewText(value: string) {
+  if (!import.meta.client) return '';
+  return DOMPurify.sanitize(value || '', {
+    ALLOWED_TAGS: ['p', 'br', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'mark', 'small', 'sub', 'sup', 'code'],
+    ALLOWED_ATTR: [],
+  });
+}
+
 const siteName = ref<string>('Trackarr');
-const siteLogo = ref('ph:broadcast-bold');
+const siteLogo = ref<string>(TRACKARR_LOGO);
 const siteLogoImage = ref<string | null>(null);
 const siteSubtitle = ref<string>('');
 const siteNameColor = ref<string | null>(null);
@@ -502,7 +518,9 @@ const loadingText = ref(false);
 const savedText = ref(false);
 
 
+const kraken = computed(() => isKrakenMark(siteLogo.value, useCustomImage.value ? siteLogoImage.value : null));
 const commonIcons = [
+  TRACKARR_LOGO,
   'ph:broadcast-bold',
   'ph:globe',
   'ph:rocket',
@@ -577,7 +595,8 @@ async function uploadFile(file: File) {
   uploading.value = true;
   try {
     const formData = new FormData();
-    formData.append('logo', file);
+    if (file.size > 5 * 1024 * 1024) throw new Error('Image too large');
+    formData.append('logo', await toWebP(file, 'logo'));
 
     const result = await $fetch<{ url: string }>('/api/admin/logo', {
       method: 'POST',
@@ -629,7 +648,8 @@ async function uploadFavicon(file: File) {
   uploadingFavicon.value = true;
   try {
     const formData = new FormData();
-    formData.append('favicon', file);
+    if (file.size > 1 * 1024 * 1024) throw new Error('Image too large');
+    formData.append('favicon', await toWebP(file, 'favicon'));
 
     const result = await $fetch<{ url: string }>('/api/admin/favicon', {
       method: 'POST',

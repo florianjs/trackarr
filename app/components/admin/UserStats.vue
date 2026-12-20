@@ -5,7 +5,7 @@
     </div>
     <template v-else-if="data">
       <!-- Current and resulting totals -->
-      <div class="grid grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div v-for="stat in summary" :key="stat.id" class="rounded border border-border bg-bg-secondary p-3">
           <p class="text-xs text-text-muted">{{ stat.label }}</p>
           <p class="num text-lg font-medium" :class="stat.class">{{ stat.current }}</p>
@@ -16,7 +16,7 @@
       <form class="grid gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))_auto]" @submit.prevent="submit">
         <div v-for="field in fields" :key="field" class="space-y-1">
           <span class="text-xs font-bold text-text-muted">{{ t(`admin.users.stats.${field}`) }}</span>
-          <div class="flex gap-1">
+          <div class="flex gap-1 flex-wrap">
             <select v-model="form[field].remove" class="input !py-2 text-xs w-auto" :aria-label="t('admin.users.stats.operation')">
               <option :value="false">+ {{ t('admin.users.stats.add') }}</option>
               <option :value="true">− {{ t('admin.users.stats.remove') }}</option>
@@ -26,7 +26,7 @@
               type="number"
               min="0"
               step="any"
-              class="input !py-2 text-xs font-mono flex-1 min-w-0"
+              class="input !py-2 text-xs font-mono flex-1 min-w-[65px]"
               :aria-label="t(`admin.users.stats.${field}`)"
             />
             <select v-model="form[field].unit" class="input !py-2 text-xs w-auto" :aria-label="t('admin.users.stats.unit')">

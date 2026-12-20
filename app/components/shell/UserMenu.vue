@@ -8,11 +8,14 @@
       :aria-label="t('shell.user.open')"
       @click="toggle"
     >
+      <span class="relative">
       <span class="w-7 h-7 rounded-full bg-bg-tertiary border border-border overflow-hidden flex items-center justify-center">
         <img v-if="avatarUrl" :src="avatarUrl" alt="" class="w-full h-full object-cover" />
         <Icon v-else name="ph:user" class="text-text-muted" />
       </span>
-      <span class="hidden sm:block text-sm font-medium text-text-primary max-w-[10rem] truncate">{{ user?.username }}</span>
+        <AvatarRing v-if="frame" :value="frame" class="absolute -inset-[20%]" />
+      </span>
+      <span class="hidden sm:block text-sm font-medium text-text-primary max-w-[10rem] truncate"><MemberName :value="color">{{ user?.username }}</MemberName></span>
       <Icon name="ph:caret-down" class="text-xs text-text-muted" aria-hidden="true" />
     </button>
 
@@ -135,6 +138,8 @@ const root = ref<HTMLElement | null>(null);
 const open = ref(false);
 const passkey = ref<string | null>(null);
 const points = ref<number | null>(null);
+const frame = ref<number>();
+const color = ref<number>();
 const avatarUrl = ref<string | null>(null);
 const copied = ref(false);
 const signingOutOthers = ref(false);
@@ -154,10 +159,12 @@ const signOutOthersLabel = computed(() =>
 // Passkey and balance are not in the client session: load them on demand.
 // The balance changes while seeding, so it is refreshed on every opening.
 async function loadAccount() {
-  const me = await $fetch<{ enabled: boolean; points: number; avatarUrl: string | null }>('/api/bonus/me').catch(() => null);
+  const me = await $fetch<{ enabled: boolean; points: number; avatarUrl: string | null; inventory:{type:string;variant:number;equipped:boolean}[] }>('/api/bonus/me').catch(() => null);
   if (me) {
     points.value = me.enabled ? me.points : null;
     avatarUrl.value = me.avatarUrl;
+    frame.value = me.inventory?.find(i=>i.type==='avatar_frame' && i.equipped)?.variant;
+    color.value = me.inventory?.find(i=>i.type==='name_color' && i.equipped)?.variant;
   }
 }
 
@@ -207,11 +214,13 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  window.addEventListener('account-changed', loadAccount);
   loadAccount();
   document.addEventListener('click', onClickOutside);
   document.addEventListener('keydown', onKeydown);
 });
 onUnmounted(() => {
+  window.removeEventListener('account-changed', loadAccount);
   document.removeEventListener('click', onClickOutside);
   document.removeEventListener('keydown', onKeydown);
 });
@@ -221,6 +230,7 @@ watch(() => user.value?.id, (id) => {
   passkey.value = null;
   points.value = null;
   avatarUrl.value = null;
+  frame.value = color.value = undefined;
   if (id) loadAccount();
   else open.value = false;
 });

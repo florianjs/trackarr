@@ -145,8 +145,8 @@ async function save() {
     await refreshNuxtData();
     saved.value = true;
     setTimeout(() => (saved.value = false), 2000);
-  } catch (err) {
-    error.value = (err as { data?: { message?: string } }).data?.message ?? 'Error';
+  } catch {
+    error.value = t('appearance.saveFailed');
   } finally {
     saving.value = false;
   }

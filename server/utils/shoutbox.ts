@@ -3,9 +3,11 @@
  * Access rules themselves live in shoutboxRules.ts (unit tested).
  */
 
+import { equippedStyles } from './cosmetics';
+import { memberStyles } from './trophies';
 import type { H3Event } from 'h3';
 import { randomUUID } from 'crypto';
-import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { SETTINGS_KEYS, getSetting, isShoutboxEnabled, setSetting } from './settings';
@@ -42,6 +44,24 @@ export async function requireShoutViewer(event: H3Event): Promise<ShoutViewer> {
     isModerator: user.isModerator,
     roleId,
   };
+}
+
+/** Only the built-in announcements channel, even if an admin renamed it. */
+export async function homeAnnouncements(viewer: ShoutViewer) {
+  if (!(await isShoutboxEnabled())) return [];
+  const { shoutChannels: c, shoutMessages: m, users } = schema;
+  const rows = await db
+    .select({ channel: c, id: m.id, body: m.body, createdAt: m.createdAt, author: users.username })
+    .from(c)
+    .innerJoin(m, eq(m.channelId, c.id))
+    .innerJoin(users, eq(users.id, m.userId))
+    .where(and(eq(c.slug, 'announcements'), eq(users.isAdmin, true), isNull(m.deletedAt)))
+    .orderBy(desc(m.createdAt))
+    .limit(3);
+
+  return rows.flatMap(({ channel, ...message }) =>
+    canReadChannel(channel, viewer) ? [{ ...message, channelName: channel.name }] : []
+  );
 }
 
 // Channel names are data, not translations: English like the default locale,
@@ -185,6 +205,8 @@ export async function loadShouts(
       : [];
   const reactions = summarizeReactions(reactionRows, viewer.id);
 
+  const authors = [...new Set(page.map(row => row.userId))];
+  const [outfits, styles] = await Promise.all([equippedStyles(authors), memberStyles(authors)]);
   const messages = page.map((row) => {
     const deleted = row.deletedAt !== null;
     return {
@@ -198,6 +220,10 @@ export async function loadShouts(
         username: row.username,
         avatarUrl: row.avatarUrl,
         color: row.roleColor,
+        staffRole: row.isAdmin ? 'admin' : row.isModerator ? 'moderator' : null,
+        outfit: outfits.get(row.userId),
+        icon: styles.get(row.userId)?.icon,
+        image: styles.get(row.userId)?.image,
         isStaff: isStaff(row),
       },
       reactions: deleted ? [] : (reactions.get(row.id) ?? []),

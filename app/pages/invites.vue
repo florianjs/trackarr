@@ -1,17 +1,7 @@
 <template>
   <div>
-    <div class="flex items-end justify-between mb-6">
-      <div>
-        <h2
-          class="text-2xl font-semibold tracking-tight text-text-primary"
-        >
-          {{ t('invites.title') }}
-        </h2>
-        <p class="text-sm text-text-muted mt-0.5">
-          {{ t('invites.subtitle') }}
-        </p>
-      </div>
-      <div class="flex items-center gap-4">
+    <MemberHeading class="mb-6" icon="ph:envelope-open-duotone" :title="t('invites.title')" :subtitle="t('invites.subtitle')">
+      <div class="flex flex-wrap items-center gap-4">
         <div class="text-end">
           <p
             class="text-xs font-bold text-text-muted"
@@ -36,7 +26,7 @@
           {{ t('invites.generate') }}
         </button>
       </div>
-    </div>
+    </MemberHeading>
 
     <div class="card">
       <div class="card-header">
@@ -57,17 +47,17 @@
           <div
             v-for="invite in inviteData.invites"
             :key="invite.id"
-            class="flex items-center justify-between p-4 rounded border border-border bg-bg-tertiary/50"
+            class="flex flex-wrap gap-3 items-center justify-between member-row rounded-xl border border-border bg-bg-tertiary/50"
           >
             <div>
-              <div class="flex items-center gap-3 mb-2">
-                <code
-                  class="px-3 py-1.5 text-sm font-mono bg-bg-primary rounded border border-border select-all cursor-pointer"
+              <div class="flex flex-wrap items-center gap-3 mb-2">
+                <button type="button"
+                  class="px-3 py-1.5 text-sm font-mono bg-bg-primary rounded border border-border break-all cursor-pointer"
                   @click="copyCode(invite.code)"
                   :title="t('invites.clickToCopy')"
                 >
                   {{ invite.code }}
-                </code>
+                </button>
                 <span
                   class="px-2 py-0.5 text-xs font-bold rounded"
                   :class="getStatusClass(invite)"
@@ -75,7 +65,7 @@
                   {{ getStatusLabel(invite) }}
                 </span>
               </div>
-              <div class="flex items-center gap-4 text-xs text-text-muted">
+              <div class="flex flex-wrap items-center gap-4 text-xs text-text-muted">
                 <span> {{ t('invites.createdAt', { date: formatDate(invite.createdAt) }) }} </span>
                 <span v-if="invite.usedByUser">
                   {{ t('invites.usedBy') }}
@@ -118,6 +108,7 @@
             {{ t('invites.emptyHint') }}
           </p>
         </div>
+        <ListPagination v-model:page="page" :pages="inviteData?.pagination.pages ?? 0" anchor="main" />
       </div>
     </div>
   </div>
@@ -137,6 +128,7 @@ interface Invite {
 }
 
 interface InviteResponse {
+  pagination: { pages: number };
   invites: Invite[];
   remaining: number;
 }
@@ -145,8 +137,10 @@ const { t, locale } = useI18n();
 const notifications = useNotificationStore();
 const isGenerating = ref(false);
 
+const { page, clampPage } = useListPage();
 const { data: inviteData, refresh } =
-  await useFetch<InviteResponse>('/api/invites');
+  await useFetch<InviteResponse>('/api/invites', { query: { page } });
+clampPage(() => inviteData.value?.pagination.pages);
 
 function getStatusClass(invite: Invite) {
   if (invite.usedBy) return 'bg-success/20 text-success';
@@ -181,7 +175,8 @@ async function generateInvite() {
   isGenerating.value = true;
   try {
     await $fetch('/api/invites', { method: 'POST' });
-    await refresh();
+    if (page.value === 1) await refresh();
+    else page.value = 1;
     notifications.success(t('invites.toast.generated'));
   } catch (error: any) {
     notifications.error(error.data?.message || t('invites.toast.generateFailed'));

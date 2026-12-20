@@ -54,6 +54,7 @@ export function looksLikeBbcode(text: string): boolean {
 
 function safeUrl(raw: string): string | null {
   const url = raw.trim();
+  if (/^\/uploads\/shot-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.webp$/.test(url)) return url;
   if (!/^https?:\/\/[^\s"'<>]+$/i.test(url)) return null;
   try {
     return new URL(url).href;

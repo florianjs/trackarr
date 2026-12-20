@@ -1,51 +1,29 @@
 <template>
   <div class="space-y-6">
-    <div class="flex justify-between items-end">
-      <div>
-        <h1 class="text-2xl font-semibold tracking-tight">{{ t('forum.title') }}</h1>
-        <p class="text-text-muted text-sm">
-          {{ t('forum.index.subtitle') }}
-        </p>
-      </div>
-      <div v-if="user?.isAdmin">
-        <button
-          @click="showCreateCategory = true"
-          class="btn btn-primary"
-        >
-          <Icon name="ph:plus-bold" />
-          {{ t('forum.index.newCategory') }}
-        </button>
-      </div>
-    </div>
+    <MemberHeading icon="ph:chats-duotone" :title="t('forum.title')" :subtitle="t('forum.index.subtitle')">
+      <button v-if="user?.isAdmin" class="btn btn-secondary" @click="showCreateCategory = true">
+        <Icon name="ph:plus" />{{ t('forum.index.newCategory') }}
+      </button>
+      <NuxtLink v-if="categories?.length" to="/forum/new-topic" class="btn btn-primary">
+        <Icon name="ph:note-pencil" />{{ t('forum.category.newTopic') }}
+      </NuxtLink>
+    </MemberHeading>
 
-    <div v-if="pending" class="space-y-4">
-      <div
-        v-for="i in 3"
-        :key="i"
-        class="h-24 bg-bg-secondary animate-pulse rounded-lg border border-border"
-      ></div>
-    </div>
-
-    <div v-else class="card divide-y divide-border">
-      <div
-        v-for="category in categories"
-        :key="category.id"
-        class="group flex items-center gap-4 px-4 py-4 hover:bg-bg-hover/50 transition-colors"
-      >
-        <NuxtLink :to="`/forum/category/${category.id}`" class="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6">
-          <div class="flex-1 min-w-0">
-            <h2 class="text-base font-medium text-text-primary">{{ category.name }}</h2>
-            <p v-if="category.description" class="text-sm text-text-muted truncate">{{ category.description }}</p>
-          </div>
-          <div class="sm:w-64 sm:text-end min-w-0">
-            <template v-if="category.topics?.[0]">
-              <p class="text-sm text-text-secondary truncate">{{ category.topics[0].title }}</p>
-              <p class="text-xs text-text-muted">{{ formatAge(category.topics[0].updatedAt) }}</p>
-            </template>
-            <p v-else class="text-sm text-text-muted">{{ t('forum.index.noTopics') }}</p>
-          </div>
-        </NuxtLink>
-        <div v-if="user?.isAdmin" class="flex gap-1 shrink-0">
+    <div class="boards">
+      <section class="card min-w-0">
+        <div class="card-header">
+          <h2><Icon name="ph:folders-duotone" />{{ t('forum.sections') }}</h2>
+          <span class="member-chip num">{{ categories?.length ?? 0 }}</span>
+        </div>
+        <div v-if="pending" class="h-24 animate-pulse bg-bg-secondary" />
+        <p v-else-if="!categories?.length" class="card-body text-sm text-text-secondary">{{ t('forum.index.noTopics') }}</p>
+        <div v-for="category in categories" :key="category.id" class="member-row flex items-start gap-2 border-b border-border last:border-0">
+          <NuxtLink :to="`/forum/category/${category.id}`" class="flex-1 min-w-0">
+            <h3 class="font-semibold text-lg flex items-center gap-2">{{ category.name }}<Icon name="ph:caret-right" class="text-sm rtl:-scale-x-100 shrink-0" /></h3>
+            <p v-if="category.description" class="text-sm text-text-secondary my-1">{{ category.description }}</p>
+            <span class="member-chip mt-2"><Icon name="ph:chat-circle-text" />{{ t('forum.topics') }} · {{ category.topicCount }}</span>
+          </NuxtLink>
+          <div v-if="user?.isAdmin" class="flex gap-1 shrink-0">
           <button
             type="button"
             class="p-1.5 rounded btn-ghost"
@@ -65,7 +43,33 @@
             <Icon name="ph:trash" class="block text-sm" />
           </button>
         </div>
-      </div>
+        </div>
+      </section>
+
+      <section class="card min-w-0" id="discussions">
+        <div class="card-header">
+          <h2><Icon name="ph:clock-counter-clockwise-duotone" />{{ t('forum.index.lastActivity') }}</h2>
+          <form class="flex items-center gap-2 sm:w-auto w-full" @submit.prevent="findTopics">
+            <input v-model="draft" class="input w-full" type="search" maxlength="200" :placeholder="t('forum.searchTopics')" :aria-label="t('forum.searchTopics')" @input="!draft && findTopics()" />
+            <button type="submit" class="btn btn-secondary" :aria-label="t('common.search')"><Icon name="ph:magnifying-glass" /></button>
+          </form>
+        </div>
+        <button v-if="error" class="btn btn-secondary m-4" @click="reload()">{{ t('common.refresh') }}</button>
+        <p v-else-if="!latest?.topics.length" class="card-body text-sm text-text-secondary">{{ queryText ? t('forum.noResults') : t('forum.index.noTopics') }}</p>
+        <NuxtLink v-for="topic in latest?.topics" :key="topic.id" :to="`/forum/topic/${topic.id}`"
+          class="member-row flex gap-3 items-center border-b border-border last:border-0">
+          <UserAvatar :url="topic.author.avatarUrl" :name="topic.author.username" size="lg" />
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold"><Icon v-if="topic.isPinned" name="ph:push-pin-fill" /> <Icon v-if="topic.isLocked" name="ph:lock-fill" /> {{ topic.title }}</h3>
+            <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-text-secondary">
+              <span>{{ topic.author.username }}</span><span class="member-chip">{{ topic.category.name }}</span>
+              <time class="sm:ms-auto" :datetime="topic.updatedAt" :title="formatDate(topic.updatedAt)">{{ formatAge(topic.updatedAt) }}</time>
+            </div>
+          </div>
+          <Icon name="ph:caret-right" class="text-text-muted rtl:-scale-x-100 shrink-0" />
+        </NuxtLink>
+        <ListPagination v-model:page="page" :pages="latest?.pagination.pages ?? 0" anchor="discussions" />
+      </section>
     </div>
 
     <!-- Create Category Modal -->
@@ -232,16 +236,30 @@ interface ForumCategory {
   name: string;
   description: string | null;
   order: number;
-  topics?: { updatedAt: string }[];
+  topicCount: number;
 }
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { user } = useUserSession();
 const {
   data: categories,
   pending,
   refresh,
 } = await useFetch<ForumCategory[]>('/api/forum/categories');
+
+const route = useRoute();
+const router = useRouter();
+const { page, clampPage } = useListPage();
+const queryText = computed(() => String(route.query.q || '').slice(0, 200));
+const draft = ref(queryText.value);
+watch(queryText, value => { draft.value = value; });
+function findTopics() {
+  router.push({ query: { q: draft.value.trim() || undefined } });
+}
+const { data: latest, refresh: reload, error } = await useFetch('/api/forum/topics', {
+  query: { search: queryText, page, limit: 12 },
+});
+clampPage(() => latest.value?.pagination.pages);
 
 // Create
 const showCreateCategory = ref(false);
@@ -263,7 +281,7 @@ async function handleCreateCategory() {
     });
     showCreateCategory.value = false;
     newCategory.value = { name: '', description: '', order: 0 };
-    await refresh();
+    await Promise.all([refresh(), reload()]);
   } catch (e) {
     console.error(e);
   } finally {
@@ -305,7 +323,7 @@ async function handleUpdateCategory() {
       },
     } as any);
     showEditCategory.value = false;
-    await refresh();
+    await Promise.all([refresh(), reload()]);
   } catch (e) {
     console.error(e);
   } finally {
@@ -333,7 +351,7 @@ async function handleDeleteCategory() {
     } as any);
     showDeleteConfirm.value = false;
     categoryToDelete.value = null;
-    await refresh();
+    await Promise.all([refresh(), reload()]);
   } catch (e) {
     console.error(e);
   } finally {
@@ -341,13 +359,10 @@ async function handleDeleteCategory() {
   }
 }
 
-function formatDate(date: string) {
-  return new Date(date).toLocaleDateString(locale.value, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 </script>
+
+<style scoped>
+.boards { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:22px; align-items:start }
+#discussions { scroll-margin-top:76px }
+@media(max-width:1160px) { .boards { grid-template-columns:1fr } }
+</style>

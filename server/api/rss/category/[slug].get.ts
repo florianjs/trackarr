@@ -1,6 +1,7 @@
+import { categoryBranch } from '../../../utils/categoryBranch';
 import { db, schema } from '../../../db';
 import { getStatsMany } from '../../../redis/cache';
-import { desc, eq, and } from 'drizzle-orm';
+import { desc, eq, and, inArray } from 'drizzle-orm';
 import { requireFeedAccess } from '../../../utils/feedAuth';
 import { cdata } from '../../../utils/validation';
 import { z } from 'zod';
@@ -38,7 +39,7 @@ export default defineEventHandler(async (event) => {
     where: and(
       eq(schema.torrents.isActive, true),
       eq(schema.torrents.isApproved, true),
-      eq(schema.torrents.categoryId, category.id)
+      inArray(schema.torrents.categoryId, await categoryBranch(category.id))
     ),
     columns: { torrentData: false },
     with: {

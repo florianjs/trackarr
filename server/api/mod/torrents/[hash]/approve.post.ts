@@ -1,3 +1,4 @@
+import { lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { logAdminAction } from '~~/server/utils/adminLog';
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
   // Approve and pay the upload bonus together: if the credit fails, the
   // torrent stays pending and the approval can be retried
   const approvedTorrent = await db.transaction(async (tx) => {
+    await lockRoleRules(tx);
     const [row] = await tx
       .update(schema.torrents)
       .set({ isApproved: true })
@@ -31,7 +33,10 @@ export default defineEventHandler(async (event) => {
         isApproved: schema.torrents.isApproved,
         uploaderId: schema.torrents.uploaderId,
       });
-    if (row) await creditUploadBonus(tx, row);
+    if (row) {
+      await creditUploadBonus(tx, row);
+      await refreshMemberRoles(tx, [row.uploaderId]);
+    }
     return row;
   });
 

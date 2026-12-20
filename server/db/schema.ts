@@ -55,6 +55,7 @@ export const users = pgTable(
     // SHA-256 of the unused recovery codes: one is removed when it is used
     totpRecoveryCodes: text('totp_recovery_codes').array().default(sql`'{}'::text[]`).notNull(),
     roleId: text('role_id'),
+    roleManual: boolean('role_manual').default(false).notNull(),
     lastIp: text('last_ip'),
     // Address whose IP ban this account's ban created: unban uses it after
     // last_ip is cleared under STORE_LAST_LOGIN_IP=false
@@ -134,6 +135,15 @@ export const roles = pgTable('roles', {
   id: text('id').primaryKey(),
   name: text('name').notNull().unique(),
   color: text('color').default('#6b7280').notNull(),
+  canUpload: boolean('can_upload').default(true).notNull(),
+  canInvite: boolean('can_invite').default(true).notNull(),
+  canCreateTopics: boolean('can_create_topics').default(true).notNull(),
+  canReply: boolean('can_reply').default(true).notNull(),
+  canComment: boolean('can_comment').default(true).notNull(),
+  canCreateBounties: boolean('can_create_bounties').default(true).notNull(),
+  minUploads: integer('min_uploads').default(0).notNull(),
+  minGib: integer('min_gib').default(0).notNull(),
+  priority: integer('priority').default(0).notNull(),
   canUploadWithoutModeration: boolean('can_upload_without_moderation')
     .default(false)
     .notNull(),
@@ -172,22 +182,28 @@ export const torrents = pgTable(
     categoryId: text('category_id').references(() => categories.id),
     isActive: boolean('is_active').default(true).notNull(),
     isApproved: boolean('is_approved').default(false).notNull(),
+    versionGroup: text('version_group'),
     // External media database IDs (Sonarr/Radarr matching, issue #47)
     imdbId: text('imdb_id'), // e.g. tt0133093
     tmdbId: integer('tmdb_id'),
     tvdbId: integer('tvdb_id'),
     // Upload name of the poster (poster-<hex>.webp), issue #168
     poster: text('poster'),
+    banner: text('banner'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex('torrents_info_hash_idx').on(table.infoHash),
+    index('torrents_poster_idx').on(table.poster),
+    index('torrents_banner_idx').on(table.banner),
+    index('torrents_version_group_idx').on(table.versionGroup),
     index('torrents_imdb_idx').on(table.imdbId),
     index('torrents_tmdb_idx').on(table.tmdbId),
     index('torrents_tvdb_idx').on(table.tvdbId),
     index('torrents_uploader_idx').on(table.uploaderId),
     // Lists and Torznab sort by date with a LIMIT
     index('torrents_created_idx').on(table.createdAt),
+    index('torrents_uploader_approved_idx').on(table.uploaderId, table.isApproved),
     index('torrents_category_idx').on(table.categoryId),
     index('torrents_name_trgm_idx').using(
       'gist',
@@ -283,7 +299,7 @@ export const forumPosts = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   // Posts of a topic in order, their count, the last post of each topic
-  (table) => [index('forum_posts_topic_idx').on(table.topicId, table.createdAt)]
+  (table) => [index('forum_posts_topic_idx').on(table.topicId, table.createdAt), index('forum_posts_author_idx').on(table.authorId)]
 );
 
 // ============================================================================
@@ -304,7 +320,7 @@ export const torrentComments = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   // Comments of a torrent, in order
-  (table) => [index('torrent_comments_torrent_idx').on(table.torrentId, table.createdAt)]
+  (table) => [index('torrent_comments_author_idx').on(table.authorId), index('torrent_comments_torrent_idx').on(table.torrentId, table.createdAt)]
 );
 
 // ============================================================================
@@ -1015,3 +1031,46 @@ export type NewSiteStats = typeof siteStats.$inferInsert;
 
 export type PanicState = typeof panicState.$inferSelect;
 export type NewPanicState = typeof panicState.$inferInsert;
+
+export const memberPreferences = pgTable('member_preferences', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  privateProfile: boolean('private_profile').notNull().default(false),
+  bio: text('bio').notNull().default(''),
+  titleId: text('title_id'),
+  frameId: text('frame_id'),
+  profileScene: text('profile_scene').$type<import('../../shared/utils/profileScenes').SceneChoice>().notNull().default('auto'),
+  dismissedAt: timestamp('dismissed_at'),
+  dismissedSite: text('dismissed_site'),
+  filters: jsonb('filters').notNull().default([]),
+});
+
+export const trophies = pgTable('trophies', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  icon: integer('icon').notNull(),
+  metric: text('metric').$type<import('../../shared/utils/trophies').Metric>().notNull(),
+  target: doublePrecision('target').notNull(),
+  image: text('image'),
+  secret: boolean('secret').notNull().default(false),
+  enabled: boolean('enabled').notNull().default(true),
+  deleted: boolean('deleted').notNull().default(false),
+});
+
+export const memberTrophies = pgTable('member_trophies', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  trophyId: text('trophy_id').notNull().references(() => trophies.id, { onDelete: 'cascade' }),
+  acquiredAt: timestamp('acquired_at').notNull().defaultNow(),
+}, table => [uniqueIndex('member_trophy_idx').on(table.userId, table.trophyId)]);
+
+export const torrentScreenshots = pgTable('torrent_screenshots', {
+  name: text('name').primaryKey(),
+  torrentId: text('torrent_id').notNull().references(() => torrents.id, { onDelete: 'cascade' }),
+  data: bytea('data').notNull(),
+}, table => [index('torrent_screenshots_torrent_idx').on(table.torrentId)]);
+
+export const memberCosmetics = pgTable('member_cosmetics', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: text('type').$type<import('../../shared/utils/cosmetics').CosmeticType>().notNull(),
+  variant: integer('variant').notNull(),
+  equipped: boolean('equipped').notNull().default(false),
+}, table => [uniqueIndex('cosmetic_owner_idx').on(table.userId, table.type, table.variant)]);

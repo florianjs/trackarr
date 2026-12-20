@@ -1,3 +1,4 @@
+import { requireRolePermission } from '~~/server/utils/memberRoles';
 import { eq } from 'drizzle-orm';
 import { db } from '../../../db';
 import { torrents, torrentComments } from '../../../db/schema';
@@ -13,6 +14,7 @@ import {
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event);
+  await requireRolePermission(session.user, 'canComment');
   await rateLimit(event, RATE_LIMITS.mutation);
 
   // Validate hash parameter

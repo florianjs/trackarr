@@ -33,7 +33,7 @@ One "member" in the table stands for this activity, taken from a large private t
 What the server actually receives:
 
 - **Announces per second** = peers ÷ announce interval. With the default interval (`TRACKER_INTERVAL=600` seconds), 2 million peers send 3,333 announces per second. At 1,800 seconds, a common value on large trackers, the same swarm sends 1,111.
-- **Open tabs**: a visible tab on the home page sends 17 requests per minute without any click, 15 of them for the shoutbox (one every 4 seconds). A member browsing adds a page every 20 to 40 seconds, which is 5 to 10 requests.
+- **Open tabs**: when measured, a visible home tab sent 17 requests per minute without any clicks. The 15 shoutbox polls per minute now run only on the dedicated Shoutbox page. A member browsing adds a page every 20 to 40 seconds, which is 5 to 10 requests.
 - **Logins**: negligible in normal use. After an update that signs everyone out, 5 % of the members sign in again within minutes (17 logins per second for 100,000 members).
 
 ## What was measured

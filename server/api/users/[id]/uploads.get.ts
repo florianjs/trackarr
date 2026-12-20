@@ -37,6 +37,12 @@ export default defineEventHandler(async (event) => {
   // Pending torrents stay visible only to their uploader and staff
   const canSeePending =
     viewer.id === params.id || viewer.isAdmin || viewer.isModerator;
+  if (!canSeePending) {
+    const prefs = await db.query.memberPreferences.findFirst({
+      where: eq(schema.memberPreferences.userId, params.id), columns: { privateProfile: true },
+    });
+    if (prefs?.privateProfile) throw createError({ statusCode: 403, message: 'Private profile' });
+  }
   const where = canSeePending
     ? eq(schema.torrents.uploaderId, params.id)
     : and(
@@ -51,7 +57,7 @@ export default defineEventHandler(async (event) => {
     with: {
       category: true,
     },
-    orderBy: [desc(schema.torrents.createdAt)],
+    orderBy: [desc(schema.torrents.createdAt), desc(schema.torrents.id)],
     limit: query.limit,
     offset,
   });

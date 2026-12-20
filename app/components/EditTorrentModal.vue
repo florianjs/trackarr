@@ -53,6 +53,7 @@
             :has-media-ids="Boolean(mediaIds.imdbId.trim() || mediaIds.tmdbId.trim())"
             @pick-tmdb="(id) => { if (!mediaIds.tmdbId.trim()) mediaIds.tmdbId = String(id) }"
           />
+          <PosterField banner v-model="banner" :current="torrent.banner" />
 
           <!-- Category Select -->
           <div class="space-y-2">
@@ -137,6 +138,7 @@ interface TorrentData {
   tmdbId: number | null;
   tvdbId: number | null;
   poster: string | null;
+  banner: string | null;
 }
 
 const props = defineProps<{
@@ -153,6 +155,7 @@ const descriptionEditor = ref<{ showEditor: () => void } | null>(null);
 const selectedCategoryId = ref('');
 const name = ref('');
 const mediaIds = ref({ imdbId: '', tmdbId: '', tvdbId: '' });
+const banner = ref<PosterChoice>({ kind: 'keep' });
 const poster = ref<PosterChoice>({ kind: 'keep' });
 
 function loadForm(torrent: TorrentData) {
@@ -188,6 +191,7 @@ watch(
       loadForm(props.torrent);
       // Only on opening: the reload after a failed poster keeps the choice
       poster.value = { kind: 'keep' };
+      banner.value = { kind: 'keep' };
       descriptionEditor.value?.showEditor();
       error.value = null;
     }
@@ -222,6 +226,7 @@ async function save() {
   isSaving.value = true;
   error.value = null;
   const posterChoice = poster.value;
+  const bannerChoice = banner.value;
 
   try {
     await fetch(`/api/torrents/${props.torrent.infoHash}`, {
@@ -243,11 +248,17 @@ async function save() {
       return res.json();
     });
     // After the PATCH: a TMDB lookup uses the ids just saved
-    const failed = await applyPosterChoice(props.torrent.infoHash, posterChoice).then(
+    const posterFailure = await applyPosterChoice(props.torrent.infoHash, posterChoice).then(
       () => null,
       (err: { data?: { message?: string } }) => t('poster.saveFailed', { reason: err.data?.message ?? '' })
     );
-    // The other changes are saved: the page reloads even if the poster failed
+    const bannerFailure = await applyPosterChoice(props.torrent.infoHash, bannerChoice, 'banner').then(
+      () => null,
+      () => t('appearance.home.bannerFailed')
+    );
+    if (!posterFailure) poster.value = { kind: 'keep' };
+    if (!bannerFailure) banner.value = { kind: 'keep' };
+    const failed = [posterFailure, bannerFailure].filter(Boolean).join(' ');
     emit('saved');
     if (failed) {
       // Stay open so the poster can be retried

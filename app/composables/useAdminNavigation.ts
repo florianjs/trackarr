@@ -1,0 +1,91 @@
+// The sidebar, page headings and command palette share the same destinations.
+export function useAdminNavigation() {
+  const { t } = useI18n();
+  const route = useRoute();
+  const active = computed(() => /^\/admin(?:\/|$)/.test(route.path));
+
+  function page(id: string, icon: string, key = 'admin.nav.' + id) {
+    return {
+      to: id === 'dashboard' ? '/admin' : '/admin/' + id,
+      icon: 'ph:' + icon,
+      label: id === 'trophies' ? 'rewards.title' : key + '.label',
+      description: id === 'trophies' ? 'rewards.manage' : key + '.description',
+      exact: true,
+    };
+  }
+  const groups = [
+    { label: '', items: [page('dashboard', 'squares-four-fill')] },
+    { label: 'shell.groups.community', items: [
+      page('users', 'users'), page('roles', 'identification-badge'), page('invites', 'envelope-simple'),
+      page('shoutbox', 'chats-circle', 'shoutbox.adminNav'),
+    ] },
+    { label: 'admin.layout.content', items: [
+      page('reports', 'flag'), page('hnr', 'lightning'), page('categories', 'folders'), page('tags', 'tag'),
+    ] },
+    { label: 'admin.layout.economy', items: [
+      page('bonus', 'coins', 'bonus.adminNav'), page('trophies', 'trophy'),
+      page('payments', 'credit-card', 'payments.adminNav'),
+    ] },
+    { label: 'admin.layout.site', items: [
+      page('settings', 'sliders-horizontal'), page('branding', 'paint-brush'),
+      page('appearance', 'palette', 'appearance.nav'), page('torznab', 'plugs'),
+      page('security', 'shield-check', 'safeguards.adminNav'),
+    ] },
+  ];
+  const pages = groups.flatMap(group => group.items);
+  const current = computed(() => pages.find(item => route.path.replace(/\/$/, '') === item.to));
+
+  // Also index the names of controls inside a section, e.g. "ratio" or "2FA".
+  function section(id: string, label: string, icon: string, terms: string[] = []) {
+    return { id, label, icon: 'ph:' + icon, terms };
+  }
+  const sections: Record<string, ReturnType<typeof section>[]> = {
+    '/admin/settings': [
+      section('registration', 'admin.registration.title', 'user-plus', ['admin.registration.minRatioLabel', 'admin.registration.starterCreditLabel', 'admin.registration.inviteOnlyLabel']),
+      section('announcements', 'admin.announcements.title', 'megaphone'),
+      section('freeleech', 'freeleech.admin.title', 'gift'),
+    ],
+    '/admin/security': [
+      section('system', 'admin.system.versionTitle', 'package'),
+      section('alerts', 'admin.securityAlerts.title', 'bell-ringing'),
+      section('protection', 'safeguards.admin.title', 'shield-check', ['twofactor.admin.title', 'safeguards.admin.descriptions.title']),
+      section('audit', 'safeguards.admin.audit.title', 'list-magnifying-glass'),
+      section('emergency', 'admin.panic.title', 'lock-key', ['remotePanic.title', 'canary.admin.title']),
+    ],
+    '/admin/branding': [
+      section('home', 'appearance.tabs.home', 'house'),
+      section('identity', 'admin.branding.title', 'paint-brush'),
+      section('footer', 'admin.footer.title', 'link'),
+    ],
+    '/admin/appearance': [
+      section('theme', 'appearance.tabs.theme', 'palette', ['appearance.theme.colors']),
+      section('typography', 'appearance.tabs.typography', 'text-aa'),
+      section('images', 'appearance.tabs.images', 'image'),
+      section('login', 'appearance.tabs.login', 'sign-in'),
+      section('texts', 'appearance.tabs.texts', 'translate'),
+    ],
+    '/admin/torznab': [
+      section('config', 'admin.torznabConfig.title', 'gear', ['admin.torznabStats.title']),
+      section('limits', 'admin.torznabRateLimit.title', 'speedometer'),
+      section('users', 'admin.torznabUsers.title', 'users'),
+      section('logs', 'admin.torznabLogs.title', 'list-bullets'),
+      section('blacklist', 'admin.torznabBlacklist.title', 'prohibit'),
+    ],
+  };
+  const tabs = computed(() => sections[current.value?.to ?? ''] ?? []);
+  const selected = computed(() => (tabs.value.find(item => item.id === route.query.section) ?? tabs.value[0])?.id);
+  const extraTerms: Record<string,string[]> = {
+    '/admin/users': ['admin.layout.moderators','admin.layout.admins','admin.layout.banned'],
+    '/admin/roles': ['admin.layout.permissions','admin.layout.auto','admin.layout.volume'],
+    '/admin/bonus': ['bonus.admin.grant','bonus.admin.types.avatar_frame','bonus.admin.types.profile_banner','bonus.admin.types.name_color'],
+  };
+  const destinations = computed(() => pages.flatMap(item => [
+    { key: item.to, to: item.to, label: t(item.label), icon: item.icon, keywords: [item.description,...(extraTerms[item.to] ?? [])].map(key=>t(key)).join(' '), meta: '' },
+    ...(sections[item.to] ?? []).map(tab => {
+      const to = item.to + '?section=' + tab.id;
+      return { key: to, to, label: t(tab.label), icon: tab.icon, meta: t(item.label),
+        keywords: [tab.id, ...tab.terms.map(key => t(key)), tab.id === 'protection' ? '2FA' : ''].join(' ') };
+    }),
+  ]));
+  return { active, groups, current, tabs, selected, destinations };
+}

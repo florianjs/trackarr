@@ -1,6 +1,6 @@
 # Appearance
 
-**Admin Panel → Appearance** changes the look of the whole site without touching code. Every change is previewed live, for you only, until you click **Save**, except images: they are public as soon as they are uploaded.
+**Admin Panel → Appearance** changes the look of the whole site without touching code. Use **Save** for general appearance changes and **Publish** for the home design. Images are public as soon as they are uploaded.
 
 ## Theme
 
@@ -9,6 +9,30 @@
 - **Corners**: from square to round, for buttons, fields and cards.
 
 Members still choose light, dark or system in their menu.
+
+## Home design
+
+Choose **Home design** in **Admin Panel → Appearance**. All designs keep the same sidebar, search, transfer meter and account menu. Classic keeps the original dashboard. The four other designs add a featured section above the account, upload and community tools.
+
+| Design | Featured section | Automatic header |
+| --- | --- | --- |
+| Cinema | Wide artwork and a row of posters | Frosted glass |
+| Crystal | Translucent panel and compact listings | Floating |
+| Gallery | Overlapping posters and a grid of stills | Floating |
+| Editorial | Split layout with serif headings | Solid |
+
+Choose a header style for each design. **Full screen preview** opens the actual dashboard with the current catalogue. Use the sliders in the preview to change settings. Close the preview and click **Save draft** to store the selected design for administrators. **Publish** asks for confirmation before replacing the member home page. Each design keeps its own draft.
+
+Cinema can show a poster over the backdrop. Crystal adjusts the blur. Gallery can layer the covers. Editorial can put the image on the left. Classic offers compact posters.
+
+- **Automatic** uses the five latest active, approved torrents with a [local poster](./posters.md) or banner. Set the wide image in the torrent upload or edit form. An optional rotation advances every ten seconds and starts paused for visitors who prefer reduced motion. Without artwork the banner shows a greeting.
+- **Manual** uses your own title and description with a selected release banner, **Images → Home banner**, or a bundled landscape. The title, description and site-wide image are public. Keep private details out of them.
+
+The rankings compare completed downloads and comment counts among the latest 100 illustrated releases. Empty rankings disappear. Admin posts from the Announcements channel stay on the dashboard for readers of that channel. Open **Shoutbox** in the sidebar for conversations.
+
+The designs only load images from this site. Leave `TMDB_API_KEY` unset to keep the separate poster import tools disabled. The database on your server stores uploads.
+
+During local development, sign in and open `/` to compare all five designs on the member dashboard. The palette button collapses the selector. Use the sliders to try a different header or reset to the site settings. The choice lasts for the browser session, including reloads. It never updates the site settings. Production builds omit these controls from the dashboard.
 
 ## Typography
 

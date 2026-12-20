@@ -5,14 +5,8 @@
       {{ t('bonus.bounties.detail.back') }}
     </NuxtLink>
 
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0">
-        <h2 class="text-2xl font-semibold tracking-tight text-text-primary break-words">{{ bounty.title }}</h2>
-        <p class="text-sm text-text-muted mt-1">
-          {{ t('bonus.bounties.requestedBy', { user: bounty.requester?.username ?? '?' }) }}
-          <span v-if="bounty.category"> · {{ bounty.category.name }}</span>
-          · {{ new Date(bounty.createdAt).toLocaleString(locale) }}
-        </p>
+    <MemberHeading icon="ph:target-duotone" :title="bounty.title"
+      :subtitle="[t('bonus.bounties.requestedBy', { user: bounty.requester?.username ?? '?' }), bounty.category?.name, new Date(bounty.createdAt).toLocaleString(locale)].filter(Boolean).join(' · ')">
         <a
           v-if="bounty.imdbId"
           :href="imdbUrl(bounty.imdbId)"
@@ -22,13 +16,12 @@
         >
           IMDb <Icon name="ph:arrow-square-out-bold" />
         </a>
-      </div>
       <div class="text-end">
         <p class="text-xs font-bold text-text-muted">{{ t('bonus.bounties.reward') }}</p>
         <p class="text-2xl font-semibold num text-text-primary">{{ points(bounty.totalPoints) }}</p>
-        <p class="text-xs text-text-muted">{{ t(`bonus.bounties.status.${bounty.status}`) }}</p>
+        <p class="member-chip">{{ t(`bonus.bounties.status.${bounty.status}`) }}</p>
       </div>
-    </div>
+    </MemberHeading>
 
     <div v-if="can.edit || can.delete" class="flex flex-wrap gap-2">
       <button v-if="can.edit" type="button" class="btn btn-secondary text-xs" :aria-expanded="editing" @click="startEdit">
@@ -243,7 +236,7 @@ function saveEdit() {
 }
 
 async function remove() {
-  if (!confirm(t('bonus.bounties.detail.confirmDelete'))) return;
+  if (!await requestConfirmation(t('bonus.bounties.detail.confirmDelete'))) return;
   busy.value = true;
   message.value = null;
   try {
@@ -277,8 +270,8 @@ async function run(fn: () => Promise<unknown>) {
   }
 }
 
-function act(action: 'accept' | 'reject' | 'cancel', confirmText?: string) {
-  if (confirmText && !confirm(confirmText)) return;
+async function act(action: 'accept' | 'reject' | 'cancel', confirmText?: string) {
+  if (confirmText && !await requestConfirmation(confirmText)) return;
   return run(() => $fetch(`/api/bounties/${bounty.value!.id}/${action}`, { method: 'POST' }));
 }
 

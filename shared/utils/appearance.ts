@@ -245,7 +245,68 @@ const paletteOverrideSchema = z
   .strict();
 const imageSchema = z.string().regex(APPEARANCE_IMAGE_RE).nullable();
 
+export const HOME_DESIGNS = ['cinema'] as const;
+export const HOME_HEADERS = ['auto', 'glass', 'floating', 'solid'] as const;
+const featureHash = z.string().regex(/^[a-f0-9]{40}$/);
+export const homeSelectionSchema = z.object({
+  source: z.enum(['auto', 'manual']),
+  picks: z.array(featureHash).max(8).refine(ids => new Set(ids).size === ids.length).optional(),
+  rule: z.object({
+    sort: z.enum(['latest', 'downloads', 'discussed']),
+    category: z.string().max(64),
+    bannerOnly: z.boolean(),
+    limit: z.number().int().min(1).max(8),
+  }).optional(),
+  bannerHash: featureHash.optional(),
+});
+export type HomeSelection = z.infer<typeof homeSelectionSchema>;
+export const HOME_BLOCKS = ['hero', 'account', 'shelf', 'downloads', 'comments', 'welcome', 'latest', 'bounties', 'forum',
+  'categories', 'mosaic', 'discovery', 'uhd', 'popular', 'rescue'] as const;
+export type HomeBlock = typeof HOME_BLOCKS[number];
+export const homeSchema = homeSelectionSchema.extend({
+  sections: z.array(z.object({
+    id: z.enum(HOME_BLOCKS), visible: z.boolean(), panorama: z.boolean().optional(),
+  })).min(1).max(HOME_BLOCKS.length).refine(rows =>
+    rows.some(row => row.visible) && new Set(rows.map(row => row.id)).size === rows.length).optional(),
+  design: z.enum(['cinema', 'crystal', 'gallery', 'editorial', 'classic']).transform(() => 'cinema' as const),
+  header: z.enum(HOME_HEADERS),
+  title: z.string().trim().max(80),
+  description: z.string().trim().max(280),
+  rotate: z.boolean(),
+  captions: z.array(z.object({
+    hash: featureHash.optional(), locale: z.enum(APPEARANCE_LOCALES).optional(),
+    title: z.string().trim().max(80), text: z.string().trim().max(280),
+  })).max(80).refine(rows => new Set(rows.map(row => [row.hash, row.locale].join('/'))).size === rows.length
+    && rows.every(row => row.hash || row.locale)).optional(),
+  hideAccount: z.boolean().optional(),
+  hideShelf: z.boolean().optional(),
+  hideRankings: z.boolean().optional(),
+  showPoster: z.boolean().optional(),
+  blur: z.number().int().min(0).max(64).optional(),
+  fan: z.boolean().optional(),
+  imageLeft: z.boolean().optional(),
+  compactPosters: z.boolean().optional(),
+});
+export type HomeSettings = z.infer<typeof homeSchema>;
+
+// Older installations only stored three hide switches. New blocks are opt-in.
+export function homeSections(home: HomeSettings): NonNullable<HomeSettings['sections']> {
+  const hidden = new Set<HomeBlock>(['categories', 'mosaic', 'discovery', 'uhd', 'popular', 'rescue']);
+  if (home.hideRankings) { hidden.add('downloads'); hidden.add('comments'); }
+  if (home.hideAccount) hidden.add('account');
+  if (home.hideShelf) hidden.add('shelf');
+  const rows = home.sections ?? [];
+  return [...rows, ...HOME_BLOCKS.filter(id => !rows.some(row => row.id === id))
+    .map(id => ({ id, visible: !home.sections && !hidden.has(id), panorama: id === 'comments' }))];
+}
+
+export function resolveHeader(home: HomeSettings) {
+  if (home.header !== 'auto') return home.header;
+  return 'glass' as const;
+}
+
 const sections = {
+  home: homeSchema,
   preset: z.enum(PRESET_IDS),
   colors: z.object({ light: paletteOverrideSchema, dark: paletteOverrideSchema }),
   fonts: z.object({ sans: z.enum(SANS_IDS), heading: z.enum(SANS_IDS), mono: z.enum(MONO_IDS) }),
@@ -263,6 +324,7 @@ export const appearanceSchema = z.object(sections);
 export type Appearance = z.infer<typeof appearanceSchema>;
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  home: { design: 'cinema', header: 'auto', source: 'auto', title: '', description: '', rotate: false },
   preset: 'default',
   colors: { light: {}, dark: {} },
   fonts: { sans: 'plex', heading: 'plex', mono: 'plex' },

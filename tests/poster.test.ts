@@ -23,6 +23,13 @@ describe('optimizePoster', () => {
     expect(meta.exif).toBeUndefined();
   });
 
+  it('stores wide banners without metadata at up to 2400 pixels', async () => {
+    const out = await optimizePoster(await image(3000, 1500), 'banner');
+    const meta = await sharp(out).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['webp', 2400, 1200]);
+    expect(meta.exif).toBeUndefined();
+  });
+
   it('never enlarges a small image', async () => {
     const meta = await sharp(await optimizePoster(await image(200, 300, 'jpeg'))).metadata();
     expect([meta.width, meta.height]).toEqual([200, 300]);

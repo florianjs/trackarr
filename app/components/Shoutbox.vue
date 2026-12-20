@@ -1,159 +1,180 @@
 <template>
-  <section class="card overflow-hidden flex flex-col" :class="compact ? 'h-[26rem]' : 'h-[calc(100dvh-10rem)] min-h-[28rem]'">
-    <!-- Channels -->
-    <div class="shrink-0 flex items-center gap-1 px-2 border-b border-border overflow-x-auto" role="tablist" :aria-label="t('shoutbox.channels')">
-      <h2 v-if="compact" class="px-2 text-sm font-semibold shrink-0">
-        <NuxtLink to="/shoutbox" class="hover:underline underline-offset-2">{{ t('shoutbox.title') }}</NuxtLink>
-      </h2>
-      <button
-        v-for="c in channels"
-        :key="c.id"
-        type="button"
-        role="tab"
-        class="shrink-0 px-3 py-3 text-sm border-b-2 -mb-px transition-colors"
-        :class="c.id === activeId ? 'border-text-primary text-text-primary font-medium' : 'border-transparent text-text-muted hover:text-text-primary'"
-        :aria-selected="c.id === activeId"
-        :title="c.description ?? undefined"
-        @click="selectChannel(c.id)"
-      >
-        <Icon v-if="!c.canWrite" name="ph:megaphone-simple" class="me-1 -mt-0.5" aria-hidden="true" />{{ c.name }}
-      </button>
-    </div>
-
-    <!-- Messages -->
-    <div ref="scroller" class="flex-1 overflow-y-auto px-3 py-2" aria-live="polite" @scroll="onScroll">
-      <p v-if="loadError" class="text-sm text-danger p-3" role="alert">{{ loadError }}</p>
-      <template v-else-if="feed">
-        <div v-if="feed.hasMore" class="text-center py-2">
-          <button type="button" class="btn btn-ghost text-xs" :disabled="loadingOlder" @click="loadOlder">{{ t('shoutbox.loadEarlier') }}</button>
+  <section class="chat" :aria-label="t('shoutbox.title')">
+    <aside class="rooms card">
+      <h1 class="flex items-center gap-2 font-semibold text-xl">
+        <Icon name="ph:chats-circle-duotone" class="text-free text-2xl" />
+        {{ t('shoutbox.title') }}
+      </h1>
+      <h2 class="text-xs font-medium text-text-muted">{{ t('shoutbox.channels') }}</h2>
+      <nav :aria-label="t('shoutbox.channels')">
+        <button v-for="c in channels" :key="c.id" type="button" class="room"
+          :aria-pressed="c.id === activeId" :aria-label="c.name"
+          :title="c.description ?? undefined" @click="selectChannel(c.id)">
+          <Icon :name="channelIcon(c)" class="room-icon" />
+          <span class="min-w-0">
+            <strong class="block truncate text-sm font-medium">{{ c.name }}</strong>
+            <span v-if="c.description" class="block text-xs truncate text-text-muted">{{ c.description }}</span>
+          </span>
+          <Icon v-if="!c.canWrite" name="ph:lock-simple" :aria-label="t('shoutbox.readOnly')" class="ms-auto shrink-0" />
+        </button>
+      </nav>
+    </aside>
+    <div class="conversation card">
+      <header v-if="active" class="flex items-center gap-3 border-b border-border">
+        <span class="channel-mark"><Icon :name="channelIcon(active)" /></span>
+        <div class="min-w-0">
+          <h2 class="font-semibold truncate">{{ active.name }}</h2>
+          <p v-if="active.description" class="text-xs text-text-secondary truncate">{{ active.description }}</p>
         </div>
-        <p v-if="!feed.messages.length" class="text-sm text-text-muted p-3">{{ t('shoutbox.empty') }}</p>
-        <article
-          v-for="m in feed.messages"
-          :key="m.id"
-          class="group relative flex gap-2.5 rounded px-2 py-1.5 hover:bg-bg-hover/50"
-        >
-          <UserAvatar :name="m.author.username" :url="m.author.avatarUrl" size="sm" />
-          <div class="min-w-0 flex-1">
-            <div class="flex items-baseline gap-2">
-              <NuxtLink
-                :to="`/users/${m.author.id}`"
-                class="text-sm font-medium hover:underline underline-offset-2 truncate"
-                :style="m.author.color ? { color: m.author.color } : undefined"
-              >{{ m.author.username }}</NuxtLink>
-              <Icon v-if="m.author.isStaff" name="ph:shield-check" class="text-xs text-text-muted shrink-0" :aria-label="t('shoutbox.staff')" />
-              <time class="num text-2xs text-text-muted shrink-0" :datetime="m.createdAt" :title="formatFull(m.createdAt)">{{ formatTime(m.createdAt) }}</time>
-            </div>
-            <!-- Plain text: interpolated, never rendered as HTML -->
-            <p v-if="m.body !== null" class="text-sm text-text-primary whitespace-pre-wrap break-words">{{ m.body }}</p>
-            <p v-else class="text-sm italic text-text-muted">
-              {{ m.deleted === 'moderation' ? t('shoutbox.deletedByModeration') : t('shoutbox.deleted') }}
-            </p>
+        <button v-if="!stickToBottom" class="btn btn-secondary ms-auto" type="button"
+          :aria-label="t('shoutbox.latest')" :title="t('shoutbox.latest')" @click="scrollToBottom">
+          <Icon name="ph:arrow-down" />
+        </button>
+      </header>
 
-            <!-- Reactions -->
-            <div v-if="m.body !== null && (m.reactions.length || feed.canReact)" class="flex flex-wrap items-center gap-1 mt-1">
-              <button
-                v-for="r in m.reactions"
-                :key="r.emoji"
-                type="button"
-                class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors"
-                :class="r.mine ? 'border-text-secondary bg-bg-hover' : 'border-border hover:bg-bg-hover/60'"
-                :disabled="!feed.canReact"
-                :aria-pressed="r.mine"
-                :aria-label="t('shoutbox.reactionLabel', { emoji: r.emoji, n: r.count }, r.count)"
-                @click="react(m.id, r.emoji)"
-              >
-                <span>{{ r.emoji }}</span><span class="num text-text-muted">{{ r.count }}</span>
-              </button>
-              <button
-                v-if="feed.canReact"
-                type="button"
-                class="rounded-full border border-border px-1.5 py-0.5 text-xs text-text-muted hover:text-text-primary transition-opacity"
-                :class="pickerFor === m.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'"
-                :aria-label="t('shoutbox.addReaction')"
-                :aria-expanded="pickerFor === m.id"
-                @click="pickerFor = pickerFor === m.id ? null : m.id"
-              >
-                <Icon name="ph:smiley" class="block" aria-hidden="true" />
-              </button>
-            </div>
-            <!-- Inline, not a popover: the scrolling list would clip it -->
-            <div v-if="pickerFor === m.id" class="mt-1.5 card p-2 w-60">
-              <div class="grid grid-cols-8 gap-0.5">
-                <button
-                  v-for="emoji in QUICK_EMOJIS"
-                  :key="emoji"
-                  type="button"
-                  class="rounded hover:bg-bg-hover p-0.5 text-base"
-                  @click="react(m.id, emoji)"
-                >{{ emoji }}</button>
+      <!-- Messages -->
+      <div ref="scroller" class="feed flex-1 overflow-y-auto px-3 py-2" aria-live="polite" @scroll="onScroll">
+        <p v-if="loadError" class="text-sm text-danger p-3" role="alert">{{ loadError }}</p>
+        <template v-else-if="feed">
+          <div v-if="feed.hasMore" class="text-center py-2">
+            <button type="button" class="btn btn-ghost text-xs" :disabled="loadingOlder" @click="loadOlder">{{ t('shoutbox.loadEarlier') }}</button>
+          </div>
+          <p v-if="!feed.messages.length" class="text-sm text-text-muted p-3">{{ t('shoutbox.empty') }}</p>
+          <article
+            v-for="m in feed.messages"
+            :key="m.id"
+            class="group relative flex gap-3 rounded px-2 py-2.5 hover:bg-bg-hover/50"
+          >
+            <MemberPortrait v-if="m.author.outfit?.avatar_frame || m.author.icon" compact
+              :ring="m.author.outfit?.avatar_frame" :name="m.author.username" :url="m.author.avatarUrl"
+              :icon="m.author.icon" :image="m.author.image" />
+            <UserAvatar v-else :name="m.author.username" :url="m.author.avatarUrl" size="md"
+              :style="m.author.avatarUrl ? undefined : avatarStyle(m.author.username)" />
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2" :class="m.author.staffRole">
+                <NuxtLink
+                  :to="`/users/${m.author.id}`"
+                  class="text-sm font-medium hover:underline underline-offset-2 truncate"
+                ><span v-if="m.author.staffRole" class="staff-name">{{ m.author.username }}</span>
+                  <MemberName v-else :value="m.author.outfit?.name_color" :fallback="m.author.color">{{ m.author.username }}</MemberName>
+                </NuxtLink>
+                <span v-if="m.author.staffRole" class="staff-mark">
+                  <Icon :name="m.author.staffRole==='admin'?'ph:crown-fill':'ph:shield-check-fill'" />
+                  {{ t('common.'+m.author.staffRole) }}
+                </span>
+                <time class="num text-2xs text-text-muted shrink-0" :datetime="m.createdAt" :title="formatFull(m.createdAt)">{{ formatTime(m.createdAt) }}</time>
               </div>
-              <form class="flex gap-1 mt-2" @submit.prevent="react(m.id, customEmoji)">
-                <input v-model="customEmoji" type="text" maxlength="32" class="input flex-1 !py-1 text-sm" :placeholder="t('shoutbox.otherEmoji')" :aria-label="t('shoutbox.otherEmoji')" />
-                <button type="submit" class="btn btn-secondary !py-1 !px-2 text-xs" :disabled="!customEmoji.trim()">OK</button>
+              <!-- Plain text: interpolated, never rendered as HTML -->
+              <p v-if="m.body !== null" class="text-sm text-text-primary whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed mt-0.5">{{ m.body }}</p>
+              <p v-else class="text-sm italic text-text-muted">
+                {{ m.deleted === 'moderation' ? t('shoutbox.deletedByModeration') : t('shoutbox.deleted') }}
+              </p>
+
+              <!-- Reactions -->
+              <div v-if="m.body !== null && (m.reactions.length || feed.canReact)" class="reactions flex flex-wrap items-center gap-1" :class="{ empty: !m.reactions.length }">
+                <button
+                  v-for="r in m.reactions"
+                  :key="r.emoji"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors"
+                  :class="r.mine ? 'border-text-secondary bg-bg-hover' : 'border-border hover:bg-bg-hover/60'"
+                  :disabled="!feed.canReact"
+                  :aria-pressed="r.mine"
+                  :aria-label="t('shoutbox.reactionLabel', { emoji: r.emoji, n: r.count }, r.count)"
+                  @click="react(m.id, r.emoji)"
+                >
+                  <span>{{ r.emoji }}</span><span class="num text-text-muted">{{ r.count }}</span>
+                </button>
+                <button
+                  v-if="feed.canReact"
+                  type="button"
+                  class="react rounded-full border border-border px-1.5 py-0.5 text-xs text-text-muted hover:text-text-primary transition-opacity"
+                  :class="pickerFor === m.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'"
+                  :aria-label="t('shoutbox.addReaction')"
+                  :aria-expanded="pickerFor === m.id"
+                  @click="pickerFor = pickerFor === m.id ? null : m.id"
+                >
+                  <Icon name="ph:smiley" class="block" aria-hidden="true" />
+                </button>
+              </div>
+              <!-- Inline, not a popover: the scrolling list would clip it -->
+              <div v-if="pickerFor === m.id" class="mt-1.5 card p-2 w-60 max-w-full">
+                <div class="grid grid-cols-8 gap-0.5">
+                  <button
+                    v-for="emoji in QUICK_EMOJIS"
+                    :key="emoji"
+                    type="button"
+                    class="rounded hover:bg-bg-hover p-0.5 text-base"
+                    @click="react(m.id, emoji)"
+                  >{{ emoji }}</button>
+                </div>
+                <form class="flex gap-1 mt-2" @submit.prevent="react(m.id, customEmoji)">
+                  <input v-model="customEmoji" type="text" maxlength="32" class="input min-w-0 flex-1 !py-1 text-sm" :placeholder="t('shoutbox.otherEmoji')" :aria-label="t('shoutbox.otherEmoji')" />
+                  <button type="submit" class="btn btn-secondary !py-1 !px-2 text-xs" :disabled="!customEmoji.trim()">{{ t('common.confirm') }}</button>
+                </form>
+              </div>
+
+              <!-- Moderation: mute form -->
+              <form v-if="muteFor === m.id" class="flex flex-wrap items-center gap-2 mt-2 p-2 rounded border border-border bg-bg-primary" @submit.prevent="mute(m.author.id)">
+                <select v-model.number="muteMinutes" class="input !py-1 text-xs" :aria-label="t('shoutbox.muteDuration')">
+                  <option v-for="d in MUTE_DURATIONS" :key="d" :value="d">{{ t(`shoutbox.durations.${d}`) }}</option>
+                </select>
+                <input v-model="muteReason" type="text" maxlength="200" class="input flex-1 min-w-[8rem] !py-1 text-xs" :placeholder="t('shoutbox.muteReason')" />
+                <button type="submit" class="btn btn-primary !py-1 !px-2 text-xs">{{ t('shoutbox.mute') }}</button>
+                <button type="button" class="btn btn-ghost !py-1 !px-2 text-xs" @click="muteFor = null">{{ t('shoutbox.cancel') }}</button>
               </form>
             </div>
 
-            <!-- Moderation: mute form -->
-            <form v-if="muteFor === m.id" class="flex flex-wrap items-center gap-2 mt-2 p-2 rounded border border-border bg-bg-primary" @submit.prevent="mute(m.author.id)">
-              <select v-model.number="muteMinutes" class="input !py-1 text-xs" :aria-label="t('shoutbox.muteDuration')">
-                <option v-for="d in MUTE_DURATIONS" :key="d" :value="d">{{ t(`shoutbox.durations.${d}`) }}</option>
-              </select>
-              <input v-model="muteReason" type="text" maxlength="200" class="input flex-1 min-w-[8rem] !py-1 text-xs" :placeholder="t('shoutbox.muteReason')" />
-              <button type="submit" class="btn btn-primary !py-1 !px-2 text-xs">{{ t('shoutbox.mute') }}</button>
-              <button type="button" class="btn btn-ghost !py-1 !px-2 text-xs" @click="muteFor = null">{{ t('shoutbox.cancel') }}</button>
-            </form>
-          </div>
+            <!-- Message actions -->
+            <div v-if="m.canDelete || canMute(m)" class="message-tools absolute end-1 top-1 flex gap-0.5 card px-1 py-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+              <button
+                v-if="canMute(m)"
+                type="button"
+                class="p-1 rounded btn-ghost"
+                :title="t('shoutbox.muteUser', { name: m.author.username })"
+                :aria-label="t('shoutbox.muteUser', { name: m.author.username })"
+                @click="openMute(m.id)"
+              >
+                <Icon name="ph:speaker-simple-slash" class="block text-xs" />
+              </button>
+              <button
+                v-if="m.canDelete"
+                type="button"
+                class="p-1 rounded btn-ghost"
+                :title="t('shoutbox.delete')"
+                :aria-label="t('shoutbox.delete')"
+                @click="remove(m.id)"
+              >
+                <Icon name="ph:trash" class="block text-xs" />
+              </button>
+            </div>
+          </article>
+        </template>
+      </div>
 
-          <!-- Message actions -->
-          <div v-if="m.canDelete || canMute(m)" class="absolute end-1 top-1 hidden group-hover:flex group-focus-within:flex gap-0.5 card px-1 py-0.5">
-            <button
-              v-if="canMute(m)"
-              type="button"
-              class="p-1 rounded btn-ghost"
-              :title="t('shoutbox.muteUser', { name: m.author.username })"
-              :aria-label="t('shoutbox.muteUser', { name: m.author.username })"
-              @click="openMute(m.id)"
-            >
-              <Icon name="ph:speaker-simple-slash" class="block text-xs" />
-            </button>
-            <button
-              v-if="m.canDelete"
-              type="button"
-              class="p-1 rounded btn-ghost"
-              :title="t('shoutbox.delete')"
-              :aria-label="t('shoutbox.delete')"
-              @click="remove(m.id)"
-            >
-              <Icon name="ph:trash" class="block text-xs" />
-            </button>
-          </div>
-        </article>
-      </template>
-    </div>
-
-    <!-- Compose -->
-    <div class="shrink-0 border-t border-border p-2.5">
-      <p v-if="mutedUntil" class="text-sm text-text-muted px-1 py-1.5">
-        <Icon name="ph:speaker-simple-slash" class="me-1 -mt-0.5" aria-hidden="true" />{{ t('shoutbox.mutedUntil', { date: formatFull(mutedUntil) }) }}
-      </p>
-      <p v-else-if="active && !active.canWrite" class="text-sm text-text-muted px-1 py-1.5">{{ t('shoutbox.readOnly') }}</p>
-      <form v-else-if="active" class="flex items-end gap-2" @submit.prevent="send">
-        <textarea
-          v-model="draft"
-          rows="1"
-          class="input flex-1 resize-none max-h-28"
-          :placeholder="t('shoutbox.placeholder', { channel: active.name })"
-          :maxlength="MAX_LENGTH"
-          :aria-label="t('shoutbox.placeholder', { channel: active.name })"
-          @input="autoGrow"
-          @keydown.enter.exact.prevent="send"
-        />
-        <button type="submit" class="btn btn-primary" :disabled="sending || !draft.trim()" :aria-label="t('shoutbox.send')">
-          <Icon name="ph:paper-plane-right" aria-hidden="true" />
-        </button>
-      </form>
-      <p v-if="error" class="text-sm text-danger mt-1.5 px-1" role="alert">{{ error }}</p>
+      <!-- Compose -->
+      <div class="composer shrink-0 border-t border-border p-3">
+        <p v-if="mutedUntil" class="text-sm text-text-muted px-1 py-1.5">
+          <Icon name="ph:speaker-simple-slash" class="me-1 -mt-0.5" aria-hidden="true" />{{ t('shoutbox.mutedUntil', { date: formatFull(mutedUntil) }) }}
+        </p>
+        <p v-else-if="active && !active.canWrite" class="text-sm text-text-muted px-1 py-1.5">{{ t('shoutbox.readOnly') }}</p>
+        <form v-else-if="active" class="flex items-end gap-2" @submit.prevent="send">
+          <textarea
+            v-model="draft"
+            rows="1"
+            class="input flex-1 min-w-0 resize-none max-h-28"
+            :placeholder="t('shoutbox.placeholder', { channel: active.name })"
+            :maxlength="MAX_LENGTH"
+            :aria-label="t('shoutbox.placeholder', { channel: active.name })"
+            @input="autoGrow"
+            @keydown.enter.exact.prevent="send"
+          />
+          <button type="submit" class="btn btn-primary shrink-0" :disabled="sending || !draft.trim()" :aria-label="t('shoutbox.send')">
+            <Icon name="ph:paper-plane-right-fill" class="rtl:-scale-x-100" aria-hidden="true" />
+          </button>
+        </form>
+        <p v-if="error" class="text-sm text-danger mt-1.5 px-1" role="alert">{{ error }}</p>
+      </div>
     </div>
   </section>
 </template>
@@ -177,7 +198,8 @@ interface Shout {
   body: string | null;
   createdAt: string;
   deleted: 'author' | 'moderation' | null;
-  author: { id: string; username: string; avatarUrl: string | null; color: string | null; isStaff: boolean };
+  author: { id: string; username: string; avatarUrl: string | null; color: string | null; isStaff: boolean;
+    staffRole: 'admin'|'moderator'|null; outfit?: import('~~/shared/utils/cosmetics').Outfit; icon?:number; image?:string|null };
   reactions: Reaction[];
   canDelete: boolean;
 }
@@ -190,8 +212,6 @@ interface Feed {
 }
 type FeedResponse = { version: string | null } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
 
-defineProps<{ compact?: boolean }>();
-
 const MAX_LENGTH = 500;
 const POLL_MS = 4000;
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '👀', '🙏', '👏', '💯', '🚀', '🤔', '😍', '👎', '✅'];
@@ -200,6 +220,7 @@ const STORAGE_KEY = 'shoutbox:channel';
 
 const { t, locale } = useI18n();
 const { user } = useUserSession();
+const route = useRoute();
 
 const channels = ref<Channel[]>([]);
 const mutedUntil = ref<string | null>(null);
@@ -217,7 +238,18 @@ const muteFor = ref<string | null>(null);
 const muteMinutes = ref<number>(60);
 const muteReason = ref('');
 const scroller = ref<HTMLElement | null>(null);
-let stickToBottom = true;
+const stickToBottom = ref(true);
+
+function channelIcon(channel: Channel) {
+  if (channel.slug === 'announcements') return 'ph:megaphone-simple';
+  if (channel.slug === 'general') return 'ph:chat-circle-dots';
+  return 'ph:hash';
+}
+
+function avatarStyle(name: string) {
+  const hue = Array.from(name).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 360, 0);
+  return { background: `hsl(${hue} 52% 28%)`, color: `hsl(${hue} 95% 91%)` };
+};
 
 const active = computed(() => channels.value.find((c) => c.id === activeId.value) ?? null);
 
@@ -245,27 +277,31 @@ async function loadChannels() {
       } catch {
         // Storage unavailable: start on the first channel
       }
-      activeId.value = channels.value.find((c) => c.id === saved)?.id ?? channels.value[0]?.id ?? null;
+      activeId.value = channels.value.find((c) => c.slug === route.query.channel)?.id
+        ?? channels.value.find((c) => c.id === saved)?.id ?? channels.value[0]?.id ?? null;
     }
   } catch (err) {
     loadError.value = apiError(err);
   }
 }
 
+// Refresh changed profiles even in a quiet channel.
+let lastFullFeed = 0;
 async function loadFeed(initial: boolean) {
   const channelId = activeId.value;
   if (!channelId) return;
   try {
     const data = await $fetch<FeedResponse>(`/api/shoutbox/channels/${channelId}/messages`, {
-      query: initial || !version.value ? {} : { v: version.value },
+      query: initial || !version.value || Date.now()-lastFullFeed>60000 ? {} : { v: version.value },
     });
     // The member switched channel while this request was in flight
     if (channelId !== activeId.value || data.unchanged) return;
+    lastFullFeed = Date.now();
     const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages) : [];
     feed.value = { ...data, messages: [...keepOlder, ...data.messages] };
     version.value = data.version;
     loadError.value = '';
-    if (initial || stickToBottom) scrollToBottom();
+    if (initial || stickToBottom.value) scrollToBottom();
   } catch (err) {
     if (initial) loadError.value = apiError(err);
     // Channel deleted or no longer readable: refresh the list, which moves
@@ -308,6 +344,8 @@ async function loadOlder() {
 function selectChannel(id: string) {
   if (id === activeId.value) return;
   activeId.value = id;
+  const slug = channels.value.find(channel => channel.id === id)?.slug;
+  if (slug) navigateTo({ path: route.path, query: { ...route.query, channel: slug } }, { replace: true });
   try {
     localStorage.setItem(STORAGE_KEY, id);
   } catch {
@@ -315,7 +353,17 @@ function selectChannel(id: string) {
   }
 }
 
-watch(activeId, () => {
+// A banner can open the announcements channel while this page is already mounted.
+watch(() => route.query.channel, slug => {
+  const match = channels.value.find(channel => channel.slug === slug);
+  if (match) activeId.value = match.id;
+});
+
+const drafts = new Map<string, string>();
+watch(activeId, (next, previous) => {
+  if (previous) drafts.set(previous, draft.value);
+  draft.value = next ? drafts.get(next) ?? '' : '';
+  stickToBottom.value = true;
   feed.value = null;
   version.value = null;
   pickerFor.value = null;
@@ -331,12 +379,16 @@ watch(activeId, () => {
 async function send() {
   const body = draft.value.trim();
   if (!body || !activeId.value || sending.value) return;
+  const channelId = activeId.value;
   sending.value = true;
   error.value = '';
   try {
     await $fetch(`/api/shoutbox/channels/${activeId.value}/messages`, { method: 'POST', body: { body } });
+    if (active.value?.slug === 'announcements') void refreshNuxtData('member-notices');
+    drafts.delete(channelId);
+    if (channelId !== activeId.value) return;
     draft.value = '';
-    stickToBottom = true;
+    stickToBottom.value = true;
     await loadFeed(false);
   } catch (err) {
     error.value = apiError(err);
@@ -364,6 +416,7 @@ async function react(messageId: string, emoji: string) {
 async function remove(messageId: string) {
   try {
     await $fetch(`/api/shoutbox/messages/${messageId}`, { method: 'DELETE' });
+    if (active.value?.slug === 'announcements') void refreshNuxtData('member-notices');
     await loadFeed(false);
   } catch (err) {
     error.value = apiError(err);
@@ -394,7 +447,7 @@ async function mute(userId: string) {
 
 function onScroll() {
   const el = scroller.value;
-  if (el) stickToBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  if (el) stickToBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
 }
 
 async function scrollToBottom() {
@@ -443,3 +496,47 @@ onUnmounted(() => {
   clearInterval(channelsPoll);
 });
 </script>
+
+<style scoped>
+.admin { --staff: light-dark(#ae2445,#ff8c83) }
+.moderator { --staff: light-dark(#006a62,#4de5c3) }
+.staff-name,.staff-mark { color:var(--staff); font-weight:700 }
+.staff-mark { display:inline-flex; align-items:center; gap:4px; background:color-mix(in srgb,var(--staff) 12%,transparent); border-radius:5px; font-size:11px; padding:2px 6px }
+.staff-mark .iconify { font-size:13px }
+.chat { display:grid; grid-template-columns:clamp(210px,19vw,286px) minmax(0,1fr); gap:18px; height:calc(100dvh - 8rem); min-height:26rem }
+.rooms,.conversation { min-height:0; display:flex; flex-direction:column; overflow:hidden }
+.rooms { padding:14px; gap:8px }
+.rooms h1 { padding:8px 8px 20px; letter-spacing:-.03em }
+.rooms h2 { padding:0 10px 4px; letter-spacing:.06em; text-transform:uppercase }
+.rooms nav { display:flex; flex-direction:column; gap:5px; overflow:auto }
+.room { text-align:start; display:flex; align-items:center; gap:12px; padding:13px 10px; border-radius:var(--room-radius, var(--radius)); color:rgb(var(--ink-2)); transition:background .2s }
+.room:hover { background:rgb(var(--hover)) }
+.room[aria-pressed=true] { color:var(--site-tone,rgb(var(--free))); background:color-mix(in srgb,currentColor 12%,transparent) }
+.room-icon { flex:none; font-size:20px }
+.conversation header { padding:14px 22px; background:linear-gradient(110deg,rgb(var(--free)/.07),transparent 65%) }
+.channel-mark { display:grid; flex:none; place-items:center; font-size:23px; width:42px; height:42px; border-radius:var(--room-radius,var(--radius)); background:rgb(var(--free)/.13); color:var(--site-tone,rgb(var(--free))) }
+.feed { overscroll-behavior:contain; padding:16px; background:rgb(var(--bg)/.45) }
+.feed article { border-radius:var(--room-radius,var(--radius)) }
+.reactions:not(.empty) { margin-top:5px }
+.reactions.empty .react { position:absolute; inset-inline-end:14px; bottom:6px; background:rgb(var(--raised)) }
+.composer form { padding:6px; border-radius:var(--room-radius,var(--radius)); background:rgb(var(--bg)/.7); border:1px solid rgb(var(--line)); align-items:center }
+.composer form:focus-within { border-color:var(--site-tone,rgb(var(--free))) }
+.composer textarea { background:transparent; border:none; box-shadow:none; line-height:24px; padding:8px 10px }
+.composer button { width:40px; height:40px; padding:0; font-size:19px }
+@media (hover:none) {
+  .feed .react,.feed .message-tools { opacity:1 }
+  .feed .message-tools { position:static; align-self:start }
+  .reactions.empty .react { position:static }
+}
+@media (max-width:767px) {
+  .chat { display:flex; flex-direction:column; gap:10px; height:calc(100dvh - 6.5rem); min-height:20rem }
+  .rooms { padding:6px; flex:none }
+  .rooms h1,.rooms h2,.room .text-xs { display:none }
+  .rooms nav { flex-direction:row }
+  .room { max-width:85%; flex:none; gap:7px; padding:9px 12px }
+  .conversation { flex:1 }
+  .conversation header { padding:10px 12px }
+  .feed { padding:8px 4px }
+  .composer { padding:8px }
+}
+</style>

@@ -1,5 +1,5 @@
 <template>
-  <div class="card mb-6">
+  <div class="card" :class="directory ? 'directory-tools' : 'mb-6'">
     <div class="card-header">
       <div class="flex items-center gap-2">
         <Icon name="ph:shield-bold" class="text-text-muted" aria-hidden="true" />
@@ -13,6 +13,8 @@
       {{ t('twofactor.card.staffRequired') }}
       <NuxtLink :to="TWO_FACTOR_PAGE" class="underline">{{ t('twofactor.nav') }}</NuxtLink>
     </p>
+
+    <p v-else-if="stateError" role="alert" class="card-body text-error">{{ t('users.moderation.failed') }}</p>
 
     <div v-if="state" class="card-body space-y-4">
       <!-- Account state -->
@@ -245,7 +247,7 @@ type ActionKey =
   | 'twofactor'
   | 'delete';
 
-const props = defineProps<{ userId: string; username: string }>();
+const props = defineProps<{ userId: string; username: string; directory?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const notifications = useNotificationStore();
@@ -260,7 +262,7 @@ const roles = ref<Role[]>([]);
 watch(
   () => state.value?.rights.edit,
   async (canEdit) => {
-    if (!canEdit || roles.value.length) return;
+    if (props.directory || !canEdit || roles.value.length) return;
     try {
       roles.value = await $fetch<Role[]>('/api/admin/roles');
     } catch {
@@ -367,7 +369,7 @@ const actions = computed(() => {
   add(r.moderate && s.hasAvatar, 'avatar', 'ph:image-broken');
   add(r.moderate, 'sessions', 'ph:sign-out');
   add(r.edit, 'edit', 'ph:pencil-simple');
-  add(r.edit, 'roles', 'ph:user-gear');
+  add(r.edit && !props.directory, 'roles', 'ph:user-gear');
   add(r.edit, 'ratio', 'ph:scales');
   add(r.edit, 'bonus', 'ph:coins');
   add(r.edit, 'passkey', 'ph:key');
@@ -449,13 +451,13 @@ async function run(key: ActionKey) {
     notifications.success(t(`users.moderation.${key}.done`, { name: props.username }));
     open.value = null;
     await refresh();
-    if (profileChanging.includes(key)) emit('changed');
+    if (props.directory || profileChanging.includes(key)) emit('changed');
   } catch (error) {
     const message = (error as { data?: { message?: string } }).data?.message;
     notifications.error(t('users.moderation.failed'), message);
     // Multi-request actions (roles) may have half applied: show what is stored
     await refresh().catch(() => {});
-    if (profileChanging.includes(key)) emit('changed');
+    if (props.directory || profileChanging.includes(key)) emit('changed');
   } finally {
     busy.value = false;
   }
@@ -463,6 +465,11 @@ async function run(key: ActionKey) {
 </script>
 
 <style scoped>
+.directory-tools { border:none; background:rgb(var(--raised)/.6) }
+.directory-tools .card-header { padding-block:10px }
+.directory-tools .card-body { padding-top:14px }
+.directory-tools .panel { min-width:0; overflow-wrap:anywhere }
+
 .panel {
   @apply rounded border border-border bg-bg-tertiary/40 p-3;
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-bg-primary text-text-primary">
+  <div class="min-h-screen bg-bg-primary text-text-primary" :class="{ 'admin-shell': admin }" :data-design="home.design">
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[70] btn btn-primary"
@@ -7,91 +7,42 @@
       {{ t('shell.skip') }}
     </a>
 
-    <ShellAppSidebar :open="sidebarOpen" :branding="branding ?? null" @close="sidebarOpen = false" />
-
-    <div class="lg:ps-60 min-h-screen flex flex-col">
-      <!-- Top bar -->
-      <header class="sticky top-0 z-20 h-14 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b border-border bg-bg-primary/90 backdrop-blur">
-        <button
-          type="button"
-          class="p-1.5 -ms-1.5 rounded btn-ghost lg:hidden"
-          :aria-label="t('shell.menu.open')"
-          aria-controls="app-sidebar"
-          :aria-expanded="sidebarOpen"
-          @click="sidebarOpen = true"
-        >
-          <Icon name="ph:list" class="block text-lg" />
-        </button>
-
-        <!-- Search opens the command palette (⌘K or /) -->
-        <button
-          type="button"
-          class="flex-1 max-w-md flex items-center gap-2.5 h-9 px-3 rounded border border-border bg-bg-secondary text-sm text-text-muted hover:border-border-hover transition-colors"
-          @click="paletteOpen = true"
-        >
-          <Icon name="ph:magnifying-glass" aria-hidden="true" />
-          <span class="truncate">
-            <span class="sm:hidden">{{ t('shell.search.trigger') }}</span>
-            <span class="hidden sm:inline">{{ t('shell.search.placeholder') }}</span>
+    <ShellFeedback />
+    <TrophyToast v-if="user && branding?.trophiesEnabled !== false" :key="user.id" />
+    <ShellFrame :home="home" :branding="branding ?? null" @search="paletteOpen = true">
+      <template #tools>
+        <ClientOnly>
+          <span
+            v-if="freeleech && !admin"
+            class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-free/15 text-free text-xs font-medium"
+            :title="freeleechLabel"
+          >
+            <Icon name="ph:gift" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ freeleechLabel }}</span>
           </span>
-          <kbd class="hidden md:block ms-auto text-2xs num border border-border rounded px-1.5 py-0.5">{{ shortcut }}</kbd>
-        </button>
+        </ClientOnly>
 
-        <div class="ms-auto flex items-center gap-2 sm:gap-4">
-          <ClientOnly>
-            <span
-              v-if="freeleech"
-              class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-free/15 text-free text-xs font-medium"
-              :title="freeleechLabel"
-            >
-              <Icon name="ph:gift" aria-hidden="true" />
-              <span class="hidden sm:inline">{{ freeleechLabel }}</span>
-            </span>
-          </ClientOnly>
+        <ShellTransferMeter
+          v-if="user && !admin"
+          class="hidden sm:flex"
+          :uploaded="transfer?.uploaded ?? user.uploaded"
+          :downloaded="transfer?.downloaded ?? user.downloaded"
+          :freeleech="Boolean(freeleech)"
+          @refresh="refreshStats"
+        />
 
-          <ShellTransferMeter
-            v-if="user"
-            class="hidden sm:flex"
-            :uploaded="transfer?.uploaded ?? user.uploaded"
-            :downloaded="transfer?.downloaded ?? user.downloaded"
-            :freeleech="Boolean(freeleech)"
-            @refresh="refreshStats"
-          />
+        <ShellUserMenu @logout="handleLogout" />
+      </template>
 
-          <ShellUserMenu @logout="handleLogout" />
-        </div>
-      </header>
-
-      <!-- A published security release is not installed yet (admins only) -->
+      <ShellNotices v-if="user && !admin" :key="user.id" />
       <ClientOnly>
         <ShellSecurityUpdateBanner />
       </ClientOnly>
 
-      <!-- Announcement -->
-      <ClientOnly>
-        <div
-          v-if="announcementReady && announcement?.enabled && announcement?.message && !announcementDismissed"
-          class="border-b"
-          :class="announcementStyle.box"
-          role="status"
-        >
-          <div class="px-4 sm:px-6 py-2.5 flex items-center gap-3">
-            <Icon :name="announcementStyle.icon" class="text-lg shrink-0" :class="announcementStyle.text" aria-hidden="true" />
-            <p class="text-sm flex-1 text-text-primary">{{ announcement.message }}</p>
-            <button
-              type="button"
-              class="p-1 rounded btn-ghost shrink-0"
-              :title="t('layout.dismiss')"
-              :aria-label="t('layout.dismiss')"
-              @click="dismissAnnouncement"
-            >
-              <Icon name="ph:x" class="block text-sm" />
-            </button>
-          </div>
-        </div>
-      </ClientOnly>
-
-      <main id="main" class="flex-1 w-full max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8">
+      <main
+        id="main" class="flex-1 w-full min-w-0"
+        :class="admin ? 'max-w-[1580px] px-[var(--gutter)] mx-auto py-6 lg:py-8' : route.path === '/' ? 'showcase-page' : route.path === '/torrents' ? 'max-w-[1780px] px-4 sm:px-6 lg:px-9 2xl:px-12 py-6 lg:py-8 mx-auto' : route.path.startsWith('/upload') ? 'max-w-[1430px] px-4 sm:px-6 lg:px-9 2xl:px-12 pt-6 lg:pt-8 mx-auto' : route.path === '/shoutbox' ? 'p-3 sm:p-5' : memberPage ? 'member-page max-w-[1430px] mx-auto px-4 sm:px-6 lg:px-9 2xl:px-12 py-6 lg:py-8' : 'max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8'"
+      >
         <slot />
       </main>
 
@@ -128,7 +79,7 @@
           </a>
         </div>
       </footer>
-    </div>
+    </ShellFrame>
 
     <ShellCommandPalette v-model:open="paletteOpen" />
   </div>
@@ -137,20 +88,19 @@
 <script setup lang="ts">
 import type { FooterLink } from '~~/shared/utils/footerLinks';
 import { isCanaryAlive } from '~~/shared/utils/canary';
+import { homeSettingsKey } from '~/utils/home';
 
 const { t, locale } = useI18n();
 const { user, clear, fetch } = useUserSession();
 const router = useRouter();
 const route = useRoute();
+const { active: admin } = useAdminNavigation();
+const memberPage = computed(() => /^\/(?:forum|trophies|bounties|users|messages|shop|invites|security|integrations|torrents\/[^/]+)(?:\/|$)/.test(route.path));
 
-const sidebarOpen = ref(false);
+const appearance = useAppearance();
+const home = computed(() => ({ ...appearance.value.home, design: 'cinema' as const }));
+provide(homeSettingsKey, home);
 const paletteOpen = ref(false);
-watch(() => route.fullPath, () => (sidebarOpen.value = false));
-
-const shortcut = ref('Ctrl K');
-onMounted(() => {
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.value = '⌘K';
-});
 
 // ---------------------------------------------------------------------------
 // Global freeleech. Reloaded when the user changes (sign in/out) and every
@@ -214,6 +164,7 @@ const { data: branding } = await useSharedFetch<{
   pageTitleSuffix: string | null;
   footerLinks?: FooterLink[];
   footerTagline?: string | null;
+  trophiesEnabled?: boolean;
   shoutboxEnabled?: boolean;
   canaryValidUntil?: string | null;
 }>('/api/branding');
@@ -274,51 +225,6 @@ useHead({
 });
 
 // ---------------------------------------------------------------------------
-// Announcement (dismissed per message, for the browser session)
-// ---------------------------------------------------------------------------
-const { data: announcement } = await useFetch<{
-  enabled: boolean;
-  message?: string;
-  type?: 'info' | 'warning' | 'error';
-}>('/api/announcement');
-
-const announcementDismissed = ref(false);
-const announcementReady = ref(false);
-
-const announcementStyles = {
-  info: { box: 'bg-bg-secondary border-border', text: 'text-text-secondary', icon: 'ph:info' },
-  warning: { box: 'bg-leech/10 border-leech/30', text: 'text-leech', icon: 'ph:warning' },
-  error: { box: 'bg-danger/10 border-danger/30', text: 'text-danger', icon: 'ph:warning-circle' },
-};
-const announcementStyle = computed(
-  () => announcementStyles[announcement.value?.type || 'info']
-);
-
-function hashString(str: string): string {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash = hash & hash;
-  }
-  return Math.abs(hash).toString(36);
-}
-
-function dismissAnnouncement() {
-  announcementDismissed.value = true;
-  if (announcement.value?.message) {
-    sessionStorage.setItem(`announcement_dismissed_${hashString(announcement.value.message)}`, 'true');
-  }
-}
-
-onMounted(() => {
-  if (announcement.value?.message) {
-    announcementDismissed.value =
-      sessionStorage.getItem(`announcement_dismissed_${hashString(announcement.value.message)}`) === 'true';
-  }
-  nextTick(() => (announcementReady.value = true));
-});
-
-// ---------------------------------------------------------------------------
 // Account
 // ---------------------------------------------------------------------------
 // Live upload/download for the meter: the sealed session only holds the
@@ -358,6 +264,7 @@ watch(() => route.path, () => import.meta.client && refreshUnread());
 
 async function handleLogout() {
   await clear();
+  clearNuxtData(['member-notices', 'catalog-presets']);
   router.push('/auth/login');
 }
 </script>

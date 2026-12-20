@@ -1,3 +1,4 @@
+import { lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 /**
  * DELETE /api/torrents/:hash
  * Delete a torrent from the tracker
@@ -56,11 +57,16 @@ export default defineEventHandler(async (event) => {
 
   // Delete from PostgreSQL
   // The poster read back from the deleted row: panic mode may have unlinked it
-  const deleted = await db
-    .delete(torrents)
-    .where(eq(torrents.infoHash, infoHash))
-    .returning({ poster: torrents.poster });
-  await deletePosters(deleted.map((t) => t.poster));
+  const deleted = await db.transaction(async tx => {
+    await lockRoleRules(tx);
+    const rows = await tx
+      .delete(torrents)
+      .where(eq(torrents.infoHash, infoHash))
+      .returning({ uploaderId: torrents.uploaderId, poster: torrents.poster, banner: torrents.banner });
+    await refreshMemberRoles(tx, rows.map(row => row.uploaderId));
+    return rows;
+  });
+  await deletePosters(deleted.flatMap((t) => [t.poster, t.banner]));
 
   // A staff member removing someone else's torrent goes to the audit log
   if (!isOwner) {

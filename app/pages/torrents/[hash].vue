@@ -1,12 +1,17 @@
 <template>
   <div v-if="torrent" class="space-y-6">
-    <NuxtLink to="/torrents" class="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary">
+    <NuxtLink :to="backToList" class="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary">
       <Icon name="ph:arrow-left" class="rtl:-scale-x-100" aria-hidden="true" />{{ t('torrents.detail.backToIndex') }}
     </NuxtLink>
 
+    <div v-if="torrent.banner" class="panorama">
+      <img :src="`/uploads/${torrent.banner}`" alt=""
+      class="w-full h-full object-cover" />
+    </div>
+
     <!-- Header -->
-    <header class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-      <div class="flex gap-4 min-w-0">
+    <header class="release-heading flex flex-wrap items-center justify-between gap-5">
+      <div class="flex flex-1 items-center gap-5 min-w-[min(100%,340px)]">
       <img
         v-if="torrent.poster"
         :src="`/uploads/${torrent.poster}`"
@@ -15,7 +20,7 @@
         loading="lazy"
       />
       <div class="min-w-0">
-        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight break-words">{{ torrent.name }}</h1>
+        <h1 class="text-xl sm:text-3xl font-semibold tracking-tight break-words">{{ torrent.name }}</h1>
         <p class="mt-1.5 text-sm text-text-muted">
           <span v-if="torrent.category">{{ torrent.category.name }}</span>
           <span v-if="torrent.category"> · </span>
@@ -47,10 +52,13 @@
       </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-2">
         <a :href="`/api/torrents/${torrent.infoHash}/download`" class="btn btn-primary" download>
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
         </a>
+        <NuxtLink v-if="torrent.isApproved" :to="{path:'/upload',query:{version:torrent.infoHash}}" class="btn btn-secondary">
+          <Icon name="ph:stack-plus" />{{ t('torrents.detail.addVersion') }}
+        </NuxtLink>
         <button v-if="canEdit" type="button" class="btn btn-secondary" @click="showEditModal = true">
           <Icon name="ph:pencil-simple" aria-hidden="true" />{{ t('common.edit') }}
         </button>
@@ -69,6 +77,10 @@
         </button>
       </div>
     </header>
+
+    <ReleaseVersions v-if="torrent.versions?.length" :key="torrent.infoHash" :versions="torrent.versions"
+      :current="{infoHash:torrent.infoHash,name:torrent.name,size:torrent.size,createdAt:torrent.createdAt,
+        uploader:torrent.uploader?.username ?? null,seeders:torrent.stats.seeders,leechers:torrent.stats.leechers,suggested:false}" />
 
     <!-- Pending review: staff decide here, without going through the queue -->
     <section v-if="!torrent.isApproved" class="card border-leech/40 p-4 flex flex-wrap items-center gap-3" role="status">
@@ -128,9 +140,9 @@
         </section>
 
         <!-- Comments -->
-        <section class="card">
+        <section id="comments" class="card">
           <h2 class="card-header text-sm font-medium">
-            {{ t('torrents.detail.comments', { n: torrent.comments.length }, torrent.comments.length) }}
+            {{ t('torrents.detail.comments', { n: torrent.commentPagination.total }, torrent.commentPagination.total) }}
           </h2>
           <ul v-if="torrent.comments.length" class="divide-y divide-border">
             <li v-for="comment in torrent.comments" :key="comment.id" class="px-4 py-3 group">
@@ -170,6 +182,7 @@
               <p v-else class="mt-1 text-sm text-text-secondary whitespace-pre-wrap break-words">{{ comment.content }}</p>
             </li>
           </ul>
+          <ListPagination v-model:page="commentsPage" class="px-4" :pages="torrent.commentPagination.pages" anchor="comments" />
           <form class="p-4 border-t border-border first:border-t-0" @submit.prevent="postComment">
             <label class="sr-only" for="comment-body">{{ t('torrents.detail.commentPlaceholder') }}</label>
             <textarea
@@ -289,6 +302,7 @@ interface Comment {
   author: { id: string; username: string } | null;
 }
 interface TorrentDetail {
+  versions?: import('~~/shared/utils/mediaVersions').Version[];
   id: string;
   infoHash: string;
   name: string;
@@ -302,19 +316,30 @@ interface TorrentDetail {
   tmdbId: number | null;
   tvdbId: number | null;
   poster: string | null;
+  banner: string | null;
   isApproved: boolean;
   createdAt: string;
   tags: { id: string; name: string }[];
   comments: Comment[];
+  commentPagination: { total: number; pages: number };
   stats: { seeders: number; leechers: number; completed: number };
   peers: Peer[];
 }
 
 const { t } = useI18n();
 const route = useRoute();
+const backToList = ref('/torrents');
+onMounted(() => {
+  const previous = window.history.state?.back;
+  if (typeof previous === 'string' && previous.startsWith('/torrents?')) backToList.value = previous;
+});
 const hash = route.params.hash as string;
 
-const { data: torrent, error, refresh } = await useFetch<TorrentDetail>(`/api/torrents/${hash}`);
+const { page: commentsPage, clampPage } = useListPage('commentsPage');
+const { data: torrent, error, refresh } = await useFetch<TorrentDetail>(`/api/torrents/${hash}`, {
+  query: { commentsPage },
+});
+clampPage(() => torrent.value?.commentPagination.pages);
 if (error.value || !torrent.value) {
   throw createError({ statusCode: 404, message: t('torrents.detail.notFound') });
 }
@@ -347,6 +372,7 @@ const editableTorrent = computed(() => ({
   tmdbId: torrent.value?.tmdbId ?? null,
   tvdbId: torrent.value?.tvdbId ?? null,
   poster: torrent.value?.poster ?? null,
+  banner: torrent.value?.banner ?? null,
 }));
 
 const externalLinks = computed(() => {
@@ -385,8 +411,10 @@ async function postComment() {
   commentError.value = null;
   try {
     await $fetch(`/api/torrents/${hash}/comments`, { method: 'POST', body: { content: newComment.value.trim() } });
+    notifyTrophyProgress();
     newComment.value = '';
-    await refresh();
+    if (commentsPage.value !== 1) commentsPage.value = 1;
+    else await refresh();
   } catch (err) {
     commentError.value = (err as { data?: { message?: string } }).data?.message ?? t('torrents.detail.commentFailed');
   } finally {
@@ -395,7 +423,7 @@ async function postComment() {
 }
 
 async function deleteComment(id: string) {
-  if (!confirm(t('torrents.detail.confirmDeleteComment'))) return;
+  if (!await requestConfirmation(t('torrents.detail.confirmDeleteComment'))) return;
   commentError.value = null;
   try {
     await $fetch(`/api/torrents/comments/${id}`, { method: 'DELETE' });
@@ -435,7 +463,7 @@ const reviewing = ref(false);
 const reviewError = ref<string | null>(null);
 
 async function review(decision: 'approve' | 'reject') {
-  if (decision === 'reject' && !confirm(t('torrents.detail.confirmReject'))) return;
+  if (decision === 'reject' && !await requestConfirmation(t('torrents.detail.confirmReject'))) return;
   reviewing.value = true;
   reviewError.value = null;
   try {
@@ -547,4 +575,12 @@ async function deleteTorrent() {
   font-style: normal;
   font-weight: 600;
 }
+</style>
+
+<style scoped>
+.panorama { height:clamp(170px,24vw,365px); border-radius:var(--room-radius,12px); overflow:hidden; mask-image:linear-gradient(black 58%,transparent) }
+.release-heading { position:relative; isolation:isolate; padding:var(--inset); background:linear-gradient(120deg,var(--wash),transparent 75%),rgb(var(--surface)/.9); border-radius:var(--room-radius,12px); border:1px solid rgb(var(--line)); backdrop-filter:blur(16px) }
+.panorama + .release-heading { margin-top:clamp(-112px,-7vw,-50px) }
+.release-heading img { box-shadow:0 6px 24px #0004; border-radius:10px }
+@media(min-width:700px) { .panorama + .release-heading img { margin-top:-54px } }
 </style>
