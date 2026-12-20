@@ -18,7 +18,7 @@ hero:
 
 features:
   - title: Zero-Knowledge Auth
-    details: Your password never leaves your device. The browser derives a verifier with PBKDF2, and the server stores only a scrypt hash of it.
+    details: Your login password never leaves your device. The browser derives a verifier with PBKDF2, and the server stores only a scrypt hash of it.
   - title: Lightning Fast
     details: In-memory swarms in the Rust tracker, Redis caching, PostgreSQL full-text search and optimized concurrent handling.
   - title: Panic Mode
@@ -33,7 +33,7 @@ features:
 
 ## Why Trackarr?
 
-Trackarr is designed for communities that value **privacy** and **security**. The server never receives a password: the browser derives a verifier from it, and the database keeps only a scrypt hash of that verifier. An administrator, or someone who copies the database, cannot read passwords and has to guess each one through PBKDF2 and scrypt.
+Trackarr is designed for communities that value **privacy** and **security**. The server never receives your login password: the browser derives a verifier from it, and the database keeps only a scrypt hash of that verifier. An administrator, or someone who copies the database, cannot read passwords and has to guess each one through PBKDF2 and scrypt.
 
 It is a tracker for the public Internet, not an anonymity system: the [threat model](/guide/threat-model) says what it protects against and what it does not.
 

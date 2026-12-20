@@ -12,12 +12,12 @@ It is hardened against the attacks such a site really meets: stolen databases, p
 
 | Threat | What Trackarr does | Guide |
 |--------|--------------------|-------|
-| **A copy of the database** (SQL injection, leaked dump, stolen backup) | No password is stored: the database keeps a scrypt hash of a verifier derived in the browser. Backups can be encrypted with a key that is not on the server | [Zero-Knowledge Auth](./zero-knowledge-auth.md), [Backup & Restore](./backup-restore.md) |
+| **A copy of the database** (SQL injection, leaked dump, stolen backup) | No login password is stored: the database keeps a scrypt hash of a verifier derived in the browser (an install older than v1.0.0 converts its stored verifiers when it starts after the update). Backups can be encrypted with a key that is not on the server | [Zero-Knowledge Auth](./zero-knowledge-auth.md), [Backup & Restore](./backup-restore.md) |
 | **Password guessing** | Rate limits per address and per account, Proof of Work at registration, optional two-factor that admins can require for staff, no hint about which usernames exist | [Security](./security.md#login-protection), [Two-Factor Auth](./two-factor.md) |
 | **A stolen session** | Sealed cookies, revocable at once, roles checked in the database on every request | [Security](./security.md#sessions) |
 | **Hostile member content** (script injection, tracking images) | Descriptions reduced to formatting, links and images to other sites blocked by default, uploads served sandboxed | [Security](./security.md#member-content) |
 | **Ratio cheating** | Credit per announce bounded by time and by the swarm, alerts on impossible claims | [Audits & Tests](./security-audits.md) |
-| **Logs read later** | No client address in access logs. Statistics and alerts keep a keyed hash of the address that changes every day | [Security](./security.md#ip-privacy) |
+| **Logs read later** | No client address in the access logs or in the process log. Peer statistics and the alerts raised by the tracker keep a keyed hash of the address that changes every day. Two records do keep the address, see below | [Security](./security.md#ip-privacy) |
 | **A server about to be seized** | Panic mode encrypts the sensitive data with a password the server does not hold, from the admin panel, from a secret link, or by itself when the server loses its network | [Panic Mode](./panic-mode.md), [Remote Panic Trigger](./remote-panic.md) |
 | **A secret order** | A dated public statement that expires unless renewed | [Warrant Canary](./warrant-canary.md) |
 | **A rogue or hijacked staff account** | Every staff action in an audit log, alerts when admin rights or payment details change | [Security](./security.md#staff-audit-log) |
@@ -32,6 +32,8 @@ It is hardened against the attacks such a site really meets: stolen databases, p
 **The server sends the code that protects the password.** Zero-knowledge login holds against a copy of the database and against someone reading the traffic. It does not hold against a server that was taken over, or forced, to send modified JavaScript: that code can capture passwords as they are typed.
 
 **A running server holds readable data.** Until panic mode runs, the database is in clear: passkeys, messages, and the last sign-in address of each account, which IP bans and the multi-account guard need. A server seized while running, before anyone triggers panic mode, gives all of it.
+
+**Two records keep client addresses.** The alert inbox of the admin panel (brute force, trap paths) shows the address behind each alert and sends it to the webhooks you set. The Torznab request log keeps the address and the passkey of each request, until you turn it off in the admin panel. Both live in Redis and are deleted by panic mode.
 
 **A powered-off disk is not covered by panic mode.** Panic mode encrypts when it runs. A server switched off and copied was never told to encrypt anything: only full-disk encryption on the host (LUKS, or your provider's encrypted volumes) protects data at rest. The same goes for Redis, whose files on disk are not encrypted.
 
