@@ -24,6 +24,7 @@ These must be set for the application to run:
 | `NUXT_PUBLIC_ANNOUNCE_URL` | Announce URL for torrents    | —             |
 | `NODE_ENV`                 | Environment mode             | `development` |
 | `PORT`                     | Application port             | `3000`        |
+| `TRACKARR_DEMO`            | Set to `true` on a dedicated demo to disable the shoutbox and torrent downloads, including Torznab. New accounts receive 5,000 bonus points. Run `npm run seed:demo` separately to preview the sample data. | `false` |
 
 ## Database
 
