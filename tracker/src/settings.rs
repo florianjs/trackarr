@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
 use deadpool_postgres::Pool;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 const KEYS: &[&str] = &[
     "min_ratio",
@@ -69,13 +69,13 @@ impl Settings {
     }
 
     /// `isFreeleechActive`: an unreadable end date means no freeleech
-    pub fn freeleech_active(&self, now: DateTime<Utc>) -> bool {
+    pub fn freeleech_active(&self, now: OffsetDateTime) -> bool {
         if !self.freeleech_enabled {
             return false;
         }
         match &self.freeleech_until {
             None => true,
-            Some(until) => DateTime::parse_from_rfc3339(until).is_ok_and(|end| now < end),
+            Some(until) => OffsetDateTime::parse(until, &Rfc3339).is_ok_and(|end| now < end),
         }
     }
 
@@ -142,10 +142,16 @@ mod tests {
 
     #[test]
     fn freeleech_window() {
-        let now = DateTime::parse_from_rfc3339("2026-10-19T12:00:00.000Z")
-            .unwrap()
-            .with_timezone(&Utc);
+        let now = OffsetDateTime::parse("2026-10-19T12:00:00.000Z", &Rfc3339).unwrap();
         assert!(!settings(&[]).freeleech_active(now));
+        // Expiry is exclusive, including dates with an explicit UTC offset.
+        assert!(
+            !settings(&[
+                ("freeleech_enabled", "true"),
+                ("freeleech_until", "2026-10-19T14:00:00+02:00"),
+            ])
+            .freeleech_active(now)
+        );
         assert!(settings(&[("freeleech_enabled", "true")]).freeleech_active(now));
         assert!(
             settings(&[("freeleech_enabled", "true"), ("freeleech_until", "")])

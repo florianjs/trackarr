@@ -15,8 +15,8 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use chrono::Utc;
 use serde::Serialize;
+use time::OffsetDateTime;
 
 use crate::crypto::{hash_ip, secure_eq};
 use crate::invalidate::parse_hex_hash;
@@ -180,7 +180,7 @@ async fn swarm(
     let Some(info_hash) = parse_hex_hash(&hash) else {
         return (StatusCode::BAD_REQUEST, "invalid info hash").into_response();
     };
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let peers: Vec<SwarmPeer> = state
         .tracker
         .swarms
