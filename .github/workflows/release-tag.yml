@@ -13,14 +13,18 @@ permissions:
 
 jobs:
     create-tag:
-        # Only run if PR was merged (not just closed) and branch starts with release/
-        if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
+        # Only a release branch in this repository can publish and be deleted.
+        if: >-
+            github.event.pull_request.merged == true &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.event.pull_request.head.ref, 'release/')
         runs-on: ubuntu-latest
 
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: ${{ github.event.pull_request.merge_commit_sha }}
                   fetch-depth: 0
 
             - name: Extract version from branch name
@@ -32,6 +36,10 @@ jobs:
                   # Branch names are attacker-controlled: only accept a plain semver
                   if ! printf '%s' "$VERSION" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
                     echo "Invalid release version: $VERSION" >&2
+                    exit 1
+                  fi
+                  if [ "${VERSION#v}" != "$(node -p "require('./package.json').version")" ]; then
+                    echo "Release branch and package version disagree" >&2
                     exit 1
                   fi
                   echo "version=$VERSION" >> $GITHUB_OUTPUT
