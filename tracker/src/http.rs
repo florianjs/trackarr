@@ -44,7 +44,11 @@ async fn announce(
     let user_agent = headers
         .get(header::USER_AGENT)
         .and_then(|value| value.to_str().ok());
-    if !tracker.config.clients.allows_announce(request.event, &request.peer_id, user_agent) {
+    if !tracker
+        .config
+        .clients
+        .allows_announce(request.event, &request.peer_id, user_agent)
+    {
         return fail("Client not allowed");
     }
     let forwarded = forwarded_for(&headers);

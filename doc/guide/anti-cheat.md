@@ -32,20 +32,20 @@ Implemented in `tracker/src/abuse.rs`:
 
 ## Optional Client Allowlist
 
-Implemented in `tracker/src/clients.rs` and checked on non-`stopped` `/announce` requests before any database lookup:
+Implemented in `tracker/src/clients.rs` and checked on non-`stopped` `/announce` requests before any database lookup.
+
+::: warning Not a cheat protection
+A modified client chooses its own `peer_id` and `User-Agent`. The allowlist keeps unknown or unwanted clients out; it does not stop someone who fakes an allowed client's identity. Treat it as client hygiene, not cheat protection, and pair it with the rate ceiling and abuse alerts above.
+:::
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `TRACKER_ALLOWED_CLIENTS` | Comma-separated ASCII `peer_id` prefixes (for example `-qB4,-qB5,-TR4,-DE2`). Unset or empty allows all clients. | — |
-| `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes (for example `qBittorrent/,Transmission/`). Unset or empty allows all `User-Agent` headers. | — |
+| `TRACKER_ALLOWED_CLIENTS` | Comma-separated ASCII `peer_id` prefixes (for example `-qB4,-qB5,-TR4,-DE2`). Unset or empty allows all clients. | All clients |
+| `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes (for example `qBittorrent/,Transmission/`). Unset or empty allows all `User-Agent` headers. | All user agents |
 
 When both variables are set, a non-`stopped` announce must match both lists. Disallowed clients receive the standard bencoded failure reason `Client not allowed`.
 
 `event=stopped` announces skip the allowlist so a client that was valid before the allowlist was enabled, including a peer restored from a snapshot, can still withdraw and free its slot. A stopped announce never adds or refreshes a peer.
-
-::: warning Client headers are self-reported
-A modified client can forge both `peer_id` and `User-Agent`. The allowlist blocks unsupported clients and raises the bar against casual spoofing; it does not prove client authenticity. Pair it with the rate ceiling and abuse alerts above.
-:::
 
 ## Hit & Run
 

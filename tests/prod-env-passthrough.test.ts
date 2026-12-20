@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// Optional settings an operator writes in /opt/trackarr/.env. The app runs in
-// a container that only gets the variables docker-compose.prod.yml names, and
+// Optional settings an operator writes in /opt/trackarr/.env. The app and
+// tracker containers only get the variables docker-compose.prod.yml names, and
 // the installer rewrites .env on every run: a setting missing from either
 // place is documented, accepted, and silently ignored or lost.
-const OPTIONAL = [
+const APP_OPTIONAL = [
   'DISCORD_WEBHOOK_URL',
   'SLACK_WEBHOOK_URL',
   'SECURITY_WEBHOOK_URL',
@@ -15,25 +15,42 @@ const OPTIONAL = [
   'PANIC_WATCHDOG_IP_URLS',
   'PANIC_WATCHDOG_INTERVAL_SECONDS',
 ];
+const TRACKER_OPTIONAL = ['TRACKER_ALLOWED_CLIENTS', 'TRACKER_ALLOWED_USER_AGENTS'];
+const OPTIONAL = [...APP_OPTIONAL, ...TRACKER_OPTIONAL];
 
-const read = (path: string) => readFileSync(resolve(path), 'utf8');
+// Git on Windows checks these files out with CRLF; compare as LF everywhere.
+const read = (path: string) => readFileSync(resolve(path), 'utf8').replace(/\r\n/g, '\n');
+
+// A service block, from its name up to the next service
+const service = (compose: string, name: string) => {
+  const rest = compose.slice(compose.indexOf(`\n  ${name}:\n`));
+  const next = rest.slice(1).search(/\n  [a-z][a-z0-9_-]*:\n/);
+  return next === -1 ? rest : rest.slice(0, next + 1);
+};
 
 describe('optional production settings', () => {
   const compose = read('docker-compose.prod.yml');
+  const haCompose = read('docker/ha/compose.yml');
   const install = read('scripts/install.sh');
   const example = read('.env.example');
+  const haExample = read('docker/ha/.env.example');
   const reference = read('doc/reference/env.md');
 
-  // The `app:` service, up to the next service
-  const app = compose.slice(compose.indexOf('\n  app:\n'));
-  const appService = app.slice(0, app.indexOf('\n  ', app.indexOf('\n    volumes:')));
+  const appService = service(compose, 'app');
+  const trackerService = service(compose, 'tracker');
+  const haTrackerService = service(haCompose, 'tracker');
 
   // Names the installer carries over from the existing .env
   const kept = install.slice(install.indexOf('for name in MONITORING_ALLOWED_IPS'));
   const keptNames = kept.slice(0, kept.indexOf('; do')).split(/[\s\\]+/);
 
-  it.each(OPTIONAL)('%s reaches the app container', (name) => {
+  it.each(APP_OPTIONAL)('%s reaches the app container', (name) => {
     expect(appService).toContain(`      ${name}: \${${name}:-}\n`);
+  });
+
+  it.each(TRACKER_OPTIONAL)('%s reaches the tracker containers', (name) => {
+    expect(trackerService).toContain(`      ${name}: \${${name}:-}\n`);
+    expect(haTrackerService).toContain(`      ${name}: \${${name}:-}\n`);
   });
 
   it.each(OPTIONAL)('%s survives a new run of the installer', (name) => {
@@ -43,5 +60,9 @@ describe('optional production settings', () => {
   it.each(OPTIONAL)('%s is documented', (name) => {
     expect(example).toContain(`# ${name}=`);
     expect(reference).toContain(`\`${name}\``);
+  });
+
+  it.each(TRACKER_OPTIONAL)('%s is documented for HA', (name) => {
+    expect(haExample).toContain(`# ${name}=`);
   });
 });
