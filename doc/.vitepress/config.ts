@@ -72,6 +72,7 @@ export default defineConfig({
             { text: 'Remote Panic Trigger', link: '/guide/remote-panic' },
             { text: 'Warrant Canary', link: '/guide/warrant-canary' },
             { text: 'Honeypots', link: '/guide/honeypots' },
+            { text: 'Anti-Cheat', link: '/guide/anti-cheat' },
             { text: 'Community Safeguards', link: '/guide/safeguards' },
           ],
         },

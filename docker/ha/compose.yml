@@ -263,6 +263,9 @@ services:
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
       # Behind Caddy, which sets X-Forwarded-For: trust that one proxy
       TRACKER_TRUST_PROXY: "true"
+      # Optional client allowlist (comma-separated prefixes; empty allows all)
+      TRACKER_ALLOWED_CLIENTS: ${TRACKER_ALLOWED_CLIENTS:-}
+      TRACKER_ALLOWED_USER_AGENTS: ${TRACKER_ALLOWED_USER_AGENTS:-}
     volumes:
       # Swarms saved on stop, reloaded on start (no credit gap on deploys)
       - tracker_data:/data

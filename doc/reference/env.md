@@ -103,6 +103,8 @@ The tracker is a separate service (`tracker/`, container `trackarr-tracker`). It
 | `TRACKER_SNAPSHOT_PATH`  | Swarm snapshot written on graceful stop, loaded on start (unset: disabled)  | `/data/swarms.bin` in the image |
 | `TRACKER_MAX_PEERS_PER_USER` | Peers one user may have in one swarm | `3` |
 | `TRACKER_MAX_FAILURES_PER_MINUTE` | Failed lookups per client (IPv6 /64) before it is refused for the minute | `120` |
+| `TRACKER_ALLOWED_CLIENTS` | Comma-separated `peer_id` prefixes allowed on `/announce` (`event=stopped` is always accepted so restored peers can withdraw; unset: allow all) | — |
+| `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes allowed on `/announce` (`event=stopped` is always accepted; unset: allow all) | — |
 | `TRACKER_HEADER_TIMEOUT_SECS` | Time a client gets to send request headers | `10` |
 | `TRACKER_MAX_CONNECTIONS` | Simultaneous connections per listener | `10000` |
 | `DB_POOL_WAIT_MS` | Longest wait for a database connection (tracker) | `2000` |

@@ -219,5 +219,6 @@ It covers SSH (keys only, no password for `root`), fail2ban, automatic security 
 - [Remote Panic Trigger](/guide/remote-panic): Start panic mode from a secret link, without a session
 - [Warrant Canary](/guide/warrant-canary): Public statement that no secret order was received
 - [Honeypots](/guide/honeypots): Traps for scanners and bots
+- [Anti-Cheat & Passkey Rotation](/guide/anti-cheat): Tracker credit caps, abuse alerts, client allowlist, and passkey rotation
 - [Community Safeguards](/guide/safeguards): Hateful words filter and multi-account guard
 - [Backup & Restore](/guide/backup-restore): Encrypted backups and restore tests

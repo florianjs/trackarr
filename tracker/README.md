@@ -12,7 +12,7 @@ Same rules as the former Node tracker:
 - Passkey required; banned accounts, accounts held by the multi-account guard (`ip_hold`) and accounts awaiting payment (`payment_pending`) are rejected
 - Pending torrents only for the uploader and staff
 - Minimum ratio enforced, except for the uploader, global freeleech, or a proven snatch (`left=0`). Ratio checks include credit not yet flushed to the database.
-- Credited upload/download capped by elapsed time × `TRACKER_MAX_RATE_MIBPS`; no upload credited when there is no other leecher
+- Credited upload/download capped by elapsed time × `TRACKER_MAX_RATE_MIBPS`; no upload credited when there is no other leecher (see the [Anti-Cheat guide](https://florianjs.github.io/trackarr/guide/anti-cheat))
 - Duplicate announces within 2 s ignored
 - Bonus points and Hit & Run seed time, accrued once per user and torrent whatever the number of peers
 - A snatch (completed count, HnR entry) is recorded when a peer the tracker knew with data left reports `left=0`, once per user and torrent. `event=completed` alone is not enough
@@ -62,6 +62,8 @@ The snapshot holds raw peer IPs, like the tracker's memory: keep it on a local v
 | `TRACKER_SNAPSHOT_PATH` | Swarm snapshot written on stop, loaded on start. Unset: disabled | `/data/swarms.bin` in the image |
 | `TRACKER_MAX_PEERS_PER_USER` | Peers one user may have in one swarm (several clients or machines); more are refused | `3` |
 | `TRACKER_MAX_FAILURES_PER_MINUTE` | Failed lookups (invalid passkey, unknown torrent) per client before it is refused without database access for the rest of the minute; IPv6 grouped by /64 | `120` |
+| `TRACKER_ALLOWED_CLIENTS` | Comma-separated ASCII `peer_id` prefixes allowed on `/announce` (e.g. `-qB4,-TR4`). `stopped` announces are always accepted so restored peers can withdraw. Unset: allow all | — |
+| `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes allowed on `/announce` (e.g. `qBittorrent/,Transmission/`). `stopped` announces are always accepted so restored peers can withdraw. Unset: allow all | — |
 | `TRACKER_HEADER_TIMEOUT_SECS` | Time a client gets to send request headers | `10` |
 | `TRACKER_MAX_CONNECTIONS` | Simultaneous connections per listener; extra ones are closed | `10000` |
 | `DB_POOL_WAIT_MS` | Longest wait for a database connection before the request fails | `2000` |
