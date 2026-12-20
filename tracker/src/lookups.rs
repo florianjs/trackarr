@@ -7,8 +7,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use deadpool_postgres::Pool;
+use deadpool_postgres::{Client, Pool};
 use moka::future::Cache;
+use tokio_postgres::{Row, types::ToSql};
 
 use crate::batch::Batch;
 use crate::owners::Owners;
@@ -70,6 +71,33 @@ fn db_error(err: impl std::fmt::Display) -> String {
     err.to_string()
 }
 
+// Dropping a query future does not stop the PostgreSQL statement. If the
+// batch times out during prepare or query, detach and close this connection
+// instead of letting Fast recycling queue another batch behind that statement.
+struct InFlight(Option<Client>);
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        if let Some(client) = self.0.take() {
+            drop(Client::take(client));
+        }
+    }
+}
+
+async fn batch_query(
+    pool: &Pool,
+    sql: &str,
+    params: &[&(dyn ToSql + Sync)],
+) -> Result<Vec<Row>, String> {
+    let mut pending = InFlight(Some(pool.get().await.map_err(db_error)?));
+    let client = pending.0.as_ref().unwrap();
+    let statement = client.prepare_cached(sql).await.map_err(db_error)?;
+    let rows = client.query(&statement, params).await.map_err(db_error)?;
+    // The response was consumed. Normal drop returns the client to the pool.
+    drop(pending.0.take());
+    Ok(rows)
+}
+
 impl Lookups {
     pub fn new(pool: Pool, owners: Arc<Owners>, capacity: u64) -> Self {
         let users = pool.clone();
@@ -111,17 +139,15 @@ impl Lookups {
         owners: Arc<Owners>,
         keys: Vec<String>,
     ) -> Result<Vec<Option<Arc<TrackerUser>>>, String> {
-        let client = pool.get().await.map_err(db_error)?;
-        let statement = client
-            .prepare_cached(
-                "SELECT u.id, u.is_banned, u.is_admin, u.is_moderator, u.uploaded, u.downloaded,
+        let rows = batch_query(
+            &pool,
+            "SELECT u.id, u.is_banned, u.is_admin, u.is_moderator, u.uploaded, u.downloaded,
                     u.ip_hold, u.payment_pending
              FROM unnest($1::text[]) WITH ORDINALITY AS k(passkey, n)
              LEFT JOIN users u ON u.passkey = k.passkey ORDER BY k.n",
-            )
-            .await
-            .map_err(db_error)?;
-        let rows = client.query(&statement, &[&keys]).await.map_err(db_error)?;
+            &[&keys],
+        )
+        .await?;
         rows.into_iter()
             .map(|row| {
                 let Some(id) = row.try_get::<_, Option<&str>>(0).map_err(db_error)? else {
@@ -157,16 +183,14 @@ impl Lookups {
         hashes: Vec<Hash>,
     ) -> Result<Vec<Option<Arc<TrackerTorrent>>>, String> {
         let keys: Vec<_> = hashes.iter().map(to_hex).collect();
-        let client = pool.get().await.map_err(db_error)?;
-        let statement = client
-            .prepare_cached(
-                "SELECT t.id, t.is_active, t.is_approved, t.uploader_id, t.size
+        let rows = batch_query(
+            &pool,
+            "SELECT t.id, t.is_active, t.is_approved, t.uploader_id, t.size
              FROM unnest($1::text[]) WITH ORDINALITY AS k(hash, n)
              LEFT JOIN torrents t ON t.info_hash = k.hash ORDER BY k.n",
-            )
-            .await
-            .map_err(db_error)?;
-        let rows = client.query(&statement, &[&keys]).await.map_err(db_error)?;
+            &[&keys],
+        )
+        .await?;
         rows.into_iter()
             .map(|row| {
                 let Some(id) = row.try_get::<_, Option<&str>>(0).map_err(db_error)? else {
@@ -200,20 +224,15 @@ impl Lookups {
 
     async fn load_snatches(pool: Pool, pairs: Vec<Snatch>) -> Result<Vec<bool>, String> {
         let (users, torrents): (Vec<_>, Vec<_>) = pairs.iter().map(|(u, t)| (&**u, &**t)).unzip();
-        let client = pool.get().await.map_err(db_error)?;
-        let statement = client
-            .prepare_cached(
-                "SELECT EXISTS (SELECT 1 FROM hnr_tracking h
+        let rows = batch_query(
+            &pool,
+            "SELECT EXISTS (SELECT 1 FROM hnr_tracking h
                     WHERE h.user_id = k.member AND h.torrent_id = k.torrent)
              FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(member, torrent, n)
              ORDER BY k.n",
-            )
-            .await
-            .map_err(db_error)?;
-        let rows = client
-            .query(&statement, &[&users, &torrents])
-            .await
-            .map_err(db_error)?;
+            &[&users, &torrents],
+        )
+        .await?;
         rows.into_iter()
             .map(|row| row.try_get(0).map_err(db_error))
             .collect()
@@ -246,5 +265,32 @@ impl Lookups {
 
     pub fn invalidate_torrents(&self) {
         self.torrents.invalidate_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::time::timeout;
+
+    #[tokio::test]
+    #[ignore = "requires a disposable PostgreSQL database"]
+    async fn cancelled_batch_detaches_the_busy_connection() {
+        assert_eq!(std::env::var("TRACKARR_SCALE_TEST").as_deref(), Ok("1"));
+        let pool = crate::db::pool().unwrap();
+        let pid = async || {
+            batch_query(&pool, "SELECT pg_backend_pid()", &[])
+                .await
+                .unwrap()[0]
+                .get::<_, i32>(0)
+        };
+        let original = pid().await;
+        assert_eq!(pid().await, original);
+        let slow = batch_query(&pool, "SELECT pg_sleep(2)", &[]);
+        assert!(timeout(Duration::from_millis(100), slow).await.is_err());
+        assert_eq!(pool.status().size, 0);
+        let fresh = timeout(Duration::from_secs(1), pid()).await.unwrap();
+        assert_ne!(fresh, original);
+        assert_eq!(pid().await, fresh);
     }
 }
