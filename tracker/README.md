@@ -62,8 +62,8 @@ The snapshot holds raw peer IPs, like the tracker's memory: keep it on a local v
 | `TRACKER_SNAPSHOT_PATH` | Swarm snapshot written on stop, loaded on start. Unset: disabled | `/data/swarms.bin` in the image |
 | `TRACKER_MAX_PEERS_PER_USER` | Peers one user may have in one swarm (several clients or machines); more are refused | `3` |
 | `TRACKER_MAX_FAILURES_PER_MINUTE` | Failed lookups (invalid passkey, unknown torrent) per client before it is refused without database access for the rest of the minute; IPv6 grouped by /64 | `120` |
-| `TRACKER_ALLOWED_CLIENTS` | Comma-separated ASCII `peer_id` prefixes allowed on `/announce` (e.g. `-qB4,-TR4`). Unset: allow all | — |
-| `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes allowed on `/announce` (e.g. `qBittorrent/,Transmission/`). Unset: allow all | — |
+| `TRACKER_ALLOWED_CLIENTS` | Comma-separated ASCII `peer_id` prefixes allowed on `/announce` (e.g. `-qB4,-TR4`). `stopped` announces are always accepted so restored peers can withdraw. Unset: allow all | — |
+| `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes allowed on `/announce` (e.g. `qBittorrent/,Transmission/`). `stopped` announces are always accepted so restored peers can withdraw. Unset: allow all | — |
 | `TRACKER_HEADER_TIMEOUT_SECS` | Time a client gets to send request headers | `10` |
 | `TRACKER_MAX_CONNECTIONS` | Simultaneous connections per listener; extra ones are closed | `10000` |
 | `DB_POOL_WAIT_MS` | Longest wait for a database connection before the request fails | `2000` |

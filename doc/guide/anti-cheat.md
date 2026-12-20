@@ -1,6 +1,6 @@
 # Anti-Cheat & Passkey Rotation
 
-Trackarr's standalone Rust tracker (`tracker/`) enforces ratio-cheating bounds, swarm-sanity checks, failed-lookup throttling, an optional client allowlist, and immediate passkey invalidation.
+Trackarr's standalone Rust tracker (`tracker/`) enforces ratio-cheating bounds, swarm-sanity checks, failed-lookup throttling, an optional client allowlist, and one-click passkey rotation with best-effort tracker cache invalidation.
 
 Because BitTorrent clients self-report `uploaded`, `downloaded`, `left`, `peer_id`, and `User-Agent`, the tracker treats every announce as untrusted input.
 
@@ -25,21 +25,23 @@ Implemented in `tracker/src/credit.rs` and enforced on every `/announce`:
 
 Implemented in `tracker/src/abuse.rs`:
 
-- Passkeys outside plausible shape (16–128 alphanumeric/`-`/`_` chars) are rejected without querying PostgreSQL.
+- Passkeys outside plausible shape (16–128 alphanumeric/`-`/`_` chars) are rejected without querying PostgreSQL for the user lookup; other lookups, such as the torrent lookup on an uncached `info_hash`, may still query PostgreSQL.
 - Clients that exceed `TRACKER_MAX_FAILURES_PER_MINUTE` (default: `120`) invalid passkeys or unknown torrents within a 60-second window are refused for the rest of that window with no database access.
 - IPv6 clients are grouped by `/64`.
 - Crossing the limit emits a single `blocked_client` abuse event per window.
 
 ## Optional Client Allowlist
 
-Implemented in `tracker/src/clients.rs` and checked on `/announce` before any database lookup:
+Implemented in `tracker/src/clients.rs` and checked on non-`stopped` `/announce` requests before any database lookup:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `TRACKER_ALLOWED_CLIENTS` | Comma-separated ASCII `peer_id` prefixes (for example `-qB4,-qB5,-TR4,-DE2`). Unset or empty allows all clients. | — |
 | `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes (for example `qBittorrent/,Transmission/`). Unset or empty allows all `User-Agent` headers. | — |
 
-When both variables are set, an announce must match both lists. Disallowed clients receive the standard bencoded failure reason `Client not allowed`.
+When both variables are set, a non-`stopped` announce must match both lists. Disallowed clients receive the standard bencoded failure reason `Client not allowed`.
+
+`event=stopped` announces skip the allowlist so a client that was valid before the allowlist was enabled, including a peer restored from a snapshot, can still withdraw and free its slot. A stopped announce never adds or refreshes a peer.
 
 ::: warning Client headers are self-reported
 A modified client can forge both `peer_id` and `User-Agent`. The allowlist blocks unsupported clients and raises the bar against casual spoofing; it does not prove client authenticity. Pair it with the rate ceiling and abuse alerts above.
@@ -54,8 +56,8 @@ Hit & Run tracking is optional and configured from the admin panel with a requir
 Members can rotate a leaked passkey in one click from the **Integrations** page (`POST /api/auth/passkey`):
 
 - The new passkey replaces the stored value immediately in PostgreSQL.
-- The app publishes a `users` invalidation on Redis (`<REDIS_KEY_PREFIX>tracker:invalidate`) so the Rust tracker drops the cached old passkey right away.
-- RSS and Torznab read the same passkey column, so the old passkey stops working everywhere immediately.
+- The app publishes a `users` invalidation on Redis (`<REDIS_KEY_PREFIX>tracker:invalidate`) so the Rust tracker drops the cached old passkey when it receives the message. Publication is fire-and-forget and may fail; if the message is delayed or lost, the tracker can still accept the cached old passkey on otherwise permitted announces and scrapes until its 30-second cache TTL expires.
+- RSS and Torznab read the same passkey column from PostgreSQL, so the old passkey stops working there as soon as the database update commits, independently of the tracker cache.
 
 ## Alerts & Metrics
 
@@ -78,5 +80,5 @@ The anti-cheat logic is covered by unit tests in:
 
 - `tracker/src/credit.rs` (baseline, deltas, time cap, no-leecher rule, counter resets, `impossible_upload`, `oversized_upload`, `finished_download`, `SeedClock`, `SeedingSets`)
 - `tracker/src/abuse.rs` (passkey shape check, failure window budget, IPv6 `/64` grouping)
-- `tracker/src/clients.rs` (empty allowlist, `peer_id` prefix, case-insensitive `User-Agent`, combined mode)
+- `tracker/src/clients.rs` (empty allowlist, `peer_id` prefix, case-insensitive `User-Agent`, combined mode, `stopped` bypass)
 - `tests/security/tracker-events.test.ts` (app-side mapping of tracker abuse events to security alerts)

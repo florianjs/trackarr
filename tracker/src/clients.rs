@@ -7,6 +7,8 @@
 
 use std::env;
 
+use crate::query::Event;
+
 #[derive(Debug, Clone, Default)]
 pub struct ClientAllowlist {
     peer_id_prefixes: Vec<Vec<u8>>,
@@ -60,6 +62,19 @@ impl ClientAllowlist {
         }
         true
     }
+
+    /// Whether an announce may proceed. `stopped` is always accepted so a
+    /// peer announced before the allowlist was enabled (including one restored
+    /// from a snapshot) can still withdraw and free its slot; a stopped
+    /// announce never adds or refreshes a peer.
+    pub fn allows_announce(
+        &self,
+        event: Event,
+        peer_id: &[u8; 20],
+        user_agent: Option<&str>,
+    ) -> bool {
+        event == Event::Stopped || self.allows(peer_id, user_agent)
+    }
 }
 
 fn split_list(raw: Option<&str>) -> Vec<String> {
@@ -109,5 +124,20 @@ mod tests {
         assert!(allowlist.allows(b"-qB4650-abcdefghijkl", Some("qBittorrent/4.6.5")));
         assert!(!allowlist.allows(b"-qB4650-abcdefghijkl", Some("curl/8.5.0")));
         assert!(!allowlist.allows(b"-TR4050-123456789012", Some("qBittorrent/4.6.5")));
+    }
+
+    #[test]
+    fn stopped_announces_bypass_allowlist() {
+        let allowlist = ClientAllowlist::parse(Some("-qB4"), Some("qBittorrent/"));
+        let old_peer = b"-DE2900-abcdefghijkl";
+        assert!(allowlist.allows_announce(Event::Stopped, old_peer, Some("Deluge/2.1")));
+        assert!(allowlist.allows_announce(Event::Stopped, old_peer, None));
+        assert!(!allowlist.allows_announce(Event::Update, old_peer, Some("Deluge/2.1")));
+        assert!(!allowlist.allows_announce(Event::Started, old_peer, None));
+        assert!(allowlist.allows_announce(
+            Event::Update,
+            b"-qB4650-abcdefghijkl",
+            Some("qBittorrent/4.6.5")
+        ));
     }
 }
