@@ -88,12 +88,12 @@ const menuItems = computed(() => [
     icon: 'ph:lightning',
     description: t('mod.nav.hnr.description'),
   },
-  ...(demo.value ? [] : [{
+  ...(demo.value === false ? [{
     label: t('shoutbox.modNav.label'),
     path: '/mod/shoutbox',
     icon: 'ph:speaker-simple-slash',
     description: t('shoutbox.modNav.description'),
-  }]),
+  }] : []),
   {
     label: t('safeguards.modNav.label'),
     path: '/mod/appeals',

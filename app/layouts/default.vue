@@ -101,7 +101,8 @@ const { t, locale } = useI18n();
 const { user, clear, fetch } = useUserSession();
 const router = useRouter();
 const route = useRoute();
-const shoutboxPage = computed(() => /^\/(?:admin\/|mod\/)?shoutbox\/?$/.test(route.path));
+// useRoute waits for the page to render, but this guard controls whether it can mount.
+const shoutboxPage = computed(() => /^\/(?:admin\/|mod\/)?shoutbox\/?$/.test(router.currentRoute.value.path));
 const { active: admin } = useAdminNavigation();
 const memberPage = computed(() => /^\/(?:forum|trophies|bounties|users|messages|shop|invites|security|integrations|torrents\/[^/]+)(?:\/|$)/.test(route.path));
 

@@ -1,4 +1,5 @@
 export function useDemoMode() {
   const { data } = useNuxtData<{ demoMode?: boolean }>('shared:/api/branding');
-  return computed(() => data.value?.demoMode === true);
+  // Undefined while branding is pending or unavailable.
+  return computed(() => data.value?.demoMode);
 }

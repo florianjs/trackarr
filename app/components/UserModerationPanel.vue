@@ -365,8 +365,8 @@ const actions = computed(() => {
   };
   add(r.ban && !s.isBanned, 'ban', 'ph:prohibit', true);
   add(r.ban && s.isBanned, 'unban', 'ph:arrow-counter-clockwise');
-  add(!demo.value && r.mute && !s.mute, 'mute', 'ph:speaker-slash');
-  add(!demo.value && r.mute && !!s.mute, 'unmute', 'ph:speaker-high');
+  add(demo.value === false && r.mute && !s.mute, 'mute', 'ph:speaker-slash');
+  add(demo.value === false && r.mute && !!s.mute, 'unmute', 'ph:speaker-high');
   add(r.moderate && s.ipHold, 'hold', 'ph:lock-open');
   add(r.moderate && s.hasAvatar, 'avatar', 'ph:image-broken');
   add(r.moderate, 'sessions', 'ph:sign-out');

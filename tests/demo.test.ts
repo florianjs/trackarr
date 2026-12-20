@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { computed, ref } from 'vue';
+import { useAdminNavigation } from '../app/composables/useAdminNavigation';
+import { useDemoMode } from '../app/composables/useDemoMode';
 import { DEMO_HASH_PREFIX, demoSwarm, isDemoMode, requireTorrentDownloads } from '../server/utils/demo';
 import { cosmeticTypes, variants } from '../shared/utils/cosmetics';
 import { shop } from '../scripts/demo-data';
@@ -26,6 +29,24 @@ describe('demo policy', () => {
     }));
     expect(demoSwarm(hash)?.seeders).toBeGreaterThan(0);
     expect(demoSwarm('a'.repeat(40))).toBeUndefined();
+  });
+
+  it('only exposes shoutbox tools once branding confirms a regular installation', () => {
+    const data = ref<{ demoMode?: boolean }>();
+    vi.stubGlobal('useNuxtData', () => ({ data }));
+    vi.stubGlobal('computed', computed);
+    vi.stubGlobal('useDemoMode', useDemoMode);
+    vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }));
+    vi.stubGlobal('useRoute', () => ({ path: '/admin/shoutbox' }));
+
+    const { groups, destinations, current } = useAdminNavigation();
+    for (const mode of [undefined, false, true, undefined, false]) {
+      data.value = mode === undefined ? undefined : { demoMode: mode };
+      const visible = mode === false;
+      expect(groups.value.some(g => g.items.some(i => i.to === '/admin/shoutbox'))).toBe(visible);
+      expect(destinations.value.some(i => i.to === '/admin/shoutbox')).toBe(visible);
+      expect(Boolean(current.value)).toBe(visible);
+    }
   });
 
   it('offers each cosmetic once with an ID accepted at checkout', () => {
