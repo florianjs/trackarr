@@ -201,6 +201,8 @@ services:
       # Other sites' trackers, written as fallback tiers into .torrent files
       TRACKER_BACKUP_HTTP_URLS: ${TRACKER_BACKUP_HTTP_URLS:-}
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
+      # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
+      STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       # Tracker service private API (swarm peers, status)
       TRACKER_INTERNAL_URL: http://tracker:8090

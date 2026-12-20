@@ -1,7 +1,7 @@
 import { count, eq, and, isNull, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { users, bannedIps, invitations } from '../../db/schema';
-import { generateToken } from '../../utils/crypto';
+import { generateToken, shouldStoreLastLoginIp } from '../../utils/crypto';
 import { hashVerifier } from '../../utils/verifier';
 import { isHoneypotFilled } from '../../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../../utils/alerts';
@@ -18,7 +18,7 @@ import { offeredCurrencies } from '../../utils/payments/invoices';
 import { validateBody, registerSchema } from '../../utils/schemas';
 import { verifyPoWSolution } from '../../utils/pow';
 import { getClientIP, protectEndpoint } from '../../utils/rateLimit';
-import { detectSharedIp, lockSharedIp } from '../../utils/multiAccount';
+import { detectSharedIp, lockSharedIp, recordSharedIpPeers } from '../../utils/multiAccount';
 
 // Serializes registrations so the first-user (admin) check and invite
 // consumption cannot race.
@@ -174,14 +174,16 @@ export default defineEventHandler(async (event) => {
     panicPasswordHash = await hashPassword(body.panicPassword);
   }
 
+  const storedLastIp = shouldStoreLastLoginIp() ? clientIp : null;
+
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${REGISTER_LOCK_ID})`);
 
     // Another account already uses this IP (serialized with sign-ins from it)
     if (!isFirstUser) {
-      await lockSharedIp(tx, clientIp);
+      await lockSharedIp(tx, storedLastIp);
       ipHold = await detectSharedIp(
-        clientIp,
+        storedLastIp,
         null,
         { isAdmin: false, isModerator: false, ipExempt: false, ipHold: false },
         tx
@@ -216,13 +218,17 @@ export default defineEventHandler(async (event) => {
       passkey,
       isAdmin: isFirstUser,
       isModerator: false,
-      lastIp: clientIp,
+      lastIp: storedLastIp,
       uploaded: starterUpload,
       invitesRemaining: isFirstUser ? 10 : defaultInvites,
       panicPasswordHash,
       paymentPending,
       ipHold,
     });
+
+    if (ipHold) {
+      await recordSharedIpPeers(tx, userId, storedLastIp);
+    }
 
     // Consume the invite only if still unused: one code, one account
     if (validInvite) {

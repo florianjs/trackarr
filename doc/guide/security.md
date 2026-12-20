@@ -88,10 +88,19 @@ Forum posts, comments, private messages and shoutbox messages are rendered as pl
 
 ## IP Privacy
 
-- Peer lists, statistics and security alerts carry a SHA-256 hash of the address, salted with `IP_HASH_SECRET` and the date
+- Peer lists and daily statistics carry a 16-character truncated HMAC-SHA256 hash of the address, keyed with `IP_HASH_SECRET` and scoped to the current UTC date (`YYYY-MM-DD:<ip>`), so hashes cannot be correlated across days
+- `IP_HASH_SECRET` must be at least 32 random characters in production and the same on every app node and the tracker; placeholder or short values are refused. Rotation is manual, not scheduled: replace the value everywhere and restart the app nodes and tracker together
+- Security alerts strip the client address from the process log. As an accepted retention exception, the Redis inbox (`security:alerts`, last 200 alerts, purged by panic mode) and configured webhooks keep the address so admins can identify its source
 - Caddy access logs keep no client address, and query strings lose `passkey` and `apikey`
-- The last sign-in address is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it
+- By default, the last sign-in address (`users.last_ip`) is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it. Set `STORE_LAST_LOGIN_IP=false` to stop persisting it (previously stored addresses are cleared on that user's next sign-in); doing so disables the multi-account guard and "ban the user and their last IP": account bans no longer create or update address bans. An address ban made earlier is recorded on the account separately from `last_ip` (also encrypted by panic mode), so unban still removes it after the address is cleared
+- A hold's shared-IP list is kept as account relationships recorded when the hold was placed, not as addresses, until staff decide the appeal; clearing `last_ip` does not erase that context
 - Peer addresses live in the tracker's memory while a peer is active, since other peers need them to connect
+
+### Tor Browser Notes
+
+- **JavaScript & Web Crypto:** Zero-knowledge registration and login derive the verifier in the browser using Web Crypto (PBKDF2, 100,000 iterations), so JavaScript must be enabled. Higher Tor Browser security levels can slow or restrict client-side crypto depending on configuration.
+- **Ephemeral cookies:** Tor Browser clears cookies on exit and on *New Identity*. Sessions and the `knownDevice` anti-lockout cookie will not persist across restarts or new identities.
+- **Shared or rotating exit nodes:** Multiple members behind the same exit node can trigger per-IP rate limits or the multi-account guard (unless `STORE_LAST_LOGIN_IP=false` is set).
 
 ## Attack Detection
 

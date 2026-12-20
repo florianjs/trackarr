@@ -11,6 +11,7 @@ const OPTIONAL = [
   'SLACK_WEBHOOK_URL',
   'SECURITY_WEBHOOK_URL',
   'HONEYPOT_BAN',
+  'STORE_LAST_LOGIN_IP',
   'PANIC_WATCHDOG_PROBES',
   'PANIC_WATCHDOG_IP_URLS',
   'PANIC_WATCHDOG_INTERVAL_SECONDS',
@@ -20,9 +21,12 @@ const read = (path: string) => readFileSync(resolve(path), 'utf8');
 
 describe('optional production settings', () => {
   const compose = read('docker-compose.prod.yml');
+  const haCompose = read('docker/ha/compose.yml');
+  const localCompose = read('docker-compose.local.yml');
   const install = read('scripts/install.sh');
   const example = read('.env.example');
   const reference = read('doc/reference/env.md');
+  const passthrough = /^      STORE_LAST_LOGIN_IP: \$\{STORE_LAST_LOGIN_IP:-\}\r?$/m;
 
   // The `app:` service, up to the next service
   const app = compose.slice(compose.indexOf('\n  app:\n'));
@@ -43,5 +47,10 @@ describe('optional production settings', () => {
   it.each(OPTIONAL)('%s is documented', (name) => {
     expect(example).toContain(`# ${name}=`);
     expect(reference).toContain(`\`${name}\``);
+  });
+
+  it('passes STORE_LAST_LOGIN_IP to the HA and local app containers', () => {
+    expect(haCompose).toMatch(passthrough);
+    expect(localCompose).toMatch(passthrough);
   });
 });

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { generatePasskey } from '~~/server/utils/auth';
 import { bumpedSessionVersion } from '~~/server/utils/adminAuth';
@@ -50,12 +50,21 @@ export default defineEventHandler(async (event) => {
           isBanned: true,
           roleId: null,
           lastIp: null,
+          bannedIp: null,
           avatarUrl: null,
           invitesRemaining: 0,
           sessionVersion: bumpedSessionVersion(),
         })
         .where(eq(schema.users.id, target.id));
       await tx.delete(schema.shoutMutes).where(eq(schema.shoutMutes.userId, target.id));
+      await tx
+        .delete(schema.ipHoldPeers)
+        .where(
+          or(
+            eq(schema.ipHoldPeers.heldUserId, target.id),
+            eq(schema.ipHoldPeers.peerUserId, target.id)
+          )
+        );
     });
 
   let username = deletedUsername(target.id);
