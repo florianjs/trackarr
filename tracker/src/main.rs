@@ -1,5 +1,8 @@
 mod abuse;
+mod batch;
 mod bencode;
+#[cfg(test)]
+mod capacity;
 mod client_ip;
 mod clients;
 mod config;
@@ -14,6 +17,7 @@ mod invalidate;
 mod ledger;
 mod lookups;
 mod owners;
+mod peers;
 mod publish;
 mod query;
 mod redis_store;
@@ -21,6 +25,7 @@ mod response;
 mod rules;
 mod server;
 mod settings;
+mod shards;
 mod snapshot;
 mod swarms;
 mod tracker;
@@ -84,20 +89,23 @@ async fn main() {
     let redis = redis_store::RedisStore::from_env().unwrap_or_else(|err| exit_with(err));
     let ip_secret = crypto::ip_hash_secret().unwrap_or_else(|err| exit_with(err));
     let internal_token = config::read_secret("TRACKER_INTERNAL_TOKEN");
-    let tracker = Arc::new(Tracker::new(config, pool, redis, ip_secret.clone()));
-
-    // Ratio and freeleech rules depend on settings: never serve on defaults
-    while let Err(err) = tracker.reload_settings().await {
-        tracing::warn!("waiting for the database: {err}");
-        tokio::time::sleep(Duration::from_secs(2)).await;
-    }
-    if let Some(path) = &tracker.config.snapshot_path {
-        match tracker.load_snapshot(path) {
-            Ok(0) => {}
-            Ok(count) => tracing::info!("restored {count} peers from {}", path.display()),
-            Err(err) => tracing::warn!("snapshot {} ignored: {err}", path.display()),
+    // Wait for the database before consuming the single-use snapshot.
+    let settings = loop {
+        match settings::Settings::load(&pool).await {
+            Ok(settings) => break settings,
+            Err(err) => {
+                tracing::warn!("waiting for the database: {err}");
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
         }
-    }
+    };
+    let tracker = Arc::new(Tracker::new(
+        config,
+        pool,
+        redis,
+        ip_secret.clone(),
+        settings,
+    ));
     tracker::spawn_jobs(tracker.clone());
     invalidate::spawn_subscriber(tracker.clone());
 

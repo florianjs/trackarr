@@ -55,7 +55,23 @@ async fn announce(
     let Some(ip) = client_ip(remote, forwarded.as_deref(), tracker.config.trusted_hops) else {
         return fail("invalid ip");
     };
-    bencoded(tracker.announce(&request, ip).await)
+    announce_response(tracker.announce(&request, ip).await)
+}
+
+// Both outcomes have HTTP status 200. Only the tracker can tell the proxy
+// which routine successes it can omit from the access log.
+fn announce_response(result: Result<Vec<u8>, String>) -> Response {
+    match result {
+        Ok(body) => {
+            let mut response = bencoded(body);
+            response.headers_mut().insert(
+                "x-trackarr-announced",
+                axum::http::HeaderValue::from_static("1"),
+            );
+            response
+        }
+        Err(reason) => fail(&reason),
+    }
 }
 
 async fn scrape(
@@ -83,4 +99,22 @@ async fn scrape(
         return fail("invalid ip");
     };
     bencoded(tracker.scrape(&request, ip).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_accepted_announces_can_skip_access_logging() {
+        let accepted = announce_response(Ok(response::announce(600, 0, 0, &[], true)));
+        assert_eq!(accepted.headers()["x-trackarr-announced"], "1");
+        for refused in [
+            fail("invalid ip"),
+            announce_response(Err("Invalid passkey".into())),
+        ] {
+            assert_eq!(refused.status(), StatusCode::OK);
+            assert!(!refused.headers().contains_key("x-trackarr-announced"));
+        }
+    }
 }

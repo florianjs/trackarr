@@ -6,13 +6,42 @@ use crate::client_ip::parse_trusted_hops;
 use crate::credit::DEFAULT_MAX_RATE_BYTES;
 use crate::swarms::DEFAULT_MAX_PEERS_PER_USER;
 
+#[derive(Debug, Clone, Copy)]
+pub struct Intervals {
+    download: u32,
+    seed: u32,
+}
+
+impl Intervals {
+    pub fn new(download: u32, seed: u32) -> Result<Self, String> {
+        if download == 0 || seed == 0 {
+            return Err("announce intervals must be positive".into());
+        }
+        Ok(Self { download, seed })
+    }
+
+    pub fn seconds(self, seeder: bool) -> u32 {
+        if seeder { self.seed } else { self.download }
+    }
+
+    pub fn longest(self) -> u32 {
+        self.seed.max(self.download)
+    }
+
+    // Give clients ten minutes of grace after their scheduled announce.
+    // Preserve the historical thirty-minute minimum for short intervals.
+    pub fn ttl_ms(self, seeder: bool) -> u64 {
+        (u64::from(self.seconds(seeder)) + 600).max(1800) * 1000
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub http_port: u16,
     /// Reverse proxies in front that append to `X-Forwarded-For` (0: header ignored)
     pub trusted_hops: usize,
     /// Seconds between announces sent to clients
-    pub interval: u32,
+    pub intervals: Intervals,
     pub debug: bool,
     /// Upload/download credit ceiling per peer
     pub max_rate_bytes: u64,
@@ -41,17 +70,18 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
-        let interval = parse_or("TRACKER_INTERVAL", 600)?;
+        let base = parse_or("TRACKER_INTERVAL", 600)?;
+        let intervals = Intervals::new(base, parse_or("TRACKER_SEED_INTERVAL", base)?)?;
         Ok(Config {
             http_port: parse_or("TRACKER_HTTP_PORT", 8080)?,
             trusted_hops: parse_trusted_hops(env::var("TRACKER_TRUST_PROXY").ok().as_deref())?,
-            interval,
+            intervals,
             debug: env::var("TRACKER_DEBUG").as_deref() == Ok("true"),
             max_rate_bytes: max_rate_bytes(),
             flush_interval: parse_or::<u64>("TRACKER_FLUSH_INTERVAL", 5)?.max(1),
             cache_capacity: parse_or("TRACKER_CACHE_CAPACITY", 500_000)?,
             stats_interval: parse_or::<u64>("TRACKER_STATS_INTERVAL", 60)?.max(5),
-            warmup: parse_or("TRACKER_WARMUP", u64::from(interval) + 60)?,
+            warmup: parse_or("TRACKER_WARMUP", u64::from(intervals.longest()) + 60)?,
             internal_port: parse_or("TRACKER_INTERNAL_PORT", 8090)?,
             max_failures_per_minute: parse_or(
                 "TRACKER_MAX_FAILURES_PER_MINUTE",

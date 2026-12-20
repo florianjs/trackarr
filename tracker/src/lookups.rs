@@ -10,6 +10,7 @@ use std::time::Duration;
 use deadpool_postgres::Pool;
 use moka::future::Cache;
 
+use crate::batch::Batch;
 use crate::owners::Owners;
 use crate::query::{Hash, to_hex};
 use crate::swarms::Owner;
@@ -42,12 +43,16 @@ pub struct TrackerTorrent {
 
 pub type LookupError = Arc<String>;
 
+type Snatch = (Arc<str>, Arc<str>);
+
 pub struct Lookups {
     pool: Pool,
-    owners: Arc<Owners>,
+    user_reads: Batch<String, Option<Arc<TrackerUser>>>,
+    torrent_reads: Batch<Hash, Option<Arc<TrackerTorrent>>>,
+    snatch_reads: Batch<Snatch, bool>,
     users: Cache<String, Option<Arc<TrackerUser>>>,
     torrents: Cache<Hash, Option<Arc<TrackerTorrent>>>,
-    snatches: Cache<(Arc<str>, Arc<str>), bool>,
+    snatches: Cache<Snatch, bool>,
 }
 
 fn cache<K, V>(capacity: u64) -> Cache<K, V>
@@ -67,48 +72,75 @@ fn db_error(err: impl std::fmt::Display) -> String {
 
 impl Lookups {
     pub fn new(pool: Pool, owners: Arc<Owners>, capacity: u64) -> Self {
+        let users = pool.clone();
+        let torrents = pool.clone();
+        let snatches = pool.clone();
         Lookups {
             pool,
-            owners,
+            user_reads: Batch::new(move |keys| {
+                Self::load_users(users.clone(), owners.clone(), keys)
+            }),
+            torrent_reads: Batch::new(move |keys| Self::load_torrents(torrents.clone(), keys)),
+            snatch_reads: Batch::new(move |keys| Self::load_snatches(snatches.clone(), keys)),
             users: cache(capacity),
             torrents: cache(capacity),
             snatches: cache(capacity * 2),
         }
     }
 
+    pub fn metrics(&self) -> [(&'static str, (&crate::batch::Counters, usize)); 3] {
+        [
+            ("user", self.user_reads.metrics()),
+            ("torrent", self.torrent_reads.metrics()),
+            ("snatch", self.snatch_reads.metrics()),
+        ]
+    }
+
     pub async fn user(&self, passkey: &str) -> Result<Option<Arc<TrackerUser>>, LookupError> {
         self.users
-            .try_get_with(passkey.to_owned(), self.load_user(passkey))
+            .try_get_with(passkey.to_owned(), async {
+                self.user_reads.get(passkey.to_owned()).await
+            })
             .await
     }
 
-    async fn load_user(&self, passkey: &str) -> Result<Option<Arc<TrackerUser>>, String> {
-        let client = self.pool.get().await.map_err(db_error)?;
+    // WITH ORDINALITY and LEFT JOIN preserve every request slot, including
+    // unknown keys. Never assign rows by the database's natural return order.
+    async fn load_users(
+        pool: Pool,
+        owners: Arc<Owners>,
+        keys: Vec<String>,
+    ) -> Result<Vec<Option<Arc<TrackerUser>>>, String> {
+        let client = pool.get().await.map_err(db_error)?;
         let statement = client
             .prepare_cached(
-                "SELECT id, is_banned, is_admin, is_moderator, uploaded, downloaded, \
-                   ip_hold, payment_pending \
-                 FROM users WHERE passkey = $1 LIMIT 1",
+                "SELECT u.id, u.is_banned, u.is_admin, u.is_moderator, u.uploaded, u.downloaded,
+                    u.ip_hold, u.payment_pending
+             FROM unnest($1::text[]) WITH ORDINALITY AS k(passkey, n)
+             LEFT JOIN users u ON u.passkey = k.passkey ORDER BY k.n",
             )
             .await
             .map_err(db_error)?;
-        let row = client
-            .query_opt(&statement, &[&passkey])
-            .await
-            .map_err(db_error)?;
-        Ok(row.map(|row| {
-            let id: Arc<str> = Arc::from(row.get::<_, String>(0));
-            Arc::new(TrackerUser {
-                owner: self.owners.intern(&id),
-                id,
-                is_banned: row.get(1),
-                ip_hold: row.get(6),
-                payment_pending: row.get(7),
-                is_staff: row.get::<_, bool>(2) || row.get::<_, bool>(3),
-                uploaded: row.get(4),
-                downloaded: row.get(5),
+        let rows = client.query(&statement, &[&keys]).await.map_err(db_error)?;
+        rows.into_iter()
+            .map(|row| {
+                let Some(id) = row.try_get::<_, Option<&str>>(0).map_err(db_error)? else {
+                    return Ok(None);
+                };
+                let id: Arc<str> = Arc::from(id);
+                Ok(Some(Arc::new(TrackerUser {
+                    owner: owners.intern(&id),
+                    id,
+                    is_banned: row.try_get(1).map_err(db_error)?,
+                    ip_hold: row.try_get(6).map_err(db_error)?,
+                    payment_pending: row.try_get(7).map_err(db_error)?,
+                    is_staff: row.try_get::<_, bool>(2).map_err(db_error)?
+                        || row.try_get::<_, bool>(3).map_err(db_error)?,
+                    uploaded: row.try_get(4).map_err(db_error)?,
+                    downloaded: row.try_get(5).map_err(db_error)?,
+                })))
             })
-        }))
+            .collect()
     }
 
     pub async fn torrent(
@@ -116,32 +148,42 @@ impl Lookups {
         info_hash: &Hash,
     ) -> Result<Option<Arc<TrackerTorrent>>, LookupError> {
         self.torrents
-            .try_get_with(*info_hash, self.load_torrent(info_hash))
+            .try_get_with(*info_hash, self.torrent_reads.get(*info_hash))
             .await
     }
 
-    async fn load_torrent(&self, info_hash: &Hash) -> Result<Option<Arc<TrackerTorrent>>, String> {
-        let client = self.pool.get().await.map_err(db_error)?;
+    async fn load_torrents(
+        pool: Pool,
+        hashes: Vec<Hash>,
+    ) -> Result<Vec<Option<Arc<TrackerTorrent>>>, String> {
+        let keys: Vec<_> = hashes.iter().map(to_hex).collect();
+        let client = pool.get().await.map_err(db_error)?;
         let statement = client
             .prepare_cached(
-                "SELECT id, is_active, is_approved, uploader_id, size \
-                 FROM torrents WHERE info_hash = $1 LIMIT 1",
+                "SELECT t.id, t.is_active, t.is_approved, t.uploader_id, t.size
+             FROM unnest($1::text[]) WITH ORDINALITY AS k(hash, n)
+             LEFT JOIN torrents t ON t.info_hash = k.hash ORDER BY k.n",
             )
             .await
             .map_err(db_error)?;
-        let row = client
-            .query_opt(&statement, &[&to_hex(info_hash)])
-            .await
-            .map_err(db_error)?;
-        Ok(row.map(|row| {
-            Arc::new(TrackerTorrent {
-                id: Arc::from(row.get::<_, String>(0)),
-                is_active: row.get(1),
-                is_approved: row.get(2),
-                uploader_id: row.get::<_, Option<String>>(3).map(Arc::from),
-                size: u64::try_from(row.get::<_, i64>(4)).unwrap_or(0),
+        let rows = client.query(&statement, &[&keys]).await.map_err(db_error)?;
+        rows.into_iter()
+            .map(|row| {
+                let Some(id) = row.try_get::<_, Option<&str>>(0).map_err(db_error)? else {
+                    return Ok(None);
+                };
+                Ok(Some(Arc::new(TrackerTorrent {
+                    id: Arc::from(id),
+                    is_active: row.try_get(1).map_err(db_error)?,
+                    is_approved: row.try_get(2).map_err(db_error)?,
+                    uploader_id: row
+                        .try_get::<_, Option<&str>>(3)
+                        .map_err(db_error)?
+                        .map(Arc::from),
+                    size: u64::try_from(row.try_get::<_, i64>(4).map_err(db_error)?).unwrap_or(0),
+                })))
             })
-        }))
+            .collect()
     }
 
     /// Whether the user really completed the torrent (an HnR entry exists)
@@ -152,23 +194,29 @@ impl Lookups {
     ) -> Result<bool, LookupError> {
         let key = (user_id.clone(), torrent_id.clone());
         self.snatches
-            .try_get_with(key, self.load_snatch(user_id, torrent_id))
+            .try_get_with(key.clone(), self.snatch_reads.get(key))
             .await
     }
 
-    async fn load_snatch(&self, user_id: &str, torrent_id: &str) -> Result<bool, String> {
-        let client = self.pool.get().await.map_err(db_error)?;
+    async fn load_snatches(pool: Pool, pairs: Vec<Snatch>) -> Result<Vec<bool>, String> {
+        let (users, torrents): (Vec<_>, Vec<_>) = pairs.iter().map(|(u, t)| (&**u, &**t)).unzip();
+        let client = pool.get().await.map_err(db_error)?;
         let statement = client
             .prepare_cached(
-                "SELECT 1 FROM hnr_tracking WHERE user_id = $1 AND torrent_id = $2 LIMIT 1",
+                "SELECT EXISTS (SELECT 1 FROM hnr_tracking h
+                    WHERE h.user_id = k.member AND h.torrent_id = k.torrent)
+             FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(member, torrent, n)
+             ORDER BY k.n",
             )
             .await
             .map_err(db_error)?;
-        let row = client
-            .query_opt(&statement, &[&user_id, &torrent_id])
+        let rows = client
+            .query(&statement, &[&users, &torrents])
             .await
             .map_err(db_error)?;
-        Ok(row.is_some())
+        rows.into_iter()
+            .map(|row| row.try_get(0).map_err(db_error))
+            .collect()
     }
 
     pub async fn mark_snatched(&self, user_id: &Arc<str>, torrent_id: &Arc<str>) {

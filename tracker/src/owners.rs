@@ -31,6 +31,14 @@ impl Owners {
         owner
     }
 
+    /// Avoid allocating an Arc per restored peer for repeat owners.
+    pub fn intern_str(&self, user_id: &str) -> Owner {
+        if let Some(&owner) = self.read().by_id.get(user_id) {
+            return owner;
+        }
+        self.intern(&Arc::from(user_id))
+    }
+
     pub fn user_id(&self, owner: Owner) -> Option<Arc<str>> {
         self.read().ids.get(owner as usize).cloned()
     }

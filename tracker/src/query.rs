@@ -3,6 +3,8 @@
 //! `info_hash` and `peer_id` are 20 raw bytes, percent-encoded: the query
 //! string cannot go through a UTF-8 decoder, so it is decoded to bytes here.
 
+use std::borrow::Cow;
+
 pub const DEFAULT_NUMWANT: usize = 50;
 pub const MAX_NUMWANT: usize = 82;
 pub const MAX_SCRAPE_HASHES: usize = 100;
@@ -44,34 +46,40 @@ pub struct ScrapeRequest {
     pub passkey: Option<String>,
 }
 
-/// Decoded `key=value` pairs, in order, repeated keys kept.
-pub struct Params(Vec<(Vec<u8>, Vec<u8>)>);
+// Borrow plain fields from the request. Usually only the two binary ids
+// need a decoding buffer.
+type Field<'a> = Cow<'a, [u8]>;
 
-impl Params {
-    pub fn parse(query: &str) -> Self {
-        let pairs = query
-            .split('&')
-            .filter(|part| !part.is_empty())
-            .map(|part| {
-                let (key, value) = part.split_once('=').unwrap_or((part, ""));
-                (decode(key), decode(value))
-            })
-            .collect();
+/// Decoded `key=value` pairs, in order, repeated keys kept.
+pub struct Params<'a>(Vec<(Field<'a>, Field<'a>)>);
+
+impl<'q> Params<'q> {
+    pub fn parse(query: &'q str) -> Self {
+        let mut pairs = Vec::with_capacity(12);
+        pairs.extend(
+            query
+                .split('&')
+                .filter(|part| !part.is_empty())
+                .map(|part| {
+                    let (key, value) = part.split_once('=').unwrap_or((part, ""));
+                    (decode(key), decode(value))
+                }),
+        );
         Params(pairs)
     }
 
     fn get(&self, key: &str) -> Option<&[u8]> {
         self.0
             .iter()
-            .find(|(k, _)| k == key.as_bytes())
-            .map(|(_, v)| v.as_slice())
+            .find(|(k, _)| k.as_ref() == key.as_bytes())
+            .map(|(_, v)| v.as_ref())
     }
 
     fn get_all<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a [u8]> + 'a {
         self.0
             .iter()
-            .filter(move |(k, _)| k == key.as_bytes())
-            .map(|(_, v)| v.as_slice())
+            .filter(move |(k, _)| k.as_ref() == key.as_bytes())
+            .map(|(_, v)| v.as_ref())
     }
 
     fn get_str(&self, key: &str) -> Option<&str> {
@@ -90,8 +98,11 @@ impl Params {
 }
 
 /// Percent-decode to raw bytes; `+` is a space (form encoding).
-fn decode(input: &str) -> Vec<u8> {
+fn decode(input: &str) -> Field<'_> {
     let bytes = input.as_bytes();
+    if !bytes.contains(&b'%') && !bytes.contains(&b'+') {
+        return Cow::Borrowed(bytes);
+    }
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
@@ -111,7 +122,7 @@ fn decode(input: &str) -> Vec<u8> {
         }
         i += 1;
     }
-    out
+    Cow::Owned(out)
 }
 
 fn hex_value(byte: u8) -> Option<u8> {
@@ -127,7 +138,7 @@ fn to_hash(bytes: &[u8]) -> Option<Hash> {
     bytes.try_into().ok()
 }
 
-pub fn parse_announce(params: &Params) -> Result<AnnounceRequest, &'static str> {
+pub fn parse_announce(params: &Params<'_>) -> Result<AnnounceRequest, &'static str> {
     let info_hash = params
         .get("info_hash")
         .and_then(to_hash)
@@ -166,7 +177,7 @@ pub fn parse_announce(params: &Params) -> Result<AnnounceRequest, &'static str> 
     })
 }
 
-pub fn parse_scrape(params: &Params) -> Result<ScrapeRequest, &'static str> {
+pub fn parse_scrape(params: &Params<'_>) -> Result<ScrapeRequest, &'static str> {
     let info_hashes = params
         .get_all("info_hash")
         .map(to_hash)
@@ -224,6 +235,14 @@ mod tests {
     }
 
     #[test]
+    fn plain_fields_are_borrowed_and_first_value_wins() {
+        let params = Params::parse("port=6881&port=1&%70asskey=a%2Bb");
+        assert!(matches!(params.0[0], (Cow::Borrowed(_), Cow::Borrowed(_))));
+        assert_eq!(params.get_u64("port"), Some(6881));
+        assert_eq!(params.passkey().as_deref(), Some("a+b"));
+    }
+
+    #[test]
     fn rejects_bad_fields() {
         let base = format!("info_hash={HASH_ENC}&peer_id={PEER}");
         assert_eq!(announce(&format!("{base}&port=0")), Err("invalid port"));
@@ -262,11 +281,11 @@ mod tests {
 
     #[test]
     fn plus_and_broken_escapes() {
-        assert_eq!(decode("a+b"), b"a b");
-        assert_eq!(decode("%2"), b"%2");
-        assert_eq!(decode("%zz"), b"%zz");
-        assert_eq!(decode("100%"), b"100%");
-        assert_eq!(decode("%41%42"), b"AB");
+        assert_eq!(decode("a+b").as_ref(), b"a b");
+        assert_eq!(decode("%2").as_ref(), b"%2");
+        assert_eq!(decode("%zz").as_ref(), b"%zz");
+        assert_eq!(decode("100%").as_ref(), b"100%");
+        assert_eq!(decode("%41%42").as_ref(), b"AB");
     }
 
     #[test]
