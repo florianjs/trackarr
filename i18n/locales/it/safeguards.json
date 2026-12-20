@@ -10,6 +10,7 @@
       "saveWords": "Salva parole",
       "multiAccount": "Blocca più account sullo stesso IP",
       "multiAccountHint": "Un account che si registra o accede da un IP già usato da un altro account viene sospeso. Può fare ricorso (famiglia, coinquilini) e lo staff decide.",
+      "multiAccountNoIp": "Questo server non conserva alcun indirizzo di accesso (STORE_LAST_LOGIN_IP=false): la protezione non ha nulla da confrontare e non sospende nessuno.",
       "openAppeals": "Esamina gli account sospesi",
       "saved": "Salvato",
       "descriptions": {

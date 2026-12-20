@@ -75,7 +75,7 @@ Accepted retention exception: alerts keep the client address in the Redis inbox 
 | `SECURITY_WEBHOOK_URL` | Any endpoint: receives the alert as JSON (`type`, `severity`, `title`, `ip`, …)    | —       |
 | `ENABLE_DEV_ALERTS`    | Send webhooks outside production too                                               | `false` |
 | `HONEYPOT_BAN`         | `false`: honeypot paths (`/wp-admin`, `/.env`, `*.php`…) only alert, without blocking the IP (otherwise each probe blocks it for 5 min) | `true` |
-| `STORE_LAST_LOGIN_IP`  | `false`: do not store `users.last_ip` on registration or login (clears existing values on next sign-in; existing address bans remain removable on unban). Disables the multi-account guard and new "ban user and their last IP" address bans | `true` |
+| `STORE_LAST_LOGIN_IP`  | `false`: do not store `users.last_ip` on registration or login (addresses already stored are erased when the server starts; existing address bans remain removable on unban). Disables the multi-account guard and new "ban user and their last IP" address bans | `true` |
 | `UPDATE_CHECK`         | `false`: never read the release list on GitHub. The admin panel then shows no update notice, security updates included | `true` |
 
 `IP_HASH_SECRET` must be at least 32 random characters in production and identical on every app node and the tracker. Address hashes are scoped to the UTC date (`YYYY-MM-DD:<ip>`) and cannot be correlated across days. Rotation is manual, not scheduled: replace the value everywhere and restart the app nodes and tracker together.

@@ -10,6 +10,7 @@
       "saveWords": "Save words",
       "multiAccount": "Block multiple accounts on one IP",
       "multiAccountHint": "An account signing up or in from an IP already used by another account is put on hold. It can appeal (family, flatmates) and staff approve or reject it.",
+      "multiAccountNoIp": "This server keeps no sign-in address (STORE_LAST_LOGIN_IP=false): the guard has nothing to compare and holds nobody.",
       "openAppeals": "Review held accounts",
       "saved": "Saved",
       "descriptions": {

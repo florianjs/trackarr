@@ -10,6 +10,7 @@
       "saveWords": "Enregistrer les mots",
       "multiAccount": "Bloquer les comptes multiples sur une même IP",
       "multiAccountHint": "Un compte qui s'inscrit ou se connecte depuis une IP déjà utilisée par un autre compte est mis en attente. Il peut faire appel (famille, colocation) et l'équipe accepte ou refuse.",
+      "multiAccountNoIp": "Ce serveur ne conserve aucune adresse de connexion (STORE_LAST_LOGIN_IP=false) : la protection n'a rien à comparer et ne met personne en attente.",
       "openAppeals": "Voir les comptes en attente",
       "saved": "Enregistré",
       "descriptions": {

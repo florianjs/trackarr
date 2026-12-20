@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { requireAdminSession } from '../../utils/adminAuth';
+import { shouldStoreLastLoginIp } from '../../utils/crypto';
 import { describeFields, logAdminAction } from '../../utils/adminLog';
 import { validateBody } from '../../utils/schemas';
 import {
@@ -51,5 +52,7 @@ export default defineEventHandler(async (event) => {
     slurFilter: await isSlurFilterEnabled(),
     slurWords: await getSlurFilterWords(),
     multiAccountGuard: await isMultiAccountGuardEnabled(),
+    // false: STORE_LAST_LOGIN_IP=false, the guard has no address to compare
+    lastLoginIpStored: shouldStoreLastLoginIp(),
   };
 });

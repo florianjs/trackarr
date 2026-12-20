@@ -31,6 +31,10 @@ Rules:
 - Banned or held accounts on the same IP do not count: the first account stays free while the second one is held.
 - An exempt account does not put others on hold either.
 
+::: warning Needs the sign-in address
+The guard compares the last sign-in address of each account. With `STORE_LAST_LOGIN_IP=false` ([IP Privacy](./security.md#ip-privacy)) none is stored and the guard holds nobody, whatever the switch says. The admin screen says so.
+:::
+
 ::: tip Shared IPs
 Mobile carriers (CGNAT), universities and some ISPs put many people behind one IP. If your members often share addresses, expect more appeals, or turn the guard off.
 :::

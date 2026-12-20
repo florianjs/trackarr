@@ -1,4 +1,5 @@
 import { requireAdminSession } from '../../utils/adminAuth';
+import { shouldStoreLastLoginIp } from '../../utils/crypto';
 import {
   getSlurFilterWords,
   isMultiAccountGuardEnabled,
@@ -15,5 +16,7 @@ export default defineEventHandler(async (event) => {
     slurFilter: await isSlurFilterEnabled(),
     slurWords: await getSlurFilterWords(),
     multiAccountGuard: await isMultiAccountGuardEnabled(),
+    // false: STORE_LAST_LOGIN_IP=false, the guard has no address to compare
+    lastLoginIpStored: shouldStoreLastLoginIp(),
   };
 });

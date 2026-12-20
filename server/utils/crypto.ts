@@ -44,9 +44,11 @@ function getDailyDate(): string {
  * Whether to persist the client IP address in `users.last_ip` on registration
  * and login. Enabled by default; set `STORE_LAST_LOGIN_IP=false` to disable
  * (which also disables the multi-account guard and "ban user and last IP").
+ * Case and surrounding spaces do not matter: `False` or ` false ` in a `.env`
+ * must not leave storage on without a sign of it.
  */
-export function shouldStoreLastLoginIp(): boolean {
-  return process.env.STORE_LAST_LOGIN_IP !== 'false';
+export function shouldStoreLastLoginIp(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.STORE_LAST_LOGIN_IP?.trim().toLowerCase() !== 'false';
 }
 
 /**

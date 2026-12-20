@@ -10,6 +10,7 @@
       "saveWords": "Guardar palabras",
       "multiAccount": "Bloquear varias cuentas en una misma IP",
       "multiAccountHint": "Una cuenta que se registra o inicia sesión desde una IP ya usada por otra cuenta queda en espera. Puede apelar (familia, compañeros de piso) y el equipo decide.",
+      "multiAccountNoIp": "Este servidor no guarda ninguna dirección de inicio de sesión (STORE_LAST_LOGIN_IP=false): la protección no tiene nada que comparar y no pone a nadie en espera.",
       "openAppeals": "Revisar cuentas en espera",
       "saved": "Guardado",
       "descriptions": {

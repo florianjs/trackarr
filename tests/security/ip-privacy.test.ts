@@ -31,6 +31,15 @@ describe('IP privacy helpers', () => {
       process.env.STORE_LAST_LOGIN_IP = 'false';
       expect(shouldStoreLastLoginIp()).toBe(false);
     });
+
+    // A capital letter or a stray space in .env must not keep storage on
+    it.each(['False', 'FALSE', ' false', 'false ', '\tfalse\r'])('reads %j as false', (value) => {
+      expect(shouldStoreLastLoginIp({ STORE_LAST_LOGIN_IP: value })).toBe(false);
+    });
+
+    it.each(['0', 'no', 'off', 'falsy'])('keeps storing for %j, which is not "false"', (value) => {
+      expect(shouldStoreLastLoginIp({ STORE_LAST_LOGIN_IP: value })).toBe(true);
+    });
   });
 
   describe('hashIP (HMAC-SHA256)', () => {

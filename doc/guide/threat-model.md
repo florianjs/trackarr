@@ -31,7 +31,7 @@ It is hardened against the attacks such a site really meets: stolen databases, p
 
 **The server sends the code that protects the password.** Zero-knowledge login holds against a copy of the database and against someone reading the traffic. It does not hold against a server that was taken over, or forced, to send modified JavaScript: that code can capture passwords as they are typed.
 
-**A running server holds readable data.** Until panic mode runs, the database is in clear: passkeys, messages, and the last sign-in address of each account, which IP bans and the multi-account guard need. A server seized while running, before anyone triggers panic mode, gives all of it.
+**A running server holds readable data.** Until panic mode runs, the database is in clear: passkeys, messages, and the last sign-in address of each account, which IP bans and the multi-account guard need (`STORE_LAST_LOGIN_IP=false` stores none and erases the existing ones, at the price of both features, see [Security](./security.md#ip-privacy)). A server seized while running, before anyone triggers panic mode, gives all of it.
 
 **Two records keep client addresses.** The alert inbox of the admin panel (brute force, trap paths) shows the address behind each alert and sends it to the webhooks you set. The Torznab request log keeps the address and the passkey of each request, until you turn it off in the admin panel. Both live in Redis and are deleted by panic mode.
 

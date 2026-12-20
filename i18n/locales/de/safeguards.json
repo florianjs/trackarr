@@ -10,6 +10,7 @@
       "saveWords": "Wörter speichern",
       "multiAccount": "Mehrere Konten auf einer IP blockieren",
       "multiAccountHint": "Ein Konto, das sich von einer bereits von einem anderen Konto genutzten IP registriert oder anmeldet, wird gesperrt. Es kann Einspruch einlegen (Familie, WG) und das Team entscheidet.",
+      "multiAccountNoIp": "Dieser Server speichert keine Anmeldeadresse (STORE_LAST_LOGIN_IP=false): Der Schutz hat nichts zu vergleichen und sperrt niemanden.",
       "openAppeals": "Gesperrte Konten prüfen",
       "saved": "Gespeichert",
       "descriptions": {
