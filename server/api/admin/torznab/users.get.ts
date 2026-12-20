@@ -12,8 +12,8 @@ export default defineEventHandler(async (event) => {
   await requireAdminSession(event);
 
   const query = getQuery(event);
-  const limit = Math.min(parseInt(query.limit as string) || 50, 100);
-  const offset = parseInt(query.offset as string) || 0;
+  const limit = Math.max(1, Math.min(parseInt(query.limit as string) || 50, 100));
+  const offset = Math.max(0, parseInt(query.offset as string) || 0);
 
   // Get users with their passkeys (masked) and API usage stats
   const users = await db
@@ -31,21 +31,15 @@ export default defineEventHandler(async (event) => {
     .limit(limit)
     .offset(offset);
 
-  // Get API usage stats for each user
-  const usersWithStats = await Promise.all(
-    users.map(async (user) => {
-      const stats = await getTorznabUserStats(user.passkey);
-      return {
-        id: user.id,
-        username: user.username,
-        // Mask passkey for display (show first 8 + last 4 chars)
-        passkeyMasked: `${user.passkey.substring(0, 8)}...${user.passkey.substring(36)}`,
-        lastSeen: user.lastSeen,
-        createdAt: user.createdAt,
-        apiStats: stats,
-      };
-    })
-  );
+  const stats = await getTorznabUserStats(users.map(user => user.passkey));
+  const usersWithStats = users.map((user, i) => ({
+    id: user.id,
+    username: user.username,
+    passkeyMasked: user.passkey.slice(0, 8) + '...',
+    lastSeen: user.lastSeen,
+    createdAt: user.createdAt,
+    apiStats: stats[i],
+  }));
 
   // Get total count
   const countResult = await db

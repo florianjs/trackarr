@@ -13,7 +13,7 @@ import { personalizeAnnounce, trackerBackupUrls } from '../../utils/announce';
 import { torrentContentDisposition } from '../../../shared/utils/downloadFilename';
 import { authenticateTorznab } from './utils/auth';
 import { TORZNAB_ERRORS, buildErrorXml } from './utils/xml';
-import { rateLimit, getClientIP } from '../../utils/rateLimit';
+import { rateLimit } from '../../utils/rateLimit';
 import {
   getTorznabEnabled,
   getTorznabRateLimitOptions,
@@ -167,8 +167,6 @@ export default defineEventHandler(async (event) => {
       passkey: user.passkey,
       function: 'download',
       query: infoHash,
-      ip: getClientIP(event),
-      userAgent: getHeader(event, 'user-agent'),
       responseTime,
       resultCount: 1,
     });

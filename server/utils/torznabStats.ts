@@ -3,6 +3,7 @@
  * Tracks API usage, logs requests, and manages user-specific stats
  */
 
+import { createHash } from 'node:crypto';
 import { redis } from '../redis/client';
 
 // Redis key prefixes
@@ -26,11 +27,29 @@ interface TorznabLogEntry {
   passkey: string;
   function: string;
   query?: string;
-  ip: string;
-  userAgent?: string;
   responseTime: number;
   resultCount: number;
   error?: string;
+}
+
+// The dashboard displays an eight-character prefix. The rest of the
+// identifier distinguishes users without putting a credential in Redis logs.
+function statsId(passkey: string) {
+  return passkey.slice(0, 8) + ':' + createHash('sha256').update(passkey).digest('hex');
+}
+
+// Apply on write and on read: older lists can still contain raw credentials,
+// addresses, user agents or internal errors until they expire.
+function safeLog(entry: TorznabLogEntry): TorznabLogEntry {
+  return {
+    timestamp: entry.timestamp,
+    passkey: entry.passkey.slice(0, 8) + '...',
+    function: entry.function,
+    query: entry.query,
+    responseTime: entry.responseTime,
+    resultCount: entry.resultCount,
+    error: entry.error ? 'Request failed' : undefined,
+  };
 }
 
 interface TorznabUserStats {
@@ -59,39 +78,16 @@ interface TorznabStats {
 // ============================================================================
 
 /**
- * Increment a stat counter
- */
-async function incrementStat(field: string, amount = 1): Promise<void> {
-  try {
-    await redis.hincrby(KEYS.STATS, field, amount);
-    await redis.expire(KEYS.STATS, STATS_TTL);
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to increment stat:', error);
-  }
-}
-
-/**
  * Get all Torznab stats
  */
-export async function getTorznabStats(): Promise<TorznabStats> {
+export async function getTorznabStats(hourly = getTorznabRequestsByHour()): Promise<TorznabStats> {
   try {
-    const data = await redis.hgetall(KEYS.STATS);
-
-    // Get unique users count from user stats hash
-    const userKeys = await redis.hkeys(KEYS.USER_STATS);
-
-    // Get last 24h requests
-    const now = Date.now();
-    const oneDayAgo = now - 24 * 60 * 60 * 1000;
-    let last24hRequests = 0;
-
-    for (let i = 0; i < 24; i++) {
-      const hourKey = `${KEYS.HOURLY}:${Math.floor((now - i * 60 * 60 * 1000) / (60 * 60 * 1000))}`;
-      const count = await redis.get(hourKey);
-      if (count) {
-        last24hRequests += parseInt(count, 10);
-      }
-    }
+    const [data, uniqueUsers, hours] = await Promise.all([
+      redis.hgetall(KEYS.STATS),
+      redis.hlen(KEYS.USER_STATS),
+      hourly,
+    ]);
+    const last24hRequests = hours.reduce((sum, row) => sum + row.count, 0);
 
     return {
       totalRequests: parseInt(data.totalRequests || '0', 10),
@@ -101,7 +97,7 @@ export async function getTorznabStats(): Promise<TorznabStats> {
       tvSearchRequests: parseInt(data.tvSearchRequests || '0', 10),
       movieSearchRequests: parseInt(data.movieSearchRequests || '0', 10),
       errorsCount: parseInt(data.errorsCount || '0', 10),
-      uniqueUsers: userKeys.length,
+      uniqueUsers,
       avgResponseTime: parseFloat(data.avgResponseTime || '0'),
       last24hRequests,
     };
@@ -127,62 +123,35 @@ export async function getTorznabStats(): Promise<TorznabStats> {
  */
 export async function logTorznabRequest(entry: TorznabLogEntry): Promise<void> {
   try {
-    const logEntry = JSON.stringify(entry);
+    const logEntry = JSON.stringify(safeLog(entry));
 
-    // Add to global logs (capped at 1000 entries)
-    await redis.lpush(KEYS.LOGS, logEntry);
-    await redis.ltrim(KEYS.LOGS, 0, 999);
-    await redis.expire(KEYS.LOGS, LOGS_TTL);
-
-    // Add to user-specific logs
-    const userLogKey = `${KEYS.USER_LOGS}:${entry.passkey}`;
-    await redis.lpush(userLogKey, logEntry);
-    await redis.ltrim(userLogKey, 0, 99);
-    await redis.expire(userLogKey, LOGS_TTL);
-
-    // Update global stats
-    await incrementStat('totalRequests');
-
-    // Track by function type
-    switch (entry.function) {
-      case 'search':
-        await incrementStat('searchRequests');
-        break;
-      case 'tvsearch':
-        await incrementStat('tvSearchRequests');
-        break;
-      case 'movie':
-        await incrementStat('movieSearchRequests');
-        break;
-      case 'caps':
-        await incrementStat('capsRequests');
-        break;
+    const userLogKey = `${KEYS.USER_LOGS}:${statsId(entry.passkey)}`;
+    const hourKey = `${KEYS.HOURLY}:${Math.floor(Date.now() / 3_600_000)}`;
+    // Batch the bounded lists, counters and expiration in one round trip.
+    const writes = redis.multi()
+      .lpush(KEYS.LOGS, logEntry).ltrim(KEYS.LOGS, 0, 999).expire(KEYS.LOGS, LOGS_TTL)
+      .lpush(userLogKey, logEntry).ltrim(userLogKey, 0, 99).expire(userLogKey, LOGS_TTL)
+      .incr(hourKey).expire(hourKey, 25 * 60 * 60)
+      .hincrby(KEYS.STATS, 'totalRequests', 1).expire(KEYS.STATS, STATS_TTL);
+    const counter = entry.function === 'tvsearch' ? 'tvSearch' : entry.function;
+    if (['caps', 'search', 'tvSearch', 'movie', 'download'].includes(counter)) {
+      writes.hincrby(KEYS.STATS, counter + 'Requests', 1);
     }
-
-    if (entry.error) {
-      await incrementStat('errorsCount');
-    }
-
-    // Track hourly requests
-    const hourKey = `${KEYS.HOURLY}:${Math.floor(Date.now() / (60 * 60 * 1000))}`;
-    await redis.incr(hourKey);
-    await redis.expire(hourKey, 25 * 60 * 60); // Keep for 25 hours
+    if (entry.error) writes.hincrby(KEYS.STATS, 'errorsCount', 1);
+    const results = await writes.exec();
+    if (!results || results.some(([error]) => error)) throw new Error('Log transaction failed');
 
     // Update user stats
     await updateUserStats(entry.passkey, entry.function);
 
     // Update rolling average response time
-    const currentAvg = parseFloat(
-      (await redis.hget(KEYS.STATS, 'avgResponseTime')) || '0'
-    );
-    const total = parseInt(
-      (await redis.hget(KEYS.STATS, 'totalRequests')) || '1',
-      10
-    );
+    const [avg, requests] = await redis.hmget(KEYS.STATS, 'avgResponseTime', 'totalRequests');
+    const currentAvg = Number(avg ?? 0);
+    const total = Number(requests ?? 1);
     const newAvg = (currentAvg * (total - 1) + entry.responseTime) / total;
     await redis.hset(KEYS.STATS, 'avgResponseTime', newAvg.toFixed(2));
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to log request:', error);
+  } catch {
+    console.error('[Torznab Stats] Failed to log request');
   }
 }
 
@@ -193,57 +162,28 @@ export async function getTorznabRecentLogs(
   limit = 50,
   offset = 0
 ): Promise<{ logs: TorznabLogEntry[]; total: number }> {
-  try {
-    const total = await redis.llen(KEYS.LOGS);
-    const logs = await redis.lrange(KEYS.LOGS, offset, offset + limit - 1);
-    const parsedLogs = logs
-      .map((log) => {
-        try {
-          const entry = JSON.parse(log);
-          // Mask passkey in logs
-          entry.passkey = `${entry.passkey.substring(0, 8)}...`;
-          // Mask IP
-          entry.ip = entry.ip.split('.').slice(0, 2).join('.') + '.*.*';
-          return entry;
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean) as TorznabLogEntry[];
-    return { logs: parsedLogs, total };
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to get logs:', error);
-    return { logs: [], total: 0 };
-  }
+  return readLogs(KEYS.LOGS, limit, offset);
 }
 
-/**
- * Get logs for a specific user with pagination
- */
-export async function getTorznabLogsByUser(
-  passkey: string,
-  limit = 50,
-  offset = 0
-): Promise<{ logs: TorznabLogEntry[]; total: number }> {
+export async function getTorznabLogsByUser(passkey: string, limit = 50, offset = 0) {
+  return readLogs(`${KEYS.USER_LOGS}:${statsId(passkey)}`, limit, offset);
+}
+
+async function readLogs(key: string, limit: number, offset: number) {
   try {
-    const key = `${KEYS.USER_LOGS}:${passkey}`;
-    const total = await redis.llen(key);
-    const logs = await redis.lrange(key, offset, offset + limit - 1);
-    const parsedLogs = logs
-      .map((log) => {
-        try {
-          const entry = JSON.parse(log);
-          entry.passkey = `${entry.passkey.substring(0, 8)}...`;
-          entry.ip = entry.ip.split('.').slice(0, 2).join('.') + '.*.*';
-          return entry;
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean) as TorznabLogEntry[];
-    return { logs: parsedLogs, total };
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to get user logs:', error);
+    const [total, rows] = await Promise.all([
+      redis.llen(key), redis.lrange(key, offset, offset + limit - 1),
+    ]);
+    const logs = rows.flatMap(row => {
+      try {
+        return [safeLog(JSON.parse(row))];
+      } catch {
+        return [];
+      }
+    });
+    return { logs, total };
+  } catch {
+    console.error('[Torznab Stats] Failed to read logs');
     return { logs: [], total: 0 };
   }
 }
@@ -258,9 +198,11 @@ export async function getTorznabLogsByUser(
 async function updateUserStats(passkey: string, func: string): Promise<void> {
   try {
     const key = KEYS.USER_STATS;
-    const existing = await redis.hget(key, passkey);
+    const id = statsId(passkey);
+    const [current, legacy] = await redis.hmget(key, id, passkey);
+    const existing = current ?? legacy;
 
-    let stats: TorznabUserStats = existing
+    const stats: TorznabUserStats = existing
       ? JSON.parse(existing)
       : {
           totalRequests: 0,
@@ -279,25 +221,31 @@ async function updateUserStats(passkey: string, func: string): Promise<void> {
       stats.downloadRequests++;
     }
 
-    await redis.hset(key, passkey, JSON.stringify(stats));
+    await redis.hset(key, id, JSON.stringify(stats));
+    if (legacy) await redis.hdel(key, passkey);
     await redis.expire(key, STATS_TTL);
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to update user stats:', error);
+  } catch {
+    console.error('[Torznab Stats] Failed to update user stats');
   }
 }
 
-/**
- * Get stats for a specific user
- */
-export async function getTorznabUserStats(
-  passkey: string
-): Promise<TorznabUserStats | null> {
+/** One lookup per page. Existing counters move to the new field on write. */
+export async function getTorznabUserStats(passkeys: string[]): Promise<(TorznabUserStats | null)[]> {
+  if (!passkeys.length) return [];
   try {
-    const data = await redis.hget(KEYS.USER_STATS, passkey);
-    return data ? JSON.parse(data) : null;
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to get user stats:', error);
-    return null;
+    const fields = passkeys.flatMap(key => [statsId(key), key]);
+    const values = await redis.hmget(KEYS.USER_STATS, ...fields);
+    return passkeys.map((_, i) => {
+      const value = values[2 * i] ?? values[2 * i + 1];
+      try {
+        return value ? JSON.parse(value) : null;
+      } catch {
+        return null;
+      }
+    });
+  } catch {
+    console.error('[Torznab Stats] Failed to get user stats');
+    return passkeys.map(() => null);
   }
 }
 
@@ -306,10 +254,10 @@ export async function getTorznabUserStats(
  */
 export async function clearTorznabUserStats(passkey: string): Promise<void> {
   try {
-    await redis.hdel(KEYS.USER_STATS, passkey);
-    await redis.del(`${KEYS.USER_LOGS}:${passkey}`);
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to clear user stats:', error);
+    await redis.hdel(KEYS.USER_STATS, statsId(passkey), passkey);
+    await redis.del(`${KEYS.USER_LOGS}:${statsId(passkey)}`, `${KEYS.USER_LOGS}:${passkey}`);
+  } catch {
+    console.error('[Torznab Stats] Failed to clear user stats');
   }
 }
 
@@ -327,7 +275,7 @@ export async function getTorznabTopUsers(
       try {
         const stats = JSON.parse(data);
         users.push({
-          passkey: `${passkey.substring(0, 8)}...${passkey.substring(36)}`,
+          passkey: `${passkey.substring(0, 8)}...`,
           stats,
         });
       } catch {
@@ -352,20 +300,14 @@ export async function getTorznabRequestsByHour(
   hours = 24
 ): Promise<Array<{ hour: number; count: number }>> {
   try {
-    const now = Date.now();
-    const result: Array<{ hour: number; count: number }> = [];
-
-    for (let i = hours - 1; i >= 0; i--) {
-      const timestamp = now - i * 60 * 60 * 1000;
-      const hourKey = `${KEYS.HOURLY}:${Math.floor(timestamp / (60 * 60 * 1000))}`;
-      const count = await redis.get(hourKey);
-      result.push({
-        hour: Math.floor(timestamp / (60 * 60 * 1000)) * (60 * 60 * 1000),
-        count: count ? parseInt(count, 10) : 0,
-      });
-    }
-
-    return result;
+    if (!hours) return [];
+    const currentHour = Math.floor(Date.now() / 3_600_000);
+    const buckets = Array.from({ length: hours }, (_, i) => currentHour - hours + 1 + i);
+    const counts = await redis.mget(...buckets.map(hour => `${KEYS.HOURLY}:${hour}`));
+    return buckets.map((hour, i) => ({
+      hour: hour * 3_600_000,
+      count: Number(counts[i] ?? 0),
+    }));
   } catch (error) {
     console.error('[Torznab Stats] Failed to get hourly requests:', error);
     return [];
@@ -382,14 +324,17 @@ export async function trackRateLimitHit(passkey: string): Promise<void> {
     await redis.expire(KEYS.RATE_LIMIT_HITS, STATS_TTL);
 
     // Update user stats
-    const existing = await redis.hget(KEYS.USER_STATS, passkey);
+    const id = statsId(passkey);
+    const [current, legacy] = await redis.hmget(KEYS.USER_STATS, id, passkey);
+    const existing = current ?? legacy;
     if (existing) {
       const stats = JSON.parse(existing);
       stats.rateLimitHits = (stats.rateLimitHits || 0) + 1;
-      await redis.hset(KEYS.USER_STATS, passkey, JSON.stringify(stats));
+      await redis.hset(KEYS.USER_STATS, id, JSON.stringify(stats));
+      if (legacy) await redis.hdel(KEYS.USER_STATS, passkey);
     }
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to track rate limit hit:', error);
+  } catch {
+    console.error('[Torznab Stats] Failed to track rate limit hit');
   }
 }
 
@@ -472,8 +417,8 @@ export async function isTorznabUserBlocked(
 
     const entry = JSON.parse(data);
     return { blocked: true, reason: entry.reason };
-  } catch (error) {
-    console.error('[Torznab Stats] Failed to check user block status:', error);
-    return { blocked: false };
+  } catch {
+    // An unavailable block list is not an authorization decision.
+    throw createError({ statusCode: 503, message: 'Torznab access check unavailable' });
   }
 }

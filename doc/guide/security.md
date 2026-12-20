@@ -212,6 +212,8 @@ On a single-server install (`docker-compose.prod.yml`):
 | **Persistence** | Append-only file written every second, plus snapshots, in the `redis_data` volume. Temporary blocks therefore survive a restart |
 | **At rest** | Not encrypted. [Panic mode](./panic-mode.md) deletes the keys that hold passkeys, addresses or search queries (Torznab logs and statistics, the alert inbox, tracker abuse events) instead of encrypting them |
 
+With Torznab request logging enabled, search terms and torrent identifiers remain visible to admins. New entries omit client IPs and user agents and keep only the first eight characters of the passkey. Disabling logging stops new entries. It does not erase existing Redis data. Older entries are filtered on display. The global list holds up to 1,000 requests and each member list holds up to 100. Lists expire after seven days without a new entry.
+
 A temporary block ends within 24 hours. Its entry can stay in Redis longer: it is removed the next time that address shows up, or when the whole list has seen no new block for 24 hours. To keep nothing of Redis on disk, encrypt the disk of the server: turning persistence off would also drop every temporary block at each restart.
 
 The [high-availability](./high-availability.md) stack differs: Redis listens on the private address of its node, `CONFIG` stays enabled because Sentinel needs it, and no memory limit is set.

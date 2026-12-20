@@ -1,117 +1,61 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-describe('Security Headers', () => {
-  const REQUIRED_HEADERS = {
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'X-XSS-Protection': '1; mode=block',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-    'X-DNS-Prefetch-Control': 'off',
-  };
+vi.mock('../../server/utils/rateLimit', () => ({
+  getClientIP: () => '127.0.0.1',
+  isNetworkRequest: () => true,
+  isBlacklisted: () => false,
+  detectDDoS: vi.fn(),
+}));
+vi.mock('../../server/utils/bannedIps', () => ({ getIpBan: () => undefined }));
+vi.mock('../../server/utils/alerts', () => ({}));
+vi.mock('../../server/utils/adminAuth', () => ({}));
+vi.mock('../../server/db', () => ({}));
 
-  describe('Basic Security Headers', () => {
-    Object.entries(REQUIRED_HEADERS).forEach(([header, value]) => {
-      it(`should set ${header} header`, () => {
-        expect(value).toBeDefined();
-        expect(typeof value).toBe('string');
-      });
-    });
+async function headersFor(path: string) {
+  const headers: Record<string, string> = {};
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubGlobal('defineEventHandler', handler => handler);
+  vi.stubGlobal('setHeader', (_: unknown, key: string, value: string) => { headers[key] = value; });
+  vi.stubGlobal('getHeader', () => undefined);
+  vi.stubGlobal('getQuery', () => ({}));
+  vi.stubGlobal('getUserSession', () => ({}));
+  const { default: middleware } = await import('../../server/middleware/security');
+  await middleware({ path, method: 'GET' } as never);
+  return headers;
+}
+
+describe('security middleware', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  describe('Content Security Policy', () => {
-    const CSP = [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https:",
-      "font-src 'self' data:",
-      "connect-src 'self'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      'upgrade-insecure-requests',
-    ].join('; ');
-
-    it('should have a valid CSP', () => {
-      expect(CSP).toContain("default-src 'self'");
-      expect(CSP).toContain("frame-ancestors 'none'");
-      expect(CSP).toContain('upgrade-insecure-requests');
-    });
-
-    it('should restrict script sources', () => {
-      expect(CSP).toContain('script-src');
-      expect(CSP).toContain("'self'");
-    });
-
-    it('should restrict frame ancestors', () => {
-      expect(CSP).toContain("frame-ancestors 'none'");
-    });
-
-    it('should upgrade insecure requests', () => {
-      expect(CSP).toContain('upgrade-insecure-requests');
-    });
-
-    it('should restrict form actions', () => {
-      expect(CSP).toContain("form-action 'self'");
-    });
-
-    it('should restrict base URI', () => {
-      expect(CSP).toContain("base-uri 'self'");
-    });
+  it.each([
+    '/', '/admin', '/api/auth/passkey', '/api/auth/api-key', '/api/_auth/session',
+    '/api/dashboard', '/api/torrents/example/download', '/api/torznab/api', '/api/rss/latest',
+  ])('prevents storage of dynamic responses on %s', async path => {
+    expect(await headersFor(path)).toMatchObject({ 'Cache-Control': 'private, no-store' });
   });
 
-  describe('HSTS Header', () => {
-    it('should have HSTS in production', () => {
-      const hsts = 'max-age=31536000; includeSubDomains; preload';
-
-      expect(hsts).toContain('max-age=31536000');
-      expect(hsts).toContain('includeSubDomains');
-      expect(hsts).toContain('preload');
-    });
-
-    it('should have 1-year max-age', () => {
-      const maxAge = 31536000; // 1 year in seconds
-      const oneYear = 365 * 24 * 60 * 60;
-
-      expect(maxAge).toBe(oneYear);
-    });
+  it('leaves hashed assets cacheable', async () => {
+    expect(await headersFor('/_nuxt/app.js')).not.toHaveProperty('Cache-Control');
   });
 
-  describe('Permissions Policy', () => {
-    const policy = 'camera=(), microphone=(), geolocation=()';
-
-    it('should disable camera', () => {
-      expect(policy).toContain('camera=()');
+  it('sends the production browser protections', async () => {
+    const headers = await headersFor('/');
+    expect(headers).toMatchObject({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'X-XSS-Protection': '1; mode=block',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'X-DNS-Prefetch-Control': 'off',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
     });
-
-    it('should disable microphone', () => {
-      expect(policy).toContain('microphone=()');
-    });
-
-    it('should disable geolocation', () => {
-      expect(policy).toContain('geolocation=()');
-    });
-  });
-
-  describe('Referrer Policy', () => {
-    it('should use strict-origin-when-cross-origin', () => {
-      const policy = 'strict-origin-when-cross-origin';
-      expect(policy).toBe('strict-origin-when-cross-origin');
-    });
-  });
-
-  describe('X-Frame-Options', () => {
-    it('should deny framing', () => {
-      const xfo = 'DENY';
-      expect(xfo).toBe('DENY');
-    });
-  });
-
-  describe('X-Content-Type-Options', () => {
-    it('should prevent MIME sniffing', () => {
-      const xcto = 'nosniff';
-      expect(xcto).toBe('nosniff');
-    });
+    const policy = headers['Content-Security-Policy'];
+    for (const directive of [
+      "default-src 'self'", "script-src 'self'", "frame-ancestors 'none'",
+      "form-action 'self'", "base-uri 'self'", 'upgrade-insecure-requests',
+    ]) expect(policy).toContain(directive);
   });
 });
