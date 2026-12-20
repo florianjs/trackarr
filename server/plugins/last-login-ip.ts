@@ -1,15 +1,17 @@
 import { isNotNull } from 'drizzle-orm';
 
 // STORE_LAST_LOGIN_IP=false: sign-in addresses stored before the setting was
-// turned off are erased, once at each start (nothing new is written, see
-// server/utils/lastLoginIp.ts). Ciphertext left by panic mode goes too.
+// turned off are erased, once at each start. Without this an account that
+// never signs in again would keep its address for good. Ciphertext left by
+// panic mode goes too. users.banned_ip is left alone: it is the record that
+// lets an unban lift an address ban made earlier.
 export default defineNitroPlugin(() => {
   if (process.env.NODE_ENV === 'test') return;
 
   setTimeout(async () => {
     try {
-      const { storesLastLoginIp } = await import('../utils/lastLoginIp');
-      if (storesLastLoginIp()) return;
+      const { shouldStoreLastLoginIp } = await import('../utils/crypto');
+      if (shouldStoreLastLoginIp()) return;
 
       const { db, schema } = await import('../db');
       const erased = await db

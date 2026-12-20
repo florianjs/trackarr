@@ -3,9 +3,8 @@ import { readOptionalSecret } from './secrets';
 
 /**
  * IP Hashing Utilities
- * IPs are hashed with HMAC-SHA256 under IP_HASH_SECRET, with the date in the
- * message: a hash cannot be matched from one day to the next, while it still
- * identifies an address within the day (alerts, peer statistics)
+ * IPs are hashed with HMAC-SHA256 keyed by IP_HASH_SECRET and scoped to the
+ * current UTC date so hashes cannot be correlated across days.
  */
 
 // Generate a daily salt based on date
@@ -37,27 +36,45 @@ function getIpHashSecret(): string {
   return devIpHashSecret;
 }
 
-/** HMAC-SHA256(IP_HASH_SECRET, "<YYYY-MM-DD>:<value>"), first 16 hex chars */
-function dailyHash(value: string, now: Date): string {
-  const date = now.toISOString().slice(0, 10);
-  return createHmac('sha256', getIpHashSecret()).update(`${date}:${value}`).digest('hex').slice(0, 16);
+function getDailyDate(): string {
+  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
 }
 
 /**
- * Hash an IP address for storage: keyed, and different every day (UTC).
- * 16 hex chars are enough to tell addresses apart within a day.
- * Same output as `hash_ip` in tracker/src/crypto.rs.
+ * Whether to persist the client IP address in `users.last_ip` on registration
+ * and login. Enabled by default; set `STORE_LAST_LOGIN_IP=false` to disable
+ * (which also disables the multi-account guard and "ban user and last IP").
+ * Case and surrounding spaces do not matter: `False` or ` false ` in a `.env`
+ * must not leave storage on without a sign of it.
  */
-export function hashIP(ip: string, now: Date = new Date()): string {
-  return dailyHash(ip, now);
+export function shouldStoreLastLoginIp(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.STORE_LAST_LOGIN_IP?.trim().toLowerCase() !== 'false';
+}
+
+/**
+ * Hash an IP address for storage
+ * Uses HMAC-SHA256 keyed with IP_HASH_SECRET over "<YYYY-MM-DD>:<ip>"
+ * Result is a 16-char hex string (truncated for storage efficiency)
+ */
+export function hashIP(ip: string): string {
+  const hash = createHmac('sha256', getIpHashSecret())
+    .update(`${getDailyDate()}:${ip}`)
+    .digest('hex');
+
+  // Return first 16 chars - enough for uniqueness within daily context
+  return hash.slice(0, 16);
 }
 
 /**
  * Hash a peer ID for anonymization
  * Peer IDs are client-generated and could contain identifying info
  */
-export function hashPeerId(peerId: string, now: Date = new Date()): string {
-  return dailyHash(`peer:${peerId}`, now);
+export function hashPeerId(peerId: string): string {
+  const hash = createHmac('sha256', getIpHashSecret())
+    .update(`${getDailyDate()}:peer:${peerId}`)
+    .digest('hex');
+
+  return hash.slice(0, 16);
 }
 
 /**

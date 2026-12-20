@@ -32,7 +32,7 @@ Rules:
 - An exempt account does not put others on hold either.
 
 ::: warning Needs the sign-in address
-The guard compares the last sign-in address of each account. With `STORE_LAST_LOGIN_IP=false` ([IP Privacy](./security.md#keeping-no-sign-in-address)) none is stored and the guard holds nobody, whatever the switch says.
+The guard compares the last sign-in address of each account. With `STORE_LAST_LOGIN_IP=false` ([IP Privacy](./security.md#ip-privacy)) none is stored and the guard holds nobody, whatever the switch says. The admin screen says so.
 :::
 
 ::: tip Shared IPs

@@ -1,6 +1,7 @@
 mod abuse;
 mod bencode;
 mod client_ip;
+mod clients;
 mod config;
 mod credit;
 mod crypto;

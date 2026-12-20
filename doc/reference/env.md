@@ -12,7 +12,7 @@ These must be set for the application to run:
 | `REDIS_URL`             | Redis connection string            | `redis://:password@host:6379`         |
 | `NUXT_APP_SECRET`       | Session encryption key (32+ chars) | Random string                         |
 | `TRACKER_SECRET`        | Secret for passkey generation      | Random string                         |
-| `IP_HASH_SECRET`        | Secret for IP hashing              | Random string                         |
+| `IP_HASH_SECRET`        | Secret for IP hashing (at least 32 random characters, same on every app node and the tracker) | `openssl rand -hex 32` |
 | `TRACKER_INTERNAL_TOKEN` | Token between the app and the tracker service | `openssl rand -hex 32`          |
 
 ## Application Settings
@@ -55,11 +55,12 @@ Without `PG_SUPERUSER` and `PG_SUPERUSER_PASSWORD` (installs from before the rol
 | `RATE_LIMIT_WINDOW` | Rate limit window (seconds)                                                                         | `60`              |
 | `RATE_LIMIT_MAX`    | Max requests per window                                                                             | `100`             |
 | `SESSION_MAX_AGE`   | Session lifetime (seconds)                                                                          | `604800` (7 days) |
-| `STORE_LAST_LOGIN_IP` | `false`: the last sign-in address of an account is never stored, see [IP Privacy](../guide/security.md#ip-privacy) | `true` |
 
 ### Security alerts
 
 Brute force (per account and from the tracker), honeypot hits, blocked IPs and impossible upload claims (possible ratio cheats) are listed in the admin dashboard. To be notified as well, set one or more webhooks (production only, unless `ENABLE_DEV_ALERTS=true`). The same alert is sent at most once every 5 minutes per IP, user or account. Step by step: [Getting Alerted Outside the Admin Panel](/guide/security#getting-alerted-outside-the-admin-panel).
+
+Accepted retention exception: alerts keep the client address in the Redis inbox (`security:alerts`, last 200; panic mode purges the key) and send it to configured webhooks, while the process log omits it.
 
 | Variable               | Description                                                                        | Default |
 | ---------------------- | ---------------------------------------------------------------------------------- | ------- |
@@ -68,7 +69,10 @@ Brute force (per account and from the tracker), honeypot hits, blocked IPs and i
 | `SECURITY_WEBHOOK_URL` | Any endpoint: receives the alert as JSON (`type`, `severity`, `title`, `ip`, …)    | —       |
 | `ENABLE_DEV_ALERTS`    | Send webhooks outside production too                                               | `false` |
 | `HONEYPOT_BAN`         | `false`: honeypot paths (`/wp-admin`, `/.env`, `*.php`…) only alert, without blocking the IP (otherwise each probe blocks it for 5 min) | `true` |
+| `STORE_LAST_LOGIN_IP`  | `false`: do not store `users.last_ip` on registration or login (addresses already stored are erased when the server starts; existing address bans remain removable on unban). Disables the multi-account guard and new "ban user and their last IP" address bans | `true` |
 | `UPDATE_CHECK`         | `false`: never read the release list on GitHub. The admin panel then shows no update notice, security updates included | `true` |
+
+`IP_HASH_SECRET` must be at least 32 random characters in production and identical on every app node and the tracker. Address hashes are scoped to the UTC date (`YYYY-MM-DD:<ip>`) and cannot be correlated across days. Rotation is manual, not scheduled: replace the value everywhere and restart the app nodes and tracker together.
 
 ### Panic watchdog
 
@@ -99,6 +103,8 @@ The tracker is a separate service (`tracker/`, container `trackarr-tracker`). It
 | `TRACKER_SNAPSHOT_PATH`  | Swarm snapshot written on graceful stop, loaded on start (unset: disabled)  | `/data/swarms.bin` in the image |
 | `TRACKER_MAX_PEERS_PER_USER` | Peers one user may have in one swarm | `3` |
 | `TRACKER_MAX_FAILURES_PER_MINUTE` | Failed lookups per client (IPv6 /64) before it is refused for the minute | `120` |
+| `TRACKER_ALLOWED_CLIENTS` | Comma-separated `peer_id` prefixes allowed on `/announce` (`event=stopped` is always accepted so restored peers can withdraw; unset: allow all) | — |
+| `TRACKER_ALLOWED_USER_AGENTS` | Comma-separated case-insensitive `User-Agent` prefixes allowed on `/announce` (`event=stopped` is always accepted; unset: allow all) | — |
 | `TRACKER_HEADER_TIMEOUT_SECS` | Time a client gets to send request headers | `10` |
 | `TRACKER_MAX_CONNECTIONS` | Simultaneous connections per listener | `10000` |
 | `DB_POOL_WAIT_MS` | Longest wait for a database connection (tracker) | `2000` |

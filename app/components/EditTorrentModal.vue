@@ -76,111 +76,7 @@
           </div>
 
           <!-- Description -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between ms-1">
-              <label
-                class="text-xs font-medium text-text-muted"
-                >{{ t('markdown.descriptionLabel') }}</label
-              >
-              <button
-                type="button"
-                class="text-xs font-medium transition-colors"
-                :class="
-                  isPreview ? 'text-white' : 'text-text-muted hover:text-white'
-                "
-                @click="isPreview = !isPreview"
-              >
-                {{ isPreview ? t('common.edit') : t('markdown.preview') }}
-              </button>
-            </div>
-
-            <div v-if="!isPreview" class="space-y-0">
-              <!-- Toolbar -->
-              <div
-                class="flex items-center gap-1 p-1 bg-bg-tertiary border border-border rounded-t-sm border-b-0"
-              >
-                <button
-                  type="button"
-                  class="toolbar-btn"
-                  :title="t('markdown.bold')"
-                  @click="insertMarkdown('bold')"
-                >
-                  <Icon name="ph:text-b-bold" />
-                </button>
-                <button
-                  type="button"
-                  class="toolbar-btn"
-                  :title="t('markdown.italic')"
-                  @click="insertMarkdown('italic')"
-                >
-                  <Icon name="ph:text-italic-bold" />
-                </button>
-                <div class="w-px h-3 bg-border mx-1"></div>
-                <button
-                  type="button"
-                  class="toolbar-btn"
-                  :title="t('markdown.link')"
-                  @click="insertMarkdown('link')"
-                >
-                  <Icon name="ph:link-bold" />
-                </button>
-                <button
-                  type="button"
-                  class="toolbar-btn"
-                  :title="t('markdown.image')"
-                  @click="insertMarkdown('image')"
-                >
-                  <Icon name="ph:image-bold" />
-                </button>
-                <div class="w-px h-3 bg-border mx-1"></div>
-                <button
-                  type="button"
-                  class="toolbar-btn"
-                  :title="t('markdown.list')"
-                  @click="insertMarkdown('list')"
-                >
-                  <Icon name="ph:list-bullets-bold" />
-                </button>
-                <button
-                  type="button"
-                  class="toolbar-btn"
-                  :title="t('markdown.quote')"
-                  @click="insertMarkdown('quote')"
-                >
-                  <Icon name="ph:quotes-bold" />
-                </button>
-                <button
-                  type="button"
-                  class="toolbar-btn"
-                  :title="t('markdown.code')"
-                  @click="insertMarkdown('code')"
-                >
-                  <Icon name="ph:code-bold" />
-                </button>
-              </div>
-              <textarea
-                ref="textareaRef"
-                v-model="description"
-                rows="6"
-                class="input w-full !py-2 text-xs font-medium resize-none rounded-t-none"
-                :placeholder="t('markdown.descriptionPlaceholder')"
-              ></textarea>
-            </div>
-
-            <div
-              v-else
-              class="input w-full min-h-[158px] !py-3 text-xs overflow-y-auto bg-bg-primary/50"
-            >
-              <div
-                v-if="description"
-                class="prose prose-invert prose-xs max-w-none description-preview"
-                v-html="renderedDescription"
-              ></div>
-              <div v-else class="text-text-muted italic text-xs">
-                {{ t('markdown.nothingToPreview') }}
-              </div>
-            </div>
-          </div>
+          <DescriptionEditor ref="descriptionEditor" v-model="description" />
 
           <!-- Error Message -->
           <div
@@ -253,7 +149,7 @@ const emit = defineEmits<{
   saved: [];
 }>();
 
-const textareaRef = ref<HTMLTextAreaElement | null>(null);
+const descriptionEditor = ref<{ showEditor: () => void } | null>(null);
 const selectedCategoryId = ref('');
 const name = ref('');
 const mediaIds = ref({ imdbId: '', tmdbId: '', tvdbId: '' });
@@ -270,17 +166,10 @@ function loadForm(torrent: TorrentData) {
   };
 }
 const description = ref('');
-const isPreview = ref(false);
 const isSaving = ref(false);
 const error = ref<string | null>(null);
 
 const { data: categories } = await useSharedFetch<Category[]>('/api/categories');
-
-// Links and images to other sites: admin setting (Security tab)
-const descriptionPolicy = useDescriptionPolicy();
-const renderedDescription = computed(() => {
-  return renderDescription(description.value, descriptionPolicy.value);
-});
 
 // Initialize form data when torrent prop changes
 watch(
@@ -299,7 +188,7 @@ watch(
       loadForm(props.torrent);
       // Only on opening: the reload after a failed poster keeps the choice
       poster.value = { kind: 'keep' };
-      isPreview.value = false;
+      descriptionEditor.value?.showEditor();
       error.value = null;
     }
   }
@@ -328,69 +217,6 @@ function close() {
   emit('close');
 }
 
-function insertMarkdown(type: string) {
-  if (!textareaRef.value) return;
-
-  const start = textareaRef.value.selectionStart;
-  const end = textareaRef.value.selectionEnd;
-  const text = description.value;
-  const selected = text.substring(start, end);
-
-  let before = '';
-  let after = '';
-  let placeholder = '';
-
-  switch (type) {
-    case 'bold':
-      before = '**';
-      after = '**';
-      placeholder = t('markdown.placeholders.bold');
-      break;
-    case 'italic':
-      before = '*';
-      after = '*';
-      placeholder = t('markdown.placeholders.italic');
-      break;
-    case 'link':
-      before = '[';
-      after = '](url)';
-      placeholder = t('markdown.placeholders.link');
-      break;
-    case 'image':
-      before = '![';
-      after = '](url)';
-      placeholder = t('markdown.placeholders.image');
-      break;
-    case 'list':
-      before = '\n- ';
-      after = '';
-      placeholder = t('markdown.placeholders.list');
-      break;
-    case 'quote':
-      before = '\n> ';
-      after = '';
-      placeholder = t('markdown.placeholders.quote');
-      break;
-    case 'code':
-      before = '`';
-      after = '`';
-      placeholder = t('markdown.placeholders.code');
-      break;
-  }
-
-  const content = selected || placeholder;
-  description.value =
-    text.substring(0, start) + before + content + after + text.substring(end);
-
-  // Focus back and select
-  nextTick(() => {
-    if (!textareaRef.value) return;
-    textareaRef.value.focus();
-    const newStart = start + before.length;
-    const newEnd = newStart + content.length;
-    textareaRef.value.setSelectionRange(newStart, newEnd);
-  });
-}
 
 async function save() {
   isSaving.value = true;
@@ -438,43 +264,3 @@ async function save() {
 }
 </script>
 
-<style scoped>
-.toolbar-btn {
-  @apply w-7 h-7 flex items-center justify-center rounded-sm text-text-muted hover:text-white hover:bg-white/5 transition-all;
-}
-
-.toolbar-btn :deep(svg) {
-  @apply w-3.5 h-3.5;
-}
-
-.description-preview :deep(img) {
-  max-width: 100%;
-  height: auto;
-  border-radius: 2px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.description-preview :deep(p) {
-  margin-bottom: 0.75rem;
-}
-
-.description-preview :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.description-preview :deep(a) {
-  color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.description-preview :deep(ul),
-.description-preview :deep(ol) {
-  margin-bottom: 0.75rem;
-  padding-inline-start: 1.25rem;
-}
-
-.description-preview :deep(li) {
-  margin-bottom: 0.25rem;
-}
-</style>

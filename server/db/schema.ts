@@ -56,6 +56,9 @@ export const users = pgTable(
     totpRecoveryCodes: text('totp_recovery_codes').array().default(sql`'{}'::text[]`).notNull(),
     roleId: text('role_id'),
     lastIp: text('last_ip'),
+    // Address whose IP ban this account's ban created: unban uses it after
+    // last_ip is cleared under STORE_LAST_LOGIN_IP=false
+    bannedIp: text('banned_ip'),
     uploaded: bigint('uploaded', { mode: 'number' }).default(0).notNull(),
     downloaded: bigint('downloaded', { mode: 'number' }).default(0).notNull(),
     invitesRemaining: integer('invites_remaining').default(0).notNull(),
@@ -101,6 +104,27 @@ export const ipAppeals = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [index('ip_appeals_user_idx').on(table.userId, table.createdAt)]
+);
+
+// ============================================================================
+// IP hold peers (accounts seen on the address when a hold was placed)
+// Keeps the shared-IP context in moderation after users.last_ip is cleared
+// ============================================================================
+export const ipHoldPeers = pgTable(
+  'ip_hold_peers',
+  {
+    heldUserId: text('held_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    peerUserId: text('peer_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('ip_hold_peers_pk').on(table.heldUserId, table.peerUserId),
+    index('ip_hold_peers_peer_idx').on(table.peerUserId),
+  ]
 );
 
 // ============================================================================

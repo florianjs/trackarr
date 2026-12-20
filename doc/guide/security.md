@@ -88,37 +88,19 @@ Forum posts, comments, private messages and shoutbox messages are rendered as pl
 
 ## IP Privacy
 
-- Peer lists, statistics and the alerts raised by the tracker carry a keyed hash of the address: HMAC-SHA256 under `IP_HASH_SECRET`, with the date in the message. The same address gives another hash every day, so hashes cannot be followed over time, and the server refuses to start in production with a secret shorter than 32 characters
-- Two records keep the address itself, both in Redis and deleted by panic mode: the alert inbox of the admin panel (brute force, trap paths), which also sends it to the webhooks you set, and the Torznab request log, which can be turned off in **Admin → Torznab**. The process log never holds it
+- Peer lists and daily statistics carry a 16-character truncated HMAC-SHA256 hash of the address, keyed with `IP_HASH_SECRET` and scoped to the current UTC date (`YYYY-MM-DD:<ip>`), so hashes cannot be correlated across days
+- `IP_HASH_SECRET` must be at least 32 random characters in production and the same on every app node and the tracker; placeholder or short values are refused. Rotation is manual, not scheduled: replace the value everywhere and restart the app nodes and tracker together
+- Security alerts strip the client address from the process log. As an accepted retention exception, the Redis inbox (`security:alerts`, last 200 alerts, purged by panic mode) and configured webhooks keep the address so admins can identify its source
 - Caddy access logs keep no client address, and query strings lose `passkey` and `apikey`
-- The last sign-in address is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it
+- By default, the last sign-in address (`users.last_ip`) is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it. Set `STORE_LAST_LOGIN_IP=false` to stop persisting it (addresses stored before are erased when the server starts); doing so disables the multi-account guard and "ban the user and their last IP": account bans no longer create or update address bans. An address ban made earlier is recorded on the account separately from `last_ip` (also encrypted by panic mode), so unban still removes it after the address is cleared
+- A hold's shared-IP list is kept as account relationships recorded when the hold was placed, not as addresses, until staff decide the appeal; clearing `last_ip` does not erase that context
 - Peer addresses live in the tracker's memory while a peer is active, since other peers need them to connect
 
-### Keeping No Sign-In Address
+### Tor Browser Notes
 
-Set this in `.env` and run the installer again (or restart the app):
-
-```bash
-STORE_LAST_LOGIN_IP=false
-```
-
-From then on no sign-in address is written to the database, and the ones stored before are erased when the server starts. What you give up:
-
-- the [multi-account guard](./safeguards.md#multi-account-guard) holds nobody: it has no address to compare. **Admin → Safeguards** says so under its switch
-- banning a member no longer bans their address with them
-
-Addresses banned before stay banned: they are a list of their own, not tied to an account.
-
-### Tor Browser
-
-Trackarr works in Tor Browser, with these limits:
-
-- **JavaScript is required.** Signing in, signing up and the Proof of Work run in the browser (Web Crypto). The "Safest" security level turns JavaScript off: use "Standard" or "Safer"
-- **Signing up takes longer.** The Proof of Work runs slower there than in an ordinary browser
-- **Nothing is remembered between sessions.** Tor Browser erases cookies when it closes: members sign in again each time, and the browser is no longer "known" for the account. If the account is under a guessing attack at that moment, the member waits like everyone else until the attack stops (see [Login Protection](#login-protection))
-- **Exit addresses are shared.** A rate limit or a block earned by someone else on the same exit applies to the member too, and the multi-account guard sees every member behind that exit as one address. A community of Tor users should turn the guard off
-
-Trackarr itself is not reachable as an onion service.
+- **JavaScript & Web Crypto:** Zero-knowledge registration and login derive the verifier in the browser using Web Crypto (PBKDF2, 100,000 iterations), so JavaScript must be enabled. Higher Tor Browser security levels can slow or restrict client-side crypto depending on configuration.
+- **Ephemeral cookies:** Tor Browser clears cookies on exit and on *New Identity*. Sessions and the `knownDevice` anti-lockout cookie will not persist across restarts or new identities.
+- **Shared or rotating exit nodes:** Multiple members behind the same exit node can trigger per-IP rate limits or the multi-account guard (unless `STORE_LAST_LOGIN_IP=false` is set).
 
 ## Attack Detection
 
@@ -164,7 +146,7 @@ The installer keeps these values when you run it again.
 - The same alert is sent at most once every 5 minutes per address, user or account, across all app nodes.
 - Webhooks are only called in production.
 - The JSON sent to `SECURITY_WEBHOOK_URL` holds `type`, `severity`, `title`, `description`, `timestamp` and, when known, `ip`, `userAgent`, `endpoint` and `details`.
-- A webhook that fails is logged (`Failed to send security alert to webhook`) and not retried. The alert stays in the admin panel.
+- A webhook has 10 seconds to answer. One that fails or does not answer in time is logged (`Failed to send security alert to webhook`, `Error sending security alert to webhook`) and not retried. The alert stays in the admin panel.
 - Releases up to v1.8.0 accepted these variables in `.env` without passing them to the app: no webhook was ever called. Update, then restart the app as above.
 
 ## Security Updates
@@ -229,6 +211,7 @@ It covers SSH (keys only, no password for `root`), fail2ban, automatic security 
 
 ## Learn More
 
+- [Threat Model](/guide/threat-model): What Trackarr protects against, and what it does not
 - [Audits and Tests](/guide/security-audits): What was attacked and what changed
 - [Zero-Knowledge Authentication](/guide/zero-knowledge-auth): How passwords are never transmitted
 - [Two-Factor Authentication](/guide/two-factor): Authenticator codes, recovery, staff requirement
@@ -236,5 +219,6 @@ It covers SSH (keys only, no password for `root`), fail2ban, automatic security 
 - [Remote Panic Trigger](/guide/remote-panic): Start panic mode from a secret link, without a session
 - [Warrant Canary](/guide/warrant-canary): Public statement that no secret order was received
 - [Honeypots](/guide/honeypots): Traps for scanners and bots
+- [Anti-Cheat & Passkey Rotation](/guide/anti-cheat): Tracker credit caps, abuse alerts, client allowlist, and passkey rotation
 - [Community Safeguards](/guide/safeguards): Hateful words filter and multi-account guard
 - [Backup & Restore](/guide/backup-restore): Encrypted backups and restore tests

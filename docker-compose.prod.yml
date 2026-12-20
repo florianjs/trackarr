@@ -95,8 +95,6 @@ services:
       NUXT_PUBLIC_TRACKER_HTTP_URL: ${TRACKER_HTTP_URL:-http://localhost:8080/announce}
       # Security: Secret for hashing peer IPs
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
-      # false: the last sign-in address of an account is never stored
-      STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
       # Registration proof of work, in bits (empty: built-in default)
       POW_DIFFICULTY: ${POW_DIFFICULTY:-}
       # Tracker service private API (swarm peers, status)
@@ -114,6 +112,8 @@ services:
       SECURITY_WEBHOOK_URL: ${SECURITY_WEBHOOK_URL:-}
       # false: honeypot paths only alert, without blocking the address
       HONEYPOT_BAN: ${HONEYPOT_BAN:-}
+      # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
+      STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
       # Panic watchdog: what the app probes to know it still has Internet and
       # its usual public address (empty: built-in defaults)
       PANIC_WATCHDOG_PROBES: ${PANIC_WATCHDOG_PROBES:-}
@@ -131,6 +131,7 @@ services:
     networks:
       - trackarr-public
       - trackarr-internal
+      - monero-wallet # view-only Monero wallet (profile monero): the app alone reaches it
     depends_on:
       postgres:
         condition: service_healthy
@@ -188,6 +189,9 @@ services:
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
       # Behind Caddy, which sets X-Forwarded-For: trust that one proxy
       TRACKER_TRUST_PROXY: "true"
+      # Optional client allowlist (comma-separated prefixes; empty allows all)
+      TRACKER_ALLOWED_CLIENTS: ${TRACKER_ALLOWED_CLIENTS:-}
+      TRACKER_ALLOWED_USER_AGENTS: ${TRACKER_ALLOWED_USER_AGENTS:-}
       # Debug mode for verbose tracker logging
       TRACKER_DEBUG: ${TRACKER_DEBUG:-false}
     volumes:
@@ -464,13 +468,13 @@ services:
       - --disable-rpc-login
       - --daemon-address=${MONERO_DAEMON_ADDRESS:-}
     environment:
-      # No login: reachable only by the app, inside Docker (no published port)
+      # No login: no published port, and on a network shared with the app only
       RPC_EXPOSE_UNAUTHENTICATED: "1"
     volumes:
       - monero_wallet:/home/monero/wallet
     networks:
-      - trackarr-internal # reached by the app
-      - trackarr-public # reaches the Monero node (trackarr-internal has no internet)
+      - monero-wallet # reached by the app, and by nothing else
+      - monero-node # reaches the Monero node (monero-wallet has no internet)
     deploy:
       resources:
         limits:
@@ -519,6 +523,14 @@ networks:
   trackarr-public:
     driver: bridge
   docker-proxy:
+    driver: bridge
+  # View-only Monero wallet: the app talks to it here. The other containers
+  # (Caddy, the tracker, PostgreSQL, Redis) are not on it and cannot reach it
+  monero-wallet:
+    driver: bridge
+    internal: true
+  # Way out of the wallet to its Monero node, shared with nothing
+  monero-node:
     driver: bridge
   trackarr-internal:
     driver: bridge

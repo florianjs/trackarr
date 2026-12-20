@@ -6,7 +6,7 @@
 
 Built with Nuxt 4 • Rust • PostgreSQL • Redis
 
-[![Node.js](https://img.shields.io/badge/Node.js-24+-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-26+-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?style=flat&logo=nuxtdotjs&logoColor=white)](https://nuxt.com/)
 [![Rust](https://img.shields.io/badge/Rust-1.95+-DEA584?style=flat&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -58,6 +58,8 @@ Built with Nuxt 4 • Rust • PostgreSQL • Redis
 ## 🔐 Security Architecture
 
 Trackarr is built so that a stolen database is worth as little as possible: passwords never reach the server, and one admin action can turn every sensitive field into ciphertext.
+
+It is a tracker for the public Internet, not an anonymity system. What it protects against and what it does not (peer addresses, a compromised server, a disk seized while powered off) is written down in the [threat model](https://florianjs.github.io/trackarr/guide/threat-model).
 
 <table>
 <tr>
@@ -182,7 +184,7 @@ The encryption key is derived from the panic password itself, so the database al
 ### Prerequisites
 
 - **Docker** & Docker Compose (the installer builds the app and the Rust tracker images)
-- For development outside Docker: **Node.js** 22+ and **npm** for the app, **Rust** 1.95+ for the tracker
+- For development outside Docker: **Node.js** 26+ and **npm** for the app (the version of the Docker image and of CI), **Rust** 1.95+ for the tracker
 
 #### Optional
 
@@ -276,7 +278,7 @@ docker compose logs -f app
 | **Staff**          | Every moderator and admin action in an audit log, alerts when admin rights or payment details change |
 | **Redis**          | Password auth, command restrictions, memory limits         |
 | **Network**        | Only Caddy is published, proxy headers trusted only from `TRUSTED_PROXIES`, trap paths for scanners |
-| **Privacy**        | Hashed IPs in peer stats and alerts, no client address and no passkey in access logs. The last login IP is kept per user for IP bans (`STORE_LAST_LOGIN_IP=false` keeps none), and peer IPs live in the tracker's memory while a peer is active. |
+| **Privacy**        | Hashed IPs in peer stats and alerts, no client address and no passkey in access logs. The last login IP is kept per user for IP bans, and peer IPs live in the tracker's memory while a peer is active. |
 
 ### Rate Limits
 
@@ -346,7 +348,7 @@ When a release fixes a vulnerability, every instance that has not installed it s
 | i18n     | @nuxtjs/i18n                        | 8 UI languages                      |
 | Backend  | Nitro Server Engine                 | API routes, middleware              |
 | Database | PostgreSQL 16 + Drizzle ORM         | Data persistence, full-text search  |
-| Cache    | Redis 7                             | Swarm counters, sessions, rate limiting |
+| Cache    | Redis 7                             | Swarm counters, rate limiting, alerts |
 | Tracker  | Rust (Tokio, axum), [`tracker/`](tracker/README.md) | HTTP announces & scrapes (no UDP / WebSocket) |
 | Crypto   | Web Crypto API, scrypt, AES-256-GCM | ZKE auth, Panic encryption          |
 | Monitor  | Beszel + admin dashboard            | Host/container stats, alerting, app metrics |

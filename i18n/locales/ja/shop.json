@@ -139,11 +139,11 @@
       "delete": "削除",
       "confirmDelete": "「{name}」を削除しますか？",
       "grant": "ポイントの付与・削除",
-      "grantUser": "ユーザー ID",
+      "grantUser": "ユーザー名（または ID）",
       "grantAmount": "数量（マイナスで削除）",
       "grantReason": "理由",
       "grantSubmit": "適用",
-      "granted": "残高を更新しました：{points} pt"
+      "granted": "{username} の残高を更新しました：{points} pt"
     },
     "nav": {
       "shop": "ショップ",

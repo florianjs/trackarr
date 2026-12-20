@@ -180,6 +180,7 @@ export default defineEventHandler(async (event) => {
             passkey: decryptOrKeep(user.passkey, key, legacyIv)!,
             apiKey: decryptOrKeep(user.apiKey, key, legacyIv),
             lastIp: decryptOrKeep(user.lastIp, key, legacyIv) ?? undefined,
+            bannedIp: decryptOrKeep(user.bannedIp, key, legacyIv) ?? undefined,
           })
           .where(eq(users.id, user.id));
       }

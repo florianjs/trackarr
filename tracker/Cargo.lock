@@ -1462,7 +1462,6 @@ dependencies = [
  "fastrand",
  "futures-util",
  "getrandom",
- "hmac",
  "hyper",
  "hyper-util",
  "indexmap",

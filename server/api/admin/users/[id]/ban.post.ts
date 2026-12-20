@@ -10,6 +10,7 @@ import {
 } from '~~/server/utils/schemas';
 import { invalidateTrackerUsers } from '~~/server/tracker/client';
 import { invalidateBannedIps } from '~~/server/utils/bannedIps';
+import { shouldStoreLastLoginIp } from '~~/server/utils/crypto';
 import { logAdminAction } from '~~/server/utils/adminLog';
 
 export default defineEventHandler(async (event) => {
@@ -57,25 +58,48 @@ export default defineEventHandler(async (event) => {
   }
 
   // Update user status; the version bump keeps their open sessions revoked
-  // even if they are unbanned later
-  await db
-    .update(users)
-    .set({ isBanned: true, sessionVersion: bumpedSessionVersion() })
-    .where(eq(users.id, userId));
-
-  // Ban their IP if available
-  if (user.lastIp) {
-    await db
-      .insert(bannedIps)
-      .values({
-        ip: user.lastIp,
-        reason: `Banned user: ${user.username}. Reason: ${reason}`,
-      })
-      .onConflictDoUpdate({
-        target: bannedIps.ip,
-        set: { reason: `Banned user: ${user.username}. Reason: ${reason}` },
+  // even if they are unbanned later. While storing is opted out, do not create
+  // or update an address ban; keep the record of one made earlier. Lock the
+  // row so a concurrent sign-in or unban sees the same record and address.
+  const { ipToBan } = await db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ lastIp: users.lastIp, bannedIp: users.bannedIp })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (!locked) {
+      throw createError({
+        statusCode: 404,
+        message: 'User not found',
       });
-  }
+    }
+
+    const ipToBan = shouldStoreLastLoginIp() ? locked.lastIp : null;
+    const recordedBannedIp = ipToBan ?? locked.bannedIp ?? null;
+    await tx
+      .update(users)
+      .set({
+        isBanned: true,
+        bannedIp: recordedBannedIp,
+        sessionVersion: bumpedSessionVersion(),
+      })
+      .where(eq(users.id, userId));
+
+    // Ban their IP if available and allowed
+    if (ipToBan) {
+      await tx
+        .insert(bannedIps)
+        .values({
+          ip: ipToBan,
+          reason: `Banned user: ${user.username}. Reason: ${reason}`,
+        })
+        .onConflictDoUpdate({
+          target: bannedIps.ip,
+          set: { reason: `Banned user: ${user.username}. Reason: ${reason}` },
+        });
+    }
+    return { ipToBan };
+  });
 
   // Tracker caches the row for a few seconds
   invalidateTrackerUsers();
@@ -85,8 +109,8 @@ export default defineEventHandler(async (event) => {
     action: 'user.ban',
     targetType: 'user',
     targetId: user.id,
-    summary: `Banned ${user.username}${user.lastIp ? ' and their last IP address' : ''}`,
-    metadata: { reason, ipBanned: Boolean(user.lastIp) },
+    summary: `Banned ${user.username}${ipToBan ? ' and their last IP address' : ''}`,
+    metadata: { reason, ipBanned: Boolean(ipToBan) },
   });
 
   return { success: true };
