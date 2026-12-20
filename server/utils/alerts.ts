@@ -175,6 +175,8 @@ async function sendToWebhooks(alert: SecurityAlert): Promise<void> {
   );
 }
 
+const WEBHOOK_TIMEOUT_MS = 10_000;
+
 async function sendToWebhook(
   webhookUrl: string,
   alert: SecurityAlert
@@ -200,6 +202,7 @@ async function sendToWebhook(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
 
     if (!response.ok) {
