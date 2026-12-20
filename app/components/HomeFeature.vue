@@ -4,18 +4,18 @@
 
 <script setup lang="ts">
 import { previewLanguageKey, homeSlides, posterFilms } from '~/utils/home';
+import type { HomePosters } from '~/utils/home';
 import type { HomeSettings } from '~~/shared/utils/appearance';
 
-const props = defineProps<{ greeting: string; home: HomeSettings; preview?: boolean }>();
+const props = defineProps<{ greeting: string; home: HomeSettings; preview?: boolean; featured?: HomePosters['featured'] }>();
 const { locale } = useI18n();
 const previewLanguage = inject(previewLanguageKey, ref(''));
 const appearance = useAppearance();
 const selection = props.preview ? useHomeSelection(() => props.home) : null;
-const live = props.preview ? null : useFetch('/api/posters/featured');
-await Promise.all([selection, live]);
+if (selection) await selection;
 const slides = computed(() => {
-  const rows = selection?.data.value ?? live?.data.value?.rows ?? [];
-  const home = props.preview ? props.home : { ...props.home, ...live?.data.value?.settings };
+  const rows = selection?.data.value ?? props.featured?.rows ?? [];
+  const home = props.preview ? props.home : { ...props.home, ...props.featured?.settings };
   return homeSlides(home, posterFilms(rows), appearance.value.images.homeBanner, props.greeting, props.preview ? previewLanguage.value : locale.value);
 });
 </script>

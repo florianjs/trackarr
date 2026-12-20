@@ -14,11 +14,8 @@ import {
 } from '../utils/rateLimit';
 import { isHoneypotPath } from '../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../utils/alerts';
-import { eq } from 'drizzle-orm';
-import { db } from '../db';
-import { users } from '../db/schema';
 import { getIpBan } from '../utils/bannedIps';
-import { authUserColumns, sessionRejection } from '../utils/adminAuth';
+import { readAuthUser, sessionRejection } from '../utils/adminAuth';
 import { buildCsp } from '../utils/csp';
 import { checkSession } from '../utils/sessionRules';
 import {
@@ -256,11 +253,7 @@ export default defineEventHandler(async (event) => {
 
     if (session.user) {
       // Check DB for ban status
-      const [dbUser] = await db
-        .select(authUserColumns)
-        .from(users)
-        .where(eq(users.id, session.user.id))
-        .limit(1);
+      const dbUser = await readAuthUser(session.user.id);
 
       // Banned, or revoked: session_version bumped since the cookie was
       // issued (ban, sign out everywhere). Read on every request, so

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { missingCategories } from '../server/db/defaultCategories';
 import { catalogPresetsSchema, torrentQuerySchema } from '../server/utils/schemas';
-import { rankCatalog, usesLiveStats } from '../server/utils/catalogRanking';
+import { rankCatalog, sharedRanking, usesLiveStats } from '../server/utils/catalogRanking';
 import { listPage, pageWindow } from '../shared/utils/listPages';
 
 describe('catalogue', () => {
@@ -20,6 +20,46 @@ describe('catalogue', () => {
     expect([...tied.stats.keys()]).toEqual(['502', '508']);
     expect(usesLiveStats(torrentQuerySchema.parse({ maxSeeders: '0' }))).toBe(true);
     expect(usesLiveStats(torrentQuerySchema.parse({ minSize: '0.5' }))).toBe(false);
+  });
+
+  it('fetches completed counts only for the selected page and keeps stable swarm ties', async () => {
+    const rows = Array.from({ length: 6200 }, (_, i) => ({ infoHash: String(i) }));
+    const swarm = vi.fn(async (keys: string[]) => new Map(keys.map(hash => [hash, {
+      seeders: Number(hash) % 900, leechers: 1,
+    }])));
+    const full = vi.fn(async (keys: string[]) => new Map(keys.map(hash => [hash, {
+      seeders: 0, leechers: 0, completed: Number(hash),
+    }])));
+    const q = torrentQuerySchema.parse({ sortBy: 'seeders', minLeechers: '1', limit: 3, page: 2 });
+    const result = await rankCatalog(rows, q, full, swarm);
+    expect(result.total).toBe(rows.length);
+    expect([...result.stats.keys()]).toEqual(['3599', '4499', '5399']);
+    expect(result.stats.get('3599')).toEqual({ seeders: 899, leechers: 1, completed: 3599 });
+    expect(full).toHaveBeenCalledExactlyOnceWith(['3599', '4499', '5399']);
+    expect(swarm).toHaveBeenCalledTimes(4);
+
+    const ordered = await rankCatalog(rows, { ...q, sortBy: 'uploaded' }, full, swarm);
+    expect([...ordered.stats.keys()]).toEqual(['3', '4', '5']);
+    expect(ordered.total).toBe(rows.length);
+
+    swarm.mockClear();
+    const filtered = await rankCatalog(rows, { ...q, minLeechers: 0, maxCompleted: 4 }, full, swarm);
+    expect([...filtered.stats.keys()]).toEqual(['3', '4']);
+    expect(filtered.total).toBe(5);
+    expect(swarm).not.toHaveBeenCalled();
+  });
+
+  it('shares simultaneous rankings only within one visibility scope and filter set', async () => {
+    const q = torrentQuerySchema.parse({ sortBy: 'leechers' });
+    const load = vi.fn(async () => ({ total: 0, stats: new Map() }));
+    await Promise.all(Array.from({ length: 16 }, () => sharedRanking(q, [], false, load)));
+    expect(load).toHaveBeenCalledTimes(1);
+    await sharedRanking(q, [], true, load);
+    await sharedRanking(q, ['other'], false, load);
+    await sharedRanking({ ...q, page: 2 }, [], false, load);
+    await sharedRanking({ ...q, maxAge: 1 }, [], false, load);
+    await sharedRanking({ ...q, maxAge: 1 }, [], false, load);
+    expect(load).toHaveBeenCalledTimes(6);
   });
 
   it('validates presets and excludes arbitrary route parameters', () => {

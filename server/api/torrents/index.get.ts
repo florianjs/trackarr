@@ -1,9 +1,10 @@
+import { catalogPage, newestForMember } from '../../utils/catalogPage';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { versionCounts } from '../../utils/releaseVersions';
 import { categoryBranch } from '../../utils/categoryBranch';
-import { usesLiveStats, rankCatalog } from '../../utils/catalogRanking';
+import { usesLiveStats, rankCatalog, sharedRanking } from '../../utils/catalogRanking';
 import { db, schema } from '../../db';
-import { getStatsMany } from '../../redis/cache';
+import { getStatsMany, getSwarmCountsMany } from '../../redis/cache';
 import { asc, desc, eq, ilike, gte, lte, inArray, sql, and, or, type SQL } from 'drizzle-orm';
 import { validateQuery, torrentQuerySchema } from '../../utils/schemas';
 import { escapeLike } from '../../utils/validation';
@@ -82,36 +83,35 @@ export default defineEventHandler(async (event) => {
   const live = usesLiveStats(query);
   let ranked: Awaited<ReturnType<typeof rankCatalog>> | undefined;
   let hashes: string[] | undefined;
-  // Only live counters require all matching hashes. All other sorts page in SQL.
-  // Live sorting reads counters for every matching release, not just this page.
-  if (live) await rateLimit(event, RATE_LIMITS.search);
-  if (live || query.sortBy === 'uploader') {
-    const candidates = db.select({ infoHash: t.infoHash }).from(t)
-      .leftJoin(users, eq(t.uploaderId, users.id)).where(whereClause)
-      .orderBy(query.sortBy === 'uploader' ? direction(users.username) : orderBy, asc(t.id));
-    if (live) {
-      ranked = await rankCatalog(await candidates, query, getStatsMany);
-      hashes = [...ranked.stats.keys()];
-    } else {
-      hashes = (await candidates.limit(query.limit).offset(offset)).map(row => row.infoHash);
-    }
+  // The uploader join is only needed to order by username.
+  const candidates = (where: SQL | undefined) => {
+    const rows = db.select({ infoHash: t.infoHash }).from(t);
+    return query.sortBy === 'uploader'
+      ? rows.leftJoin(users, eq(t.uploaderId, users.id)).where(where).orderBy(direction(users.username), asc(t.id))
+      : rows.where(where).orderBy(orderBy, asc(t.id));
+  };
+  if (live) {
+    await rateLimit(event, RATE_LIMITS.search);
+    const rank = async (where: SQL | undefined) =>
+      rankCatalog(await candidates(where), query, getStatsMany, getSwarmCountsMany);
+    // Check the uploader index first. Never capture the first viewer's id
+    // in the shared SQL. The final page below always rechecks visibility.
+    const personal = !canSeeUnapproved &&
+      (await db.select({ id: t.id }).from(t).where(ownPending).limit(1)).length > 0;
+    ranked = personal
+      ? await rank(whereClause)
+      : await sharedRanking(query, countCategories, canSeeUnapproved,
+          () => rank(and(...conditions, canSeeUnapproved ? undefined : approved)));
+    hashes = [...ranked.stats.keys()];
+  } else if (query.sortBy === 'uploader') {
+    hashes = (await candidates(whereClause).limit(query.limit).offset(offset)).map(row => row.infoHash);
   }
 
-  const torrents = await db.query.torrents.findMany({
-    where: hashes ? and(whereClause, inArray(t.infoHash, hashes)) : whereClause,
-    // Raw .torrent blob embeds the uploader's announce URL (passkey). The
-    // description is only shown on the torrent page: not sent 25 times here
-    columns: { torrentData: false, description: false },
-    with: {
-      category: true,
-      uploader: { columns: { id: true, username: true } },
-      torrentTags: { with: { tag: { columns: { id: true, name: true } } } },
-    },
-    // id breaks ties so offset pagination never repeats or skips a row
-    orderBy: [orderBy, asc(schema.torrents.id)],
-    limit: query.limit,
-    offset: hashes ? 0 : offset,
-  });
+  const firstPage = !canSeeUnapproved && offset === 0 && !hashes && conditions.length === 0
+    && query.sortBy === 'uploaded' && query.order === 'desc';
+  const torrents = firstPage
+    ? await newestForMember(user.id, query.limit)
+    : await catalogPage(whereClause, orderBy, query.limit, offset, hashes);
 
   // Total for the pagination: the part shared by every member comes from a
   // short cache (server/utils/torrentListCount.ts), the viewer's own pending
@@ -146,22 +146,20 @@ export default defineEventHandler(async (event) => {
     totalCount(), ranked?.stats ?? getStatsMany(torrents.map(torrent => torrent.infoHash)),
   ]);
 
-  const enriched = await Promise.all(
-    torrents.map(async (torrent) => {
-      const stats = statsByHash.get(torrent.infoHash)!;
-      const { torrentTags, ...rest } = torrent;
-      return {
-        ...rest,
-        versionCount: counts.get(torrent.infoHash),
-        tags: torrentTags.map((tt) => tt.tag),
-        stats: {
-          seeders: stats.seeders,
-          leechers: stats.leechers,
-          completed: stats.completed,
-        },
-      };
-    })
-  );
+  const enriched = torrents.map((torrent) => {
+    const stats = statsByHash.get(torrent.infoHash)!;
+    const { torrentTags, ...rest } = torrent;
+    return {
+      ...rest,
+      versionCount: counts.get(torrent.infoHash),
+      tags: torrentTags.map((tt) => tt.tag),
+      stats: {
+        seeders: stats.seeders,
+        leechers: stats.leechers,
+        completed: stats.completed,
+      },
+    };
+  });
 
   return {
     data: enriched,

@@ -52,6 +52,14 @@ export function parseSwarmCounts(value: string | null | undefined): {
   };
 }
 
+// Bulk catalogue scans should neither evict hot pages from statsCache nor
+// ask Redis for the completed history of every candidate.
+export async function getSwarmCountsMany(hashes: string[]) {
+  const counts = await redis.hmget(SWARMS_KEY, ...hashes);
+  if (counts.length !== hashes.length) throw new Error('Incomplete swarm reply');
+  return new Map(hashes.map((hash, i) => [hash, demoSwarm(hash) ?? parseSwarmCounts(counts[i])]));
+}
+
 // The tracker publishes changed counts every few seconds: Lists, Torznab and
 // RSS asking for the same torrents share one read for that long
 const STATS_CACHE_MS = 5_000;

@@ -1,8 +1,16 @@
 import { listPage } from '~~/shared/utils/listPages';
-import { count, desc, eq } from 'drizzle-orm';
+import { count, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../../db';
 import { redis } from '../../redis/client';
 import { getBonusSettings } from '../../utils/settings';
+
+const balanceQuery = db.query.users.findFirst({
+  where: eq(schema.users.id, sql.placeholder('userId')),
+  columns: { bonusPoints: true, avatarUrl: true, canUseGifAvatar: true },
+}).prepare('bonus_balance');
+const inventoryQuery = db.select({ type: schema.memberCosmetics.type, variant: schema.memberCosmetics.variant, equipped: schema.memberCosmetics.equipped })
+  .from(schema.memberCosmetics).where(eq(schema.memberCosmetics.userId, sql.placeholder('userId')))
+  .prepare('bonus_inventory');
 
 /**
  * GET /api/bonus/me
@@ -12,15 +20,13 @@ export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
   const settings = await getBonusSettings();
 
-  const value = getQuery(event).page;
+  const { page: value, summary } = getQuery(event);
+  const menu = summary === '1' && value == null;
   const slice = listPage(value, 25);
   const where = eq(schema.bonusTransactions.userId, user.id);
   const [account, transactions, seedingNow, total, inventory] = await Promise.all([
-    db.query.users.findFirst({
-      where: eq(schema.users.id, user.id),
-      columns: { bonusPoints: true, avatarUrl: true, canUseGifAvatar: true },
-    }),
-    db
+    balanceQuery.execute({ userId: user.id }),
+    menu ? [] : db
       .select({
         id: schema.bonusTransactions.id,
         amount: schema.bonusTransactions.amount,
@@ -33,18 +39,21 @@ export default defineEventHandler(async (event) => {
       .orderBy(desc(schema.bonusTransactions.createdAt), desc(schema.bonusTransactions.id))
       .limit(slice.limit)
       .offset(slice.offset),
-    redis.zcard(`bonus:seeding:${user.id}`).catch(() => 0),
+    menu ? undefined : redis.zcard(`bonus:seeding:${user.id}`).catch(() => 0),
     value == null ? undefined : db.select({ n: count() }).from(schema.bonusTransactions).where(where),
-    db.select({ type: schema.memberCosmetics.type, variant: schema.memberCosmetics.variant, equipped: schema.memberCosmetics.equipped })
-      .from(schema.memberCosmetics).where(eq(schema.memberCosmetics.userId, user.id)),
+    inventoryQuery.execute({ userId: user.id }),
   ]);
 
-  return {
+  const balance = {
     inventory,
     enabled: settings.enabled,
     points: account?.bonusPoints ?? 0,
     avatarUrl: account?.avatarUrl ?? null,
     canUseGifAvatar: account?.canUseGifAvatar ?? false,
+  };
+  if (menu) return balance;
+  return {
+    ...balance,
     seedingNow,
     rules: {
       pointsPerSeedDay: settings.pointsPerSeedDay,

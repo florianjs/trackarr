@@ -22,8 +22,12 @@ function excerpt<T extends { description: string | null }>(row: T) {
   return { ...row, description: releaseExcerpt(row.description) };
 }
 
+const recent = illustrated().where(visible)
+  .orderBy(desc(torrents.createdAt), torrents.infoHash).limit(24).prepare('home_recent');
+
 export async function searchIllustrated(search: string) {
-  const match = search ? ilike(torrents.name, '%' + escapeLike(search) + '%') : undefined;
+  if (!search) return (await recent.execute()).map(excerpt);
+  const match = ilike(torrents.name, '%' + escapeLike(search) + '%');
   const rows = await illustrated().where(and(visible, match)).orderBy(desc(torrents.createdAt), torrents.infoHash).limit(24);
   return rows.map(excerpt);
 }

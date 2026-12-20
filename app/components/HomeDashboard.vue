@@ -2,13 +2,13 @@
   <div class="modern">
     <div class="modern-dashboard">
       <template v-for="block in blocks" :key="block.id">
-        <HomeFeature v-if="block.id==='hero'" class="edge hero" :preview="preview" :home="home" :greeting="greeting" />
+        <HomeFeature v-if="block.id==='hero'" class="edge hero" :featured="data?.posters?.featured" :preview="preview" :home="home" :greeting="greeting" />
         <HomeShowcase v-else-if="block.id==='account'" class="edge summary" part="account" :home="home" :films="[]" :slides="[]">
           <HomeAccount modern :account="account" :greeting="greeting" />
         </HomeShowcase>
-        <HomeRankings v-else-if="block.id==='downloads'||block.id==='comments'" :kind="block.id" :panorama="block.panorama" :design="home.design" />
+        <HomeRankings v-else-if="block.id==='downloads'||block.id==='comments'" :rankings="data?.posters?.rankings" :kind="block.id" :panorama="block.panorama" :design="home.design" />
         <HomeCollections v-else-if="block.id==='mosaic'||block.id==='discovery'||block.id==='uhd'||block.id==='shelf'"
-          :class="{edge:block.id==='shelf'}" :kind="block.id" :home="home" />
+          :posters="data?.posters?.latest" :class="{edge:block.id==='shelf'}" :kind="block.id" :home="home" />
         <HomeCategories v-else-if="block.id==='categories'" />
         <section v-else-if="block.id==='popular'||block.id==='rescue'" class="card">
           <div class="card-header">
@@ -119,10 +119,11 @@
 </template>
 
 <script setup lang="ts">
-import type { DashboardAccount } from '~/utils/home';
+import type { DashboardAccount, HomePosters } from '~/utils/home';
 import { homeSections, type HomeSettings } from '~~/shared/utils/appearance';
 
 interface Dashboard {
+  posters?: HomePosters;
   account: DashboardAccount;
   welcomeMessage: string | null;
   latest: {
@@ -143,7 +144,7 @@ const { t, locale } = useI18n();
 const props = defineProps<{ home: HomeSettings; preview?: boolean }>();
 
 const { user } = useUserSession();
-const { data } = await useFetch<Dashboard>('/api/dashboard');
+const { data } = await useFetch<Dashboard>(props.preview ? '/api/dashboard' : '/api/dashboard?home=1');
 
 const blocks = computed(() => homeSections(props.home).filter(block => block.visible));
 const lists = computed(() => {

@@ -17,10 +17,11 @@
 </template>
 
 <script setup lang="ts">
-const route = useRoute();
+const emit = defineEmits<{ freeleech: [state: { active: boolean; until: string | null }] }>();
+const { count: unread } = useUnreadMessages();
 const { t } = useI18n();
 const notifications = useNotificationStore();
-const { data, refresh } = await useFetch('/api/notices', { key: 'member-notices', watch: [() => route.path] });
+const { data, refresh } = await useFetch('/api/notices', { key: 'member-notices' });
 async function dismiss(kind: 'site' | 'channel', id: string) {
   if (data.value) data.value = { ...data.value, [kind]: null };
   try {
@@ -30,11 +31,35 @@ async function dismiss(kind: 'site' | 'channel', id: string) {
   }
   await refresh();
 }
+// One refresh for the whole member bar, independent of how fast the reader
+// navigates. Actions in the inbox and announcements still refresh immediately.
+const interval = 30_000;
 let timer: ReturnType<typeof setInterval>;
+let lastRefresh = 0;
+function refreshVisible() {
+  if (!document.hidden) {
+    lastRefresh = Date.now();
+    void refresh();
+  }
+}
+function refreshIfDue() {
+  if (Date.now() - lastRefresh >= interval) refreshVisible();
+}
 onMounted(() => {
-  timer = setInterval(() => { if (!document.hidden) void refresh(); }, 30000);
+  watch(() => data.value?.freeleech, (state) => {
+    if (!state || !data.value) return;
+    unread.value = data.value.unread;
+    emit('freeleech', state);
+  }, { immediate: true });
+  lastRefresh = Date.now();
+  timer = setInterval(refreshVisible, interval);
+  document.addEventListener('visibilitychange', refreshIfDue);
 });
-onUnmounted(() => clearInterval(timer));
+onUnmounted(() => {
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', refreshIfDue);
+  unread.value = 0;
+});
 </script>
 
 <style scoped>

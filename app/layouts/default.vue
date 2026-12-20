@@ -38,7 +38,7 @@
         <Icon name="ph:info-bold" class="shrink-0" aria-hidden="true" />
         <span>{{ shoutboxPage ? t('common.demoChat') : t('common.demoDownloads') }}</span>
       </div>
-      <ShellNotices v-if="user && !admin" :key="user.id" />
+      <ShellNotices v-if="user && !admin" :key="user.id" @freeleech="freeleechState = $event" />
       <ClientOnly>
         <ShellSecurityUpdateBanner />
       </ClientOnly>
@@ -112,8 +112,7 @@ provide(homeSettingsKey, home);
 const paletteOpen = ref(false);
 
 // ---------------------------------------------------------------------------
-// Global freeleech. Reloaded when the user changes (sign in/out) and every
-// 5 minutes; the end date is checked locally so it disappears on time.
+// The member notices refresh includes freeleech. Check expiry locally too.
 // ---------------------------------------------------------------------------
 type FreeleechBanner = { active: boolean; until: string | null };
 const freeleechState = ref<FreeleechBanner | null>(null);
@@ -135,26 +134,12 @@ const freeleechLabel = computed(() => {
   });
   return t('shell.freeleech.until', { time });
 });
-async function loadFreeleech() {
-  if (!user.value) {
-    freeleechState.value = null;
-    return;
-  }
-  freeleechState.value = await $fetch<FreeleechBanner>('/api/freeleech').catch(
-    () => null
-  );
-}
-let freeleechPoll: ReturnType<typeof setInterval> | undefined;
+watch(() => user.value?.id, () => { freeleechState.value = null; });
 let freeleechTick: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
-  watch(() => user.value?.id, loadFreeleech, { immediate: true });
-  freeleechPoll = setInterval(loadFreeleech, 5 * 60 * 1000);
   freeleechTick = setInterval(() => (freeleechNow.value = Date.now()), 30 * 1000);
 });
-onUnmounted(() => {
-  clearInterval(freeleechPoll);
-  clearInterval(freeleechTick);
-});
+onUnmounted(() => clearInterval(freeleechTick));
 
 // ---------------------------------------------------------------------------
 // Branding, title and favicon
@@ -258,19 +243,9 @@ let transferPoll: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   const fresh = authStatus.value && Date.now() - authStatus.value.at < 60_000;
   if (!fresh) refreshStats();
-  transferPoll = setInterval(refreshStats, 5 * 60 * 1000);
+  transferPoll = setInterval(() => { if (!document.hidden) void refreshStats(); }, 5 * 60 * 1000);
 });
 onUnmounted(() => clearInterval(transferPoll));
-
-// Unread private messages (sidebar badge): every minute and on navigation
-const { refresh: refreshUnread } = useUnreadMessages();
-let unreadPoll: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  refreshUnread();
-  unreadPoll = setInterval(refreshUnread, 60 * 1000);
-});
-onUnmounted(() => clearInterval(unreadPoll));
-watch(() => route.path, () => import.meta.client && refreshUnread());
 
 async function handleLogout() {
   await clear();
