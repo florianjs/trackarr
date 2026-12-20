@@ -12,10 +12,13 @@ const { locale } = useI18n();
 const previewLanguage = inject(previewLanguageKey, ref(''));
 const appearance = useAppearance();
 const selection = props.preview ? useHomeSelection(() => props.home) : null;
-if (selection) await selection;
+// An open tab may still show the hero after the saved layout hid it.
+const fallback = props.preview || props.featured ? null : useFetch('/api/posters/featured');
+await Promise.all([selection, fallback]);
 const slides = computed(() => {
-  const rows = selection?.data.value ?? props.featured?.rows ?? [];
-  const home = props.preview ? props.home : { ...props.home, ...props.featured?.settings };
+  const featured = props.featured ?? fallback?.data.value;
+  const rows = selection?.data.value ?? featured?.rows ?? [];
+  const home = props.preview ? props.home : { ...props.home, ...featured?.settings };
   return homeSlides(home, posterFilms(rows), appearance.value.images.homeBanner, props.greeting, props.preview ? previewLanguage.value : locale.value);
 });
 </script>
