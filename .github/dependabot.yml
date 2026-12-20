@@ -69,6 +69,17 @@ updates:
       compose-minor-and-patch:
         patterns: ['*']
         update-types: [minor, patch]
+    # Data stores are not updated by a pull request: a new major of Redis or
+    # PostgreSQL rewrites the data on disk and cannot be rolled back, and etcd
+    # moves one minor at a time, node by node, with its version written in
+    # three places of docker/ha/compose.yml. Their patch releases still come.
+    ignore:
+      - dependency-name: redis
+        update-types: ['version-update:semver-major']
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+      - dependency-name: coreos/etcd
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
 
   # Actions pinned by commit in .github/workflows
   - package-ecosystem: github-actions
