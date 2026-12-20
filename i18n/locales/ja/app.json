@@ -1380,7 +1380,11 @@
     "noTopics": "まだトピックはありません。",
     "startTopic": "トピックを作成",
     "site": {
-      "title": "数字で見るトラッカー",
+      "title": "サイトのアクティビティ",
+      "recent": "24時間の追加数",
+      "viewRecent": "過去24時間の追加分を見る",
+      "noSwarm": "シード統計を取得できません",
+      "unavailable": "統計を取得できません",
       "members": "メンバー",
       "activePeers": "アクティブなピア",
       "seededTorrents": "シード中のトレント",

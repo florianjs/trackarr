@@ -40,7 +40,7 @@
         <kbd class="hidden md:block ms-auto text-2xs num border border-border rounded px-1.5 py-0.5">{{ shortcut }}</kbd>
       </button>
 
-      <HomeSiteStats v-if="!admin" compact />
+      <HomeSiteStats v-if="!admin" />
       <NuxtLink v-else to="/" :aria-label="t('admin.layout.visit')" class="ms-auto flex items-center gap-2 text-text-secondary hover:text-text-primary py-2">
         <span class="hidden sm:inline">{{ t('admin.layout.visit') }}</span><Icon name="ph:arrow-up-right" class="text-base rtl:-scale-x-100" />
       </NuxtLink>

@@ -1380,7 +1380,11 @@
     "noTopics": "Ancora nessuna discussione.",
     "startTopic": "Aprine una",
     "site": {
-      "title": "Il tracker in numeri",
+      "title": "Attività del sito",
+      "recent": "Novità in 24 ore",
+      "viewRecent": "Vedi le aggiunte delle ultime 24 ore",
+      "noSwarm": "Statistiche di rete non disponibili",
+      "unavailable": "Attività non disponibile",
       "members": "Membri",
       "activePeers": "Peer attivi",
       "seededTorrents": "Torrent in seed",

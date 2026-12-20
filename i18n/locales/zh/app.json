@@ -1380,7 +1380,11 @@
     "noTopics": "暂无主题。",
     "startTopic": "发表一个",
     "site": {
-      "title": "Tracker 数据一览",
+      "title": "站点动态",
+      "recent": "24 小时新增",
+      "viewRecent": "查看过去 24 小时新增的种子",
+      "noSwarm": "暂无做种统计",
+      "unavailable": "暂无站点动态",
       "members": "会员",
       "activePeers": "活跃同伴",
       "seededTorrents": "做种中的种子",

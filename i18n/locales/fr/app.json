@@ -1380,7 +1380,11 @@
     "noTopics": "Aucun sujet pour l'instant.",
     "startTopic": "Lancer la discussion",
     "site": {
-      "title": "Le tracker en chiffres",
+      "title": "Activité du site",
+      "recent": "Ajouts sur 24 h",
+      "viewRecent": "Voir les ajouts des dernières 24 h",
+      "noSwarm": "Statistiques de seed indisponibles",
+      "unavailable": "Activité indisponible",
       "members": "Inscrits",
       "activePeers": "Peers actifs",
       "seededTorrents": "Torrents en seed",
