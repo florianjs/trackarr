@@ -63,14 +63,19 @@ export async function getSwarmCountsMany(hashes: string[]) {
 // The tracker publishes changed counts every few seconds: Lists, Torznab and
 // RSS asking for the same torrents share one read for that long
 const STATS_CACHE_MS = 5_000;
-const statsCache = new TtlCache<string, TorrentStats>(STATS_CACHE_MS, 100_000);
+const STATS_CACHE_SIZE = 100_000;
+const statsCache = new TtlCache<string, TorrentStats>(STATS_CACHE_MS, STATS_CACHE_SIZE);
 
 /**
  * Get stats for several torrents in one Redis round trip (cached per torrent)
  */
 export async function getStatsMany(
-  infoHashes: string[]
+  infoHashes: string[],
+  options?: { scanSize: number }
 ): Promise<Map<string, TorrentStats>> {
+  // A full scan larger than the cache would evict every popular page and
+  // then its own first batches. Still use any hits, only bypass admission.
+  const cacheMisses = (options?.scanSize ?? infoHashes.length) <= STATS_CACHE_SIZE;
   const result = new Map<string, TorrentStats>();
   const missingSet = new Set<string>();
 
@@ -100,7 +105,7 @@ export async function getStatsMany(
         ...parseSwarmCounts(counts[i]),
         completed: parseInt(completedRaw || '0', 10),
       };
-      statsCache.set(hash, stats);
+      if (cacheMisses) statsCache.set(hash, stats);
       result.set(hash, stats);
     });
   }

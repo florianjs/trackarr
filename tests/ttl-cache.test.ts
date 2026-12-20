@@ -23,6 +23,42 @@ describe('TtlCache', () => {
     expect(cache.get('c')).toBe(3);
   });
 
+  it('keeps FIFO order across updates, expiry, deletion, reinsertion and clear', () => {
+    let now = 0;
+    const cache = new TtlCache<string, number>(10, 3, () => now);
+    cache.set('a', 1);
+    cache.set('b', 2);
+    now = 5;
+    cache.set('c', 3);
+    cache.set('d', 4); // evicts a
+    now = 10;
+    expect(cache.get('b')).toBeUndefined();
+    cache.set('b', 5);
+    cache.set('c', 6); // updating a value keeps its place
+    cache.delete('d');
+    cache.set('d', 7);
+    cache.set('e', 8);
+    expect(cache.get('c')).toBeUndefined();
+    cache.set('f', 9);
+    expect(cache.get('b')).toBeUndefined();
+    expect(cache.get('d')).toBe(7);
+    cache.clear();
+    for (const key of ['f', 'e', 'd', 'c']) cache.set(key, 1);
+    expect(cache.get('f')).toBeUndefined();
+    expect(cache.size).toBe(3);
+  });
+
+  it('evicts exactly one oldest key per insert over many cache rotations', () => {
+    const cache = new TtlCache<number, number>(1000, 100, () => 0);
+    for (let i = 0; i < 3000; i++) {
+      cache.set(i, i);
+      if (i < 100) continue;
+      expect(cache.get(i - 100)).toBeUndefined();
+      expect(cache.get(i - 99)).toBe(i - 99);
+    }
+    expect(cache.size).toBe(100);
+  });
+
   it('shares one load between concurrent callers', async () => {
     const cache = new TtlCache<string, number>(1000);
     let loads = 0;

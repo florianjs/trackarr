@@ -6,6 +6,8 @@
  */
 export class TtlCache<K, V> {
   private entries = new Map<K, { value: V; expiresAt: number }>();
+  private oldest?: IterableIterator<K>;
+  private writesSinceReset = 0;
   private pending = new Map<K, Promise<V>>();
   // Bumped by delete/clear: a load started before an invalidation must not
   // write its (possibly stale) result back afterwards
@@ -28,9 +30,17 @@ export class TtlCache<K, V> {
   }
 
   set(key: K, value: V): void {
+    // A live Map iterator skips deleted keys and follows later insertions.
+    // Restarting it for each eviction rescans a growing prefix of deleted
+    // slots in V8. Renew periodically so even a cache with few evictions
+    // releases old backing tables after repeated expiry and reinsertion.
+    if (++this.writesSinceReset >= 1024) {
+      this.oldest = undefined;
+      this.writesSinceReset = 0;
+    }
     if (this.entries.size >= this.maxSize && !this.entries.has(key)) {
-      // Map keeps insertion order: drop the oldest entry
-      const oldest = this.entries.keys().next();
+      this.oldest ??= this.entries.keys();
+      const oldest = this.oldest.next();
       if (!oldest.done) this.entries.delete(oldest.value);
     }
     this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });
@@ -68,6 +78,7 @@ export class TtlCache<K, V> {
 
   clear(): void {
     this.generation++;
+    this.oldest = undefined;
     this.entries.clear();
     // Callers arriving after the invalidation start a fresh load
     this.pending.clear();

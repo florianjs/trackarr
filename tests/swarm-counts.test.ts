@@ -1,8 +1,26 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../server/redis/client', () => ({ redis: {} }));
+const pipeline = vi.hoisted(() => ({ hmget: vi.fn(), hget: vi.fn(), exec: vi.fn() }));
+vi.mock('../server/redis/client', () => ({ redis: { pipeline: () => pipeline } }));
 
-const { parseSwarmCounts, parseGlobalStats } = await import('../server/redis/cache');
+const { getStatsMany, parseSwarmCounts, parseGlobalStats } = await import('../server/redis/cache');
+
+it('reuses hot stats but keeps misses from oversized scans out of the page cache', async () => {
+  pipeline.exec
+    .mockResolvedValueOnce([[null, ['1:2']], [null, '3']])
+    .mockResolvedValueOnce([[null, ['4:5']], [null, '6']])
+    .mockResolvedValueOnce([[null, ['7:8']], [null, '9']]);
+  await getStatsMany(['popular']);
+  const scan = await getStatsMany(['popular', 'rare'], { scanSize: 100_001 });
+  expect(scan.get('popular')?.completed).toBe(3);
+  expect(scan.get('rare')?.completed).toBe(6);
+  const page = await getStatsMany(['popular', 'rare'], { scanSize: 100_000 });
+  expect(page.get('rare')?.completed).toBe(9);
+  expect(await getStatsMany(['popular', 'rare'])).toEqual(page);
+  expect(pipeline.hmget.mock.calls).toEqual([
+    ['tracker:swarms', 'popular'], ['tracker:swarms', 'rare'], ['tracker:swarms', 'rare'],
+  ]);
+});
 
 describe('parseSwarmCounts', () => {
   it('reads "seeders:leechers" published by the tracker', () => {
