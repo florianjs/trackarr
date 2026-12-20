@@ -16,7 +16,7 @@ services:
   # etcd - consensus store for Patroni (one member per site, witness included)
   # ===========================================================================
   etcd:
-    image: quay.io/coreos/etcd:v3.5.17
+    image: quay.io/coreos/etcd:v3.7.5
     restart: always
     network_mode: host
     environment:
@@ -41,7 +41,7 @@ services:
   etcd-auth:
     build:
       dockerfile_inline: |
-        FROM quay.io/coreos/etcd:v3.5.17 AS etcd
+        FROM quay.io/coreos/etcd:v3.7.5 AS etcd
         FROM alpine:3.20
         COPY --from=etcd /usr/local/bin/etcdctl /usr/local/bin/etcdctl
     image: trackarr-etcdctl:3.5.17

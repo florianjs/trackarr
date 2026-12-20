@@ -173,7 +173,7 @@ services:
   # =============================================================================
   # UI on http://localhost:3001. Pairing: see docker-compose.prod.yml
   beszel:
-    image: henrygd/beszel:0.21.0
+    image: henrygd/beszel:0.21.2
     container_name: trackarr-beszel
     restart: unless-stopped
     environment:
@@ -187,7 +187,7 @@ services:
       - trackarr
 
   beszel-agent:
-    image: henrygd/beszel-agent:0.21.0
+    image: henrygd/beszel-agent:0.21.2
     container_name: trackarr-beszel-agent
     # Starts once paired (exits without a key): COMPOSE_PROFILES=monitoring
     profiles: [monitoring]
