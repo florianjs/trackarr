@@ -151,7 +151,7 @@ export async function clearSecurityAlerts(): Promise<void> {
  * the connection and never answers holds the caller for minutes, and the
  * tracker alerts, which are sent one after the other, queue up behind it.
  */
-export const WEBHOOK_TIMEOUT_MS = 5000;
+export const WEBHOOK_TIMEOUT_MS = 10_000;
 
 async function sendToWebhooks(alert: SecurityAlert): Promise<void> {
   const webhooks: string[] = [];

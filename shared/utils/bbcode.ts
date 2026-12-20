@@ -3,7 +3,7 @@
  * whitelisted tags produce markup; links and images must be http(s). The
  * result still goes through DOMPurify before reaching v-html (app/utils/markdown.ts).
  *
- * Supported: b i u s, center left right, size=1-7, color, url, url=, img,
+ * Supported: b i u s, center left right justify, size=1-7, color, url, url=, img,
  * quote, quote=, code, spoiler, spoiler=, list, list=1, [*], hr.
  * Unknown or unbalanced tags stay as plain text.
  */
@@ -21,15 +21,16 @@ export function escapeHtml(text: string): string {
 }
 
 const PAIRED = new Set([
-  'b', 'i', 'u', 's', 'center', 'left', 'right', 'size', 'color',
+  'b', 'i', 'u', 's', 'center', 'left', 'right', 'justify', 'size', 'color',
   'url', 'img', 'quote', 'code', 'spoiler', 'list',
 ]);
 /** Tags whose surrounding line breaks are layout, not content */
-const BLOCK = new Set(['center', 'left', 'right', 'quote', 'code', 'spoiler', 'list']);
+const BLOCK = new Set(['center', 'left', 'right', 'justify', 'quote', 'code', 'spoiler', 'list']);
 
-const SIZES = ['0.75em', '0.875em', '1em', '1.125em', '1.375em', '1.75em', '2.25em'];
+/** Font size of [size=1] to [size=7] */
+export const BBCODE_SIZES = ['0.75em', '0.875em', '1em', '1.125em', '1.375em', '1.75em', '2.25em'];
 
-const OPEN_TAG = /\[(b|i|u|s|center|size|color|url|img|quote|code|spoiler|list)(?:=[^\]\n]{0,500})?\]/gi;
+const OPEN_TAG = /\[(b|i|u|s|center|left|right|justify|size|color|url|img|quote|code|spoiler|list)(?:=[^\]\n]{0,500})?\]/gi;
 
 /**
  * True when the text uses BBCode (a known tag opened, then closed). Linear:
@@ -204,9 +205,10 @@ function renderNode(node: Node): string {
     case 'center':
     case 'left':
     case 'right':
+    case 'justify':
       return `<div style="text-align:${node.tag}">${inner()}</div>`;
     case 'size': {
-      const size = SIZES[Number(node.arg) - 1];
+      const size = BBCODE_SIZES[Number(node.arg) - 1];
       return size ? `<span style="font-size:${size}">${inner()}</span>` : inner();
     }
     case 'color': {

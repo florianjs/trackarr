@@ -63,7 +63,7 @@ The app asks a **view-only** wallet for a new subaddress per invoice and reads i
 After a restart of the wallet service, the app reopens the wallet by itself.
 
 ::: tip Choosing a node
-The wallet only reads the chain through the node: a public remote node works (it sees which blocks the wallet asks for, not your keys), your own `monerod` is better for privacy. `Confirmations required` defaults to 10 (the Monero unlock time).
+The wallet only reads the chain through the node: a public remote node works (it sees which blocks the wallet asks for and your server's IP, not your keys). For better privacy, run your own `monerod` (or reach a remote node over Tor/I2P). The bundled `monero-wallet-rpc` has no published port and is only reachable inside Docker. `Confirmations required` defaults to 10 (the Monero unlock time).
 :::
 
 ::: details Using your own monero-wallet-rpc

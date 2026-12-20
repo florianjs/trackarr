@@ -188,15 +188,24 @@
     "redo": "やり直す"
   },
   "markdown": {
-    "descriptionLabel": "説明（Markdown）",
+    "description": "説明",
     "preview": "プレビュー",
     "bold": "太字",
     "italic": "斜体",
+    "underline": "下線",
     "link": "リンク",
     "image": "画像",
     "list": "リスト",
     "quote": "引用",
     "code": "コード",
+    "spoiler": "ネタバレ",
+    "alignLeft": "左揃え",
+    "alignCenter": "中央揃え",
+    "alignRight": "右揃え",
+    "alignJustify": "両端揃え",
+    "emoji": "絵文字",
+    "textSize": "サイズ",
+    "syntaxHint": "ボタンが挿入する記法です。BBCode タグを含む説明は全体が BBCode として表示されます",
     "descriptionPlaceholder": "トレントの説明、画像などを入力...",
     "nothingToPreview": "プレビューする内容がありません",
     "placeholders": {
@@ -206,7 +215,11 @@
       "image": "代替テキスト",
       "list": "リスト項目",
       "quote": "引用",
-      "code": "コード"
+      "code": "コード",
+      "underline": "下線付きテキスト",
+      "strike": "取り消し線テキスト",
+      "spoiler": "隠すテキスト",
+      "text": "テキスト"
     }
   },
   "torrents": {

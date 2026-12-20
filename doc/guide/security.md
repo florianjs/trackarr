@@ -137,7 +137,7 @@ The installer keeps these values when you run it again.
 - The same alert is sent at most once every 5 minutes per address, user or account, across all app nodes.
 - Webhooks are only called in production.
 - The JSON sent to `SECURITY_WEBHOOK_URL` holds `type`, `severity`, `title`, `description`, `timestamp` and, when known, `ip`, `userAgent`, `endpoint` and `details`.
-- A webhook has 5 seconds to answer. One that fails or does not answer in time is logged (`Failed to send security alert to webhook`, `Error sending security alert to webhook`) and not retried. The alert stays in the admin panel.
+- A webhook has 10 seconds to answer. One that fails or does not answer in time is logged (`Failed to send security alert to webhook`, `Error sending security alert to webhook`) and not retried. The alert stays in the admin panel.
 - Releases up to v1.8.0 accepted these variables in `.env` without passing them to the app: no webhook was ever called. Update, then restart the app as above.
 
 ## Security Updates
@@ -202,6 +202,7 @@ It covers SSH (keys only, no password for `root`), fail2ban, automatic security 
 
 ## Learn More
 
+- [Threat Model](/guide/threat-model): What Trackarr protects against, and what it does not
 - [Audits and Tests](/guide/security-audits): What was attacked and what changed
 - [Zero-Knowledge Authentication](/guide/zero-knowledge-auth): How passwords are never transmitted
 - [Two-Factor Authentication](/guide/two-factor): Authenticator codes, recovery, staff requirement

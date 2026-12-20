@@ -188,15 +188,24 @@
     "redo": "Повторить"
   },
   "markdown": {
-    "descriptionLabel": "Описание (Markdown)",
+    "description": "Описание",
     "preview": "Предпросмотр",
     "bold": "Жирный",
     "italic": "Курсив",
+    "underline": "Подчёркнутый",
     "link": "Ссылка",
     "image": "Изображение",
     "list": "Список",
     "quote": "Цитата",
     "code": "Код",
+    "spoiler": "Спойлер",
+    "alignLeft": "По левому краю",
+    "alignCenter": "По центру",
+    "alignRight": "По правому краю",
+    "alignJustify": "По ширине",
+    "emoji": "Эмодзи",
+    "textSize": "Размер",
+    "syntaxHint": "Синтаксис, который вставляют кнопки. Описание с тегами BBCode целиком отображается как BBCode",
     "descriptionPlaceholder": "Введите описание торрента, изображения и т. д...",
     "nothingToPreview": "Нечего показать",
     "placeholders": {
@@ -206,7 +215,11 @@
       "image": "альтернативный текст",
       "list": "пункт списка",
       "quote": "цитата",
-      "code": "код"
+      "code": "код",
+      "underline": "подчёркнутый текст",
+      "strike": "зачёркнутый текст",
+      "spoiler": "скрытый текст",
+      "text": "текст"
     }
   },
   "torrents": {
