@@ -103,7 +103,7 @@ services:
       - trackarr-loadtest
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: trackarr-loadtest-redis
     restart: unless-stopped
     # The app refuses to start without a Redis password. Kept out of argv,

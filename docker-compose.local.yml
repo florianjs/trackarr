@@ -137,7 +137,7 @@ services:
   # CACHE - Redis
   # =============================================================================
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: trackarr-redis
     restart: unless-stopped
     # Password written to a config file, never on a command line (readable
