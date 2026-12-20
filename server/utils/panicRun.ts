@@ -20,6 +20,7 @@ import {
   shoutMutes,
   adminActions,
   uploads,
+  torrentScreenshots,
 } from '../db/schema';
 import { encryptField, encryptJson, encryptList, encrypt, PANIC_LOCK_ID } from './panic';
 import { generateDataKey, sealDataKey } from './panicEnvelope';
@@ -137,6 +138,12 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
         banner: torrent.banner,
       });
       const encryptedMeta = encrypt(originalMeta, key);
+
+      const shots = await tx.select().from(torrentScreenshots).where(eq(torrentScreenshots.torrentId, torrent.id));
+      for (const shot of shots) {
+        const data = Buffer.from(encrypt(shot.data.toString('base64'), key), 'utf8');
+        await tx.update(torrentScreenshots).set({ data }).where(eq(torrentScreenshots.name, shot.name));
+      }
 
       // The poster shows what the torrent is: its image is encrypted in
       // place (served as an opaque file) and unlinked until restore

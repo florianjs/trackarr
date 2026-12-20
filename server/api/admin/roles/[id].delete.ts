@@ -1,3 +1,4 @@
+import { lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 import { db } from '~~/server/db';
 import { roles, users } from '~~/server/db/schema';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
@@ -16,21 +17,14 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // First, remove role from all users that have it
-  await db.update(users).set({ roleId: null }).where(eq(users.roleId, id));
-
-  // Then delete the role
-  const [deletedRole] = await db
-    .delete(roles)
-    .where(eq(roles.id, id))
-    .returning();
-
-  if (!deletedRole) {
-    throw createError({
-      statusCode: 404,
-      message: 'Role not found',
-    });
-  }
+  const deletedRole = await db.transaction(async tx => {
+    await lockRoleRules(tx, true);
+    const [row] = await tx.delete(roles).where(eq(roles.id, id)).returning();
+    if (!row) throw createError({ statusCode: 404, message: 'Role not found' });
+    await tx.update(users).set({ roleId: null }).where(eq(users.roleId, id));
+    if (row.minUploads) await refreshMemberRoles(tx);
+    return row;
+  });
 
   await logAdminAction(event, session.user, {
     action: 'role.delete',

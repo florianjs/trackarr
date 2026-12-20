@@ -113,7 +113,10 @@
             autocomplete="username"
             class="w-full bg-bg-tertiary border border-border rounded px-3 py-2 text-sm focus:outline-none focus:border-white transition-colors"
             :placeholder="t('auth.register.usernamePlaceholder')"
+            :aria-invalid="reserved"
+            :aria-describedby="reserved ? 'reserved-name' : undefined"
           />
+          <p v-if="reserved" id="reserved-name" role="alert" class="mt-2 text-sm text-red-400">{{ t('auth.register.errors.reserved') }}</p>
         </div>
 
         <div>
@@ -266,6 +269,7 @@
 </template>
 
 <script setup lang="ts">
+import { isReservedUsername } from '~~/shared/utils/userModeration';
 import { generateCredentials, solvePoW } from '~/utils/crypto';
 
 definePageMeta({
@@ -299,13 +303,13 @@ useHead({
       rel: 'icon',
       type: computed(() => {
         const url = branding.value?.siteFavicon;
-        if (!url) return 'image/x-icon';
+        if (!url) return 'image/svg+xml';
         if (url.endsWith('.svg')) return 'image/svg+xml';
         if (url.endsWith('.png')) return 'image/png';
         if (url.endsWith('.webp')) return 'image/webp';
         return 'image/x-icon';
       }),
-      href: computed(() => branding.value?.siteFavicon || '/favicon.ico'),
+      href: computed(() => branding.value?.siteFavicon || '/favicon.svg'),
     },
   ],
 });
@@ -320,6 +324,7 @@ const form = reactive({
   inviteCode: '',
 });
 
+const reserved = computed(() => isReservedUsername(form.username, status.value?.needsSetup === true));
 const error = ref('');
 const loading = ref(false);
 const authStatus = ref('');
@@ -330,6 +335,7 @@ async function handleRegister() {
   authStatus.value = '';
   powProgress.value = 0;
 
+  if (reserved.value) return;
   if (form.password !== form.confirmPassword) {
     error.value = t('auth.register.errors.passwordMismatch');
     return;

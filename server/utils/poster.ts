@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { detectImage } from './imageType';
+import { detectImage } from '../../shared/utils/imageType';
 
 /**
  * Torrent posters (issue #168). Whatever the source (upload or TMDB), the

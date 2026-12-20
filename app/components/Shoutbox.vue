@@ -45,16 +45,23 @@
             :key="m.id"
             class="group relative flex gap-3 rounded px-2 py-2.5 hover:bg-bg-hover/50"
           >
-            <UserAvatar :name="m.author.username" :url="m.author.avatarUrl" size="md"
+            <MemberPortrait v-if="m.author.outfit?.avatar_frame || m.author.icon" compact
+              :ring="m.author.outfit?.avatar_frame" :name="m.author.username" :url="m.author.avatarUrl"
+              :icon="m.author.icon" :image="m.author.image" />
+            <UserAvatar v-else :name="m.author.username" :url="m.author.avatarUrl" size="md"
               :style="m.author.avatarUrl ? undefined : avatarStyle(m.author.username)" />
             <div class="min-w-0 flex-1">
-              <div class="flex items-baseline gap-2">
+              <div class="flex flex-wrap items-center gap-2" :class="m.author.staffRole">
                 <NuxtLink
                   :to="`/users/${m.author.id}`"
                   class="text-sm font-medium hover:underline underline-offset-2 truncate"
-                  :style="m.author.color ? { color: m.author.color } : undefined"
-                >{{ m.author.username }}</NuxtLink>
-                <Icon v-if="m.author.isStaff" name="ph:shield-check" class="text-xs text-text-muted shrink-0" :aria-label="t('shoutbox.staff')" />
+                ><span v-if="m.author.staffRole" class="staff-name">{{ m.author.username }}</span>
+                  <MemberName v-else :value="m.author.outfit?.name_color" :fallback="m.author.color">{{ m.author.username }}</MemberName>
+                </NuxtLink>
+                <span v-if="m.author.staffRole" class="staff-mark">
+                  <Icon :name="m.author.staffRole==='admin'?'ph:crown-fill':'ph:shield-check-fill'" />
+                  {{ t('common.'+m.author.staffRole) }}
+                </span>
                 <time class="num text-2xs text-text-muted shrink-0" :datetime="m.createdAt" :title="formatFull(m.createdAt)">{{ formatTime(m.createdAt) }}</time>
               </div>
               <!-- Plain text: interpolated, never rendered as HTML -->
@@ -103,7 +110,7 @@
                 </div>
                 <form class="flex gap-1 mt-2" @submit.prevent="react(m.id, customEmoji)">
                   <input v-model="customEmoji" type="text" maxlength="32" class="input min-w-0 flex-1 !py-1 text-sm" :placeholder="t('shoutbox.otherEmoji')" :aria-label="t('shoutbox.otherEmoji')" />
-                  <button type="submit" class="btn btn-secondary !py-1 !px-2 text-xs" :disabled="!customEmoji.trim()">OK</button>
+                  <button type="submit" class="btn btn-secondary !py-1 !px-2 text-xs" :disabled="!customEmoji.trim()">{{ t('common.confirm') }}</button>
                 </form>
               </div>
 
@@ -191,7 +198,8 @@ interface Shout {
   body: string | null;
   createdAt: string;
   deleted: 'author' | 'moderation' | null;
-  author: { id: string; username: string; avatarUrl: string | null; color: string | null; isStaff: boolean };
+  author: { id: string; username: string; avatarUrl: string | null; color: string | null; isStaff: boolean;
+    staffRole: 'admin'|'moderator'|null; outfit?: import('~~/shared/utils/cosmetics').Outfit; icon?:number; image?:string|null };
   reactions: Reaction[];
   canDelete: boolean;
 }
@@ -277,15 +285,18 @@ async function loadChannels() {
   }
 }
 
+// Refresh changed profiles even in a quiet channel.
+let lastFullFeed = 0;
 async function loadFeed(initial: boolean) {
   const channelId = activeId.value;
   if (!channelId) return;
   try {
     const data = await $fetch<FeedResponse>(`/api/shoutbox/channels/${channelId}/messages`, {
-      query: initial || !version.value ? {} : { v: version.value },
+      query: initial || !version.value || Date.now()-lastFullFeed>60000 ? {} : { v: version.value },
     });
     // The member switched channel while this request was in flight
     if (channelId !== activeId.value || data.unchanged) return;
+    lastFullFeed = Date.now();
     const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages) : [];
     feed.value = { ...data, messages: [...keepOlder, ...data.messages] };
     version.value = data.version;
@@ -342,6 +353,12 @@ function selectChannel(id: string) {
   }
 }
 
+// A banner can open the announcements channel while this page is already mounted.
+watch(() => route.query.channel, slug => {
+  const match = channels.value.find(channel => channel.slug === slug);
+  if (match) activeId.value = match.id;
+});
+
 const drafts = new Map<string, string>();
 watch(activeId, (next, previous) => {
   if (previous) drafts.set(previous, draft.value);
@@ -367,6 +384,7 @@ async function send() {
   error.value = '';
   try {
     await $fetch(`/api/shoutbox/channels/${activeId.value}/messages`, { method: 'POST', body: { body } });
+    if (active.value?.slug === 'announcements') void refreshNuxtData('member-notices');
     drafts.delete(channelId);
     if (channelId !== activeId.value) return;
     draft.value = '';
@@ -398,6 +416,7 @@ async function react(messageId: string, emoji: string) {
 async function remove(messageId: string) {
   try {
     await $fetch(`/api/shoutbox/messages/${messageId}`, { method: 'DELETE' });
+    if (active.value?.slug === 'announcements') void refreshNuxtData('member-notices');
     await loadFeed(false);
   } catch (err) {
     error.value = apiError(err);
@@ -479,6 +498,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.admin { --staff: light-dark(#ae2445,#ff8c83) }
+.moderator { --staff: light-dark(#006a62,#4de5c3) }
+.staff-name,.staff-mark { color:var(--staff); font-weight:700 }
+.staff-mark { display:inline-flex; align-items:center; gap:4px; background:color-mix(in srgb,var(--staff) 12%,transparent); border-radius:5px; font-size:11px; padding:2px 6px }
+.staff-mark .iconify { font-size:13px }
 .chat { display:grid; grid-template-columns:clamp(210px,19vw,286px) minmax(0,1fr); gap:18px; height:calc(100dvh - 8rem); min-height:26rem }
 .rooms,.conversation { min-height:0; display:flex; flex-direction:column; overflow:hidden }
 .rooms { padding:14px; gap:8px }

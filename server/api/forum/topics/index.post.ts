@@ -1,3 +1,4 @@
+import { requireRolePermission } from '~~/server/utils/memberRoles';
 import { db } from '~~/server/db';
 import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
 import { forumTopics, forumPosts } from '~~/server/db/schema';
@@ -7,6 +8,7 @@ import { filterPublicText } from '~~/server/utils/slurFilter';
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event);
+  await requireRolePermission(session.user, 'canCreateTopics');
   await rateLimit(event, RATE_LIMITS.mutation);
 
   // Validate request body with Zod

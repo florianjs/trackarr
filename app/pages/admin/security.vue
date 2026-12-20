@@ -1,24 +1,21 @@
 <template>
-  <div class="space-y-6">
-    <!-- Installed version, available updates -->
-    <AdminSystem />
-    <AdminTwoFactorPolicy />
-
-    <!-- Brute force, honeypots, tracker abuse -->
-    <AdminSecurityAlerts />
-
-    <!-- Links and images to other sites in descriptions -->
-    <AdminDescriptionSecurity />
-
-    <!-- Hateful words filter, multi-account guard -->
-    <AdminSafeguards />
-
-    <!-- Public statement that no secret order was received -->
-    <AdminCanary />
-
-    <AdminPanic />
-    <!-- Panic mode from a secret link, without a session -->
-    <AdminPanicRemote />
-    <AdminAuditLog />
+  <div>
+    <AdminSystem v-show="selected === 'system'" />
+    <AdminSecurityAlerts v-if="selected === 'alerts'" />
+    <div v-show="selected === 'protection'" class="space-y-5">
+      <AdminTwoFactorPolicy />
+      <AdminSafeguards />
+      <AdminDescriptionSecurity />
+    </div>
+    <AdminAuditLog v-if="selected === 'audit'" />
+    <div v-if="selected === 'emergency'" class="space-y-5">
+      <AdminCanary />
+      <AdminPanic />
+      <AdminPanicRemote />
+    </div>
   </div>
 </template>
+
+<script setup lang="ts">
+const { selected } = useAdminNavigation();
+</script>

@@ -1,22 +1,8 @@
 import { db, schema } from '../../db';
-import { asc, isNull } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
+import { categoryTree } from '../../../shared/utils/categoryTree';
 
-export default defineEventHandler(async (event) => {
-  // Require authentication
+export default defineEventHandler(async event => {
   await requireAuthSession(event);
-
-  // Fetch all categories with their subcategories
-  const allCategories = await db.query.categories.findMany({
-    orderBy: [asc(schema.categories.name)],
-    with: {
-      subcategories: {
-        orderBy: [asc(schema.categories.name)],
-      },
-    },
-  });
-
-  // Return only root categories (parentId is null), subcategories are nested
-  const rootCategories = allCategories.filter((c) => c.parentId === null);
-
-  return rootCategories;
+  return categoryTree(await db.select().from(schema.categories).orderBy(asc(schema.categories.name)));
 });

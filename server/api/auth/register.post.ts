@@ -1,6 +1,7 @@
 import { count, eq, and, isNull, sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { users, bannedIps, invitations } from '../../db/schema';
+import { missingCategories } from '../../db/defaultCategories';
+import { users, bannedIps, invitations, categories } from '../../db/schema';
 import { generateToken, shouldStoreLastLoginIp } from '../../utils/crypto';
 import { hashVerifier } from '../../utils/verifier';
 import { isHoneypotFilled } from '../../utils/honeypot';
@@ -15,6 +16,7 @@ import {
 } from '../../utils/settings';
 import { registrationRequiresPayment } from '../../../shared/utils/paidRegistration';
 import { offeredCurrencies } from '../../utils/payments/invoices';
+import { isReservedUsername } from '../../../shared/utils/userModeration';
 import { validateBody, registerSchema } from '../../utils/schemas';
 import { verifyPoWSolution } from '../../utils/pow';
 import { getClientIP, protectEndpoint } from '../../utils/rateLimit';
@@ -81,6 +83,10 @@ export default defineEventHandler(async (event) => {
   // Check if any users exist (setup mode)
   const userCount = await db.select({ count: count() }).from(users);
   const isFirstUser = userCount[0]!.count === 0;
+
+  if (isReservedUsername(body.username, isFirstUser)) {
+    throw createError({ statusCode: 400, message: 'This username is reserved' });
+  }
 
   // If not first user, check if registration is open or invite code is valid
   let validInvite = null;
@@ -225,6 +231,11 @@ export default defineEventHandler(async (event) => {
       paymentPending,
       ipHold,
     });
+
+    // A standalone first install may not have run the Docker seed script.
+    if (isFirstUser && !(await tx.select({ id: categories.id }).from(categories).limit(1)).length) {
+      await tx.insert(categories).values(missingCategories([])).onConflictDoNothing();
+    }
 
     if (ipHold) {
       await recordSharedIpPeers(tx, userId, storedLastIp);

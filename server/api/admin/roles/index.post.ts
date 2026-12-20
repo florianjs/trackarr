@@ -1,3 +1,4 @@
+import { lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 import { db } from '~~/server/db';
 import { roles } from '~~/server/db/schema';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
@@ -12,22 +13,19 @@ export default defineEventHandler(async (event) => {
 
   const id = randomUUID();
 
-  const [newRole] = await db
-    .insert(roles)
-    .values({
-      id,
-      name: body.name,
-      color: body.color ?? '#6b7280',
-      canUploadWithoutModeration: body.canUploadWithoutModeration ?? false,
-    })
-    .returning();
+  const newRole = await db.transaction(async tx => {
+    await lockRoleRules(tx, true);
+    const [row] = await tx.insert(roles).values({ id, ...body }).returning();
+    if (row?.minUploads) await refreshMemberRoles(tx);
+    return row;
+  });
 
   await logAdminAction(event, session.user, {
     action: 'role.create',
     targetType: 'role',
     targetId: id,
     summary: `Created the role "${body.name}"`,
-    metadata: { canUploadWithoutModeration: newRole?.canUploadWithoutModeration ?? false },
+    metadata: { ...body },
   });
 
   return newRole;

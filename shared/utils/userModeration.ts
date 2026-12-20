@@ -59,8 +59,20 @@ export function moderationRights(actor: ModerationActor | null | undefined, targ
 /** Prefix of deleted accounts: nobody may pick it (see deletedUsername) */
 export const DELETED_PREFIX = 'deleted_';
 
-export function isReservedUsername(username: string): boolean {
-  return username.toLowerCase().startsWith(DELETED_PREFIX);
+// Only the server may grant the setup exception, never a flag from a form.
+export function isReservedUsername(username: string, setupAdmin = false): boolean {
+  const lower = username.trim().toLowerCase();
+  if (lower.startsWith(DELETED_PREFIX)) return true;
+  if (setupAdmin && lower === 'admin') return false;
+  const aliases = /^(?:admins?|administration|administrators?|administrateurs?|administratrices?|mods?|modos?|moderators?|moderateurs?|moderatrices?|moderation|staff|support|root|sysadmin|webmaster|superadmin|team|equipe)$/;
+  const leet: Record<string,string> = { '0':'o', '1':'i', '3':'e', '4':'a', '5':'s', '7':'t', '8':'b', l:'i' };
+  const parts = lower.split(/[-_]+/);
+  return [...parts, parts.join('')].some(part => {
+    const core = part.replace(/^\d+|\d+$/g, '');
+    const fold = (s:string) => s.replace(/[0134578l]/g, c => leet[c]!);
+    return [part, core, fold(part), fold(core), fold(part).replace(/\d+$/, '')]
+      .some(s => aliases.test(s) || /^(?:admin|modera(?:tor|teur)|modo)(?:[0-9]+|official|officiel|team|staff|support)$/.test(s));
+  });
 }
 
 /** Same rules as sign-up */

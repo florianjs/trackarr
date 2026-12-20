@@ -1,6 +1,9 @@
+import { equippedStyles } from '../../../utils/cosmetics';
+import { memberStyles } from '../../../utils/trophies';
+import { sharingRatio } from '../../../../shared/utils/trophies';
 import { db } from '~~/server/db';
 import { forumTopics, forumPosts } from '~~/server/db/schema';
-import { eq, asc, count } from 'drizzle-orm';
+import { eq, asc, count, inArray } from 'drizzle-orm';
 import { validateQuery } from '~~/server/utils/schemas';
 import { forumPageSchema, paginationOf } from '~~/shared/utils/forum';
 
@@ -59,6 +62,9 @@ export default defineEventHandler(async (event) => {
             id: true,
             username: true,
             avatarUrl: true,
+            createdAt: true,
+            uploaded: true,
+            downloaded: true,
             isAdmin: true,
             isModerator: true,
           },
@@ -68,9 +74,26 @@ export default defineEventHandler(async (event) => {
     db.select({ value: count() }).from(forumPosts).where(eq(forumPosts.topicId, id)),
   ]);
 
+  // Only aggregate activity for authors on this page.
+  const authors = [...new Set(posts.map(post => post.authorId))];
+  const activity = authors.length
+    ? await db.select({ author: forumPosts.authorId, total: count() })
+        .from(forumPosts).where(inArray(forumPosts.authorId, authors)).groupBy(forumPosts.authorId)
+    : [];
+  const [styles, outfits] = await Promise.all([memberStyles(authors), equippedStyles(authors)]);
+  const counts = new Map(activity.map(row => [row.author, row.total]));
+
   return {
     ...topic,
-    posts,
+    posts: posts.map(post => {
+      const { uploaded, downloaded, createdAt, ...author } = post.author;
+      const style = styles.get(post.authorId);
+      const stats = style?.privateProfile ? null : {
+        uploaded, downloaded, createdAt, ratio: sharingRatio(uploaded, downloaded),
+        postCount: counts.get(post.authorId) ?? 0,
+      };
+      return { ...post, author: { ...author, outfit: outfits.get(post.authorId), stats, title: style?.title ? { name: style.title.name, nameKey: style.title.nameKey } : undefined, icon: style?.icon, image: style?.image } };
+    }),
     pagination: paginationOf(page, limit, total?.value ?? 0),
   };
 });

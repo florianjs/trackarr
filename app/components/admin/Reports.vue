@@ -87,29 +87,7 @@
         {{ t('admin.reports.empty') }}
       </p>
 
-      <!-- Pagination -->
-      <div
-        v-if="reports?.pagination && reports.pagination.pages > 1"
-        class="flex justify-center gap-2 mt-4"
-      >
-        <button
-          @click="page--"
-          :disabled="page <= 1"
-          class="btn btn-secondary !px-3 !py-1 text-xs"
-        >
-          {{ t('common.previous') }}
-        </button>
-        <span class="text-xs text-text-muted self-center">
-          {{ page }} / {{ reports.pagination.pages }}
-        </span>
-        <button
-          @click="page++"
-          :disabled="page >= reports.pagination.pages"
-          class="btn btn-secondary !px-3 !py-1 text-xs"
-        >
-          {{ t('common.next') }}
-        </button>
-      </div>
+      <ListPagination v-model:page="page" :pages="reports?.pagination.pages ?? 0" anchor="main" />
     </div>
   </div>
 </template>
@@ -139,8 +117,16 @@ interface ReportsResponse {
   };
 }
 
-const page = ref(1);
-const statusFilter = ref('pending');
+const { page, clampPage } = useListPage();
+const route = useRoute();
+const router = useRouter();
+const statusFilter = computed({
+  get: () => {
+    const status = route.query.status;
+    return typeof status === 'string' && ['pending', 'resolved', 'dismissed', ''].includes(status) ? status : 'pending';
+  },
+  set: (status: string) => { void router.replace({ query: { ...route.query, status, page: undefined } }); },
+});
 
 const { data: reports, refresh } = await useFetch<ReportsResponse>(
   '/api/admin/reports',
@@ -151,6 +137,7 @@ const { data: reports, refresh } = await useFetch<ReportsResponse>(
     })),
   }
 );
+clampPage(() => reports.value?.pagination.pages);
 
 const pendingCount = computed(() => {
   if (statusFilter.value === 'pending') {

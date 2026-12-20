@@ -1,5 +1,5 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
-import { getSettingFresh } from '../../../utils/settings';
+import { getAppearance, getSettingFresh } from '../../../utils/settings';
 import { HOME_DESIGNS, homeSchema, type HomeSettings } from '../../../../shared/utils/appearance';
 
 // Drafts stay out of /api/appearance, including the draft of the active design.
@@ -12,5 +12,6 @@ export default defineEventHandler(async (event) => {
     const parsed = homeSchema.safeParse(JSON.parse(raw));
     if (parsed.success && parsed.data.design === design) drafts[design] = parsed.data;
   }));
-  return drafts;
+  const { home } = await getAppearance();
+  return { ...drafts, live: home };
 });

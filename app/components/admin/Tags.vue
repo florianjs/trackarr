@@ -183,7 +183,7 @@ async function createTag() {
 }
 
 async function deleteTag(id: string) {
-  if (!confirm(t('admin.tags.confirmDelete'))) return;
+  if (!await requestConfirmation(t('admin.tags.confirmDelete'))) return;
   try {
     await $fetch(`/api/admin/tags/${id}`, { method: 'DELETE' });
     await refresh();

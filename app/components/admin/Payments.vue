@@ -143,7 +143,7 @@
     </div>
 
     <!-- Locked accounts -->
-    <div class="card">
+    <div id="pending-list" class="card">
       <div class="card-header">
         <div class="flex items-center gap-2">
           <Icon name="ph:hourglass" class="text-text-muted" />
@@ -175,11 +175,12 @@
             </li>
           </ul>
         </div>
+        <ListPagination v-model:page="pendingPage" :pages="list?.pendingPagination.pages ?? 0" anchor="pending-list" />
       </div>
     </div>
 
     <!-- Recent payments -->
-    <div class="card">
+    <div id="paid-list" class="card">
       <div class="card-header">
         <div class="flex items-center gap-2">
           <Icon name="ph:receipt" class="text-text-muted" />
@@ -200,6 +201,7 @@
           </span>
           <span class="text-xs text-text-muted">{{ payment.paidAt ? formatDate(payment.paidAt) : '' }}</span>
         </div>
+        <ListPagination v-model:page="paidPage" :pages="list?.paidPagination.pages ?? 0" anchor="paid-list" />
       </div>
     </div>
   </div>
@@ -219,6 +221,8 @@ interface InvoiceRow {
 }
 
 interface PaymentList {
+  pendingPagination: { pages: number };
+  paidPagination: { pages: number };
   pending: { id: string; username: string; createdAt: string; invoices: InvoiceRow[] }[];
   paid: (InvoiceRow & { username: string; approvedBy: string | null })[];
 }
@@ -242,7 +246,13 @@ const monero = ref<MoneroStatus | null>(null);
 const walletForm = reactive({ address: '', viewKey: '', restoreHeight: 0 });
 const walletError = ref('');
 const creatingWallet = ref(false);
-const list = ref<PaymentList | null>(null);
+const { page: pendingPage, clampPage: clampPending } = useListPage('pendingPage');
+const { page: paidPage, clampPage: clampPaid } = useListPage('paidPage');
+const { data: list, refresh: loadList } = useFetch<PaymentList>('/api/admin/payments', {
+  query: { pendingPage, paidPage }, server: false,
+});
+clampPending(() => list.value?.pendingPagination.pages);
+clampPaid(() => list.value?.paidPagination.pages);
 const saving = ref(false);
 const saved = ref(false);
 const saveError = ref('');
@@ -252,14 +262,10 @@ function formatDate(value: string) {
   return new Date(value).toLocaleString(locale.value);
 }
 
-async function loadList() {
-  list.value = await $fetch<PaymentList>('/api/admin/payments');
-}
-
 onMounted(async () => {
   const settings = await $fetch<{ config: PaidRegistrationConfig }>('/api/admin/payments/settings');
   config.value = settings.config;
-  await Promise.all([loadList(), loadMonero()]);
+  await loadMonero();
 });
 
 async function loadMonero() {

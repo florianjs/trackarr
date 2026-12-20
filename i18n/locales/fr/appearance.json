@@ -5,6 +5,25 @@
       "description": "Couleurs, polices, images, page de connexion et textes"
     },
     "home": {
+      "defaultCopy": "Par défaut · toutes les langues",
+      "localHint": "Les champs vides reprennent le texte par défaut, puis celui de la fiche.",
+      "copyLimit": "Limite de 80 textes atteinte. Réinitialisez un texte pour en ajouter un autre.",
+      "order": "Classer par",
+      "allCategories": "Toutes les catégories",
+      "count": "Nombre de titres",
+      "add": "Ajouter un torrent",
+      "standalone": "Sans torrent sélectionné, la bannière affiche votre annonce sans lien vers une fiche.",
+      "bannerOnly": "Avec bannière uniquement",
+      "empty": "Aucun torrent illustré trouvé",
+      "customText": "Texte personnalisé",
+      "copyHint": "Laissez un champ vide pour reprendre le contenu de la fiche. Seul l’accueil est modifié.",
+      "earlier": "Avancer",
+      "later": "Reculer",
+      "sections": "En-tête et sections visibles",
+      "hideAccount": "Résumé du compte",
+      "hideShelf": "Affiches des derniers ajouts",
+      "hideRankings": "Classements",
+      "find": "Rechercher un torrent illustré…",
       "banner": "Bannière du titre",
       "bannerRemoved": "La bannière sera supprimée",
       "bannerFailed": "Impossible d’enregistrer la bannière",
@@ -42,8 +61,7 @@
       "featured": "À la une",
       "details": "Voir la fiche",
       "latest": "Derniers ajouts",
-      "headerHint": "Le mode automatique adapte le style de la barre supérieure au design choisi. Le menu latéral reste accessible.",
-      "sourceHint": "Le mode automatique propose les cinq dernières affiches locales. En mode manuel, le titre et la description sont publics. Choisissez la bannière dans Images."
+      "headerHint": "Le mode automatique adapte le style de la barre supérieure au design choisi. Le menu latéral reste accessible."
     },
     "tabs": {
       "home": "Design de l’accueil",

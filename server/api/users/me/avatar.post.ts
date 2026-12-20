@@ -1,7 +1,8 @@
+import { memberImage } from '../../../utils/memberImage';
 import { randomBytes } from 'crypto';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../../../db';
-import { detectImage } from '../../../utils/imageType';
+import { detectImage } from '../../../../shared/utils/imageType';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { removeAvatarFile, saveUpload } from '../../../utils/uploads';
 
@@ -56,8 +57,9 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const filename = `avatar-${randomBytes(8).toString('hex')}.${image.ext}`;
-  await saveUpload(filename, file.data);
+  const webp = await memberImage(file.data, 'avatar', image.animated);
+  const filename = `avatar-${randomBytes(8).toString('hex')}.webp`;
+  await saveUpload(filename, webp);
 
   const avatarUrl = `/uploads/${filename}`;
   await db

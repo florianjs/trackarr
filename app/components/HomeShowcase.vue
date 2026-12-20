@@ -1,6 +1,6 @@
 <template>
-  <div class="showcase" :class="[home.design, { reversed: home.design === 'editorial' && home.imageLeft }]">
-    <section class="feature" :class="{ portrait: showPrints }" :aria-label="t('appearance.home.hero')">
+  <div class="showcase cinema">
+    <section v-if="part==='hero'" class="feature" :class="{ portrait: showPrints }" :aria-label="t('appearance.home.hero')">
       <div v-for="(slide, i) in slides" :key="slide.href || slide.image" class="scene"
         :class="{ showing: i === index, blurred: !slide.backdrop }" aria-hidden="true">
         <img :src="slide.backdrop || slide.image" alt="" :fetchpriority="i === index ? 'high' : 'low'" />
@@ -47,8 +47,8 @@
         </div>
       </div>
     </section>
-    <div class="member-row"><slot /></div>
-    <section v-if="films.length" class="shelf">
+    <div v-if="part==='account'" class="member-row"><slot /></div>
+    <section v-if="part==='shelf' && films.length" class="shelf" :aria-label="t('poster.latest')">
       <div class="shelf-title">
         <h2>{{ t('appearance.home.latest') }}</h2>
         <div v-if="overflow" class="arrows ms-auto">
@@ -61,7 +61,7 @@
         <li v-for="film in films" :key="film.href">
           <a :href="film.href" :title="film.name" @click="visit($event, film)">
             <div class="cover">
-              <img :src="home.design === 'gallery' && film.backdrop || film.image" alt="" loading="lazy" />
+              <img :src="film.image" alt="" loading="lazy" />
               <b v-if="film.quality">{{ film.quality }}</b>
             </div>
             <strong>{{ film.name }}</strong>
@@ -78,6 +78,7 @@ import type { HomeFilm } from '~/utils/home';
 import type { HomeSettings } from '~~/shared/utils/appearance';
 
 const props = defineProps<{
+  part: 'hero' | 'account' | 'shelf';
   home: HomeSettings;
   films: HomeFilm[];
   slides: HomeFilm[];
@@ -104,8 +105,7 @@ const index = ref(0);
 const playing = ref(false);
 const current = computed(() => props.slides[index.value] ?? props.slides[0]!);
 // Reserve the same artwork area across mixed poster-only and wide releases.
-const showPrints = computed(() => props.home.design === 'gallery' ||
-  props.slides.some(slide => !slide.backdrop || (props.home.design === 'cinema' && props.home.showPoster && slide.image !== slide.backdrop)));
+const showPrints = computed(() => props.slides.some(slide => !slide.backdrop || (props.home.showPoster && slide.image !== slide.backdrop)));
 
 function reflect(event: PointerEvent) {
   const button = (event.target as Element).closest('a');
@@ -117,11 +117,7 @@ function reflect(event: PointerEvent) {
 
 const prints = computed(() => {
   const film = current.value;
-  if (film.backdrop && (film.backdrop === film.image ||
-    (props.home.design !== 'gallery' && !(props.home.design === 'cinema' && props.home.showPoster)))) return [];
-  if (props.home.design !== 'gallery' || props.home.fan === false) return [film.image];
-  const others = props.films.filter(f => f.image !== film.image);
-  return [film.image, ...others.slice(0, 2).map(f => f.image)];
+  return film.backdrop && (film.backdrop === film.image || !props.home.showPoster) ? [] : [film.image];
 });
 
 function visit(event: MouseEvent, film?: HomeFilm) {
@@ -139,6 +135,7 @@ watch(() => [props.slides[0]?.image, props.slides.length] as const, ([image, len
   if (image !== previous || index.value >= length) index.value = 0;
 });
 onMounted(() => {
+  if (props.part !== 'hero') return;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const syncMotion = () => { playing.value = props.home.rotate && !motion.matches; };
   syncMotion();
@@ -181,7 +178,7 @@ onMounted(() => {
 .facts b,.cover b { padding:2px 6px; border:1px solid #ffffff59; border-radius:5px; font-size:11px; font-weight:600; line-height:1.25; letter-spacing:.02em }
 .copy > [aria-hidden=true] { visibility:hidden; pointer-events:none }
 .copy > [aria-hidden=false] { animation:appear .4s ease-out }
-.copy p { grid-area:4/1; margin-top:18px; max-width:475px; color:#f1eff8da; font-size:clamp(15px,1.14cqw,18px); line-height:1.65; overflow-wrap:anywhere; text-wrap:pretty }
+.copy p { white-space:pre-line; grid-area:4/1; margin-top:18px; max-width:475px; color:#f1eff8da; font-size:clamp(15px,1.14cqw,18px); line-height:1.65; overflow-wrap:anywhere; text-wrap:pretty }
 .actions { grid-area:5/1; margin-top:28px; gap:12px; flex-wrap:wrap }
 .actions a,.arrows button {
   position:relative; isolation:isolate; overflow:hidden; border:1px solid #ffffff4a;
@@ -224,7 +221,7 @@ onMounted(() => {
 .prints { position:relative; width:42%; height:clamp(280px,23cqw,420px); animation:lift .6s ease-out }
 .prints img { position:absolute; left:50%; translate:-50%; height:100%; aspect-ratio:2/3; object-fit:cover; object-position:70%; box-shadow:0 18px 56px #05041263; border:1px solid #ffffff30; border-radius:var(--corner) }
 .print-0 { z-index:2 }
-.shelf { padding:30px var(--gutter) 0 }
+.shelf { padding:0 var(--gutter) }
 .shelf-title { justify-content:space-between; gap:20px; margin-bottom:18px }
 .shelf-title h2 { font:700 clamp(22px,1.95cqw,34px)/1.2 'Space Grotesk',sans-serif; letter-spacing:-.045em }
 .shelf-title a { gap:8px; font-weight:500; font-size:14px; color:rgb(var(--free)) }

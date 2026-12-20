@@ -247,11 +247,13 @@
   container-type: inline-size;
 }
 /* Do not cover staff announcements or security banners. */
-.app-content > .glass + .showcase-page:not(:has(.home-notices)) { --overlap: 56px; margin-top: -56px }
-.app-content > .floating + .showcase-page:not(:has(.home-notices)) { --overlap: 68px; margin-top: -68px }
+.app-content > .glass + .showcase-page:has(.modern-dashboard > .hero:first-child) { --overlap: 56px; margin-top: -56px }
+.app-content > .floating + .showcase-page:has(.modern-dashboard > .hero:first-child) { --overlap: 68px; margin-top: -68px }
 
 .modern-dashboard { padding-bottom:32px }
-.modern-dashboard > :not(:first-child) { margin-inline:var(--gutter) }
+.modern-dashboard > :not(.edge) { margin-inline:var(--gutter) }
+.modern-dashboard > * { margin-top:28px }
+.modern-dashboard > :is(.hero,.summary):first-child,.modern-dashboard > .hero + .summary { margin-top:0 }
 
 /* The member shell shares the selected design across routes. Keep Classic
    and the sign-in layout independent from these component defaults. */
@@ -303,3 +305,28 @@
   :where([data-design]:not([data-design="classic"])) aside[id$="sidebar"] nav a[aria-current="page"] .iconify { color:inherit }
   :where([data-design="crystal"]) .card { background-color:rgb(var(--surface)/.83); border-color:rgb(var(--ink)/.13) }
 }
+
+@media (min-width:1024px) {
+  #app-sidebar.compact ~ div { --sidebar-width:72px }
+}
+
+/* Member workspace. Administrative views keep their own layout. */
+.member-page {
+  --tone:var(--site-tone,rgb(var(--ink)));
+  --wash:color-mix(in srgb,var(--tone) 8%,transparent);
+  --inset:clamp(16px,1.7vw,24px);
+}
+.member-page .card-header { padding:16px var(--inset); flex-wrap:wrap }
+.member-page .card-header h2 { display:flex; align-items:center; gap:9px; font-size:17px; font-weight:600 }
+.member-page .card-header h2 .iconify { color:var(--tone); font-size:21px }
+.member-page .card-body { padding:var(--inset) }
+.member-page .input { min-width:0; padding:10px 12px; border-radius:min(var(--room-radius,8px),10px) }
+.member-page .btn:not(.btn-ghost) { min-height:36px }
+.member-page .member-row { padding:18px var(--inset); transition:background-color .18s ease; overflow-wrap:anywhere }
+.member-page .member-row:is(:hover,:focus-within) { background-color:var(--wash) }
+.member-page .member-chip { display:inline-flex; align-items:center; gap:6px; border-radius:12px; background:var(--wash); color:var(--tone); padding:3px 9px; font-size:12px; font-weight:500 }
+.member-page .member-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; font-size:22px; background:var(--wash); color:var(--tone); border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:var(--room-radius,10px) }
+.member-page .member-action { flex:none; display:inline-grid; place-items:center; width:34px; height:34px; border-radius:50%; font-size:17px; color:rgb(var(--ink-2)) }
+.member-page .member-action:hover { background:var(--wash); color:var(--tone) }
+.member-page .member-action.danger:hover { color:rgb(var(--danger)); background:rgb(var(--danger)/.12) }
+.member-page :is(.member-row,.card-header) a:hover { color:var(--tone) }

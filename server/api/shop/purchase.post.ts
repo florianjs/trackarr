@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '../../db';
 import {
@@ -10,7 +10,7 @@ import {
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { validateBody } from '../../utils/schemas';
 
-const purchaseSchema = z.object({ itemId: z.uuid() });
+const purchaseSchema = z.object({ itemId: z.uuid(), price: z.number().int().positive().optional() });
 
 /**
  * POST /api/shop/purchase
@@ -20,17 +20,13 @@ export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
   await requireBonusEnabled();
   await rateLimit(event, RATE_LIMITS.mutation);
-  const { itemId } = await validateBody(event, purchaseSchema);
-
-  const item = await db.query.shopItems.findFirst({
-    where: eq(schema.shopItems.id, itemId),
-  });
-  if (!item) {
-    throw createError({ statusCode: 404, message: 'Item not found' });
-  }
+  const { itemId, price } = await validateBody(event, purchaseSchema);
 
   try {
     await db.transaction(async (tx) => {
+      const [item] = await tx.select().from(schema.shopItems).where(eq(schema.shopItems.id, itemId)).for('share');
+      if (!item) throw createError({ statusCode: 404, message: 'Item not found' });
+      if (price !== undefined && price !== item.price) throw createError({ statusCode: 412 });
       // Lock the buyer row so the ownership check and debit are consistent
       const [buyer] = await tx
         .select({ canUseGifAvatar: schema.users.canUseGifAvatar })
@@ -66,6 +62,16 @@ export default defineEventHandler(async (event) => {
             invitesRemaining: sql`${schema.users.invitesRemaining} + ${effect.count}`,
           })
           .where(eq(schema.users.id, user.id));
+      } else if (effect.kind === 'cosmetic') {
+        // Wear the first purchase immediately. Never replace a chosen design.
+        const inventory = schema.memberCosmetics;
+        const [existing] = await tx.select({variant:inventory.variant}).from(inventory)
+          .where(and(eq(inventory.userId,user.id),eq(inventory.type,effect.type))).limit(1);
+        const [added] = await tx.insert(schema.memberCosmetics).values({
+          userId: user.id, type: effect.type, variant: effect.variant, equipped: !existing,
+        }).onConflictDoNothing().returning();
+        // Roll back the debit too, even for two listings of the same variant.
+        if (!added) throw createError({ statusCode: 409, message: 'Already owned' });
       } else {
         await tx
           .update(schema.users)

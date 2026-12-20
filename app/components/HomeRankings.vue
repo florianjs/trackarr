@@ -1,33 +1,33 @@
 <template>
-  <div v-if="downloads.length || comments.length" class="rankings" :class="design">
-    <section v-if="downloads.length">
+  <div v-if="entries.length" class="rankings" :class="design">
+    <section v-if="!panorama">
       <header>
-        <h2>{{ t('appearance.home.downloads') }}</h2>
+        <h2>{{ t(kind === 'downloads' ? 'appearance.home.downloads' : 'appearance.home.discussed') }}</h2>
         <span>{{ t('appearance.home.scope') }}</span>
       </header>
       <ol class="charts">
-        <li v-for="({ film, count }, index) in downloads" :key="film.href">
+        <li v-for="({ film, count }, index) in entries" :key="film.href">
           <NuxtLink :to="film.href!" class="rank">
             <b aria-hidden="true">{{ (index + 1).toLocaleString(locale) }}</b>
             <img loading="lazy" :src="film.image" alt="" />
             <div>
               <strong>{{ film.name }}</strong>
-              <span><Icon name="ph:download-simple-bold" />{{ count.toLocaleString(locale) }}</span>
+              <span><Icon :name="symbol" />{{ count.toLocaleString(locale) }}</span>
             </div>
           </NuxtLink>
         </li>
       </ol>
     </section>
-    <section v-if="comments.length">
+    <section v-else>
       <header>
-        <h2>{{ t('appearance.home.discussed') }}</h2>
+        <h2>{{ t(kind === 'downloads' ? 'appearance.home.downloads' : 'appearance.home.discussed') }}</h2>
         <span>{{ t('appearance.home.scope') }}</span>
       </header>
       <ul class="discussions">
-        <li v-for="{ film, count } in comments" :key="film.href">
+        <li v-for="{ film, count } in entries" :key="film.href">
           <NuxtLink :to="film.href!" class="story">
             <img loading="lazy" :src="film.backdrop || film.image" alt="" />
-            <span><Icon name="ph:chat-circle-dots-fill" />{{ count.toLocaleString(locale) }}</span>
+            <span><Icon :name="symbol" />{{ count.toLocaleString(locale) }}</span>
             <strong>{{ film.name }}</strong>
           </NuxtLink>
         </li>
@@ -40,18 +40,15 @@
 import { posterFilms, type HomePoster } from '~/utils/home';
 import type { HomeSettings } from '~~/shared/utils/appearance';
 
-defineProps<{ design: HomeSettings['design'] }>();
+const props = defineProps<{ kind: 'downloads'|'comments'; panorama?: boolean; design: HomeSettings['design'] }>();
 const { t, locale } = useI18n();
 type Row = HomePoster & { downloads: number; comments: number };
 defineExpose({ refresh: () => refresh() });
 const { data, refresh } = await useFetch<{ downloads: Row[]; comments: Row[] }>('/api/posters/rankings', { key: 'home:rankings' });
 
-function entries(key: 'downloads' | 'comments') {
-  return computed(() => data.value?.[key].flatMap(row =>
-    posterFilms([row]).map(film => ({ film, count: row[key] }))) ?? []);
-}
-const downloads = entries('downloads');
-const comments = entries('comments');
+const symbol = computed(() => props.kind === 'downloads' ? 'ph:download-simple-bold' : 'ph:chat-circle-dots-fill');
+const entries = computed(() => data.value?.[props.kind].flatMap(row =>
+  posterFilms([row]).map(film => ({ film, count: row[props.kind] }))) ?? []);
 </script>
 
 <style scoped>

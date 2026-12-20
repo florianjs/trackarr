@@ -1,34 +1,24 @@
+import { isKrakenMark, isTrackarrName, TRACKARR_LOGO } from '../shared/utils/brand';
 import { reactive } from 'vue';
 import { copyAppearance } from '../app/composables/useAppearance';
 import { homeExcerpt, releaseExcerpt } from '../shared/utils/homeExcerpt';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APPEARANCE, HOME_DESIGNS, homeSchema, parseAppearance, resolveHeader } from '../shared/utils/appearance';
-import { homeSlides, posterFilms, withHomeOverride } from '../app/utils/home';
+import { homeSlides, posterFilms } from '../app/utils/home';
 
 const home = DEFAULT_APPEARANCE.home;
 const poster = 'poster-0123456789abcdef.webp';
 const release = { infoHash: 'abc', name: 'Nord.2025.1080p.WEB', size: 1024, category: 'Film', poster };
 
 describe('home design', () => {
-  it('keeps the previous navigation on existing installations and respects header overrides', () => {
-    expect(resolveHeader(parseAppearance({ preset: 'forest' }).home)).toBe('classic');
-    for (const design of HOME_DESIGNS) {
-      expect(resolveHeader({ ...home, design, header: 'solid' })).toBe('solid');
-      expect(homeSchema.safeParse({ ...home, design }).success).toBe(true);
+  it('uses Cinema for old and new settings and keeps the selected header and content', () => {
+    expect(HOME_DESIGNS).toEqual(['cinema']);
+    expect(resolveHeader(parseAppearance({ preset: 'forest' }).home)).toBe('glass');
+    for (const design of ['crystal', 'gallery', 'classic', 'editorial', 'cinema']) {
+      const converted = homeSchema.parse({ ...home, design, title: 'Featured', header: 'solid' });
+      expect(converted).toMatchObject({ design: 'cinema', title: 'Featured' });
+      expect(resolveHeader(converted)).toBe('solid');
     }
-    expect(resolveHeader({ ...home, design: 'crystal' })).toBe('floating');
-    expect(resolveHeader({ ...home, design: 'cinema' })).toBe('glass');
-  });
-
-  it('keeps Classic and isolates browser choices from saved content', () => {
-    expect(home.design).toBe('classic');
-    const saved = { ...home, design: 'editorial' as const, title: 'From admin' };
-    const local = { design: 'classic' as const, title: 'From cookie' };
-    expect(withHomeOverride(saved, local)).toEqual({ ...saved, design: 'classic' });
-    expect(withHomeOverride(saved, { header: 'glass' })).toEqual({ ...saved, header: 'glass' });
-    expect(withHomeOverride(saved, JSON.parse('{"design":"unknown","header":"oops"}'))).toEqual(saved);
-    expect(withHomeOverride(saved, null)).toBe(saved);
-    expect(saved.design).toBe('editorial');
   });
 
   it('rejects invalid design options and limits public text', () => {
@@ -95,5 +85,50 @@ describe('appearance preview', () => {
     preview.home.title = 'New';
     expect(saved.home.title).toBe('');
     expect(() => structuredClone(preview)).not.toThrow();
+  });
+});
+
+describe('featured releases', () => {
+  const a = '1'.repeat(40);
+  const b = '2'.repeat(40);
+  const films = posterFilms([{ ...release, infoHash: a, description: 'Original' }, { ...release, infoHash: b, name: 'South' }]);
+  const rule = { sort: 'latest' as const, category: '', bannerOnly: false, limit: 1 };
+  const captions = [{ hash: a, title: 'North', text: 'Default' }, { hash: a, title: '', text: 'Français', locale: 'fr' as const }];
+
+  it('associates copy by hash and language across rule and ordering changes', () => {
+    const settings = homeSchema.parse({ ...home, rule, captions, picks: [b, a] });
+    expect(parseAppearance({ home: settings }).home).toEqual(settings);
+    expect(homeSlides(settings, films, null, '', 'fr')).toMatchObject([{ name: 'North', description: 'Français' }]);
+    expect(homeSlides({ ...settings, source: 'manual' }, films, null, '', 'it')).toMatchObject([
+      { name: 'South', href: '/torrents/' + b }, { name: 'North', description: 'Default', href: '/torrents/' + a },
+    ]);
+    expect(films[0]?.description).toBe('Original');
+  });
+
+  it('supports a localized standalone announcement and drops unavailable picks', () => {
+    const settings = homeSchema.parse({ ...home, source: 'manual', title: 'Site', captions: [{ locale: 'fr', title: '', text: 'Bonjour' }] });
+    expect(homeSlides(settings, [], null, '', 'fr')[0]).toMatchObject({ name: 'Site', description: 'Bonjour' });
+    expect(homeSlides({ ...settings, picks: [a] }, [], null, 'Welcome', 'fr')[0]?.name).toBe('Welcome');
+  });
+
+  it('rejects invalid rules, duplicated picks, unsafe paths and ambiguous translations', () => {
+    for (const patch of [
+      { rule: { ...rule, sort: 'untrusted' } }, { rule: { ...rule, limit: 0 } }, { rule: { ...rule, limit: 9 } },
+      { picks: [a, a] }, { picks: ['../hash'] }, { captions: [...captions, captions[1]] },
+      { captions: [{ ...captions[0], text: 'a'.repeat(281) }] }, { captions: [{ ...captions[0], locale: 'unknown' }] },
+    ]) expect(homeSchema.safeParse({ ...home, ...patch }).success).toBe(false);
+  });
+});
+
+describe('Trackarr branding', () => {
+  it('uses the Kraken by default and respects custom artwork and typography', () => {
+    expect(isKrakenMark()).toBe(true);
+    expect(isKrakenMark(TRACKARR_LOGO)).toBe(true);
+    expect(isKrakenMark(TRACKARR_LOGO, '/uploads/logo.webp')).toBe(false);
+    expect(isKrakenMark('ph:broadcast-bold')).toBe(false);
+    expect(isTrackarrName('TRACKARR')).toBe(true);
+    expect(isTrackarrName('My tracker')).toBe(false);
+    expect(isTrackarrName('Trackarr', '#123456')).toBe(false);
+    expect(isTrackarrName('Trackarr', null, false)).toBe(false);
   });
 });

@@ -166,29 +166,7 @@
         {{ t('admin.invites.empty') }}
       </p>
 
-      <!-- Pagination -->
-      <div
-        v-if="invites?.pagination && invites.pagination.pages > 1"
-        class="flex justify-center gap-2 mt-4"
-      >
-        <button
-          @click="page--"
-          :disabled="page <= 1"
-          class="btn btn-secondary !px-3 !py-1 text-xs"
-        >
-          {{ t('common.previous') }}
-        </button>
-        <span class="text-xs text-text-muted self-center">
-          {{ page }} / {{ invites.pagination.pages }}
-        </span>
-        <button
-          @click="page++"
-          :disabled="page >= invites.pagination.pages"
-          class="btn btn-secondary !px-3 !py-1 text-xs"
-        >
-          {{ t('common.next') }}
-        </button>
-      </div>
+      <ListPagination v-model:page="page" :pages="invites?.pagination.pages ?? 0" anchor="main" />
     </div>
   </div>
 </template>
@@ -220,7 +198,7 @@ interface InvitesResponse {
 
 const { t, locale } = useI18n();
 const notifications = useNotificationStore();
-const page = ref(1);
+const { page, clampPage } = useListPage();
 const grantUserId = ref('');
 const grantCount = ref(2);
 const isGranting = ref(false);
@@ -237,6 +215,7 @@ const { data: invites, refresh } = await useFetch<InvitesResponse>(
     query: computed(() => ({ page: page.value })),
   }
 );
+clampPage(() => invites.value?.pagination.pages);
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString(locale.value, {

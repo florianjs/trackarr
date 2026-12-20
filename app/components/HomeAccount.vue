@@ -15,9 +15,9 @@
       <NuxtLink to="/upload/assistant" :title="t('assistant.entry')" class="btn btn-secondary">
         <Icon name="ph:magic-wand" aria-hidden="true" /><span>{{ t('assistant.entry') }}</span>
       </NuxtLink>
-      <button type="button" class="btn btn-primary" @click="emit('upload')">
+      <NuxtLink to="/upload" class="btn btn-primary">
         <Icon name="ph:upload-simple" aria-hidden="true" />{{ t('dashboard.upload') }}
-      </button>
+      </NuxtLink>
     </div>
   </div>
 
@@ -68,7 +68,6 @@ const props = defineProps<{
   modern: boolean;
   greeting: string;
 }>();
-const emit = defineEmits<{ upload: [] }>();
 const { t, locale } = useI18n();
 const { user } = useUserSession();
 

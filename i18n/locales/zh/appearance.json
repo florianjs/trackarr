@@ -5,6 +5,25 @@
       "description": "颜色、字体、图片、登录页和文本"
     },
     "home": {
+      "defaultCopy": "默认 · 所有语言",
+      "localHint": "留空时优先使用默认文案，其次使用详情页原文。",
+      "copyLimit": "已保存 80 条文案。请重置一条后再添加。",
+      "order": "排序方式",
+      "allCategories": "所有分类",
+      "count": "展示数量",
+      "add": "添加种子",
+      "standalone": "未选择种子时，横幅将显示你的公告，不带详情页链接。",
+      "bannerOnly": "仅显示带横幅的种子",
+      "empty": "未找到带图片的种子",
+      "customText": "自定义文案",
+      "copyHint": "留空将使用详情页原文。更改仅对首页生效。",
+      "earlier": "前移",
+      "later": "后移",
+      "sections": "页眉和可见版块",
+      "hideAccount": "账户概览",
+      "hideShelf": "最新海报",
+      "hideRankings": "排行榜",
+      "find": "搜索带图片的种子…",
       "banner": "作品横幅",
       "bannerRemoved": "横幅将被移除",
       "bannerFailed": "无法保存横幅",
@@ -42,8 +61,7 @@
       "featured": "精选",
       "details": "查看详情",
       "latest": "最新添加",
-      "headerHint": "自动模式根据设计调整顶栏样式，侧边栏始终可用。",
-      "sourceHint": "自动模式显示最新五张本地海报。手动标题和描述公开可见。请在图像中选择横幅。"
+      "headerHint": "自动模式根据设计调整顶栏样式，侧边栏始终可用。"
     },
     "tabs": {
       "home": "首页设计",

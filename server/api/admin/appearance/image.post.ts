@@ -3,7 +3,7 @@ import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { getAppearance, setAppearance } from '../../../utils/settings';
 import { deleteUpload, saveUpload } from '../../../utils/uploads';
-import { detectImage } from '../../../utils/imageType';
+import { optimizePoster } from '../../../utils/poster';
 import {
   APPEARANCE_IMAGE_RE,
   APPEARANCE_IMAGE_SLOTS,
@@ -32,6 +32,10 @@ function withSlot(a: Appearance, slot: AppearanceImageSlot, url: string | null):
 export default defineEventHandler(async (event) => {
   const session = await requireAdminSession(event);
 
+  const length = Number(getHeader(event, 'content-length'));
+  if (!Number.isSafeInteger(length) || length < 1 || length > MAX_SIZE + 65536) {
+    throw createError({ statusCode: 413, message: 'Invalid image size' });
+  }
   const form = (await readMultipartFormData(event)) ?? [];
   const slot = form.find((f) => f.name === 'slot')?.data.toString('utf8');
   if (!APPEARANCE_IMAGE_SLOTS.includes(slot as AppearanceImageSlot)) {
@@ -45,13 +49,11 @@ export default defineEventHandler(async (event) => {
     if (file.data.length > MAX_SIZE) {
       throw createError({ statusCode: 400, message: 'File too large. Maximum size: 8MB' });
     }
-    // Magic bytes, not the declared type: SVG and GIF are refused
-    const image = detectImage(file.data);
-    if (!image || image.kind === 'gif') {
+    const webp = await optimizePoster(file.data, 'banner').catch(() => {
       throw createError({ statusCode: 400, message: 'Invalid image. Allowed: PNG, JPEG, WebP' });
-    }
-    const name = `appearance-${randomBytes(8).toString('hex')}.${image.ext}`;
-    await saveUpload(name, file.data);
+    });
+    const name = `appearance-${randomBytes(8).toString('hex')}.webp`;
+    await saveUpload(name, webp);
     url = `/uploads/${name}`;
   }
 

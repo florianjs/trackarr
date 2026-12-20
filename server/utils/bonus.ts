@@ -32,7 +32,9 @@ export function computeSeedPoints(
 // Shop
 // ============================================================================
 
-export const SHOP_ITEM_TYPES = ['upload_credit', 'gif_avatar', 'invite'] as const;
+import { cosmeticTypes, isCosmetic, validVariant, type CosmeticType } from '../../shared/utils/cosmetics';
+
+export const SHOP_ITEM_TYPES = ['upload_credit', 'gif_avatar', 'invite', ...cosmeticTypes] as const;
 export type ShopItemType = (typeof SHOP_ITEM_TYPES)[number];
 
 export interface PurchaseTarget {
@@ -40,6 +42,7 @@ export interface PurchaseTarget {
 }
 
 export type PurchaseEffect =
+  | { kind: 'cosmetic'; type: CosmeticType; variant: number }
   | { kind: 'upload_credit'; bytes: number }
   | { kind: 'gif_avatar' }
   | { kind: 'invite'; count: number };
@@ -53,6 +56,9 @@ export function resolvePurchase(
 ): { ok: true; effect: PurchaseEffect } | { ok: false; reason: string } {
   if (!item.isActive) return { ok: false, reason: 'Item is not available' };
 
+  if (isCosmetic(item.type) && validVariant(item.type, item.value)) {
+    return { ok: true, effect: { kind: 'cosmetic', type: item.type, variant: item.value } };
+  }
   switch (item.type) {
     case 'upload_credit':
       if (!(item.value > 0)) return { ok: false, reason: 'Invalid item' };

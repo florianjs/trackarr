@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
           columns: { id: true, username: true },
         },
       },
-      orderBy: [desc(schema.reports.createdAt)],
+      orderBy: [desc(schema.reports.createdAt), desc(schema.reports.id)],
       limit,
       offset,
     }),

@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { requireAdminSession } from '../../utils/adminAuth';
 import { describeFields, logAdminAction } from '../../utils/adminLog';
 import {
   setRegistrationOpen,
-  setSetting,
+  setSetting, setSettings, getSettingFresh,
   SETTINGS_KEYS,
 } from '../../utils/settings';
 import { validateBody, adminSettingsSchema } from '../../utils/schemas';
@@ -113,22 +114,18 @@ export default defineEventHandler(async (event) => {
     await setSetting(SETTINGS_KEYS.SITE_RULES, body.siteRules || '');
   }
 
-  if (typeof body.announcementEnabled === 'boolean') {
-    await setSetting(
-      SETTINGS_KEYS.ANNOUNCEMENT_ENABLED,
-      body.announcementEnabled ? 'true' : 'false'
-    );
+  // Saving unrelated settings must not bring a dismissed banner back.
+  const announcement = {
+    [SETTINGS_KEYS.ANNOUNCEMENT_ENABLED]: body.announcementEnabled?.toString(),
+    [SETTINGS_KEYS.ANNOUNCEMENT_MESSAGE]: body.announcementMessage,
+    [SETTINGS_KEYS.ANNOUNCEMENT_TYPE]: body.announcementType,
+  };
+  const changes: Record<string, string> = {};
+  for (const [key, value] of Object.entries(announcement)) {
+    if (value !== undefined && value !== await getSettingFresh(key)) changes[key] = value;
   }
-
-  if (typeof body.announcementMessage === 'string') {
-    await setSetting(
-      SETTINGS_KEYS.ANNOUNCEMENT_MESSAGE,
-      body.announcementMessage
-    );
-  }
-
-  if (typeof body.announcementType === 'string') {
-    await setSetting(SETTINGS_KEYS.ANNOUNCEMENT_TYPE, body.announcementType);
+  if (Object.keys(changes).length) {
+    await setSettings({ ...changes, [SETTINGS_KEYS.ANNOUNCEMENT_VERSION]: randomUUID() });
   }
 
   // Homepage content

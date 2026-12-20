@@ -1,3 +1,4 @@
+import { isCosmetic, validVariant } from '../../shared/utils/cosmetics';
 import { z } from 'zod';
 import { SHOP_ITEM_TYPES } from './bonus';
 
@@ -13,6 +14,9 @@ export const shopItemSchema = z.object({
 });
 
 export function checkItemValue(item: { type: string; value: number }) {
+  if (isCosmetic(item.type) && !validVariant(item.type, item.value)) {
+    throw createError({statusCode:400, message:'Invalid variant'});
+  }
   if ((item.type === 'upload_credit' || item.type === 'invite') && item.value <= 0) {
     throw createError({
       statusCode: 400,

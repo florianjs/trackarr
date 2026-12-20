@@ -12,8 +12,8 @@
     </div>
 
     <div v-else-if="topic" class="space-y-6">
-      <div class="flex justify-between items-start">
-        <div>
+      <MemberHeading icon="ph:chat-text-duotone" :title="topic.title">
+        <template #before>
           <div
             class="flex items-center gap-2 text-text-muted text-xs mb-2"
           >
@@ -29,7 +29,8 @@
             <Icon name="ph:caret-right" class="rtl:-scale-x-100" />
             <span>{{ t('forum.topic.breadcrumb') }}</span>
           </div>
-          <h1 class="text-2xl font-bold tracking-tight flex items-center gap-3">
+        </template>
+        <template #title>
             <Icon
               v-if="topic.isPinned"
               name="ph:push-pin-fill"
@@ -40,7 +41,7 @@
               name="ph:lock-fill"
               class="text-text-muted text-xl"
             />
-            {{ topic.title }}
+
             <button
               v-if="canEditTopic"
               type="button"
@@ -51,7 +52,33 @@
             >
               <Icon name="ph:pencil-simple" class="block text-lg" />
             </button>
-          </h1>
+        </template>
+        <div v-if="user?.isAdmin || user?.isModerator" class="flex flex-wrap gap-2">
+          <button
+            @click="handleTogglePin"
+            class="btn btn-secondary text-xs"
+          >
+            <Icon
+              :name="topic.isPinned ? 'ph:push-pin-slash' : 'ph:push-pin'"
+            />
+            {{ topic.isPinned ? t('forum.topic.unpin') : t('forum.topic.pin') }}
+          </button>
+          <button
+            @click="handleToggleLock"
+            class="btn btn-secondary text-xs"
+          >
+            <Icon :name="topic.isLocked ? 'ph:lock-open' : 'ph:lock'" />
+            {{ topic.isLocked ? t('forum.topic.unlock') : t('forum.topic.lock') }}
+          </button>
+          <button
+            @click="handleDeleteTopic"
+            class="btn btn-ghost text-danger text-xs"
+          >
+            <Icon name="ph:trash" />
+            {{ t('common.delete') }}
+          </button>
+        </div>
+      </MemberHeading>
           <form v-if="editingTopic" class="mt-3 flex flex-wrap items-center gap-2" @submit.prevent="saveTopicEdit">
             <input
               v-model="topicDraft.title"
@@ -72,78 +99,47 @@
             <button type="button" class="btn btn-ghost text-xs" @click="editingTopic = false">{{ t('common.cancel') }}</button>
             <button type="submit" class="btn btn-primary text-xs" :disabled="!topicDraft.title.trim()">{{ t('common.save') }}</button>
           </form>
-        </div>
-        <div v-if="user?.isAdmin || user?.isModerator" class="flex gap-2">
-          <button
-            @click="handleTogglePin"
-            class="px-3 py-1.5 bg-bg-secondary border border-border text-xs font-bold rounded hover:bg-white/5 transition-colors flex items-center gap-2"
-          >
-            <Icon
-              :name="topic.isPinned ? 'ph:push-pin-slash' : 'ph:push-pin'"
-            />
-            {{ topic.isPinned ? t('forum.topic.unpin') : t('forum.topic.pin') }}
-          </button>
-          <button
-            @click="handleToggleLock"
-            class="px-3 py-1.5 bg-bg-secondary border border-border text-xs font-bold rounded hover:bg-white/5 transition-colors flex items-center gap-2"
-          >
-            <Icon :name="topic.isLocked ? 'ph:lock-open' : 'ph:lock'" />
-            {{ topic.isLocked ? t('forum.topic.unlock') : t('forum.topic.lock') }}
-          </button>
-          <button
-            @click="handleDeleteTopic"
-            class="px-3 py-1.5 bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold rounded hover:bg-red-500/20 transition-colors flex items-center gap-2"
-          >
-            <Icon name="ph:trash" />
-            {{ t('common.delete') }}
-          </button>
-        </div>
-      </div>
 
       <div class="space-y-4">
         <div
           v-for="post in topic.posts"
           :key="post.id"
           :id="`post-${post.id}`"
-          class="bg-bg-secondary border border-border rounded-lg overflow-hidden flex flex-col md:flex-row"
+          class="post card"
         >
-          <!-- Author Sidebar -->
-          <div
-            class="w-full md:w-48 bg-bg-tertiary/30 p-6 border-b md:border-b-0 md:border-e border-border flex flex-row md:flex-col items-center md:items-start gap-4"
-          >
-            <UserAvatar :name="post.author.username" :url="post.author.avatarUrl" />
-            <div class="flex-1 min-w-0">
-              <NuxtLink :to="`/users/${post.author.id}`" class="block font-medium text-sm truncate hover:underline underline-offset-2">
-                {{ post.author.username }}
-              </NuxtLink>
-              <div class="flex flex-wrap gap-1 mt-1">
-                <span
-                  v-if="post.author.isAdmin"
-                  class="text-2xs px-1.5 rounded border border-border text-text-secondary"
-                  >{{ t('common.admin') }}</span
-                >
-                <span
-                  v-if="post.author.isModerator"
-                  class="text-2xs px-1.5 rounded border border-border text-text-secondary"
-                  >{{ t('forum.topic.modBadge') }}</span
-                >
+          <aside class="author">
+            <NuxtLink :to="`/users/${post.author.id}`" class="flex items-center gap-4 min-w-0">
+              <MemberPortrait :ring="post.author.outfit?.avatar_frame" :name="post.author.username" :url="post.author.avatarUrl" :icon="post.author.icon" :image="post.author.image" />
+              <div class="min-w-0">
+                <strong class="block hover:underline"><MemberName :value="post.author.outfit?.name_color">{{ post.author.username }}</MemberName></strong>
+                <span v-if="post.author.title" class="text-sm text-[var(--tone)]">{{ trophyName(post.author.title) }}</span>
+                <span v-if="post.author.isAdmin" class="member-chip">{{ t('common.admin') }}</span>
+                <span v-else-if="post.author.isModerator" class="member-chip">{{ t('forum.topic.modBadge') }}</span>
               </div>
-            </div>
-          </div>
+            </NuxtLink>
+            <dl v-if="post.author.stats">
+              <div><dt>{{ t('common.uploaded') }}</dt><dd class="text-seed">{{ formatSize(post.author.stats.uploaded) }}</dd></div>
+              <div><dt>{{ t('common.downloaded') }}</dt><dd class="text-leech">{{ formatSize(post.author.stats.downloaded) }}</dd></div>
+              <div><dt>{{ t('common.ratio') }}</dt><dd>{{ post.author.stats.ratio?.toFixed(2) ?? '∞' }}</dd></div>
+              <div><dt>{{ t('forum.posts') }}</dt><dd>{{ post.author.stats.postCount }}</dd></div>
+              <div class="joined"><dt>{{ t('users.profile.memberSince') }}</dt><dd>{{ new Date(post.author.stats.createdAt).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) }}</dd></div>
+            </dl>
+          </aside>
 
           <!-- Post Content -->
-          <div class="flex-1 p-6 flex flex-col relative group">
+          <div class="min-w-0 p-4 sm:p-6 flex flex-col">
             <div
-              class="text-xs text-text-muted mb-3 flex justify-between items-center"
+              class="text-xs text-text-secondary mb-4 pb-3 border-b border-border flex gap-1 items-center flex-wrap"
             >
-              <span>
+              <span v-if="post.author.id === topic.authorId" class="member-chip me-2">{{ t('forum.author') }}</span>
+              <span class="me-auto">
                 {{ t('forum.topic.postedOn', { date: formatDate(post.createdAt) }) }}
                 <span v-if="post.updatedAt !== post.createdAt">· {{ t('forum.topic.edited') }}</span>
               </span>
               <button
                 v-if="canEditPost(post)"
                 @click="startPostEdit(post)"
-                class="ms-auto opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-text-muted hover:text-text-primary p-1"
+                class="member-action"
                 :title="t('forum.topic.editPost')"
                 :aria-label="t('forum.topic.editPost')"
               >
@@ -152,7 +148,7 @@
               <button
                 v-if="user?.isAdmin || user?.isModerator"
                 @click="handleDeletePost(post.id)"
-                class="opacity-0 group-hover:opacity-100 transition-opacity text-red-500 hover:text-red-400 p-1"
+                class="member-action danger"
                 :title="t('forum.topic.deletePost')"
               >
                 <Icon name="ph:trash" class="text-lg" />
@@ -172,7 +168,7 @@
             </form>
             <div
               v-else
-              class="text-sm text-text-secondary leading-relaxed whitespace-pre-wrap flex-1"
+              class="text-[15px] leading-relaxed whitespace-pre-wrap flex-1"
             >
               {{ post.content }}
             </div>
@@ -180,51 +176,29 @@
         </div>
       </div>
 
-      <!-- Pagination -->
-      <div
-        v-if="topic.pagination.pages > 1"
-        class="flex justify-center gap-2"
-      >
-        <button
-          class="btn btn-secondary text-xs"
-          :disabled="page <= 1"
-          @click="page--"
-        >
-          {{ t('common.previous') }}
-        </button>
-        <span class="flex items-center px-3 text-sm text-text-muted num">
-          {{ t('common.pageOf', { page: topic.pagination.page, pages: topic.pagination.pages }) }}
-        </span>
-        <button
-          class="btn btn-secondary text-xs"
-          :disabled="page >= topic.pagination.pages"
-          @click="page++"
-        >
-          {{ t('common.next') }}
-        </button>
-      </div>
+      <ListPagination v-model:page="page" :pages="topic?.pagination.pages ?? 0" anchor="main" />
 
       <!-- Reply Section -->
       <div
         v-if="!topic.isLocked || user?.isAdmin || user?.isModerator"
-        class="mt-8 space-y-4"
+        class="card"
       >
-        <h3 class="text-lg font-bold">{{ t('forum.topic.replyTitle') }}</h3>
+        <div class="card-header"><h2><Icon name="ph:arrow-bend-up-left" />{{ t('forum.topic.replyTitle') }}</h2></div>
         <div
-          class="bg-bg-secondary border border-border rounded-lg p-6 space-y-4"
+          class="card-body space-y-3"
         >
           <textarea
             v-model="replyContent"
-            class="w-full bg-bg-tertiary border border-border rounded px-4 py-3 text-sm focus:outline-none focus:border-white/40 transition-colors h-48 resize-none"
+            class="input w-full min-h-28 resize-y" maxlength="50000" :aria-label="t('forum.topic.replyTitle')"
             :placeholder="t('forum.topic.replyPlaceholder')"
           ></textarea>
           <div class="flex justify-end">
             <button
               @click="handlePostReply"
               :disabled="!replyContent.trim() || posting"
-              class="px-6 py-2 bg-white text-black text-xs font-bold rounded hover:bg-white/90 transition-colors disabled:opacity-50"
+              class="btn btn-primary"
             >
-              {{ posting ? t('forum.topic.posting') : t('forum.topic.postReply') }}
+              <Icon name="ph:paper-plane-tilt" />{{ posting ? t('forum.topic.posting') : t('forum.topic.postReply') }}
             </button>
           </div>
         </div>
@@ -240,33 +214,27 @@
 </template>
 
 <script setup lang="ts">
+
 import { canEditContent, canMoveTopic } from '~~/shared/utils/contentRights';
 import { lastPage } from '~~/shared/utils/forum';
 
 const { t, locale } = useI18n();
+const trophyName = useTrophyName();
 const notifications = useNotificationStore();
 const route = useRoute();
 const { user } = useUserSession();
 
 // Posts come by pages (?page=N opens a given one)
-const page = ref(Math.max(1, Math.floor(Number(route.query.page)) || 1));
+const { page, clampPage } = useListPage();
 const {
   data: topic,
   pending,
   refresh,
 } = await useFetch(`/api/forum/topics/${route.params.id}`, {
   query: { page },
-  watch: [page],
 });
 
-// The last page shrank (a post was deleted): fall back to the new last one
-watch(
-  () => topic.value?.pagination.pages,
-  (pages) => {
-    if (pages && page.value > pages) page.value = pages;
-  },
-  { immediate: true }
-);
+clampPage(() => topic.value?.pagination.pages);
 
 const replyContent = ref('');
 const posting = ref(false);
@@ -283,6 +251,7 @@ async function handlePostReply() {
         content: replyContent.value,
       },
     });
+    notifyTrophyProgress();
     replyContent.value = '';
     // Show the reply: it is on the last page, which may be a new one
     const { total, limit } = topic.value.pagination;
@@ -387,7 +356,7 @@ async function handleToggleLock() {
 }
 
 async function handleDeleteTopic() {
-  if (!topic.value || !confirm(t('forum.confirmDeleteTopic')))
+  if (!topic.value || !await requestConfirmation(t('forum.confirmDeleteTopic')))
     return;
   try {
     await $fetch(`/api/forum/topics/${topic.value.id}`, {
@@ -400,7 +369,7 @@ async function handleDeleteTopic() {
 }
 
 async function handleDeletePost(postId: string) {
-  if (!confirm(t('forum.topic.confirmDeletePost'))) return;
+  if (!await requestConfirmation(t('forum.topic.confirmDeletePost'))) return;
   try {
     const res = await $fetch<{ message: string }>(
       `/api/forum/posts/${postId}`,
@@ -428,3 +397,20 @@ function formatDate(date: string) {
   });
 }
 </script>
+
+<style scoped>
+.post { display:grid; grid-template-columns:265px minmax(0,1fr); overflow:hidden; overflow-wrap:anywhere; scroll-margin-top:76px }
+.post:target { border-color:var(--tone) }
+.author { padding:18px 22px; background:linear-gradient(130deg,var(--wash),transparent); border-inline-end:1px solid rgb(var(--line)) }
+dl { display:grid; grid-template-columns:1fr 1fr; gap:9px 16px; margin-top:17px }
+dt { color:rgb(var(--ink-2)); font-size:12px }
+dd { font-size:13px; font-weight:600; font-variant-numeric:tabular-nums }
+.joined { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; border-top:1px solid rgb(var(--line)); padding-top:10px }
+.joined dd { font-weight:400; font-size:12px }
+@media(max-width:850px) {
+  .post { grid-template-columns:minmax(0,1fr) }
+  .author { border:none; padding:16px 16px 0 }
+  dl { display:flex; flex-wrap:wrap; margin-top:10px; gap:8px 14px }
+  .joined { border:none; padding:0; align-self:center }
+}
+</style>

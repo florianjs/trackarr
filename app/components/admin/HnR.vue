@@ -111,29 +111,7 @@
         {{ t('admin.hnr.empty') }}
       </p>
 
-      <!-- Pagination -->
-      <div
-        v-if="hnrData?.pagination && hnrData.pagination.pages > 1"
-        class="flex justify-center gap-2 mt-4"
-      >
-        <button
-          @click="page--"
-          :disabled="page <= 1"
-          class="btn btn-secondary !px-3 !py-1 text-xs"
-        >
-          {{ t('common.previous') }}
-        </button>
-        <span class="text-xs text-text-muted self-center">
-          {{ page }} / {{ hnrData.pagination.pages }}
-        </span>
-        <button
-          @click="page++"
-          :disabled="page >= hnrData.pagination.pages"
-          class="btn btn-secondary !px-3 !py-1 text-xs"
-        >
-          {{ t('common.next') }}
-        </button>
-      </div>
+      <ListPagination v-model:page="page" :pages="hnrData?.pagination.pages ?? 0" anchor="main" />
     </div>
   </div>
 </template>
@@ -165,8 +143,16 @@ interface HnrResponse {
   };
 }
 
-const page = ref(1);
-const statusFilter = ref('hnr');
+const { page, clampPage } = useListPage();
+const route = useRoute();
+const router = useRouter();
+const statusFilter = computed({
+  get: () => {
+    const status = route.query.status;
+    return typeof status === 'string' && ['hnr', 'pending', 'completed', ''].includes(status) ? status : 'hnr';
+  },
+  set: (status: string) => { void router.replace({ query: { ...route.query, status, page: undefined } }); },
+});
 const isChecking = ref(false);
 
 const { data: hnrData, refresh } = await useFetch<HnrResponse>(
@@ -178,6 +164,7 @@ const { data: hnrData, refresh } = await useFetch<HnrResponse>(
     })),
   }
 );
+clampPage(() => hnrData.value?.pagination.pages);
 
 const hnrCount = computed(() => {
   if (statusFilter.value === 'hnr') {

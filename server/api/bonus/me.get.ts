@@ -1,4 +1,5 @@
-import { desc, eq } from 'drizzle-orm';
+import { listPage } from '~~/shared/utils/listPages';
+import { count, desc, eq } from 'drizzle-orm';
 import { db, schema } from '../../db';
 import { redis } from '../../redis/client';
 import { getBonusSettings } from '../../utils/settings';
@@ -11,7 +12,10 @@ export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
   const settings = await getBonusSettings();
 
-  const [account, transactions, seedingNow] = await Promise.all([
+  const value = getQuery(event).page;
+  const slice = listPage(value, 25);
+  const where = eq(schema.bonusTransactions.userId, user.id);
+  const [account, transactions, seedingNow, total, inventory] = await Promise.all([
     db.query.users.findFirst({
       where: eq(schema.users.id, user.id),
       columns: { bonusPoints: true, avatarUrl: true, canUseGifAvatar: true },
@@ -25,13 +29,18 @@ export default defineEventHandler(async (event) => {
         createdAt: schema.bonusTransactions.createdAt,
       })
       .from(schema.bonusTransactions)
-      .where(eq(schema.bonusTransactions.userId, user.id))
-      .orderBy(desc(schema.bonusTransactions.createdAt))
-      .limit(25),
+      .where(where)
+      .orderBy(desc(schema.bonusTransactions.createdAt), desc(schema.bonusTransactions.id))
+      .limit(slice.limit)
+      .offset(slice.offset),
     redis.zcard(`bonus:seeding:${user.id}`).catch(() => 0),
+    value == null ? undefined : db.select({ n: count() }).from(schema.bonusTransactions).where(where),
+    db.select({ type: schema.memberCosmetics.type, variant: schema.memberCosmetics.variant, equipped: schema.memberCosmetics.equipped })
+      .from(schema.memberCosmetics).where(eq(schema.memberCosmetics.userId, user.id)),
   ]);
 
   return {
+    inventory,
     enabled: settings.enabled,
     points: account?.bonusPoints ?? 0,
     avatarUrl: account?.avatarUrl ?? null,
@@ -43,6 +52,7 @@ export default defineEventHandler(async (event) => {
       pointsPerUpload: settings.pointsPerUpload,
       bountyMinPoints: settings.bountyMinPoints,
     },
+    pagination: total && slice.pagination(total[0]?.n ?? 0),
     transactions,
   };
 });

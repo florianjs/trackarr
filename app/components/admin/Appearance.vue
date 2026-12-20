@@ -1,22 +1,9 @@
 <template>
   <div class="space-y-6">
     <div class="card">
-      <div class="card-header flex flex-wrap items-center justify-between gap-3">
-        <div class="flex gap-1 flex-wrap" role="tablist">
-          <button
-            v-for="tab in tabs"
-            :key="tab.id"
-            type="button"
-            role="tab"
-            :aria-selected="current === tab.id"
-            class="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded"
-            :class="current === tab.id ? 'bg-bg-tertiary text-text-primary font-medium' : 'text-text-muted hover:text-text-primary'"
-            @click="current = tab.id"
-          >
-            <Icon :name="tab.icon" />{{ t(`appearance.tabs.${tab.id}`) }}
-          </button>
-        </div>
-        <div v-if="current !== 'home'" class="flex items-center gap-2">
+      <div class="card-header">
+        <p class="text-sm text-text-secondary">{{ t('appearance.previewHint') }}</p>
+        <div class="flex items-center gap-2">
           <span v-if="dirty" class="text-xs text-leech">{{ t('appearance.unsaved') }}</span>
           <button type="button" class="btn btn-secondary" :disabled="!dirty || saving" @click="discard">
             {{ t('appearance.discard') }}
@@ -28,14 +15,12 @@
         </div>
       </div>
       <!-- Locked while saving: the response replaces the draft -->
-      <div class="card-body transition-opacity" :class="{ 'opacity-60': saving }" role="tabpanel" :inert="saving">
-        <p v-if="current !== 'home'" class="text-xs text-text-muted mb-4">{{ t('appearance.previewHint') }}</p>
+      <div class="card-body transition-opacity" :class="{ 'opacity-60': saving }" :inert="saving">
         <AdminAppearanceTheme v-if="current === 'theme'" v-model="draft" />
         <AdminAppearanceTypography v-else-if="current === 'typography'" v-model="draft" />
         <AdminAppearanceImages v-else-if="current === 'images'" :appearance="saved" @uploaded="onImage" />
         <AdminAppearanceLogin v-else-if="current === 'login'" v-model="draft" />
         <AdminAppearanceTexts v-else-if="current === 'texts'" v-model="draft" />
-        <AdminAppearanceHome v-if="homeVisited" v-show="current === 'home'" :live="saved.home" @published="onPublished" />
       </div>
     </div>
   </div>
@@ -43,26 +28,13 @@
 
 <script setup lang="ts">
 import { useNotificationStore } from '~/stores/notifications';
-import type { Appearance, HomeSettings } from '~~/shared/utils/appearance';
+import type { Appearance } from '~~/shared/utils/appearance';
 
 const { t } = useI18n();
 const notifications = useNotificationStore();
 const appearance = useAppearance();
-const devOverride = import.meta.dev ? useCookie('trackarr_dev_home', { path: '/' }) : ref(null);
 
-const tabs = [
-  { id: 'theme', icon: 'ph:palette' },
-  { id: 'home', icon: 'ph:film-strip' },
-  { id: 'typography', icon: 'ph:text-aa' },
-  { id: 'images', icon: 'ph:image' },
-  { id: 'login', icon: 'ph:sign-in' },
-  { id: 'texts', icon: 'ph:translate' },
-] as const;
-const current = ref<(typeof tabs)[number]['id']>('theme');
-
-// Preserve unsaved home settings while the admin compares other tabs.
-const homeVisited = ref(false);
-watch(current, tab => { if (tab === 'home') homeVisited.value = true; });
+const { selected: current } = useAdminNavigation();
 
 // What the server holds, and the edited copy previewed on the whole site
 const saved = ref<Appearance>(copyAppearance(appearance.value));
@@ -97,12 +69,6 @@ async function save() {
   } finally {
     saving.value = false;
   }
-}
-
-function onPublished(home: HomeSettings) {
-  saved.value.home = { ...home };
-  draft.value.home = { ...home };
-  if (import.meta.dev) devOverride.value = null;
 }
 
 // Images are stored on upload: update both copies, keep other edits pending

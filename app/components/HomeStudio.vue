@@ -11,14 +11,15 @@
           <Icon name="ph:caret-down" class="text-xs text-text-muted" />
         </button>
       </template>
-      <div class="flex-1 w-full" :class="home.design === 'classic' ? 'max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8' : 'showcase-page'"
+      <div class="flex-1 w-full showcase-page"
         @click.capture="captureLink">
         <HomeDashboard :home="home" preview />
       </div>
     </ShellFrame>
-    <HomeDesignDock preview :model-value="home.design" @update:model-value="choose"
-      @settings="open('settings')" @close="emit('close')" />
-
+    <div class="fixed bottom-4 end-4 z-30 flex gap-2">
+      <button class="btn btn-secondary" @click="open('settings')"><Icon name="ph:sliders" />{{ t('appearance.tabs.home') }}</button>
+      <button class="btn btn-primary" @click="emit('close')">{{ t('common.close') }}</button>
+    </div>
     <dialog ref="panel" class="panel" @click.self="panel?.close()">
       <div class="p-6 space-y-5">
         <h2 class="text-xl font-semibold">{{ t('appearance.home.' + home.design) }}</h2>
@@ -34,7 +35,7 @@
 import type { HomeSettings } from '~~/shared/utils/appearance';
 import type { HomeBranding, DashboardAccount } from '~/utils/home';
 
-const emit = defineEmits<{ close: []; select: [design: HomeSettings['design']] }>();
+const emit = defineEmits<{ close: [] }>();
 const home = defineModel<HomeSettings>({ required: true });
 const { t } = useI18n();
 const { user } = useUserSession();
@@ -44,10 +45,6 @@ const settings = ref(false);
 const { data: branding } = useSharedFetch<HomeBranding>('/api/branding');
 const { data } = useFetch<{ account: DashboardAccount }>('/api/dashboard');
 const account = computed(() => data.value?.account ?? { uploaded: 0, downloaded: 0 });
-function choose(design: HomeSettings['design']) {
-  emit('select', design);
-  studio.value?.scrollIntoView();
-}
 function navigate(path: string) {
   if (path === '/') studio.value?.scrollIntoView();
   else open('info');

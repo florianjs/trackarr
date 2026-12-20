@@ -5,6 +5,25 @@
       "description": "Colours, fonts, images, login page and texts"
     },
     "home": {
+      "defaultCopy": "Default · all languages",
+      "localHint": "Empty fields use the default text, then the original release details.",
+      "copyLimit": "80 texts saved. Reset a text to add another.",
+      "order": "Sort by",
+      "allCategories": "All categories",
+      "count": "Number of titles",
+      "add": "Add a torrent",
+      "standalone": "With no torrent selected, the banner shows your announcement without a link to a release.",
+      "bannerOnly": "Require a banner",
+      "empty": "No releases with artwork found",
+      "customText": "Custom text",
+      "copyHint": "Leave a field blank to use the original content. Changes only apply to the homepage.",
+      "earlier": "Move earlier",
+      "later": "Move later",
+      "sections": "Header and visible sections",
+      "hideAccount": "Account summary",
+      "hideShelf": "New release posters",
+      "hideRankings": "Rankings",
+      "find": "Find a release with artwork…",
       "banner": "Title banner",
       "bannerRemoved": "The banner will be removed",
       "bannerFailed": "Could not save banner",
@@ -42,8 +61,7 @@
       "featured": "Featured",
       "details": "View details",
       "latest": "New arrivals",
-      "headerHint": "Automatic matches the top bar to your design. The sidebar stays available.",
-      "sourceHint": "Automatic shows the five latest local posters. The manual title and description are public. Choose the banner in Images."
+      "headerHint": "Automatic matches the top bar to your design. The sidebar stays available."
     },
     "tabs": {
       "home": "Home design",

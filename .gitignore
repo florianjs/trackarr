@@ -68,6 +68,7 @@ documentation/
 .ignore/
 
 # Test output
+e2e-results/
 coverage/
 .vitest/
 

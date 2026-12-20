@@ -49,35 +49,9 @@
 <script setup lang="ts">
 const { t, n } = useI18n();
 
-interface TrackerStatus {
-  uptimeSeconds: number;
-  announces: number;
-  swarms: number;
-  seeders: number;
-  leechers: number;
-  pendingAccounting: number;
-  published: boolean;
-  announcesPerSecond: number;
-  rejected: {
-    invalidPasskey: number;
-    unknownTorrent: number;
-    tooManyPeers: number;
-    blockedClient: number;
-  };
-  blockedClients: number;
-}
+import type { TrackerStatus } from '~~/server/tracker/client';
 
-const { data, refresh } = await useFetch<{ data: TrackerStatus | null }>(
-  '/api/admin/tracker/status'
-);
-const status = computed(() => data.value?.data ?? null);
-
-// Live figures: refresh while the dashboard is open
-let timer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  timer = setInterval(() => refresh(), 30_000);
-});
-onBeforeUnmount(() => clearInterval(timer));
+const { status } = defineProps<{ status: TrackerStatus | null }>();
 
 function uptime(seconds: number): string {
   const days = Math.floor(seconds / 86400);
@@ -87,7 +61,7 @@ function uptime(seconds: number): string {
 }
 
 const figures = computed(() => {
-  const s = status.value;
+  const s = status;
   if (!s) return [];
   return [
     { label: t('admin.trackerHealth.announcesPerSecond'), value: n(s.announcesPerSecond) },
@@ -101,7 +75,7 @@ const figures = computed(() => {
 });
 
 const rejections = computed(() => {
-  const s = status.value;
+  const s = status;
   if (!s) return [];
   return [
     { label: t('admin.trackerHealth.invalidPasskey'), value: n(s.rejected.invalidPasskey) },

@@ -3,7 +3,7 @@
     <div class="card-header">
       <h3 class="text-sm font-medium text-text-primary">{{ t('shoutbox.mutes.title') }}</h3>
     </div>
-    <div class="card-body space-y-3">
+    <div class="card-body overflow-x-auto space-y-3">
       <p class="text-xs text-text-muted">{{ t('shoutbox.mutes.hint') }}</p>
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
       <table v-if="mutes.length" class="data-table">

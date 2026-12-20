@@ -1,3 +1,4 @@
+import { requireRolePermission } from '~~/server/utils/memberRoles';
 import { db, schema } from '../../db';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { randomUUID, randomBytes } from 'crypto';
@@ -6,6 +7,7 @@ import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
+  await requireRolePermission(user, 'canInvite');
   await rateLimit(event, RATE_LIMITS.mutation);
 
   // Check if invites are enabled

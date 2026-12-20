@@ -195,6 +195,7 @@ async function saveAnnouncement() {
         announcementType: type.value,
       },
     });
+    void refreshNuxtData('member-notices');
     saved.value = true;
     setTimeout(() => {
       saved.value = false;

@@ -1,3 +1,4 @@
+import { lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { redis } from '~~/server/redis/client';
@@ -31,6 +32,7 @@ export default defineEventHandler(async (event) => {
       for (const infoHash of body.infoHashes) {
         try {
           const approved = await db.transaction(async (tx) => {
+            await lockRoleRules(tx);
             const [row] = await tx
               .update(schema.torrents)
               .set({ isApproved: true })
@@ -41,7 +43,10 @@ export default defineEventHandler(async (event) => {
                 name: schema.torrents.name,
                 uploaderId: schema.torrents.uploaderId,
               });
-            if (row) await creditUploadBonus(tx, row);
+            if (row) {
+              await creditUploadBonus(tx, row);
+              await refreshMemberRoles(tx, [row.uploaderId]);
+            }
             return !!row;
           });
           if (approved) count++;
@@ -63,10 +68,15 @@ export default defineEventHandler(async (event) => {
     }
 
     case 'delete': {
-      const deleted = await db
-        .delete(schema.torrents)
-        .where(inSelection)
-        .returning({ infoHash: schema.torrents.infoHash, poster: schema.torrents.poster, banner: schema.torrents.banner });
+      const deleted = await db.transaction(async tx => {
+        await lockRoleRules(tx);
+        const rows = await tx
+          .delete(schema.torrents)
+          .where(inSelection)
+          .returning({ uploaderId: schema.torrents.uploaderId, infoHash: schema.torrents.infoHash, poster: schema.torrents.poster, banner: schema.torrents.banner });
+        await refreshMemberRoles(tx, rows.map(row => row.uploaderId));
+        return rows;
+      });
       await deletePosters(deleted.flatMap((t) => [t.poster, t.banner]));
 
       if (deleted.length) {

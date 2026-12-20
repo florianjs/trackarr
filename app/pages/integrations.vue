@@ -1,25 +1,18 @@
 <template>
   <div>
-    <div class="mb-6">
-      <h2 class="text-2xl font-semibold tracking-tight text-text-primary">
-        {{ t('integrations.title') }}
-      </h2>
-      <p class="text-sm text-text-muted mt-0.5">
-        {{ t('integrations.subtitle') }}
-      </p>
-    </div>
+    <MemberHeading class="mb-6" icon="ph:plugs-connected-duotone" :title="t('integrations.title')" :subtitle="t('integrations.subtitle')" />
 
     <div class="card mb-6">
       <div class="card-header">
         <div class="flex items-center gap-2">
           <Icon name="ph:plugs-connected-bold" class="text-text-muted" />
-          <h3 class="text-sm font-medium text-text-primary">
+          <h3 class="text-base font-semibold text-text-primary">
             {{ t('integrations.credentials') }}
           </h3>
         </div>
       </div>
       <div class="card-body space-y-4">
-        <p class="text-sm text-text-muted">{{ t('integrations.credentialsHint') }}</p>
+        <p class="text-sm text-text-secondary">{{ t('integrations.credentialsHint') }}</p>
 
         <div v-for="field in fields" :key="field.key">
           <label :for="`field-${field.key}`" class="block text-xs text-text-muted mb-1">
@@ -107,11 +100,11 @@
       <div class="card-header">
         <div class="flex items-center gap-2">
           <Icon name="ph:key" class="text-danger" />
-          <h3 class="text-sm font-medium text-text-primary">{{ t('integrations.passkey.title') }}</h3>
+          <h3 class="text-base font-semibold text-text-primary">{{ t('integrations.passkey.title') }}</h3>
         </div>
       </div>
       <div class="card-body flex flex-wrap items-center justify-between gap-4">
-        <p class="text-sm text-text-muted max-w-2xl">{{ t('integrations.passkey.hint') }}</p>
+        <p class="text-sm text-text-secondary max-w-2xl">{{ t('integrations.passkey.hint') }}</p>
         <button type="button" class="btn btn-secondary text-danger" :disabled="resettingPasskey" @click="resetPasskey">
           <Icon :name="resettingPasskey ? 'ph:circle-notch' : 'ph:arrows-clockwise'" :class="{ 'animate-spin': resettingPasskey }" />
           {{ t('integrations.passkey.reset') }}
@@ -192,7 +185,7 @@ async function testConnection() {
 
 const rotating = ref(false);
 async function rotateKey() {
-  if (!confirm(t('integrations.rotateConfirm'))) return;
+  if (!await requestConfirmation(t('integrations.rotateConfirm'))) return;
   rotating.value = true;
   try {
     data.value = await $fetch<{ apiKey: string }>('/api/auth/api-key', { method: 'POST' });
@@ -208,7 +201,7 @@ async function rotateKey() {
 
 const resettingPasskey = ref(false);
 async function resetPasskey() {
-  if (!confirm(t('integrations.passkey.confirm'))) return;
+  if (!await requestConfirmation(t('integrations.passkey.confirm'))) return;
   resettingPasskey.value = true;
   try {
     await $fetch('/api/auth/passkey', { method: 'POST' });

@@ -8,6 +8,7 @@ import { getAppearance } from '../utils/settings';
 export default defineEventHandler(async () => {
   const appearance = await getAppearance();
   // Never publish a private torrent identifier on the login page.
-  const { bannerHash: _private, ...home } = appearance.home;
+  const { bannerHash, captions, picks, rule, title, description, ...publicHome } = appearance.home;
+  const home = { ...publicHome, title: '', description: '' };
   return { ...appearance, home };
 });

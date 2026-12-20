@@ -1,3 +1,4 @@
+import { TRACKARR_LOGO } from '../../shared/utils/brand';
 import { eq } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
@@ -55,6 +56,7 @@ export const SETTINGS_KEYS = {
   PAGE_TITLE_SUFFIX: 'page_title_suffix',
   WELCOME_MESSAGE: 'welcome_message',
   SITE_RULES: 'site_rules',
+  ANNOUNCEMENT_VERSION: 'announcement_version',
   ANNOUNCEMENT_ENABLED: 'announcement_enabled',
   ANNOUNCEMENT_MESSAGE: 'announcement_message',
   ANNOUNCEMENT_TYPE: 'announcement_type',
@@ -69,6 +71,7 @@ export const SETTINGS_KEYS = {
   FEATURE_3_TITLE: 'feature_3_title',
   FEATURE_3_DESC: 'feature_3_desc',
   // Bonus points & shop (issue #48)
+  TROPHIES_ENABLED: 'trophies_enabled',
   BONUS_ENABLED: 'bonus_enabled',
   BONUS_POINTS_PER_SEED_DAY: 'bonus_points_per_seed_day',
   BONUS_MAX_SEEDING_TORRENTS: 'bonus_max_seeding_torrents',
@@ -367,7 +370,7 @@ export async function getSiteName(): Promise<string> {
  */
 export async function getSiteLogo(): Promise<string> {
   const value = await getSetting(SETTINGS_KEYS.SITE_LOGO);
-  return value || 'ph:broadcast-bold';
+  return value || TRACKARR_LOGO;
 }
 
 /**

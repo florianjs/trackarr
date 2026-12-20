@@ -50,6 +50,7 @@ export default defineEventHandler(async (event) => {
           columns: {
             id: true,
             username: true,
+            avatarUrl: true,
           },
         },
       },

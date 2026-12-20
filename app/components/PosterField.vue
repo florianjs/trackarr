@@ -1,16 +1,16 @@
 <template>
-  <div class="space-y-2">
+  <div class="space-y-2" :class="{ artwork: studio }">
     <label class="text-xs font-medium text-text-muted ms-1">{{ t(banner ? 'appearance.home.banner' : 'poster.label') }} ({{ t('common.optional') }})</label>
     <div class="flex gap-3">
       <!-- Preview: local file or the stored poster, never a TMDB URL -->
-      <div :class="banner ? 'w-32 aspect-[5/2] self-start' : 'w-20 aspect-[2/3]'" class="shrink-0 rounded-md border border-border bg-bg-tertiary overflow-hidden flex items-center justify-center">
+      <div v-if="!studio" :class="banner ? 'w-32 aspect-[5/2] self-start' : 'w-20 aspect-[2/3]'" class="shrink-0 rounded-md border border-border bg-bg-tertiary overflow-hidden flex items-center justify-center">
         <img v-if="previewUrl" :src="previewUrl" alt="" class="w-full h-full object-cover" />
         <Icon v-else-if="model.kind === 'tmdb'" name="ph:film-strip" class="text-2xl text-text-muted" aria-hidden="true" />
         <Icon v-else name="ph:image" class="text-2xl text-text-muted" aria-hidden="true" />
       </div>
 
       <div class="flex-1 min-w-0 space-y-2">
-        <p class="text-xs text-text-secondary">{{ status }}</p>
+        <p v-if="!studio || model.kind !== 'keep'" class="text-xs text-text-secondary break-all">{{ status }}</p>
         <div class="flex flex-wrap gap-2">
           <label class="btn btn-secondary !py-1.5 !px-3 text-xs cursor-pointer">
             <Icon name="ph:upload-simple" aria-hidden="true" />
@@ -104,6 +104,7 @@ const props = defineProps<{
   /** The form has a TMDb or IMDb id the server can look up */
   hasMediaIds?: boolean;
   banner?: boolean;
+  studio?: boolean;
 }>();
 const emit = defineEmits<{ pickTmdb: [id: number] }>();
 const model = defineModel<PosterChoice>({ required: true });
@@ -141,10 +142,12 @@ const status = computed(() => {
     case 'remove':
       return t(props.banner ? 'appearance.home.bannerRemoved' : 'poster.willRemove');
     default:
-      if (props.banner) return 'PNG, JPEG, WebP · 10 MB · 3:1';
+      if (props.banner) return t('poster.bannerHint');
       return props.current ? t('poster.current') : t('poster.none');
   }
 });
+
+defineExpose({ previewUrl });
 
 function onFile(e: Event) {
   const input = e.target as HTMLInputElement;

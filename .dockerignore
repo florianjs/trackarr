@@ -36,3 +36,6 @@ doc/node_modules
 doc/.vitepress/cache
 doc/.vitepress/dist
 .dev-test
+e2e-results/
+e2e/node_modules/
+tests/load/creds.json

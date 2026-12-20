@@ -1,24 +1,24 @@
 <template>
-  <div class="card overflow-hidden grid md:grid-cols-[19rem_1fr] h-[calc(100dvh-10rem)] min-h-[28rem]">
+  <div class="inbox card overflow-hidden grid md:grid-cols-[minmax(15rem,26%)_minmax(0,1fr)] h-[calc(100dvh-10rem)] min-h-[28rem]">
     <!-- Conversations -->
     <aside
       class="flex flex-col min-h-0 border-e border-border"
       :class="activeId || composing ? 'hidden md:flex' : 'flex'"
       :aria-label="t('messages.title')"
     >
-      <div class="h-14 shrink-0 flex items-center justify-between gap-2 px-4 border-b border-border">
+      <div class="h-16 shrink-0 flex items-center justify-between gap-2 px-4 border-b border-border">
         <h1 class="text-base font-semibold">{{ t('messages.title') }}</h1>
-        <NuxtLink :to="{ query: { new: '1' } }" class="btn btn-secondary !px-2.5" :title="t('messages.new')">
+        <NuxtLink :to="{ query: { new: '1' } }" class="btn btn-primary !px-2.5" :title="t('messages.new')">
           <Icon name="ph:note-pencil" aria-hidden="true" />
           <span class="sr-only sm:not-sr-only">{{ t('messages.new') }}</span>
         </NuxtLink>
       </div>
 
-      <ul v-if="conversations?.length" class="flex-1 overflow-y-auto divide-y divide-border">
+      <ul :key="page" v-if="conversations?.length" class="flex-1 overflow-y-auto divide-y divide-border">
         <li v-for="c in conversations" :key="c.id">
           <NuxtLink
-            :to="{ query: { c: c.id } }"
-            class="flex gap-3 px-4 py-3 hover:bg-bg-hover/60 transition-colors"
+            :to="{ query: { c: c.id, page: route.query.page } }"
+            class="flex gap-3 px-4 py-4 hover:bg-bg-hover/60 transition-colors"
             :class="c.id === activeId && 'bg-bg-hover'"
             :aria-current="c.id === activeId ? 'page' : undefined"
           >
@@ -42,12 +42,13 @@
         <p>{{ t('messages.empty') }}</p>
         <p class="mt-1">{{ t('messages.emptyHint') }}</p>
       </div>
+      <ListPagination v-model:page="page" class="!py-2 border-t border-border" compact :pages="inbox?.pagination.pages ?? 0" />
     </aside>
 
     <!-- New conversation -->
     <section v-if="composing" class="flex flex-col min-h-0">
-      <div class="h-14 shrink-0 flex items-center gap-2 px-4 border-b border-border">
-        <NuxtLink to="/messages" class="md:hidden p-1.5 -ms-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
+      <div class="h-16 shrink-0 flex items-center gap-2 px-4 border-b border-border">
+        <NuxtLink :to="{ query: { page: route.query.page } }" class="md:hidden p-1.5 -ms-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
           <Icon name="ph:arrow-left" class="rtl:-scale-x-100 block" />
         </NuxtLink>
         <h2 class="text-base font-semibold">{{ t('messages.new') }}</h2>
@@ -76,8 +77,8 @@
 
     <!-- Thread -->
     <section v-else-if="activeId && thread" class="flex flex-col min-h-0">
-      <div class="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-border">
-        <NuxtLink to="/messages" class="md:hidden p-1.5 -ms-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
+      <div class="h-16 shrink-0 flex items-center gap-3 px-4 border-b border-border">
+        <NuxtLink :to="{ query: { page: route.query.page } }" class="md:hidden p-1.5 -ms-1.5 rounded btn-ghost" :aria-label="t('messages.back')">
           <Icon name="ph:arrow-left" class="rtl:-scale-x-100 block" />
         </NuxtLink>
         <UserAvatar :name="thread.other?.username" :url="thread.other?.avatarUrl" size="sm" />
@@ -111,7 +112,7 @@
         </div>
       </div>
 
-      <div ref="scroller" class="flex-1 overflow-y-auto px-4 py-4 space-y-1" aria-live="polite">
+      <div ref="scroller" class="flex-1 overflow-y-auto px-4 py-4 space-y-2" aria-live="polite">
         <div v-if="thread.hasMore" class="text-center pb-3">
           <button type="button" class="btn btn-ghost text-xs" @click="loadEarlier">{{ t('messages.loadEarlier') }}</button>
         </div>
@@ -122,8 +123,8 @@
           >{{ formatDay(m.createdAt) }}</p>
           <div class="flex" :class="m.mine ? 'justify-end' : 'justify-start'">
             <div
-              class="max-w-[min(34rem,85%)] rounded-lg px-3 py-2 text-sm"
-              :class="m.mine ? 'bg-bg-hover text-text-primary' : 'bg-bg-primary border border-border text-text-primary'"
+              class="max-w-[min(34rem,85%)] rounded-2xl px-4 py-3 text-sm"
+              :class="m.mine ? 'mine' : 'bg-bg-primary border border-border text-text-primary'"
             >
               <!-- Plain text: interpolated, never rendered as HTML -->
               <p class="whitespace-pre-wrap break-words">{{ m.body }}</p>
@@ -156,8 +157,10 @@
     </section>
 
     <!-- Nothing selected -->
-    <section v-else class="hidden md:flex items-center justify-center p-6 text-sm text-text-muted">
+    <section v-else class="blank hidden md:flex flex-col items-center justify-center gap-4 p-6 text-base text-text-secondary">
+      <span class="member-icon"><Icon name="ph:chat-circle-dots-duotone" /></span>
       {{ t('messages.select') }}
+      <NuxtLink :to="{ query: { new: '1' } }" class="btn btn-secondary"><Icon name="ph:note-pencil" />{{ t('messages.new') }}</NuxtLink>
     </section>
   </div>
 </template>
@@ -196,9 +199,12 @@ useHead({ title: () => t('messages.title') });
 const activeId = computed(() => (typeof route.query.c === 'string' ? route.query.c : null));
 const composing = computed(() => route.query.new === '1' || typeof route.query.to === 'string');
 
-const { data: conversations, refresh: refreshList } = await useFetch<ConversationRow[]>('/api/messages', {
-  default: () => [],
-});
+const { page, clampPage } = useListPage();
+const { data: inbox, refresh: refreshList } = await useFetch<{
+  data: ConversationRow[]; pagination: { pages: number };
+}>('/api/messages', { query: { page } });
+const conversations = computed(() => inbox.value?.data ?? []);
+clampPage(() => inbox.value?.pagination.pages);
 
 const thread = ref<Thread | null>(null);
 const scroller = ref<HTMLElement | null>(null);
@@ -296,7 +302,7 @@ async function startConversation() {
 async function toggleBlock() {
   if (!thread.value?.other) return;
   const blocked = !thread.value.iBlocked;
-  if (blocked && !confirm(t('messages.confirmBlock', { name: thread.value.other.username }))) return;
+  if (blocked && !await requestConfirmation(t('messages.confirmBlock', { name: thread.value.other.username }))) return;
   error.value = null;
   try {
     await $fetch('/api/messages/block', { method: 'POST', body: { userId: thread.value.other.id, blocked } });
@@ -307,7 +313,7 @@ async function toggleBlock() {
 }
 
 async function hideConversation() {
-  if (!thread.value || !confirm(t('messages.confirmHide'))) return;
+  if (!thread.value || !await requestConfirmation(t('messages.confirmHide'))) return;
   error.value = null;
   try {
     await $fetch(`/api/messages/${thread.value.id}`, { method: 'DELETE' });
@@ -342,3 +348,11 @@ onMounted(() => {
 });
 onUnmounted(() => clearInterval(poll));
 </script>
+
+<style scoped>
+.inbox .mine,.inbox [aria-current=page] { background:var(--wash); color:var(--tone) }
+.inbox [aria-current=page] { box-shadow:inset 3px 0 var(--tone) }
+.inbox aside { background:rgb(var(--ink)/.018) }
+.blank { background:radial-gradient(ellipse at 50% 40%,var(--wash),transparent 72%) }
+.blank .member-icon { width:68px; height:68px; font-size:36px; transform:rotate(-6deg) }
+</style>

@@ -1,7 +1,7 @@
 <template>
   <span
     class="shrink-0 rounded-full overflow-hidden bg-bg-tertiary border border-border flex items-center justify-center text-text-secondary font-medium select-none"
-    :class="size === 'sm' ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm'"
+    :class="size === 'sm' ? 'w-7 h-7 text-xs' : size === 'lg' ? 'w-12 h-12 text-base' : 'w-9 h-9 text-sm'"
     aria-hidden="true"
   >
     <img v-if="url" :src="url" alt="" class="w-full h-full object-cover" />
@@ -13,7 +13,7 @@
 const props = defineProps<{
   name?: string | null;
   url?: string | null;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
 }>();
 
 const initial = computed(() => {

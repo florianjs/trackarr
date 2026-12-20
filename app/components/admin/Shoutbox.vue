@@ -20,13 +20,13 @@
 
     <!-- Channels -->
     <div class="card">
-      <div class="card-header flex items-center justify-between">
+      <div class="card-header flex flex-wrap gap-2 items-center justify-between">
         <h3 class="text-sm font-medium text-text-primary">{{ t('shoutbox.admin.channels') }}</h3>
         <button class="btn btn-secondary !py-1.5 !px-3 text-xs" @click="edit()">
           <Icon name="ph:plus-bold" class="me-1" />{{ t('shoutbox.admin.addChannel') }}
         </button>
       </div>
-      <div class="card-body space-y-3">
+      <div class="card-body space-y-3 overflow-x-auto">
         <!-- Editor -->
         <form v-if="draft" class="p-4 rounded border border-border bg-bg-tertiary/50 space-y-3" @submit.prevent="saveChannel">
           <p class="text-xs font-bold text-text-muted">

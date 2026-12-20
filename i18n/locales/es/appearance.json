@@ -5,6 +5,25 @@
       "description": "Colores, fuentes, imágenes, página de acceso y textos"
     },
     "home": {
+      "defaultCopy": "Predeterminado · todos los idiomas",
+      "localHint": "Los campos vacíos usan el texto predeterminado y después el de la ficha.",
+      "copyLimit": "Hay 80 textos guardados. Restablece uno para añadir otro.",
+      "order": "Ordenar por",
+      "allCategories": "Todas las categorías",
+      "count": "Número de títulos",
+      "add": "Añadir un torrent",
+      "standalone": "Sin un torrent seleccionado, el banner muestra tu anuncio sin enlace a una ficha.",
+      "bannerOnly": "Solo con banner",
+      "empty": "No se encontraron torrents con imágenes",
+      "customText": "Texto personalizado",
+      "copyHint": "Deja un campo vacío para usar el contenido original. Solo se modifica el inicio.",
+      "earlier": "Adelantar",
+      "later": "Retrasar",
+      "sections": "Cabecera y secciones visibles",
+      "hideAccount": "Resumen de cuenta",
+      "hideShelf": "Pósteres de novedades",
+      "hideRankings": "Clasificaciones",
+      "find": "Buscar un torrent con imágenes…",
       "banner": "Banner del título",
       "bannerRemoved": "Se eliminará el banner",
       "bannerFailed": "No se pudo guardar el banner",
@@ -42,8 +61,7 @@
       "featured": "Destacado",
       "details": "Ver ficha",
       "latest": "Novedades",
-      "headerHint": "El modo automático adapta la barra superior al diseño. El menú lateral se mantiene.",
-      "sourceHint": "El modo automático usa los cinco últimos carteles locales. El título y la descripción manuales son públicos. Elige la portada en Imágenes."
+      "headerHint": "El modo automático adapta la barra superior al diseño. El menú lateral se mantiene."
     },
     "tabs": {
       "home": "Diseño de inicio",

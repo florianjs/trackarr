@@ -24,7 +24,7 @@
               v-model="query"
               type="text"
               class="flex-1 bg-transparent py-3.5 text-[15px] text-text-primary placeholder-text-muted focus:outline-none focus-visible:ring-0"
-              :placeholder="t('shell.search.placeholder')"
+              :placeholder="t(admin ? 'admin.layout.search' : 'shell.search.placeholder')"
               role="combobox"
               aria-autocomplete="list"
               aria-controls="palette-results"
@@ -55,12 +55,12 @@
               >
                 <Icon :name="item.icon" class="shrink-0 text-text-muted" aria-hidden="true" />
                 <span class="truncate flex-1">{{ item.label }}</span>
-                <span v-if="item.meta" class="num text-xs text-text-muted shrink-0">{{ item.meta }}</span>
+                <span v-if="item.meta" class="text-xs text-text-muted max-w-[40%] truncate">{{ item.meta }}</span>
               </li>
             </template>
             <li v-if="query.trim() && loading" class="px-4 py-3 text-sm text-text-muted">{{ t('shell.search.loading') }}</li>
             <li v-else-if="query.trim() && !torrents.length && !pageItems.length" class="px-4 py-3 text-sm text-text-muted">
-              {{ t('shell.search.empty', { q: query.trim() }) }}
+              {{ t(admin ? 'admin.layout.empty' : 'shell.search.empty', { q: query.trim() }) }}
             </li>
           </ul>
 
@@ -97,6 +97,7 @@ const { t } = useI18n();
 const router = useRouter();
 const { user } = useUserSession();
 
+const { active: admin, destinations } = useAdminNavigation();
 const input = ref<HTMLInputElement | null>(null);
 const query = ref('');
 const debounced = refDebounced(query, 200);
@@ -120,13 +121,25 @@ const pages = computed(() => [
     : []),
 ]);
 
+function normalize(value: string) {
+  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 const pageItems = computed(() => {
-  const q = query.value.trim().toLowerCase();
-  return q ? pages.value.filter((p) => p.label.toLowerCase().includes(q)) : pages.value;
+  const q = normalize(query.value.trim());
+  if (admin.value && user.value?.isAdmin) {
+    return destinations.value.filter(item => !q || q.split(/\s+/).every(word =>
+      normalize([item.label, item.keywords, item.meta].join(' ')).includes(word)
+    ));
+  }
+  return q ? pages.value.filter((p) => normalize(p.label).includes(q)) : pages.value;
 });
 
 const sections = computed(() => {
   let index = 0;
+  if (admin.value) {
+    return [{ title: t('admin.layout.title'), items: pageItems.value.map(p => ({ ...p, index: index++ })) }];
+  }
   const torrentItems: PaletteItem[] = torrents.value.map((tr) => ({
     key: tr.infoHash,
     label: tr.name,
@@ -156,11 +169,12 @@ const items = computed(() => sections.value.flatMap((s) => s.items));
 // Bumped on every new search and on reset, so late answers are dropped
 let requestId = 0;
 
+watch(query, () => { active.value = 0; });
 watch(debounced, async (q) => {
   active.value = 0;
   const id = ++requestId;
   const term = q.trim();
-  if (term.length < 2) {
+  if (admin.value || term.length < 2) {
     torrents.value = [];
     loading.value = false;
     return;

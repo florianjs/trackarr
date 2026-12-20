@@ -5,6 +5,25 @@
       "description": "Farben, Schriften, Bilder, Anmeldeseite und Texte"
     },
     "home": {
+      "defaultCopy": "Standard · alle Sprachen",
+      "localHint": "Leere Felder verwenden den Standardtext, dann die Originalangaben.",
+      "copyLimit": "80 Texte gespeichert. Setze einen Text zurück, um einen weiteren hinzuzufügen.",
+      "order": "Sortieren nach",
+      "allCategories": "Alle Kategorien",
+      "count": "Anzahl der Titel",
+      "add": "Torrent hinzufügen",
+      "standalone": "Ohne ausgewählten Torrent zeigt das Banner deine Ankündigung ohne Link zu einem Eintrag.",
+      "bannerOnly": "Nur mit Banner",
+      "empty": "Keine Torrents mit Bildern gefunden",
+      "customText": "Eigener Text",
+      "copyHint": "Ein leeres Feld übernimmt den Originalinhalt. Änderungen gelten nur für die Startseite.",
+      "earlier": "Nach vorn",
+      "later": "Nach hinten",
+      "sections": "Kopfzeile und sichtbare Bereiche",
+      "hideAccount": "Kontoübersicht",
+      "hideShelf": "Poster der Neuzugänge",
+      "hideRankings": "Ranglisten",
+      "find": "Torrent mit Bildern suchen…",
       "banner": "Titelbanner",
       "bannerRemoved": "Das Banner wird entfernt",
       "bannerFailed": "Banner konnte nicht gespeichert werden",
@@ -42,8 +61,7 @@
       "featured": "Im Fokus",
       "details": "Details ansehen",
       "latest": "Neu hinzugefügt",
-      "headerHint": "Automatisch passt die obere Leiste an das Design an. Die Seitenleiste bleibt verfügbar.",
-      "sourceHint": "Automatisch zeigt die fünf neuesten lokalen Poster. Eigene Titel und Beschreibungen sind öffentlich. Banner unter Bilder wählen."
+      "headerHint": "Automatisch passt die obere Leiste an das Design an. Die Seitenleiste bleibt verfügbar."
     },
     "tabs": {
       "home": "Startseite",

@@ -49,6 +49,7 @@ export default defineEventHandler(async (event) => {
           isModerator: false,
           isBanned: true,
           roleId: null,
+          roleManual: true,
           lastIp: null,
           bannedIp: null,
           avatarUrl: null,
@@ -56,6 +57,13 @@ export default defineEventHandler(async (event) => {
           sessionVersion: bumpedSessionVersion(),
         })
         .where(eq(schema.users.id, target.id));
+      // The user row survives anonymisation, so cascading deletes do not run.
+      // Keep the profile private without retaining its bio or saved searches.
+      const prefs = schema.memberPreferences;
+      await tx.delete(prefs).where(eq(prefs.userId, target.id));
+      await tx.insert(prefs).values({ userId: target.id, privateProfile: true });
+      await tx.delete(schema.memberTrophies).where(eq(schema.memberTrophies.userId, target.id));
+      await tx.delete(schema.memberCosmetics).where(eq(schema.memberCosmetics.userId, target.id));
       await tx.delete(schema.shoutMutes).where(eq(schema.shoutMutes.userId, target.id));
       await tx
         .delete(schema.ipHoldPeers)

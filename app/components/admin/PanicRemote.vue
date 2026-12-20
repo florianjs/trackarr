@@ -325,7 +325,7 @@ async function arm() {
 }
 
 async function disarm() {
-  if (!confirm(t('remotePanic.disarmConfirm'))) return;
+  if (!await requestConfirmation(t('remotePanic.disarmConfirm'))) return;
   loading.value = true;
   error.value = '';
   try {

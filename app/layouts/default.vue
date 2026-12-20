@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-bg-primary text-text-primary" :data-design="home.design">
+  <div class="min-h-screen bg-bg-primary text-text-primary" :class="{ 'admin-shell': admin }" :data-design="home.design">
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[70] btn btn-primary"
@@ -7,11 +7,13 @@
       {{ t('shell.skip') }}
     </a>
 
+    <ShellFeedback />
+    <TrophyToast v-if="user && branding?.trophiesEnabled !== false" :key="user.id" />
     <ShellFrame :home="home" :branding="branding ?? null" @search="paletteOpen = true">
       <template #tools>
         <ClientOnly>
           <span
-            v-if="freeleech"
+            v-if="freeleech && !admin"
             class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-free/15 text-free text-xs font-medium"
             :title="freeleechLabel"
           >
@@ -21,7 +23,7 @@
         </ClientOnly>
 
         <ShellTransferMeter
-          v-if="user"
+          v-if="user && !admin"
           class="hidden sm:flex"
           :uploaded="transfer?.uploaded ?? user.uploaded"
           :downloaded="transfer?.downloaded ?? user.downloaded"
@@ -32,38 +34,14 @@
         <ShellUserMenu @logout="handleLogout" />
       </template>
 
-      <!-- A published security release is not installed yet (admins only) -->
+      <ShellNotices v-if="user && !admin" :key="user.id" />
       <ClientOnly>
         <ShellSecurityUpdateBanner />
       </ClientOnly>
 
-      <!-- Announcement -->
-      <ClientOnly>
-        <div
-          v-if="announcementReady && announcement?.enabled && announcement?.message && !announcementDismissed"
-          class="border-b"
-          :class="announcementStyle.box"
-          role="status"
-        >
-          <div class="px-4 sm:px-6 py-2.5 flex items-center gap-3">
-            <Icon :name="announcementStyle.icon" class="text-lg shrink-0" :class="announcementStyle.text" aria-hidden="true" />
-            <p class="text-sm flex-1 text-text-primary">{{ announcement.message }}</p>
-            <button
-              type="button"
-              class="p-1 rounded btn-ghost shrink-0"
-              :title="t('layout.dismiss')"
-              :aria-label="t('layout.dismiss')"
-              @click="dismissAnnouncement"
-            >
-              <Icon name="ph:x" class="block text-sm" />
-            </button>
-          </div>
-        </div>
-      </ClientOnly>
-
       <main
         id="main" class="flex-1 w-full min-w-0"
-        :class="home.design !== 'classic' && route.path === '/' ? 'showcase-page' : route.path === '/shoutbox' ? 'p-3 sm:p-5' : 'max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8'"
+        :class="admin ? 'max-w-[1580px] px-[var(--gutter)] mx-auto py-6 lg:py-8' : route.path === '/' ? 'showcase-page' : route.path === '/torrents' ? 'max-w-[1780px] px-4 sm:px-6 lg:px-9 2xl:px-12 py-6 lg:py-8 mx-auto' : route.path.startsWith('/upload') ? 'max-w-[1430px] px-4 sm:px-6 lg:px-9 2xl:px-12 pt-6 lg:pt-8 mx-auto' : route.path === '/shoutbox' ? 'p-3 sm:p-5' : memberPage ? 'member-page max-w-[1430px] mx-auto px-4 sm:px-6 lg:px-9 2xl:px-12 py-6 lg:py-8' : 'max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8'"
       >
         <slot />
       </main>
@@ -104,31 +82,23 @@
     </ShellFrame>
 
     <ShellCommandPalette v-model:open="paletteOpen" />
-    <DevControls v-if="DevControls && route.path === '/'" v-model="devHome" :home="home" />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { FooterLink } from '~~/shared/utils/footerLinks';
 import { isCanaryAlive } from '~~/shared/utils/canary';
-import { homeSettingsKey, withHomeOverride, type HomeOverride } from '~/utils/home';
+import { homeSettingsKey } from '~/utils/home';
 
 const { t, locale } = useI18n();
 const { user, clear, fetch } = useUserSession();
 const router = useRouter();
 const route = useRoute();
+const { active: admin } = useAdminNavigation();
+const memberPage = computed(() => /^\/(?:forum|trophies|bounties|users|messages|shop|invites|security|integrations|torrents\/[^/]+)(?:\/|$)/.test(route.path));
 
 const appearance = useAppearance();
-// Keep the site's saved appearance (including admin drafts) independent of local tests.
-const DevControls = import.meta.dev
-  ? defineAsyncComponent(() => import('~/components/HomeDevControls.vue'))
-  : null;
-const devHome = import.meta.dev
-  ? useCookie<HomeOverride | null>('trackarr_dev_home', { sameSite: 'lax', path: '/' })
-  : ref(null);
-const home = computed(() => import.meta.dev
-  ? withHomeOverride(appearance.value.home, devHome.value)
-  : appearance.value.home);
+const home = computed(() => ({ ...appearance.value.home, design: 'cinema' as const }));
 provide(homeSettingsKey, home);
 const paletteOpen = ref(false);
 
@@ -194,6 +164,7 @@ const { data: branding } = await useSharedFetch<{
   pageTitleSuffix: string | null;
   footerLinks?: FooterLink[];
   footerTagline?: string | null;
+  trophiesEnabled?: boolean;
   shoutboxEnabled?: boolean;
   canaryValidUntil?: string | null;
 }>('/api/branding');
@@ -254,51 +225,6 @@ useHead({
 });
 
 // ---------------------------------------------------------------------------
-// Announcement (dismissed per message, for the browser session)
-// ---------------------------------------------------------------------------
-const { data: announcement } = await useFetch<{
-  enabled: boolean;
-  message?: string;
-  type?: 'info' | 'warning' | 'error';
-}>('/api/announcement');
-
-const announcementDismissed = ref(false);
-const announcementReady = ref(false);
-
-const announcementStyles = {
-  info: { box: 'bg-bg-secondary border-border', text: 'text-text-secondary', icon: 'ph:info' },
-  warning: { box: 'bg-leech/10 border-leech/30', text: 'text-leech', icon: 'ph:warning' },
-  error: { box: 'bg-danger/10 border-danger/30', text: 'text-danger', icon: 'ph:warning-circle' },
-};
-const announcementStyle = computed(
-  () => announcementStyles[announcement.value?.type || 'info']
-);
-
-function hashString(str: string): string {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash = hash & hash;
-  }
-  return Math.abs(hash).toString(36);
-}
-
-function dismissAnnouncement() {
-  announcementDismissed.value = true;
-  if (announcement.value?.message) {
-    sessionStorage.setItem(`announcement_dismissed_${hashString(announcement.value.message)}`, 'true');
-  }
-}
-
-onMounted(() => {
-  if (announcement.value?.message) {
-    announcementDismissed.value =
-      sessionStorage.getItem(`announcement_dismissed_${hashString(announcement.value.message)}`) === 'true';
-  }
-  nextTick(() => (announcementReady.value = true));
-});
-
-// ---------------------------------------------------------------------------
 // Account
 // ---------------------------------------------------------------------------
 // Live upload/download for the meter: the sealed session only holds the
@@ -338,6 +264,7 @@ watch(() => route.path, () => import.meta.client && refreshUnread());
 
 async function handleLogout() {
   await clear();
+  clearNuxtData(['member-notices', 'catalog-presets']);
   router.push('/auth/login');
 }
 </script>

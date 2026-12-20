@@ -1,13 +1,13 @@
 <template>
   <ShellAppSidebar
-    :open="sidebarOpen" :branding="branding" :preview="preview"
+    :open="sidebarOpen" :compact="compact" @toggle="compact = !compact" :branding="branding" :preview="preview"
     @close="sidebarOpen = false" @preview="(path, label) => emit('preview', path, label)"
   />
 
-  <div class="app-content lg:ps-60 min-h-screen flex flex-col">
+  <div class="app-content min-h-screen flex flex-col" :class="compact ? 'lg:ps-[72px]' : 'lg:ps-60'">
     <header
       class="app-bar sticky top-0 z-20 h-14 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b border-border bg-bg-primary/90 backdrop-blur"
-      :class="resolveHeader(home)"
+      :class="admin ? 'admin-bar' : resolveHeader(home)"
     >
       <button
         type="button"
@@ -20,23 +20,31 @@
         <Icon name="ph:list" class="block text-lg" />
       </button>
 
+      <NuxtLink v-if="admin" to="/admin" class="flex items-center gap-2 font-semibold text-base xl:me-5">
+        <Icon name="ph:shield-check-fill" class="lg:hidden text-xl text-free" />
+        <span class="hidden sm:inline">{{ t('admin.layout.title') }}</span>
+        <span class="sm:hidden">{{ t('common.admin') }}</span>
+      </NuxtLink>
+
       <!-- Search opens the command palette (⌘K or /) -->
       <button
         type="button"
-        class="flex-1 min-w-0 max-w-md flex items-center gap-2.5 h-9 px-3 rounded border border-border bg-bg-secondary text-sm text-text-muted hover:border-border-hover transition-colors"
-        :class="{ 'compact-search': hasStats }"
+        class="compact-search flex-1 min-w-0 max-w-md flex items-center gap-2.5 h-9 px-3 rounded border border-border bg-bg-secondary text-sm text-text-muted hover:border-border-hover transition-colors"
         @click="emit('search')"
       >
         <Icon name="ph:magnifying-glass" aria-hidden="true" />
         <span class="truncate">
           <span class="sm:hidden">{{ t('shell.search.trigger') }}</span>
-          <span class="hidden sm:inline">{{ t('shell.search.placeholder') }}</span>
+          <span class="hidden sm:inline">{{ t(admin ? 'admin.layout.search' : 'shell.search.placeholder') }}</span>
         </span>
         <kbd class="hidden md:block ms-auto text-2xs num border border-border rounded px-1.5 py-0.5">{{ shortcut }}</kbd>
       </button>
 
-      <HomeSiteStats v-if="hasStats" compact />
-      <div class="ms-auto flex items-center gap-2 sm:gap-4">
+      <HomeSiteStats v-if="!admin" compact />
+      <NuxtLink v-else to="/" :aria-label="t('admin.layout.visit')" class="ms-auto flex items-center gap-2 text-text-secondary hover:text-text-primary py-2">
+        <span class="hidden sm:inline">{{ t('admin.layout.visit') }}</span><Icon name="ph:arrow-up-right" class="text-base rtl:-scale-x-100" />
+      </NuxtLink>
+      <div class="flex items-center gap-2 sm:gap-4" :class="admin ? 'sm:ms-2 sm:border-s sm:border-border sm:ps-4' : 'ms-auto'">
         <slot name="tools" />
       </div>
     </header>
@@ -56,7 +64,12 @@ const props = defineProps<{
 const emit = defineEmits<{ search: []; preview: [path: string, label: string] }>();
 const { t } = useI18n();
 const route = useRoute();
-const hasStats = computed(() => props.home.design !== 'classic');
+const navigation = useAdminNavigation();
+const admin = computed(() => !props.preview && navigation.active.value);
+
+const compact = props.preview ? ref(false) : useCookie<boolean>('trackarr_compact_menu', {
+  default: () => false, sameSite: 'lax', maxAge: 31536000,
+});
 const sidebarOpen = ref(false);
 watch(() => route.fullPath, () => (sidebarOpen.value = false));
 
@@ -95,4 +108,8 @@ onMounted(() => {
   border-radius:24px;
   background:rgb(var(--surface) / .68);
 }
+.app-bar.admin-bar { height:66px; padding-inline:var(--gutter); background:rgb(var(--surface)/.96) }
+.app-bar.admin-bar .compact-search { flex:1 1 420px; max-width:420px; border-radius:10px; height:38px; color:rgb(var(--ink-2)) }
+.admin-bar > a { flex:none }
+@media(max-width:639px) { .app-bar.admin-bar { padding-inline:14px; gap:10px; height:58px } }
 </style>

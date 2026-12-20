@@ -20,6 +20,7 @@ import {
   shoutMutes,
   adminActions,
   uploads,
+  torrentScreenshots,
 } from '../../../db/schema';
 import { logAdminAction } from '../../../utils/adminLog';
 import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
@@ -218,6 +219,11 @@ export default defineEventHandler(async (event) => {
           if ('imdbId' in meta) originalImdbId = meta.imdbId ?? null;
           if ('tmdbId' in meta) originalTmdbId = meta.tmdbId ?? null;
           if ('tvdbId' in meta) originalTvdbId = meta.tvdbId ?? null;
+          const shots = await tx.select().from(torrentScreenshots).where(eq(torrentScreenshots.torrentId, torrent.id));
+          for (const shot of shots) {
+            const data = Buffer.from(decrypt(shot.data.toString('utf8'), key, legacyIv), 'base64');
+            await tx.update(torrentScreenshots).set({ data }).where(eq(torrentScreenshots.name, shot.name));
+          }
           for (const kind of ['poster', 'banner'] as const) {
             const name = meta[kind];
             if (!name) continue;

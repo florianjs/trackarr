@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-5xl">
+  <div class="w-full">
 
     <div v-if="pending" class="flex justify-center py-12">
       <Icon
@@ -18,74 +18,46 @@
       </div>
     </div>
 
+    <MemberHeading v-else-if="user?.hidden" icon="ph:lock-duotone" :title="user.username" :subtitle="t('rewards.private')" />
     <template v-else-if="user">
-      <!-- User Header -->
-      <div class="card mb-6">
-        <div class="card-body !p-6">
-          <div class="flex items-start gap-6">
-            <!-- Avatar -->
-            <div
-              class="w-20 h-20 bg-bg-tertiary rounded-lg flex items-center justify-center border border-border shrink-0 overflow-hidden"
-            >
-              <img
-                v-if="user.avatarUrl"
-                :src="user.avatarUrl"
-                alt=""
-                class="w-full h-full object-cover"
-              />
-              <Icon v-else name="ph:user-bold" class="w-10 h-10 text-text-muted" />
+      <ProfileEditor v-if="editing && me?.id === user.id" :profile="user" @cancel="closeEditor" @saved="closeEditor(); refreshProfile()" />
+      <section v-else class="card identity mb-6 overflow-hidden" :class="{paused}">
+        <ProfileBanner v-if="user.outfit?.profile_banner" class="h-36" :value="user.outfit.profile_banner" />
+        <div class="card-body profile-hero flex flex-wrap items-center gap-6">
+          <ProfileScene v-if="scene" :key="scene" :scene="scene" class="hero-scene" />
+          <button v-if="scene || hasMotion" class="motion-control"
+            :title="t(paused?'bonus.shop.playScene':'bonus.shop.pauseScene')"
+            :aria-label="t(paused?'bonus.shop.playScene':'bonus.shop.pauseScene')" @click="paused=!paused">
+            <Icon :name="paused?'ph:play-fill':'ph:pause-fill'" />
+          </button>
+          <MemberPortrait :ring="user.outfit?.avatar_frame" :name="user.username" :url="user.avatarUrl" :icon="user.frame?.icon" :image="user.frame?.image" large />
+          <div class="flex-1 min-w-[min(100%,210px)]">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-3xl font-semibold tracking-tight break-all"><MemberName :value="user.outfit?.name_color">{{ user.username }}</MemberName></h1>
+              <span v-if="user.isAdmin || user.isModerator" class="member-chip">{{ t(user.isAdmin ? 'common.admin' : 'users.profile.modBadge') }}</span>
+              <span v-if="user.title" class="member-chip"><Icon name="ph:medal" />{{ trophyName(user.title) }}</span>
             </div>
-
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-2">
-                <h1 class="text-2xl font-bold text-text-primary">
-                  {{ user.username }}
-                </h1>
-                <span
-                  v-if="user.isAdmin"
-                  class="text-xs font-bold border border-border text-text-secondary px-1.5 py-0.5 rounded-sm"
-                >
-                  {{ t('common.admin') }}
-                </span>
-                <span
-                  v-else-if="user.isModerator"
-                  class="text-xs font-bold border border-border text-text-secondary px-1.5 py-0.5 rounded-sm"
-                >
-                  {{ t('users.profile.modBadge') }}
-                </span>
-                <NuxtLink
-                  v-if="me && me.id !== user.id"
-                  :to="{ path: '/messages', query: { to: user.username } }"
-                  class="btn btn-secondary ms-auto"
-                >
-                  <Icon name="ph:chat-circle-text" aria-hidden="true" />{{ t('messages.sendMessage') }}
-                </NuxtLink>
-              </div>
-
-              <div class="flex flex-wrap gap-6 text-sm">
-                <div>
-                  <span
-                    class="text-xs font-bold text-text-muted block mb-0.5"
-                    >{{ t('users.profile.memberSince') }}</span
-                  >
-                  <span class="text-text-secondary">{{
-                    formatDate(user.createdAt)
-                  }}</span>
-                </div>
-                <div>
-                  <span
-                    class="text-xs font-bold text-text-muted block mb-0.5"
-                    >{{ t('users.profile.lastSeen') }}</span
-                  >
-                  <span class="text-text-secondary">{{
-                    formatAge(user.lastSeen)
-                  }}</span>
-                </div>
-              </div>
+            <p v-if="user.bio" class="py-2 whitespace-pre-wrap break-words">{{ user.bio }}</p>
+            <div class="mt-2 text-sm text-text-secondary flex flex-wrap gap-x-5 gap-y-2">
+              <span>{{ t('users.profile.memberSince') }} · {{ formatDate(user.createdAt) }}</span>
+              <span>{{ t('users.profile.lastSeen') }} · {{ formatAge(user.lastSeen) }}</span>
+              <span class="inline-flex items-center gap-1"><Icon :name="user.privateProfile ? 'ph:lock' : 'ph:globe'" />{{ t(user.privateProfile ? 'rewards.private' : 'rewards.public') }}</span>
             </div>
           </div>
+          <button v-if="me?.id === user.id" class="btn btn-primary" @click="editing = true"><Icon name="ph:pencil-simple" />{{ t('rewards.edit') }}</button>
+          <NuxtLink v-else :to="{ path: '/messages', query: { to: user.username } }" class="btn btn-secondary">
+            <Icon name="ph:chat-circle-text" />{{ t('messages.sendMessage') }}
+          </NuxtLink>
         </div>
-      </div>
+        <ProfileCollection v-if="me?.id === user.id" :inventory="user.inventory ?? []"
+          :name="user.username" :url="user.avatarUrl" :outfit="user.outfit ?? {}" :profile-scene="user.profileScene ?? 'auto'" @scene="updateScene" @changed="updateOutfit" />
+        <div v-if="user.trophiesEnabled && (user.collected.length || me?.id === user.id)" class="card-header border-t border-border flex gap-3">
+          <NuxtLink to="/trophies" class="flex items-center gap-2"><Icon name="ph:trophy-duotone" />{{ t('rewards.title') }} · {{ user.collected.length }} ↗</NuxtLink>
+          <div class="flex flex-wrap gap-2">
+            <img v-for="item in user.collected" :key="item.id" :src="trophyArt(item.icon, item.image)" class="rounded-full w-12" :alt="trophyName(item)" :title="trophyName(item)" />
+          </div>
+        </div>
+      </section>
 
       <UserModerationPanel
         v-if="canModerate"
@@ -144,11 +116,11 @@
       </div>
 
       <!-- User's Torrents -->
-      <div class="card">
+      <div class="card" id="user-uploads">
         <div class="card-header flex items-center justify-between">
           <h2 class="font-bold text-text-primary">{{ t('users.profile.uploadedTorrents') }}</h2>
         </div>
-        <div class="card-body !p-0">
+        <div class="card-body !p-0 overflow-x-auto">
           <div v-if="uploadsPending" class="flex justify-center py-8">
             <Icon
               name="ph:spinner-bold"
@@ -208,29 +180,7 @@
             </tbody>
           </table>
 
-          <!-- Pagination -->
-          <div
-            v-if="uploads?.pagination && uploads.pagination.pages > 1"
-            class="flex justify-center gap-2 p-4 border-t border-border"
-          >
-            <button
-              class="btn btn-secondary text-xs"
-              :disabled="uploadsPage <= 1"
-              @click="uploadsPage--"
-            >
-              {{ t('common.previous') }}
-            </button>
-            <span class="flex items-center px-3 text-sm text-text-muted">
-              {{ uploadsPage }} / {{ uploads.pagination.pages }}
-            </span>
-            <button
-              class="btn btn-secondary text-xs"
-              :disabled="uploadsPage >= uploads.pagination.pages"
-              @click="uploadsPage++"
-            >
-              {{ t('common.next') }}
-            </button>
-          </div>
+          <ListPagination v-model:page="uploadsPage" :pages="uploads?.pagination.pages ?? 0" anchor="user-uploads" />
         </div>
       </div>
     </template>
@@ -238,10 +188,25 @@
 </template>
 
 <script setup lang="ts">
+import { resolveScene, type SceneChoice } from '~~/shared/utils/profileScenes';
+import { animatedCosmetic, type CosmeticType, type Outfit } from '~~/shared/utils/cosmetics';
 import { formatSize, formatDate, formatAge } from '~/utils/format';
 import { moderationRights } from '~~/shared/utils/userModeration';
 
+import { trophyArt } from '~~/shared/utils/trophies';
+definePageMeta({ key: route => route.path });
+type Reward = { id: string; name: string; icon: number; image: string | null };
 interface UserProfile {
+  hidden?: boolean;
+  privateProfile: boolean;
+  bio: string;
+  outfit?: Outfit;
+  profileScene?: SceneChoice;
+  inventory?: {type:CosmeticType;variant:number}[];
+  trophiesEnabled: boolean;
+  collected: Reward[];
+  title: Reward | null;
+  frame: Reward | null;
   id: string;
   username: string;
   isAdmin: boolean;
@@ -271,9 +236,15 @@ interface UploadsResponse {
 }
 
 const { t } = useI18n();
+const trophyName = useTrophyName();
 const { user: me } = useUserSession();
 const route = useRoute();
-const userId = computed(() => route.params.id as string);
+const userId = route.params.id as string;
+const editing = ref(route.query.edit === '1');
+function closeEditor() {
+  editing.value = false;
+  if (route.query.edit) navigateTo({ path: route.path, query: { ...route.query, edit: undefined } }, { replace: true });
+}
 
 // Fetch user profile
 const {
@@ -281,7 +252,19 @@ const {
   pending,
   error,
   refresh: refreshProfile,
-} = await useFetch<UserProfile>(() => `/api/users/${userId.value}`);
+} = await useFetch<UserProfile>(() => `/api/users/${userId}`, { key:'member-profile:'+userId+':'+me.value?.id });
+
+const paused = ref(false);
+const scene = computed(() => resolveScene(user.value?.profileScene ?? 'auto', user.value?.outfit ?? {}));
+const hasMotion = computed(() => Object.entries(user.value?.outfit ?? {}).some(([type, value]) => animatedCosmetic(type, value)));
+function updateScene(profileScene:SceneChoice) {
+  if (user.value) user.value = { ...user.value, profileScene };
+}
+
+function updateOutfit(outfit:Outfit) {
+  // useFetch returns a shallow ref. Replace the root so all previews update.
+  if (user.value) user.value = { ...user.value, outfit };
+}
 
 // Staff tools, never on your own profile (rules re-checked server-side)
 const canModerate = computed(
@@ -289,12 +272,13 @@ const canModerate = computed(
 );
 
 // Fetch user uploads with pagination
-const uploadsPage = ref(1);
+const { page: uploadsPage, clampPage } = useListPage();
 const { data: uploads, pending: uploadsPending } =
-  await useFetch<UploadsResponse>(() => `/api/users/${userId.value}/uploads`, {
+  await useFetch<UploadsResponse>(() => `/api/users/${userId}/uploads`, {
+    immediate: !!user.value && !user.value.hidden,
     query: { page: uploadsPage, limit: 10 },
-    watch: [uploadsPage],
   });
+clampPage(() => uploads.value?.pagination.pages);
 
 // Ratio formatting
 const ratioFormatted = computed(() => {
@@ -320,3 +304,19 @@ useHead({
       : t('users.profile.pageTitleFallback'),
 });
 </script>
+
+<style scoped>
+.identity { background:linear-gradient(112deg,var(--wash),transparent 80%),rgb(var(--surface)); isolation:isolate; position:relative }
+.identity::before { content:""; position:absolute; inset:0; pointer-events:none; z-index:-1; background:radial-gradient(var(--tone) .9px,transparent 1px) center/14px 14px; opacity:.2; mask-image:linear-gradient(120deg,transparent 45%,black 78%,transparent) }
+.profile-hero { position:relative; isolation:isolate; min-height:200px }
+.hero-scene { z-index:-1; mask-image:linear-gradient(to right,transparent 12%,#0002 43%,#000 72%) }
+.motion-control { position:absolute; inset-inline-end:12px; top:10px; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; color:white; background:#0b0d1dbb; border:1px solid #ffffff40 }
+.motion-control:hover { background:#0b0d1d }
+.identity.paused :deep(*),.identity.paused :deep(*::after),.identity.paused :deep(*::before) { animation-play-state:paused!important }
+@media(prefers-reduced-motion:reduce) { .motion-control { display:none } }
+@media(max-width:850px) {
+  .hero-scene { mask-image:linear-gradient(to left,#000 5%,transparent 65%),linear-gradient(to bottom,#000 14%,transparent 75%); mask-composite:intersect }
+  .profile-hero { padding-block:28px; gap:16px }
+}
+@media(max-width:600px) { .profile-hero { flex-direction:column; align-items:flex-start } }
+</style>

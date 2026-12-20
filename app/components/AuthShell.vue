@@ -37,7 +37,10 @@
   <!-- Minimal: no logo tile, left-aligned, narrow column -->
   <div v-else-if="layout === 'minimal'" class="relative bg-bg-primary flex flex-col px-6 py-6" :class="frame">
     <div class="flex items-center justify-between">
-      <span class="text-sm font-medium text-text-primary" v-html="branding?.siteName || 'Trackarr'"></span>
+      <span v-if="isKrakenMark(branding?.siteLogo, branding?.siteLogoImage) && isTrackarrName(branding?.siteName)" class="flex items-center gap-2 text-xl">
+        <KrakenMark class="size-8" /><KrakenName />
+      </span>
+      <span v-else class="text-sm font-medium text-text-primary" v-html="branding?.siteName || 'Trackarr'"></span>
       <LanguageSwitcher />
     </div>
     <div class="flex-1 flex items-center justify-center py-12">
@@ -60,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import { isKrakenMark, isTrackarrName } from '~~/shared/utils/brand';
 import type { LoginLayout } from '~~/shared/utils/appearance';
 import type { AuthBranding } from '~/utils/authBranding';
 

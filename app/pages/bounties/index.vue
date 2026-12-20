@@ -1,19 +1,11 @@
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h2 class="text-2xl font-semibold tracking-tight text-text-primary">
-          {{ t('bonus.bounties.title') }}
-        </h2>
-        <p class="text-sm text-text-muted mt-0.5">
-          {{ t('bonus.bounties.subtitle') }}
-        </p>
-      </div>
+    <MemberHeading class="mb-6" icon="ph:target-duotone" :title="t('bonus.bounties.title')" :subtitle="t('bonus.bounties.subtitle')">
       <button class="btn btn-primary" @click="showForm = !showForm">
         <Icon name="ph:plus-bold" class="me-2" />
         {{ t('bonus.bounties.new') }}
       </button>
-    </div>
+    </MemberHeading>
 
     <!-- Create -->
     <div v-if="showForm" class="card">
@@ -47,7 +39,7 @@
             <label class="text-xs font-bold text-text-muted ms-1">
               {{ t('bonus.bounties.form.imdb') }}
             </label>
-            <input v-model="form.imdbId" type="text" class="input w-full !py-2 text-xs font-mono" placeholder="tt0133093" />
+            <input v-model="form.imdbId" type="text" class="input w-full !py-2 text-xs font-mono" :placeholder="t('mediaIds.example')" />
           </div>
           <div class="space-y-1">
             <label class="text-xs font-bold text-text-muted ms-1">
@@ -85,16 +77,16 @@
       <button
         v-for="s in statuses"
         :key="s"
-        class="text-xs font-bold px-3 py-1.5 rounded border transition-colors"
-        :class="status === s ? 'border-white/30 text-white bg-bg-secondary' : 'border-border text-text-muted hover:text-white'"
+        class="btn text-sm" :aria-pressed="status === s"
+        :class="status === s ? 'btn-primary' : 'btn-secondary'"
         @click="status = s"
       >
         {{ t(`bonus.bounties.status.${s}`) }}
       </button>
       <input
-        v-model="search"
+        v-model="search" maxlength="100"
         type="search"
-        class="input !py-1.5 text-xs ms-auto w-full sm:w-64"
+        class="input text-sm ms-auto w-full sm:w-64" :aria-label="t('bonus.bounties.search')"
         :placeholder="t('bonus.bounties.search')"
       />
     </div>
@@ -136,10 +128,10 @@
             />
             <NuxtLink
               :to="`/bounties/${b.id}`"
-              class="flex-1 min-w-0 flex items-center justify-between gap-4 py-3 hover:bg-bg-tertiary/30 px-2 -mx-2 rounded transition-colors"
+              class="flex-1 min-w-0 flex items-center justify-between gap-4 py-4 hover:bg-bg-tertiary/50 px-3 -mx-3 rounded-xl transition-colors"
             >
               <div class="min-w-0">
-                <p class="text-sm font-medium text-text-primary truncate">{{ b.title }}</p>
+                <p class="text-base font-semibold text-text-primary break-words">{{ b.title }}</p>
                 <p class="text-sm text-text-muted mt-0.5">
                   {{ t('bonus.bounties.requestedBy', { user: b.requester?.username ?? '?' }) }}
                   <span v-if="b.category"> · {{ b.category.name }}</span>
@@ -147,7 +139,7 @@
                 </p>
               </div>
               <div class="text-end shrink-0">
-                <p class="text-sm font-medium num text-text-primary">
+                <p class="member-chip num">
                   {{ t('bonus.points', { n: Math.floor(b.totalPoints).toLocaleString(locale) }) }}
                 </p>
                 <p class="text-xs text-text-muted">
@@ -160,6 +152,7 @@
         <p v-else class="text-xs text-text-muted">{{ t('bonus.bounties.empty') }}</p>
       </div>
     </div>
+    <ListPagination v-model:page="page" :pages="pages" anchor="main" />
   </div>
 </template>
 
@@ -188,13 +181,28 @@ const { t, locale } = useI18n();
 useHead({ title: () => t('bonus.bounties.title') });
 
 const statuses = ['open', 'claimed', 'filled', 'cancelled', 'all'] as const;
-const status = ref<(typeof statuses)[number]>('open');
-const search = ref('');
+const route = useRoute();
+const router = useRouter();
+const { page, clampPage } = useListPage();
+function filter(change: Record<string, string | undefined>) {
+  return router.replace({ query: { ...route.query, ...change, page: undefined } });
+}
+const status = computed({
+  get: () => statuses.find(s => s === route.query.status) ?? 'open',
+  set: (s: string) => { filter({ status: s === 'open' ? undefined : s }); },
+});
+const term = computed(() => typeof route.query.q === 'string' ? route.query.q.slice(0, 100) : '');
+const search = ref(term.value);
 const debouncedSearch = refDebounced(search, 300);
 
-const { data, refresh } = await useFetch<{ bounties: BountyRow[] }>('/api/bounties', {
-  query: { status, q: debouncedSearch },
+watch(term, value => { search.value = value; });
+watch(debouncedSearch, q => { if (q !== term.value) filter({ q: q || undefined }); });
+
+const { data, refresh } = await useFetch<{ bounties: BountyRow[]; pagination: { total: number; limit: number } }>('/api/bounties', {
+  query: { status, q: term, page, limit: 12 },
 });
+const pages = computed(() => data.value ? Math.ceil(data.value.pagination.total / data.value.pagination.limit) : 0);
+clampPage(() => data.value ? pages.value : undefined);
 const { data: me } = await useFetch<{ rules: { bountyMinPoints: number } }>('/api/bonus/me');
 const { data: categories } = await useFetch<CategoryNode[]>('/api/categories', { default: () => [] });
 
@@ -206,11 +214,11 @@ const selected = ref<string[]>([]);
 const bulkBusy = ref(false);
 const visibleIds = computed(() => data.value?.bounties.map((b) => b.id) ?? []);
 const allSelected = computed(() => visibleIds.value.length > 0 && visibleIds.value.every((id) => selected.value.includes(id)));
-watch([status, debouncedSearch], () => (selected.value = []));
+watch([status, term, page], () => (selected.value = []));
 
 async function runBulk(action: 'cancel' | 'delete') {
   if (!selected.value.length || bulkBusy.value) return;
-  if (!confirm(t(`bonus.bounties.bulk.confirm.${action}`, { count: selected.value.length }))) return;
+  if (!await requestConfirmation(t(`bonus.bounties.bulk.confirm.${action}`, { count: selected.value.length }))) return;
   bulkBusy.value = true;
   try {
     const res = await $fetch<{ count: number; skipped: number }>('/api/bounties/bulk', {

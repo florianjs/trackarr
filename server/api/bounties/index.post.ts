@@ -1,3 +1,4 @@
+import { requireRolePermission } from '~~/server/utils/memberRoles';
 import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ const createSchema = z.object({
  */
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
+  await requireRolePermission(user, 'canCreateBounties');
   await requireBonusEnabled();
   await rateLimit(event, RATE_LIMITS.mutation);
   const body = await validateBody(event, createSchema);

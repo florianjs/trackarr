@@ -31,6 +31,6 @@ export default defineEventHandler(async (event) => {
     source: getRequestURL(event).hostname,
     categories,
     tags,
-    screenshots: { host: 'pixhost', maxPerUpload: 12 },
+    screenshots: { host: 'local', maxPerUpload: 12 },
   };
 });

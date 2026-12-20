@@ -6,6 +6,7 @@ import {
   randomDeletedUsername,
   userEditSchema,
   usernameSchema,
+  isReservedUsername,
 } from '../shared/utils/userModeration';
 
 const member = { id: 'member', isAdmin: false, isModerator: false };
@@ -65,6 +66,14 @@ describe('moderationRights', () => {
 });
 
 describe('usernameSchema', () => {
+  it('reserves staff names and their lookalikes, including on rename', () => {
+    for (const name of ['admin','Adm1n','admIn_42','moderator','AdminISTRATOR','modo','M0D0','staff','4dm1n','a_d_m-i_n','Mod-42','Fake_admin','moderateur','admLn']) {
+      expect(usernameSchema.safeParse(name).success, name).toBe(false);
+    }
+    for (const name of ['Model','Modern','Admiral','Commodore','Adam']) expect(usernameSchema.safeParse(name).success).toBe(true);
+    expect(isReservedUsername('admin', true)).toBe(false);
+    expect(isReservedUsername('adm1n', true)).toBe(true);
+  });
   it('follows the sign-up rules', () => {
     expect(usernameSchema.parse(' new_name ')).toBe('new_name');
     expect(usernameSchema.safeParse('ab').success).toBe(false);

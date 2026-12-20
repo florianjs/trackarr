@@ -2,7 +2,7 @@
  * trackarr-upload: the upload assistant from a terminal.
  *   node trackarr-upload.mjs <file-or-folder> --url https://tracker.example --key tk_...
  * Builds the private .torrent, reads MediaInfo, takes screenshots with ffmpeg,
- * hosts them on Pixhost, writes the BBCode description and publishes, using
+ * stores them on the tracker, writes the BBCode description and publishes, using
  * the API key of the Integrations page. Bundled into a single file served by
  * the tracker at /tools/trackarr-upload.mjs (scripts/build-cli.mjs).
  * Needs Node.js 20+, ffmpeg and mediainfo in the PATH.
@@ -18,9 +18,8 @@ import { parseArgs, promisify } from 'node:util';
 import { buildTorrent, isJunkFile } from '../../shared/utils/release/torrent';
 import { cleanMediaInfoText, summarizeMediaInfo, type MediaSummary } from '../../shared/utils/release/mediainfo';
 import { parseReleaseName, stripVideoExtension } from '../../shared/utils/release/releaseName';
-import { buildDescription, formatSize, type Screenshot } from '../../shared/utils/release/description';
+import { buildDescription, formatSize } from '../../shared/utils/release/description';
 import { DESCRIPTION_LANGUAGES, isDescriptionLanguage } from '../../shared/utils/release/labels';
-import { uploadToPixhost } from '../../server/utils/pixhost';
 
 const run = promisify(execFile);
 const CONFIG_FILE = join(homedir(), '.config', 'trackarr-upload.json');
@@ -42,7 +41,6 @@ Release
   --notes <text>         Notes added to the description
   --lang <code>          Description language: ${DESCRIPTION_LANGUAGES.join(' ')} (default: en)
   --screens <n>          Screenshots (default: 6, 0 for none)
-  --adult                Adult content: screenshots filed as NSFW on Pixhost
 
 Output
   --out <dir>            Where to write the .torrent and the description (default: .)
@@ -129,11 +127,11 @@ async function api<T>(base: string, key: string, path: string, init: RequestInit
 }
 
 async function screenshot(file: string, time: number, out: string, hdr: boolean): Promise<void> {
-  const scale = "scale='min(1920,iw)':-2";
+  const scale = "scale='min(1440,iw)':-2";
   // HDR to SDR, when ffmpeg has zimg; otherwise plain (washed-out colors)
   const tonemap =
     'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
-  const args = (vf: string) => ['-v', 'error', '-y', '-ss', time.toFixed(2), '-i', file, '-frames:v', '1', '-vf', vf, '-q:v', '3', out];
+  const args = (vf: string) => ['-v', 'error', '-y', '-ss', time.toFixed(2), '-i', file, '-frames:v', '1', '-vf', vf, '-c:v', 'libwebp', '-quality', '78', out];
   if (hdr) {
     try {
       await run('ffmpeg', args(`${tonemap},${scale}`), { timeout: 120_000 });
@@ -202,8 +200,15 @@ async function main() {
   if (values.category) {
     const wanted = values.category.toLowerCase();
     const byId = new Map(config.categories.map((c) => [c.id, c]));
-    const full = (c: { name: string; parentId: string | null }) =>
-      (c.parentId ? `${byId.get(c.parentId)?.name ?? ''}/${c.name}` : c.name).toLowerCase();
+    const full = (c: typeof config.categories[number]) => {
+      const parts = [c.name];
+      let parent = c.parentId && byId.get(c.parentId);
+      while (parent && parts.length <= byId.size) {
+        parts.unshift(parent.name);
+        parent = parent.parentId && byId.get(parent.parentId);
+      }
+      return parts.join('/').toLowerCase();
+    };
     const match = config.categories.find((c) => c.id === values.category || full(c) === wanted || c.name.toLowerCase() === wanted);
     if (!match) fail(`Unknown category "${values.category}". Known: ${config.categories.map((c) => full(c)).join(', ')}`);
     categoryId = match.id;
@@ -222,7 +227,7 @@ async function main() {
   const video = release.files.filter((f) => VIDEO.test(f.absolute)).sort((a, b) => b.size - a.size)[0];
   let summary: MediaSummary | null = null;
   let mediaInfoText: string | null = null;
-  const screenshots: Screenshot[] = [];
+  const screenshots: Buffer[] = [];
   if (video) {
     if (await has('mediainfo')) {
       step('Reading MediaInfo');
@@ -258,12 +263,12 @@ async function main() {
           const hdr = Boolean(summary?.video[0]?.hdr);
           for (let i = 0; i < count; i++) {
             const time = duration * 0.08 + (duration * 0.84 * (i + 0.5)) / count;
-            const out = join(dir, `shot${i}.jpg`);
+            const out = join(dir, `shot${i}.webp`);
             process.stderr.write(
               process.stderr.isTTY ? `\r• Screenshot ${i + 1}/${count}` : `• Screenshot ${i + 1}/${count}\n`
             );
             await screenshot(video.absolute, time, out, hdr);
-            screenshots.push(await uploadToPixhost(await readFile(out), `shot${i}.jpg`, Boolean(values.adult)));
+            screenshots.push(await readFile(out));
           }
           process.stderr.write('\n');
         } catch (err) {
@@ -320,7 +325,6 @@ async function main() {
     release: parsed,
     summary,
     mediaInfoText,
-    screenshots,
     files: release.folder ? release.files.map((f) => ({ path: f.path.join('/'), size: f.size })) : [],
     notes: values.notes,
   });
@@ -345,6 +349,9 @@ async function main() {
   }
 
   const form = new FormData();
+  for (const shot of screenshots) {
+    form.append('screenshot', new Blob([shot as Uint8Array<ArrayBuffer>], { type: 'image/webp' }), 'shot.webp');
+  }
   form.append('torrent', new Blob([built.torrent as Uint8Array<ArrayBuffer>]), `${safe}.torrent`);
   form.append('name', name);
   form.append('description', description);

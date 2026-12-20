@@ -1,14 +1,7 @@
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h2 class="text-2xl font-semibold tracking-tight text-text-primary">
-          {{ t('bonus.shop.title') }}
-        </h2>
-        <p class="text-sm text-text-muted mt-0.5">
-          {{ t('bonus.shop.subtitle') }}
-        </p>
-      </div>
+    <MemberHeading icon="ph:storefront-duotone" :title="t('bonus.shop.title')" :subtitle="t('bonus.shop.subtitle')">
+      <NuxtLink v-if="branding?.trophiesEnabled" to="/trophies?tab=shop" class="btn btn-secondary"><Icon name="ph:trophy" />{{ t('rewards.title') }} ↗</NuxtLink>
       <div class="flex items-center gap-6">
         <div class="text-end">
           <p class="text-xs font-bold text-text-muted">
@@ -23,7 +16,7 @@
           <p class="text-2xl font-semibold num text-text-primary">{{ formatPoints(me?.points ?? 0) }}</p>
         </div>
       </div>
-    </div>
+    </MemberHeading>
 
     <div v-if="me && !me.enabled" class="card">
       <div class="card-body text-sm text-text-muted">{{ t('bonus.disabled') }}</div>
@@ -40,7 +33,7 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Items -->
-        <div class="card lg:col-span-2">
+        <div class="card lg:col-span-2 min-w-0">
           <div class="card-header">
             <div class="flex items-center gap-2">
               <Icon name="ph:storefront-bold" class="text-text-muted" />
@@ -50,13 +43,20 @@
             </div>
           </div>
           <div class="card-body">
-            <div v-if="items?.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex flex-wrap gap-2 mb-4">
+              <button v-for="type in filters" :key="type" class="btn" :class="filter===type?'btn-primary':'btn-secondary'"
+                :aria-pressed="filter===type" @click="filter=type">{{ t(type==='all'?'common.all':type==='owned'?'bonus.shop.inventory':'bonus.admin.types.'+type) }}</button>
+            </div>
+            <div v-if="visible.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
               <div
-                v-for="item in items"
+                v-for="item in visible"
                 :key="item.id"
-                class="flex flex-col justify-between gap-3 p-4 rounded border border-border bg-bg-tertiary/50"
+                class="flex flex-col justify-between gap-3 member-row rounded-xl border border-border bg-bg-tertiary/50"
               >
                 <div>
+                  <CosmeticPreview v-if="isCosmetic(item.type)" :type="item.type" :value="item.value"
+                    :name="user?.username || 'Trackarr'" :url="me.avatarUrl" class="mb-3" />
                   <p class="text-sm font-bold text-text-primary">{{ item.name }}</p>
                   <p class="text-xs text-text-secondary num mt-0.5">{{ itemEffect(item) }}</p>
                   <p v-if="item.description" class="text-xs text-text-muted mt-2">
@@ -64,9 +64,14 @@
                   </p>
                 </div>
                 <div class="flex items-center justify-between">
-                  <span class="text-sm font-medium num">{{ formatPoints(item.price) }}</span>
+                  <span class="member-chip num">{{ owned(item) ? t('bonus.shop.owned') : formatPoints(item.price) }}</span>
+                  <button v-if="owned(item)" class="btn btn-secondary" :disabled="!!buying" :aria-pressed="owned(item)?.equipped"
+                    @click="equip(owned(item)!)">
+                    <Icon v-if="owned(item)?.equipped" name="ph:check-circle-fill" class="text-success" />
+                    {{ t(owned(item)?.equipped?'common.remove':'bonus.shop.equip') }}
+                  </button>
                   <span
-                    v-if="item.type === 'gif_avatar' && me.canUseGifAvatar"
+                    v-else-if="item.type === 'gif_avatar' && me.canUseGifAvatar"
                     class="text-xs font-bold text-success"
                   >
                     {{ t('bonus.shop.owned') }}
@@ -74,7 +79,7 @@
                   <button
                     v-else
                     class="btn btn-primary !py-1.5 !px-3 text-xs"
-                    :disabled="buying === item.id || me.points < item.price"
+                    :disabled="!!buying || me.points < item.price"
                     :title="me.points < item.price ? t('bonus.shop.notEnough') : undefined"
                     @click="buy(item)"
                   >
@@ -161,7 +166,7 @@
       </div>
 
       <!-- History -->
-      <div class="card">
+      <div class="card" id="history">
         <div class="card-header">
           <div class="flex items-center gap-2">
             <Icon name="ph:clock-counter-clockwise-bold" class="text-text-muted" />
@@ -186,6 +191,7 @@
             </tbody>
           </table>
           <p v-else class="text-xs text-text-muted">{{ t('bonus.shop.noHistory') }}</p>
+          <ListPagination v-model:page="page" :pages="me.pagination.pages" anchor="history" />
         </div>
       </div>
     </template>
@@ -193,6 +199,10 @@
 </template>
 
 <script setup lang="ts">
+import { animatedCosmetic, cosmeticTypes, variants, isCosmetic, type CosmeticType } from '~~/shared/utils/cosmetics';
+const { user } = useUserSession();
+const { data: branding } = useSharedFetch<{ trophiesEnabled: boolean }>('/api/branding');
+import { avatarFile } from '~/utils/webp';
 interface ShopItem {
   id: string;
   name: string;
@@ -202,7 +212,10 @@ interface ShopItem {
   value: number;
 }
 
+interface InventoryItem { type: CosmeticType; variant: number; equipped: boolean }
 interface BonusMe {
+  inventory: InventoryItem[];
+  pagination: { pages: number };
   enabled: boolean;
   points: number;
   avatarUrl: string | null;
@@ -225,9 +238,11 @@ interface BonusMe {
 
 const { t, te, locale } = useI18n();
 
-const { data: me, refresh: refreshMe } = await useFetch<BonusMe>('/api/bonus/me');
+const { page, clampPage } = useListPage();
+const { data: me, refresh: refreshMe } = await useFetch<BonusMe>('/api/bonus/me', { query: { page } });
+clampPage(() => me.value?.pagination.pages);
 // Answers 403 when the bonus system is disabled: the notice above covers it
-const { data: items } = await useFetch<ShopItem[]>('/api/shop/items', {
+const { data: items, refresh:refreshItems } = await useFetch<ShopItem[]>('/api/shop/items', {
   default: () => [],
 });
 
@@ -256,7 +271,36 @@ function txLabel(type: string): string {
   return te(key) ? t(key) : type;
 }
 
+const filter = ref<string>('all');
+const filters = computed(() => ['all', ...cosmeticTypes.filter(k => items.value.some(i => i.type === k)), 'owned']);
+function owned(item: ShopItem) {
+  return me.value?.inventory?.find(c => c.type === item.type && c.variant === item.value);
+}
+const visible = computed<ShopItem[]>(() => {
+  if (filter.value === 'owned') {
+    // Removed or renamed listings must never take cosmetics out of an inventory.
+    return (me.value?.inventory ?? []).map(c => ({
+      type: c.type, id: c.type+'-'+c.variant, value: c.variant, price:0, description:null,
+      name: items.value.find(i => i.type===c.type && i.value===c.variant)?.name ?? variants[c.type][c.variant-1]!,
+    }));
+  }
+  return items.value.filter(item => filter.value==='all' || filter.value===item.type);
+});
+async function equip(item: InventoryItem) {
+  if (buying.value) return;
+  buying.value = item.type;
+  try {
+    await $fetch('/api/shop/equip',{method:'PUT',body:{type:item.type,variant:item.equipped?null:item.variant}});
+    await refreshMe();
+    window.dispatchEvent(new Event('account-changed'));
+    message.value = {ok:true,text:t('common.saved')};
+  } catch { message.value = {ok:false,text:t('common.error')}; }
+  finally { buying.value = null; }
+}
+
 function itemEffect(item: ShopItem): string {
+  if (isCosmetic(item.type)) return t('bonus.admin.types.'+item.type)
+    + (animatedCosmetic(item.type,item.value) ? ' · ' + t('bonus.shop.animated') : '');
   if (item.type === 'upload_credit') return t('bonus.shop.itemUpload', { size: formatSize(item.value) });
   if (item.type === 'invite') return t('bonus.shop.itemInvite', { count: item.value }, item.value);
   if (item.type === 'gif_avatar') return t('bonus.shop.itemGifAvatar');
@@ -264,15 +308,22 @@ function itemEffect(item: ShopItem): string {
 }
 
 async function buy(item: ShopItem) {
-  if (!confirm(t('bonus.shop.confirmBuy', { name: item.name, price: item.price }))) return;
+  if (!await requestConfirmation(t('bonus.shop.confirmBuy', { name: item.name, price: item.price }), { price: item.price, balance: me.value?.points ?? 0 })) return;
   buying.value = item.id;
   message.value = null;
   try {
-    await $fetch('/api/shop/purchase', { method: 'POST', body: { itemId: item.id } });
+    await $fetch('/api/shop/purchase', { method: 'POST', body: { itemId: item.id, price:item.price } });
+    notifyTrophyProgress();
     message.value = { ok: true, text: t('bonus.shop.bought', { name: item.name }) };
     await refreshMe();
+    window.dispatchEvent(new Event('account-changed'));
   } catch (err) {
-    message.value = { ok: false, text: errorText(err, t('bonus.shop.notEnough')) };
+    if ((err as {statusCode?:number}).statusCode === 412) {
+      message.value = { ok:false, text:t('bonus.shop.priceChanged') };
+      await refreshItems();
+    } else {
+      message.value = { ok: false, text: errorText(err, t('bonus.shop.notEnough')) };
+    }
   } finally {
     buying.value = null;
   }
@@ -288,10 +339,12 @@ async function uploadAvatar(e: Event) {
   message.value = null;
   try {
     const form = new FormData();
-    form.append('avatar', file);
+    form.append('avatar', await avatarFile(file));
     await $fetch('/api/users/me/avatar', { method: 'POST', body: form });
+    notifyTrophyProgress();
     message.value = { ok: true, text: t('bonus.avatar.updated') };
     await refreshMe();
+    window.dispatchEvent(new Event('account-changed'));
   } catch (err) {
     message.value = { ok: false, text: errorText(err, t('bonus.avatar.hint')) };
   } finally {
@@ -300,12 +353,13 @@ async function uploadAvatar(e: Event) {
 }
 
 async function removeAvatar() {
-  if (!confirm(t('bonus.avatar.confirmRemove'))) return;
+  if (!await requestConfirmation(t('bonus.avatar.confirmRemove'))) return;
   avatarBusy.value = true;
   try {
     await $fetch('/api/users/me/avatar', { method: 'DELETE' });
     message.value = { ok: true, text: t('bonus.avatar.removed') };
     await refreshMe();
+    window.dispatchEvent(new Event('account-changed'));
   } finally {
     avatarBusy.value = false;
   }

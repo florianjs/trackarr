@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
     }
 
     // Prefix slug with parent slug for unique identification
-    slug = `${parent.slug}-${slug}`;
+    slug = `${parent.slug.length > 180 ? parent.id : parent.slug}-${slug}`;
   }
 
   try {

@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
           columns: { id: true, username: true },
         },
       },
-      orderBy: [desc(schema.invitations.createdAt)],
+      orderBy: [desc(schema.invitations.createdAt), desc(schema.invitations.id)],
       limit,
       offset,
     }),

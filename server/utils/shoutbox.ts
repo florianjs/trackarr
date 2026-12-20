@@ -3,6 +3,8 @@
  * Access rules themselves live in shoutboxRules.ts (unit tested).
  */
 
+import { equippedStyles } from './cosmetics';
+import { memberStyles } from './trophies';
 import type { H3Event } from 'h3';
 import { randomUUID } from 'crypto';
 import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
@@ -203,6 +205,8 @@ export async function loadShouts(
       : [];
   const reactions = summarizeReactions(reactionRows, viewer.id);
 
+  const authors = [...new Set(page.map(row => row.userId))];
+  const [outfits, styles] = await Promise.all([equippedStyles(authors), memberStyles(authors)]);
   const messages = page.map((row) => {
     const deleted = row.deletedAt !== null;
     return {
@@ -216,6 +220,10 @@ export async function loadShouts(
         username: row.username,
         avatarUrl: row.avatarUrl,
         color: row.roleColor,
+        staffRole: row.isAdmin ? 'admin' : row.isModerator ? 'moderator' : null,
+        outfit: outfits.get(row.userId),
+        icon: styles.get(row.userId)?.icon,
+        image: styles.get(row.userId)?.image,
         isStaff: isStaff(row),
       },
       reactions: deleted ? [] : (reactions.get(row.id) ?? []),

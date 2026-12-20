@@ -1,13 +1,17 @@
+import { listPage } from '~~/shared/utils/listPages';
 import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
-import { eq, desc } from 'drizzle-orm';
+import { count, eq, desc } from 'drizzle-orm';
 
 export default defineEventHandler(async (event) => {
   await requireModeratorSession(event);
 
-  // Get all pending (unapproved) torrents
+  const value = getQuery(event).page;
+  const slice = listPage(value, 12);
+  const where = eq(schema.torrents.isApproved, false);
   const pendingTorrents = await db.query.torrents.findMany({
-    where: eq(schema.torrents.isApproved, false),
+    where,
+    ...(value != null && { limit: slice.limit, offset: slice.offset }),
     // Raw .torrent blob embeds the uploader's announce URL (passkey)
     columns: { torrentData: false },
     with: {
@@ -19,8 +23,10 @@ export default defineEventHandler(async (event) => {
       },
       category: true,
     },
-    orderBy: [desc(schema.torrents.createdAt)],
+    orderBy: [desc(schema.torrents.createdAt), desc(schema.torrents.id)],
   });
 
-  return pendingTorrents;
+  if (value == null) return pendingTorrents;
+  const [total] = await db.select({ n: count() }).from(schema.torrents).where(where);
+  return { data: pendingTorrents, pagination: slice.pagination(total?.n ?? 0) };
 });

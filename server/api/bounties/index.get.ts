@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
         requester: { columns: { id: true, username: true } },
         category: { columns: { id: true, name: true } },
       },
-      orderBy: [desc(schema.bounties.createdAt)],
+      orderBy: [desc(schema.bounties.createdAt), desc(schema.bounties.id)],
       limit: query.limit,
       offset: (query.page - 1) * query.limit,
     }),
