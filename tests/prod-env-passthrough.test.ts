@@ -16,8 +16,8 @@ const APP_OPTIONAL = [
   'PANIC_WATCHDOG_IP_URLS',
   'PANIC_WATCHDOG_INTERVAL_SECONDS',
 ];
-const TRACKER_OPTIONAL = ['TRACKER_ALLOWED_CLIENTS', 'TRACKER_ALLOWED_USER_AGENTS'];
-const OPTIONAL = [...APP_OPTIONAL, ...TRACKER_OPTIONAL];
+const TRACKER_OPTIONAL = ['TRACKER_INTERVAL', 'TRACKER_SEED_INTERVAL', 'TRACKER_ALLOWED_CLIENTS', 'TRACKER_ALLOWED_USER_AGENTS'];
+const OPTIONAL = [...APP_OPTIONAL, ...TRACKER_OPTIONAL, 'TRACKER_MEMORY_LIMIT', 'CADDY_MEMORY_LIMIT'];
 
 // Git on Windows checks these files out with CRLF; compare as LF everywhere.
 const read = (path: string) => readFileSync(resolve(path), 'utf8').replace(/\r\n/g, '\n');
@@ -63,6 +63,11 @@ describe('optional production settings', () => {
   it.each(OPTIONAL)('%s is documented', (name) => {
     expect(example).toContain(`# ${name}=`);
     expect(reference).toContain(`\`${name}\``);
+  });
+
+  it('preserves the default container ceilings unless explicitly tuned', () => {
+    expect(trackerService).toContain('memory: ${TRACKER_MEMORY_LIMIT:-1G}');
+    expect(service(compose, 'caddy')).toContain('memory: ${CADDY_MEMORY_LIMIT:-1G}');
   });
 
   it('keeps demo restrictions across upgrades and leaves them off by default', () => {

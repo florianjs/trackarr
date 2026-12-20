@@ -46,7 +46,7 @@ services:
         limits:
           # About 100 KB per open connection (browsers keep theirs open): 256M
           # was reached, and Caddy killed, around 2,500 connections
-          memory: 1G
+          memory: ${CADDY_MEMORY_LIMIT:-1G}
         reservations:
           memory: 64M
 
@@ -194,6 +194,8 @@ services:
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
       # Behind Caddy, which sets X-Forwarded-For: trust that one proxy
       TRACKER_TRUST_PROXY: "true"
+      TRACKER_INTERVAL: ${TRACKER_INTERVAL:-}
+      TRACKER_SEED_INTERVAL: ${TRACKER_SEED_INTERVAL:-}
       # Optional client allowlist (comma-separated prefixes; empty allows all)
       TRACKER_ALLOWED_CLIENTS: ${TRACKER_ALLOWED_CLIENTS:-}
       TRACKER_ALLOWED_USER_AGENTS: ${TRACKER_ALLOWED_USER_AGENTS:-}
@@ -218,9 +220,8 @@ services:
     deploy:
       resources:
         limits:
-          # Swarms live in memory: ~250 bytes per peer measured, so 1G holds
-          # about 4M peers. Raise it for bigger trackers.
-          memory: 1G
+          # Include room for lookup caches, accounting and restart peaks.
+          memory: ${TRACKER_MEMORY_LIMIT:-1G}
         reservations:
           memory: 64M
 

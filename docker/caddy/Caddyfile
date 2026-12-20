@@ -70,10 +70,15 @@
 	# For advanced rate limiting, use the app's built-in Redis-backed limiter
 
 	# Reverse proxy to Nuxt app
-	reverse_proxy trackarr-app:3000 {
+	reverse_proxy trackarr-app:3000 {$TRACKARR_SECOND_WEB} {
+		# The optional two-process load test adds a second web upstream.
+		lb_policy least_conn
 		# Idle connections kept to the upstream (default: 32). Above that, each
 		# request opens a new one, and a busy server runs out of local ports
 		transport http {
+			# Retire idle connections before Node's 5s keep-alive timeout.
+			# A login POST cannot safely be replayed after a reset.
+			keepalive 3s
 			keepalive_idle_conns_per_host 256
 		}
 		header_up X-Real-IP {remote_host}
@@ -112,9 +117,18 @@
 
 	# Tracker endpoints
 	reverse_proxy trackarr-tracker:8080 {
+		# A BitTorrent refusal is also HTTP 200. Only skip the access log
+		# when the upstream explicitly marked this announce as accepted.
+		@accepted header X-Trackarr-Announced 1
+		handle_response @accepted {
+			log_skip
+			copy_response
+		}
 		# Idle connections kept to the upstream (default: 32). Above that, each
 		# request opens a new one, and a busy server runs out of local ports
 		transport http {
+			# The tracker waits up to 10s for the next request by default.
+			keepalive 8s
 			keepalive_idle_conns_per_host 256
 		}
 		header_up X-Real-IP {remote_host}

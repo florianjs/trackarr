@@ -773,6 +773,7 @@ create_env_file() {
     for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
         DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL SECURITY_WEBHOOK_URL HONEYPOT_BAN STORE_LAST_LOGIN_IP \
         PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS \
+        TRACKER_INTERVAL TRACKER_SEED_INTERVAL TRACKER_MEMORY_LIMIT CADDY_MEMORY_LIMIT \
         TRACKER_ALLOWED_CLIENTS TRACKER_ALLOWED_USER_AGENTS CADDY_PROTOCOLS TRACKARR_DEMO; do
         value=$(existing_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
@@ -872,6 +873,8 @@ ${BESZEL_ENV}
 # panic watchdog probes (unset: built-in defaults, see the Remote Panic guide).
 # TRACKER_ALLOWED_CLIENTS, TRACKER_ALLOWED_USER_AGENTS: tracker client
 # allowlist, comma-separated peer_id / User-Agent prefixes (unset: allow all).
+# TRACKER_INTERVAL and TRACKER_SEED_INTERVAL are in seconds (default 600 for both).
+# TRACKER_MEMORY_LIMIT and CADDY_MEMORY_LIMIT are container limits (default 1G each).
 # CADDY_PROTOCOLS=h1 h2 h3: turns HTTP/3 on (UDP 443; unset: HTTP/1.1 and 2)
 # TRACKARR_DEMO=true disables torrent downloads and the shoutbox on demo sites.
 ${OPTIONAL_ENV}
