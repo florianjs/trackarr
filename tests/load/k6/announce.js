@@ -11,6 +11,7 @@ const USERS = Number(__ENV.USERS);
 const TORRENTS = Number(__ENV.TORRENTS);
 const PPU = Number(__ENV.PPU || 20);
 const PEERS = USERS * PPU;
+const SPREAD = __ENV.SPREAD === '1';
 const BASE = __ENV.TRACKER_URL || 'https://announce.trackarr.localhost';
 const MODE = __ENV.MODE || 'steady';
 const RATE = Number(__ENV.RATE || 10);
@@ -37,8 +38,8 @@ const scenarios = {
     rate: RATE,
     timeUnit: '1s',
     duration: DURATION,
-    preAllocatedVUs: Math.min(2000, Math.max(20, RATE)),
-    maxVUs: 4000,
+    preAllocatedVUs: Number(__ENV.PREALLOCATED_VUS || Math.min(2000, Math.max(20, RATE))),
+    maxVUs: Number(__ENV.MAX_VUS || 4000),
   },
   ramp: {
     executor: 'ramping-arrival-rate',
@@ -96,7 +97,10 @@ export function peerOf(index) {
 }
 
 export default function () {
-  const index = exec.scenario.iterationInTest % PEERS;
+  const position = exec.scenario.iterationInTest % PEERS;
+  // Default groups all clients of a member together. Interleave them to
+  // exercise more distinct accounts per five-second accounting flush.
+  const index = SPREAD ? (position % USERS) * PPU + Math.floor(position / USERS) : position;
   const peer = peerOf(index);
   const elapsed = Math.floor(Date.now() / 1000) - T0;
   const moved = Math.max(0, elapsed) * 20000;
@@ -109,7 +113,9 @@ export default function () {
     headers: { 'X-Test-Client': peer.ip, 'User-Agent': 'qBittorrent/5.0.2' },
     tags: { name: 'announce' },
   });
-  const refused = res.status !== 200 || (res.body && res.body.indexOf('failure reason') !== -1);
+  // A proxy error page or an empty HTTP 200 must never count as a renewal.
+  const refused = res.status !== 200 || !res.body ||
+    !/^d8:completei[0-9]+e10:incompletei[0-9]+e8:intervali[1-9][0-9]*e5:peers[0-9]+:/.test(res.body);
   if (Date.now() - exec.scenario.startTime < WARMUP_MS) return;
   okRate.add(!refused);
   // Connect + TLS + request: what the client waits for
@@ -117,7 +123,7 @@ export default function () {
   if (refused) {
     denied.add(1);
     if (exec.scenario.iterationInTest < 3 || Math.random() < 0.0005) {
-      console.log(`refused ${res.status}: ${String(res.body).slice(0, 120)}`);
+      console.log(`invalid announce response (HTTP ${res.status})`);
     }
   }
 }
@@ -130,8 +136,16 @@ export function handleSummary(data) {
   const t = data.metrics.announce_total_ms ? data.metrics.announce_total_ms.values : null;
   const ok = data.metrics.announce_ok ? data.metrics.announce_ok.values : { rate: 0, passes: 0, fails: 0 };
   const dropped = data.metrics.dropped_iterations ? data.metrics.dropped_iterations.values.count : 0;
+  // The target rate can substantially exceed what the generator delivers.
+  // The built-in HTTP counter includes warm-up and the final drain.
+  const requests = data.metrics.http_reqs?.values ?? { count: 0, rate: 0 };
   const line = t
     ? `announce_total_ms n=${t.count} med=${t.med.toFixed(1)} p95=${t['p(95)'].toFixed(1)} p99=${t['p(99)'].toFixed(1)} max=${t.max.toFixed(0)}`
     : 'announce_total_ms none';
-  return { stdout: `${line}\nannounce_ok ok=${(ok.rate * 100).toFixed(2)}% (${ok.fails} failed of ${ok.passes + ok.fails})\nannounce_dropped ${dropped}\n` };
+  return { stdout: [
+    line,
+    `announce_ok ok=${(ok.rate * 100).toFixed(2)}% (${ok.fails} failed of ${ok.passes + ok.fails})`,
+    `announce_http_reqs ${requests.count} (${requests.rate.toFixed(1)}/s including warm-up and drain)`,
+    `announce_dropped ${dropped}`,
+  ].join('\n') + '\n' };
 }

@@ -1,0 +1,18 @@
+# Optional second web process for a disposable load-test stack.
+# Combine with docker-compose.prod.yml from the repository root.
+services:
+  app2:
+    extends:
+      file: docker-compose.prod.yml
+      service: app
+    container_name: trackarr-app2
+    # The first instance owns schema migration and seeding.
+    depends_on:
+      app:
+        condition: service_healthy
+    entrypoint: ["node", ".output/server/index.mjs"]
+  caddy:
+    environment:
+      TRACKARR_SECOND_WEB: trackarr-app2:3000
+    depends_on:
+      - app2

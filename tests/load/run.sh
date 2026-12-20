@@ -14,15 +14,17 @@ warmup=0; for kv in "$@"; do case $kv in WARMUP=*) warmup=${kv#WARMUP=};; esac; 
 ann=0; users=0; dur=60s; only_ann=1
 for kv in "$@"; do case $kv in ANN=*) ann=${kv#ANN=};; USERS=*) users=${kv#USERS=};; DURATION=*) dur=${kv#DURATION=};; WEB_VUS=*|WEB_STAGES=*|LOGIN_*|TORZNAB_*) only_ann=0;; esac; done
 if [ "$ann" != 0 ]; then
-  K6_NAME=k6-ann TAIL=10 "$D/k6.sh" announce.js "$name-ann" MODE=steady RATE="$ann" USERS="$users" TORRENTS=$((users * 2)) DURATION="$dur" WARMUP="$warmup" > "$D/out/$name-ann.txt" & annpid=$!
+  announce_options=()
+  for kv in "$@"; do case $kv in PREALLOCATED_VUS=*|MAX_VUS=*|SPREAD=*|PPU=*) announce_options+=("$kv");; esac; done
+  K6_NAME=k6-ann TAIL=10 "$D/k6.sh" announce.js "$name-ann" MODE=steady RATE="$ann" USERS="$users" TORRENTS=$((users * 2)) DURATION="$dur" WARMUP="$warmup" "${announce_options[@]}" > "$D/out/$name-ann.txt" & annpid=$!
 fi
 if [ "$only_ann" = 0 ]; then TAIL=60 "$D/k6.sh" load.js "$name" "$@" > "$D/out/$name.txt"; else : > "$D/out/$name.txt"; fi
 [ "$ann" != 0 ] && wait $annpid && cat "$D/out/$name-ann.txt" >> "$D/out/$name.txt"
 touch /tmp/sample.stop; wait $sampler 2>/dev/null
 "$D/snapshot.sh" > "$D/out/$name.snap" 2>&1
 echo "== $name ($cores cores for the stack, k6 on $K6_CPUS)"
-grep -E "^(page_|poll_|ssr_|announce_total|login_total|announce_ms|torznab_ms|http_req_duration)" "$D/out/$name.txt" | sed -E "s/ +/ /g; s/ n= /n=/; s/med= /med=/; s/p95= /p95=/; s/p99= /p99=/; s/max= /max=/" | sort
-grep -E "_ok |http_reqs|dropped|errors|^step" "$D/out/$name.txt"
+grep -E "^(web_page_ms |web_req_ms |page_|poll_|ssr_|announce_total|login_total|announce_ms|torznab_ms|http_req_duration)" "$D/out/$name.txt" | sed -E "s/ +/ /g; s/ n= /n=/; s/med= /med=/; s/p95= /p95=/; s/p99= /p99=/; s/max= /max=/" | sort
+grep -E "^web_tabs_opened|_ok |http_reqs|dropped|errors|^step" "$D/out/$name.txt"
 python3 - "$D/out/$name.csv" "$warmup" <<'PY'
 import csv, sys, collections
 rows = list(csv.DictReader(open(sys.argv[1])))
@@ -37,13 +39,22 @@ if ts:
             mem[r['name']].append(float(r['mem_mib']))
         except ValueError:
             pass
-    tot_avg = tot_max_mem = 0
+    # Maxima for individual services need not happen at the same time.
+    sampled_memory = collections.defaultdict(float)
+    for r in rows:
+        if not r['name'].startswith('k6-'):
+            try:
+                sampled_memory[r['ts']] += float(r['mem_mib'])
+            except ValueError:
+                pass
+    tot_max_mem = max(sampled_memory.values(), default=0)
+    tot_avg = 0
     for n in sorted(cpu):
         a = sum(cpu[n]) / len(cpu[n])
         if n.startswith('k6-'):
             print(f"  ({n:<9} cpu avg {a:6.1f}%  max {max(cpu[n]):6.1f}%  generator, not counted)")
             continue
-        tot_avg += a; tot_max_mem += max(mem[n])
+        tot_avg += a
         print(f"  {n[9:]:<10} cpu avg {a:6.1f}%  max {max(cpu[n]):6.1f}%   mem max {max(mem[n]):7.0f} MiB")
     print(f"  TOTAL      cpu avg {tot_avg:6.1f}% (100% = 1 core)        mem max {tot_max_mem:7.0f} MiB")
 PY

@@ -2,6 +2,42 @@
 
 Which server a tracker needs for a given number of members and peers, from a load audit of the production stack.
 
+## Five-vCPU shared VPS, 21 December 2026
+
+A private test used four vCPUs for the site and one for the announce generator. With 10,000 accounts, 200,000 peers and 134 fresh HTTPS announces/s, two Nuxt processes handled 1,000 authenticated browsing tabs. All 29,030 web HTTP requests and 41,809 announces succeeded. Navigation p95 was **2.36 seconds overall**, falling to **308 ms in the final minute**. A separate 750-tab hold measured 338 ms. These are short load tests. Keep headroom for sign-ins and contention with other VPS tenants.
+
+During that final minute, the services used about 2.65 vCPUs, including 1.14 for Nuxt, 0.61 for PostgreSQL, 0.61 for Caddy and 0.11 for the Rust tracker. The sampled working set peaked at about 1.2 GiB over the run, excluding the host and load generators. The database held a synthetic catalogue and 279,181 history entries. This result cannot predict the memory needed for millions of active peers.
+
+The [load-test notes](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md) include a two-process web experiment and PostgreSQL layout benchmarks. They leave the default deployment unchanged.
+
+## Large installations, 20 December 2026
+
+Size the website by concurrent journeys, the tracker by active peers and their renewal intervals, and the database by live reads and writes. Registered accounts alone do not measure throughput. The historical table below predates the grouped reads, web changes and streaming snapshot support.
+
+For 11,959,909 seeders and 60,747 leechers, the expected periodic rate is
+
+```text
+seeders / seed interval + leechers / download interval
+600 s for both groups             20,034/s
+1,200 s for seeders, 600 s for others 10,068/s
+1,800 s for seeders, 600 s for others  6,746/s
+```
+
+Starts, stops, completions, retries, scrapes and clients that ignore the interval add traffic. These figures are estimates. In particular, 16,203 members recently online do not necessarily represent 16,203 people continuously browsing.
+
+### Options to test
+
+1. Keep the 600-second default for downloads. Try `TRACKER_SEED_INTERVAL=1200` first, then 1800 if slower credit updates are acceptable. A seeder on 1800 seconds expires after 40 minutes instead of 30. After a crash without a snapshot the longer warm-up also extends the gap in statistics and credit. Switching back to a shorter interval can expire old peers before they renew.
+2. Set `TRACKER_MEMORY_LIMIT` and `CADDY_MEMORY_LIMIT` explicitly when needed. Both default to 1 GiB in production Compose. The compact synthetic 12-million-peer swarm alone reached 3.85–4.49 GB of resident memory on macOS, with a 3.66 GB peak memory footprint. Real deployments also need memory for ownership, accounting, lookup caches and connections. For a first load test allow 12 GiB for the tracker and 4 GiB for Caddy on a host with sufficient spare RAM. Measure cache growth, connected clients, memory during restart and database headroom before selecting final limits. A 1.2-million-peer restore used about 26% less peak memory with the streaming reader.
+3. Keep one active tracker for the whole swarm. Several independent tracker processes behind a round-robin proxy would split the peer lists and credit baselines. Scale stateless web workers separately, budgeting their combined database connections. Isolate TLS termination if handshake CPU competes with the website. Measure both full sign-ins and steady traffic.
+4. On PostgreSQL, compare `tests/load/scale-writes.sql` on a disposable copy. The user balance updates can benefit from [space for same-page updates](https://www.postgresql.org/docs/16/storage-hot.html). A fillfactor of 75 reduced the 100,174-account statement from 2.79 to 0.94 seconds in one trial and increased the heap from 93 to 126 MiB. This tuning is optional and has not been applied automatically. Check the actual HOT update rate, WAL volume, I/O latency and vacuum activity under sustained writes.
+
+Monitor the private `/metrics` endpoint. Watch the lookup queues and rejected reads alongside `trackarr_tracker_pending_accounting`. If the backlog rises over multiple five-second flush periods, examine database writes before increasing the worker count. Recheck against the real history size, torrent file sizes and distribution of clients per swarm.
+
+The [reproduction notes](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md) separate local component tests from mixed HTTPS tests. The synthetic database used 453,111 accounts, 347,871 torrents and one history row per member. No full-stack run at 12 million peers or 16,203 active browsers has been validated.
+
+## Historical baseline
+
 > [!NOTE]
 > **Baseline: measured on 1 December 2026**, Trackarr 1.5.0 plus the unreleased changes on `main` (commit `547c8ae`: Node 26, postgres.js 4.2, nuxt-auth-utils 0.6). The figures describe this version. They are kept as the reference to compare later versions against: when an optimization lands, the same tests are run again and this page is updated with a new date.
 
