@@ -160,7 +160,7 @@ struct Shard {
     dirty: HashSet<Hash>,
 }
 
-pub struct PeerUpdate {
+pub struct PeerUpdate<C> {
     pub info_hash: Hash,
     pub peer_id: Hash,
     pub owner: Owner,
@@ -171,10 +171,10 @@ pub struct PeerUpdate {
     pub left: Option<u64>,
     pub event: Event,
     pub numwant: usize,
-    pub now: u64,
+    pub clock: C,
 }
 
-impl PeerUpdate {
+impl<C> PeerUpdate<C> {
     fn is_seeder(&self) -> bool {
         self.left == Some(0)
     }
@@ -203,6 +203,7 @@ pub enum Applied {
 
 #[derive(Debug)]
 pub struct Outcome {
+    pub now: u64,
     pub previous: Option<Previous>,
     pub applied: Applied,
     /// Only accepted, non-duplicate announces can earn credit.
@@ -272,8 +273,11 @@ impl Swarms {
         }
     }
 
-    pub fn announce(&self, update: &PeerUpdate) -> Outcome {
+    pub fn announce(&self, update: &PeerUpdate<impl Fn() -> u64>) -> Outcome {
         let mut guard = self.shard(&update.info_hash);
+        // A stop can remove the last peer and its owner's credit boundary.
+        // Sample time in lock order so a waiting restart cannot backdate it.
+        let now = (update.clock)();
         let shard = &mut *guard;
         let swarm = shard.swarms.entry(update.info_hash).or_default();
 
@@ -281,7 +285,7 @@ impl Swarms {
         let present = entry.is_some();
         let existing = entry
             .filter(|(peer, seeder)| {
-                update.now.saturating_sub(peer.updated_at) < self.intervals.ttl_ms(*seeder)
+                now.saturating_sub(peer.updated_at) < self.intervals.ttl_ms(*seeder)
             })
             .map(|(peer, seeder)| {
                 (
@@ -315,7 +319,7 @@ impl Swarms {
             uploaded: update.uploaded,
             downloaded: update.downloaded,
             left: update.left,
-            updated_at: update.now,
+            updated_at: now,
         };
         let applied = if not_owner {
             Applied::NotOwner
@@ -360,18 +364,18 @@ impl Swarms {
         let account = matches!(applied, Applied::Updated | Applied::Removed)
             && shard
                 .dedupe
-                .claim(&update.info_hash, &update.peer_id, update.event, update.now);
+                .claim(&update.info_hash, &update.peer_id, update.event, now);
         let mut seed_seconds = 0;
         if let Some(previous) = &previous
             && !not_owner
         {
             let mut claimed = owner.claimed_at;
             if account && seeder {
-                let elapsed = update.now.saturating_sub(previous.updated_at.max(claimed)) / 1000;
+                let elapsed = now.saturating_sub(previous.updated_at.max(claimed)) / 1000;
                 // Long intervals can keep a peer alive for over an hour.
                 // Cap credit but advance the clock through the entire window.
                 seed_seconds = elapsed.min(crate::credit::MAX_ACCRUAL_SECONDS);
-                claimed = claimed.max(update.now);
+                claimed = claimed.max(now);
             }
             // A role change can remove and recreate the tally.
             if let Some(current) = swarm.owners.get_mut(&update.owner) {
@@ -391,6 +395,7 @@ impl Swarms {
         }
 
         Outcome {
+            now,
             previous,
             applied,
             account,
@@ -568,7 +573,23 @@ mod tests {
 
     const HASH: Hash = [1; 20];
 
-    fn update(peer: u8, owner: Owner, left: Option<u64>, event: Event, now: u64) -> PeerUpdate {
+    fn update(
+        peer: u8,
+        owner: Owner,
+        left: Option<u64>,
+        event: Event,
+        now: u64,
+    ) -> PeerUpdate<impl Fn() -> u64> {
+        timed_update(peer, owner, left, event, move || now)
+    }
+
+    fn timed_update<C>(
+        peer: u8,
+        owner: Owner,
+        left: Option<u64>,
+        event: Event,
+        clock: C,
+    ) -> PeerUpdate<C> {
         PeerUpdate {
             info_hash: HASH,
             peer_id: [peer; 20],
@@ -580,7 +601,7 @@ mod tests {
             left,
             event,
             numwant: 50,
-            now,
+            clock,
         }
     }
 
@@ -600,6 +621,23 @@ mod tests {
         assert_eq!(announce(1, 1, Event::Stopped, 690_000).seed_seconds, 30);
         assert_eq!(announce(1, 1, Event::Started, 700_000).seed_seconds, 0);
         assert_eq!(announce(1, 1, Event::Update, 710_000).seed_seconds, 10);
+    }
+
+    #[test]
+    fn restart_after_last_stop_uses_the_locked_clock() {
+        let swarms = Swarms::default();
+        swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
+        let clock = std::cell::Cell::new(599_000);
+        let restart = timed_update(2, 1, Some(0), Event::Started, || {
+            assert!(swarms.shards.is_locked(HASH[0] as usize));
+            clock.get()
+        });
+        let stopped = swarms.announce(&update(1, 1, Some(0), Event::Stopped, 600_000));
+        assert_eq!(stopped.seed_seconds, 600);
+        clock.set(600_000);
+        assert_eq!(swarms.announce(&restart).now, 600_000);
+        let renewal = swarms.announce(&update(2, 1, Some(0), Event::Update, 1_199_000));
+        assert_eq!(renewal.seed_seconds, 599);
     }
 
     #[test]

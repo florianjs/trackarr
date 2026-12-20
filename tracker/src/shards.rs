@@ -20,6 +20,14 @@ impl<T> Shards<T> {
             .unwrap_or_else(|p| p.into_inner())
     }
 
+    #[cfg(test)]
+    pub fn is_locked(&self, key: usize) -> bool {
+        matches!(
+            self.0[key % COUNT].try_lock(),
+            Err(std::sync::TryLockError::WouldBlock)
+        )
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = MutexGuard<'_, T>> {
         (0..COUNT).map(|i| self.lock(i))
     }

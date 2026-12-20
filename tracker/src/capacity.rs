@@ -89,7 +89,7 @@ fn large_swarm_capacity() {
             left: Some(u64::from(i < LEECHERS)),
             event: Event::Started,
             numwant: 50,
-            now,
+            clock: || now,
         });
         assert_eq!(result.applied, Applied::Updated);
     }

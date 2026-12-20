@@ -207,7 +207,6 @@ impl Tracker {
             return Err(INTERNAL_ERROR.into());
         };
 
-        let now = now_ms();
         let outcome = self.swarms.announce(&PeerUpdate {
             info_hash: request.info_hash,
             peer_id: request.peer_id,
@@ -219,7 +218,7 @@ impl Tracker {
             left: request.left,
             event: request.event,
             numwant: request.numwant,
-            now,
+            clock: now_ms,
         });
 
         if self.config.debug {
@@ -242,10 +241,8 @@ impl Tracker {
         }
 
         if outcome.account && outcome.previous.is_some() {
-            self.account(
-                request, &user, &torrent, &settings, freeleech, &outcome, now, ip,
-            )
-            .await;
+            self.account(request, &user, &torrent, &settings, freeleech, &outcome, ip)
+                .await;
         }
 
         self.announces.fetch_add(1, Ordering::Relaxed);
@@ -267,9 +264,9 @@ impl Tracker {
         settings: &Settings,
         freeleech: bool,
         outcome: &Outcome,
-        now: u64,
         ip: IpAddr,
     ) {
+        let now = outcome.now;
         if let Some(claimed) = credit::impossible_upload(
             outcome.previous.as_ref(),
             request.uploaded,
