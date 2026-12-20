@@ -4,7 +4,7 @@ import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { validateQuery } from '~~/server/utils/schemas';
 
-const { users, ipAppeals } = schema;
+const { users, ipAppeals, ipHoldPeers } = schema;
 
 const PAGE_SIZE = 50;
 
@@ -57,7 +57,7 @@ export default defineEventHandler(async (event) => {
   const ids = held.map((u) => u.id);
   const ips = [...new Set(held.map((u) => u.lastIp).filter((ip): ip is string => !!ip))];
 
-  const [appeals, neighbours] = await Promise.all([
+  const [appeals, neighbours, recordedPeers] = await Promise.all([
     db
       .select({
         userId: ipAppeals.userId,
@@ -76,6 +76,16 @@ export default defineEventHandler(async (event) => {
           .where(and(inArray(users.lastIp, ips), ne(users.ipHold, true)))
           .limit(1000)
       : Promise.resolve([]),
+    db
+      .select({
+        heldUserId: ipHoldPeers.heldUserId,
+        id: users.id,
+        username: users.username,
+        isBanned: users.isBanned,
+      })
+      .from(ipHoldPeers)
+      .innerJoin(users, eq(users.id, ipHoldPeers.peerUserId))
+      .where(and(inArray(ipHoldPeers.heldUserId, ids), eq(users.ipHold, false))),
   ]);
 
   const latestAppeal = new Map<string, (typeof appeals)[number]>();
@@ -83,12 +93,25 @@ export default defineEventHandler(async (event) => {
 
   return {
     nextCursor,
-    accounts: held.map(({ lastIp, ...u }) => ({
-      ...u,
-      appeal: latestAppeal.get(u.id) ?? null,
-      sharedWith: neighbours
-        .filter((n) => lastIp && n.lastIp === lastIp && n.id !== u.id)
-        .map((n) => ({ id: n.id, username: n.username, isBanned: n.isBanned })),
-    })),
+    accounts: held.map(({ lastIp, ...u }) => {
+      const shared = new Map<string, { id: string; username: string; isBanned: boolean }>();
+      if (lastIp) {
+        for (const n of neighbours) {
+          if (n.lastIp === lastIp && n.id !== u.id) {
+            shared.set(n.id, { id: n.id, username: n.username, isBanned: n.isBanned });
+          }
+        }
+      }
+      for (const peer of recordedPeers) {
+        if (peer.heldUserId === u.id && peer.id !== u.id) {
+          shared.set(peer.id, { id: peer.id, username: peer.username, isBanned: peer.isBanned });
+        }
+      }
+      return {
+        ...u,
+        appeal: latestAppeal.get(u.id) ?? null,
+        sharedWith: [...shared.values()],
+      };
+    }),
   };
 });

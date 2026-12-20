@@ -6,7 +6,7 @@ import { redis } from '../../redis/client';
 import { FAKE_CHALLENGE_MARKER, shouldStoreLastLoginIp } from '../../utils/crypto';
 import { isHoneypotFilled } from '../../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../../utils/alerts';
-import { detectSharedIp, lockSharedIp } from '../../utils/multiAccount';
+import { detectSharedIp, lockSharedIp, recordSharedIpPeers } from '../../utils/multiAccount';
 import { invalidateTrackerUsers } from '../../tracker/client';
 import {
   burnVerifierCheck,
@@ -184,6 +184,7 @@ export default defineEventHandler(async (event) => {
       })
       .where(eq(users.id, user.id))
       .returning({ ipHold: users.ipHold });
+    if (detected) await recordSharedIpPeers(tx, user.id, storedLastIp);
     return row?.ipHold ?? false;
   });
   // Newly held: the tracker refuses the account too, without waiting for its cache

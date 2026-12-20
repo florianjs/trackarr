@@ -18,7 +18,7 @@ import { offeredCurrencies } from '../../utils/payments/invoices';
 import { validateBody, registerSchema } from '../../utils/schemas';
 import { verifyPoWSolution } from '../../utils/pow';
 import { getClientIP, protectEndpoint } from '../../utils/rateLimit';
-import { detectSharedIp, lockSharedIp } from '../../utils/multiAccount';
+import { detectSharedIp, lockSharedIp, recordSharedIpPeers } from '../../utils/multiAccount';
 
 // Serializes registrations so the first-user (admin) check and invite
 // consumption cannot race.
@@ -225,6 +225,10 @@ export default defineEventHandler(async (event) => {
       paymentPending,
       ipHold,
     });
+
+    if (ipHold) {
+      await recordSharedIpPeers(tx, userId, storedLastIp);
+    }
 
     // Consume the invite only if still unused: one code, one account
     if (validInvite) {
