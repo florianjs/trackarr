@@ -67,6 +67,7 @@ Brute force (per account and from the tracker), honeypot hits, blocked IPs and i
 | `SECURITY_WEBHOOK_URL` | Any endpoint: receives the alert as JSON (`type`, `severity`, `title`, `ip`, …)    | —       |
 | `ENABLE_DEV_ALERTS`    | Send webhooks outside production too                                               | `false` |
 | `HONEYPOT_BAN`         | `false`: honeypot paths (`/wp-admin`, `/.env`, `*.php`…) only alert, without blocking the IP (otherwise each probe blocks it for 5 min) | `true` |
+| `STORE_LAST_LOGIN_IP`  | `false`: do not store `users.last_ip` on registration or login (clears existing values on next sign-in). Disables the multi-account guard and "ban user and their last IP" | `true` |
 | `UPDATE_CHECK`         | `false`: never read the release list on GitHub. The admin panel then shows no update notice, security updates included | `true` |
 
 ### Panic watchdog

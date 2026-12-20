@@ -88,10 +88,17 @@ Forum posts, comments, private messages and shoutbox messages are rendered as pl
 
 ## IP Privacy
 
-- Peer lists, statistics and security alerts carry a SHA-256 hash of the address, salted with `IP_HASH_SECRET` and the date
+- Peer lists and daily statistics carry a 16-character truncated HMAC-SHA256 hash of the address, keyed with `IP_HASH_SECRET` and scoped to the current UTC date (`YYYY-MM-DD:<ip>`), so hashes cannot be correlated across days
+- Security alerts strip the client address from the process log, but retain it in the Redis inbox (`security:alerts`) and pass it to configured webhooks
 - Caddy access logs keep no client address, and query strings lose `passkey` and `apikey`
-- The last sign-in address is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it
+- By default, the last sign-in address (`users.last_ip`) is stored per account: IP bans and the multi-account guard need it. Admins see it, moderators do not, and panic mode encrypts it. Set `STORE_LAST_LOGIN_IP=false` to stop persisting it (any previously stored address is cleared on that user's next login); doing so disables the multi-account guard and "ban the user and their last IP"
 - Peer addresses live in the tracker's memory while a peer is active, since other peers need them to connect
+
+### Tor Browser Notes
+
+- **JavaScript & Web Crypto:** Zero-knowledge registration and login derive the verifier in the browser using Web Crypto (PBKDF2, 100,000 iterations), so JavaScript must be enabled. Higher Tor Browser security levels can slow or restrict client-side crypto depending on configuration.
+- **Ephemeral cookies:** Tor Browser clears cookies on exit and on *New Identity*. Sessions and the `knownDevice` anti-lockout cookie will not persist across restarts or new identities.
+- **Shared or rotating exit nodes:** Multiple members behind the same exit node can trigger per-IP rate limits or the multi-account guard (unless `STORE_LAST_LOGIN_IP=false` is set).
 
 ## Attack Detection
 

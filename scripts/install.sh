@@ -769,7 +769,7 @@ create_env_file() {
     local name value
     OPTIONAL_ENV=""
     for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
-        DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL SECURITY_WEBHOOK_URL HONEYPOT_BAN \
+        DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL SECURITY_WEBHOOK_URL HONEYPOT_BAN STORE_LAST_LOGIN_IP \
         PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS; do
         value=$(existing_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
@@ -863,7 +863,9 @@ ${BESZEL_ENV}
 # scripts/backup.sh (see the Backup & Restore guide).
 # DISCORD_WEBHOOK_URL, SLACK_WEBHOOK_URL, SECURITY_WEBHOOK_URL: where security
 # alerts are also sent (unset: admin panel only). HONEYPOT_BAN=false: trap
-# paths only alert, without blocking the address. PANIC_WATCHDOG_*: what the
+# paths only alert, without blocking the address. STORE_LAST_LOGIN_IP=false:
+# stop storing users.last_ip on login and registration (disables the
+# multi-account guard and "ban user and last IP"). PANIC_WATCHDOG_*: what the
 # panic watchdog probes (unset: built-in defaults, see the Remote Panic guide)
 ${OPTIONAL_ENV}
 EOF

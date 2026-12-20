@@ -3,7 +3,7 @@ import { db } from '../../db';
 import { users, bannedIps } from '../../db/schema';
 import { validateBody, loginSchema } from '../../utils/schemas';
 import { redis } from '../../redis/client';
-import { FAKE_CHALLENGE_MARKER } from '../../utils/crypto';
+import { FAKE_CHALLENGE_MARKER, shouldStoreLastLoginIp } from '../../utils/crypto';
 import { isHoneypotFilled } from '../../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../../utils/alerts';
 import { detectSharedIp, lockSharedIp } from '../../utils/multiAccount';
@@ -165,18 +165,21 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Update last seen and IP. Multi-account guard: hold the account when
-  // another one in good standing already uses this IP. Serialized per IP, and
-  // the hold is only ever set here (never cleared: that is a staff decision),
-  // unless staff exempted the account meanwhile
+  // Update last seen and (unless opted out) IP. Multi-account guard: hold the
+  // account when another one in good standing already uses this IP. Serialized
+  // per IP, and the hold is only ever set here (never cleared: that is a staff
+  // decision), unless staff exempted the account meanwhile.
+  // When STORE_LAST_LOGIN_IP=false, storedLastIp is null so no IP is persisted
+  // (and any previously stored value is cleared on the next sign-in).
+  const storedLastIp = shouldStoreLastLoginIp() ? clientIp : null;
   const ipHold = await db.transaction(async (tx) => {
-    await lockSharedIp(tx, clientIp);
-    const detected = !user.ipHold && (await detectSharedIp(clientIp, user.id, user, tx));
+    await lockSharedIp(tx, storedLastIp);
+    const detected = !user.ipHold && (await detectSharedIp(storedLastIp, user.id, user, tx));
     const [row] = await tx
       .update(users)
       .set({
         lastSeen: new Date(),
-        lastIp: clientIp,
+        lastIp: storedLastIp,
         ...(detected ? { ipHold: sql`not ${users.ipExempt}` } : {}),
       })
       .where(eq(users.id, user.id))

@@ -1,11 +1,10 @@
-import { createHash, randomBytes } from 'crypto';
+import { createHmac, randomBytes } from 'crypto';
 import { readOptionalSecret } from './secrets';
 
 /**
  * IP Hashing Utilities
- * IPs are hashed with SHA-256 + a daily rotating salt for privacy
- * The salt rotates daily to prevent long-term tracking while maintaining
- * short-term functionality (peer identification within swarm sessions)
+ * IPs are hashed with HMAC-SHA256 keyed by IP_HASH_SECRET and scoped to the
+ * current UTC date so hashes cannot be correlated across days.
  */
 
 // Generate a daily salt based on date
@@ -37,19 +36,28 @@ function getIpHashSecret(): string {
   return devIpHashSecret;
 }
 
-function getDailySalt(): string {
-  const date = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-  return `${getIpHashSecret()}:${date}`;
+function getDailyDate(): string {
+  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+}
+
+/**
+ * Whether to persist the client IP address in `users.last_ip` on registration
+ * and login. Enabled by default; set `STORE_LAST_LOGIN_IP=false` to disable
+ * (which also disables the multi-account guard and "ban user and last IP").
+ */
+export function shouldStoreLastLoginIp(): boolean {
+  return process.env.STORE_LAST_LOGIN_IP !== 'false';
 }
 
 /**
  * Hash an IP address for storage
- * Uses SHA-256 with a daily rotating salt
+ * Uses HMAC-SHA256 keyed with IP_HASH_SECRET over "<YYYY-MM-DD>:<ip>"
  * Result is a 16-char hex string (truncated for storage efficiency)
  */
 export function hashIP(ip: string): string {
-  const salt = getDailySalt();
-  const hash = createHash('sha256').update(`${salt}:${ip}`).digest('hex');
+  const hash = createHmac('sha256', getIpHashSecret())
+    .update(`${getDailyDate()}:${ip}`)
+    .digest('hex');
 
   // Return first 16 chars - enough for uniqueness within daily context
   return hash.slice(0, 16);
@@ -60,9 +68,8 @@ export function hashIP(ip: string): string {
  * Peer IDs are client-generated and could contain identifying info
  */
 export function hashPeerId(peerId: string): string {
-  const salt = getDailySalt();
-  const hash = createHash('sha256')
-    .update(`${salt}:peer:${peerId}`)
+  const hash = createHmac('sha256', getIpHashSecret())
+    .update(`${getDailyDate()}:peer:${peerId}`)
     .digest('hex');
 
   return hash.slice(0, 16);

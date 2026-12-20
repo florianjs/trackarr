@@ -1,7 +1,7 @@
 import { count, eq, and, isNull, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { users, bannedIps, invitations } from '../../db/schema';
-import { generateToken } from '../../utils/crypto';
+import { generateToken, shouldStoreLastLoginIp } from '../../utils/crypto';
 import { hashVerifier } from '../../utils/verifier';
 import { isHoneypotFilled } from '../../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../../utils/alerts';
@@ -174,14 +174,16 @@ export default defineEventHandler(async (event) => {
     panicPasswordHash = await hashPassword(body.panicPassword);
   }
 
+  const storedLastIp = shouldStoreLastLoginIp() ? clientIp : null;
+
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${REGISTER_LOCK_ID})`);
 
     // Another account already uses this IP (serialized with sign-ins from it)
     if (!isFirstUser) {
-      await lockSharedIp(tx, clientIp);
+      await lockSharedIp(tx, storedLastIp);
       ipHold = await detectSharedIp(
-        clientIp,
+        storedLastIp,
         null,
         { isAdmin: false, isModerator: false, ipExempt: false, ipHold: false },
         tx
@@ -216,7 +218,7 @@ export default defineEventHandler(async (event) => {
       passkey,
       isAdmin: isFirstUser,
       isModerator: false,
-      lastIp: clientIp,
+      lastIp: storedLastIp,
       uploaded: starterUpload,
       invitesRemaining: isFirstUser ? 10 : defaultInvites,
       panicPasswordHash,
