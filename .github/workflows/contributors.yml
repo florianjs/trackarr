@@ -1,0 +1,63 @@
+name: Contributors
+
+# Keeps the Contributors table of README.md in step with the commits on main:
+# scripts/update-contributors.mjs rewrites it from the GitHub API, and the
+# result is committed when it changed. A push made with the workflow token
+# starts no other workflow, so this cannot loop.
+#
+# Never add a pull_request trigger here: the job can write to main, and it
+# must only ever run the script that is already on main.
+
+on:
+  push:
+    branches: [main]
+  # Safety net: the API count can lag behind a merge by a few minutes
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contributors
+  cancel-in-progress: false
+
+jobs:
+  readme:
+    name: Update the README
+    # Not on forks: their README lists the contributors of this repository
+    if: github.repository == 'florianjs/trackarr'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # No dependency: the script uses Node alone, nothing is installed
+      - name: Rewrite the table
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/update-contributors.mjs
+
+      - name: Commit when it changed
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs(readme): update contributors" -- README.md
+          # main may have moved while this ran
+          git pull --rebase origin main
+          git push origin HEAD:main
