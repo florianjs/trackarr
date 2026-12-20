@@ -115,6 +115,7 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
           passkey: encryptField(user.passkey, key)!,
           apiKey: encryptField(user.apiKey, key),
           lastIp: encryptField(user.lastIp, key) ?? undefined,
+          bannedIp: encryptField(user.bannedIp, key) ?? undefined,
         })
         .where(eq(users.id, user.id));
     }

@@ -139,11 +139,11 @@
       "delete": "Delete",
       "confirmDelete": "Delete \"{name}\"?",
       "grant": "Grant or remove points",
-      "grantUser": "User ID",
+      "grantUser": "Username (or user ID)",
       "grantAmount": "Amount (negative to remove)",
       "grantReason": "Reason",
       "grantSubmit": "Apply",
-      "granted": "Balance updated: {points} pts"
+      "granted": "Balance of {username} updated: {points} pts"
     },
     "nav": {
       "shop": "Shop",

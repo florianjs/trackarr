@@ -188,15 +188,24 @@
     "redo": "إعادة"
   },
   "markdown": {
-    "descriptionLabel": "الوصف (Markdown)",
+    "description": "الوصف",
     "preview": "معاينة",
     "bold": "غامق",
     "italic": "مائل",
+    "underline": "تسطير",
     "link": "رابط",
     "image": "صورة",
     "list": "قائمة",
     "quote": "اقتباس",
     "code": "شيفرة",
+    "spoiler": "محتوى مخفي",
+    "alignLeft": "محاذاة لليسار",
+    "alignCenter": "توسيط",
+    "alignRight": "محاذاة لليمين",
+    "alignJustify": "ضبط",
+    "emoji": "رموز تعبيرية",
+    "textSize": "الحجم",
+    "syntaxHint": "الصيغة التي تدرجها الأزرار. الوصف الذي يحتوي على وسوم BBCode يُعرض كاملاً بصيغة BBCode",
     "descriptionPlaceholder": "أدخل وصف التورنت والصور وغيرها...",
     "nothingToPreview": "لا شيء للمعاينة",
     "placeholders": {
@@ -206,7 +215,11 @@
       "image": "نص بديل",
       "list": "عنصر القائمة",
       "quote": "اقتباس",
-      "code": "شيفرة"
+      "code": "شيفرة",
+      "underline": "نص مسطّر",
+      "strike": "نص مشطوب",
+      "spoiler": "نص مخفي",
+      "text": "نص"
     }
   },
   "torrents": {

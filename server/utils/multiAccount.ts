@@ -19,6 +19,27 @@ export async function lockSharedIp(tx: Executor, ip: string | null): Promise<voi
 }
 
 /**
+ * Remember the other accounts currently on `ip` when `heldUserId` is placed on
+ * hold. The context survives clearing users.last_ip under the opt-out.
+ */
+export async function recordSharedIpPeers(
+  tx: Executor,
+  heldUserId: string,
+  ip: string | null
+): Promise<void> {
+  if (!ip) return;
+  await tx.execute(sql`
+    insert into "ip_hold_peers" ("held_user_id", "peer_user_id")
+    select ${heldUserId}, ${users.id}
+    from ${users}
+    where ${users.lastIp} = ${ip}
+      and ${users.id} <> ${heldUserId}
+      and ${users.ipHold} = false
+    on conflict do nothing
+  `);
+}
+
+/**
  * Should this account be held for sharing `ip` with another account in good
  * standing? `userId` is null for a sign-up (the row does not exist yet)
  */

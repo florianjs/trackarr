@@ -139,11 +139,11 @@
       "delete": "Eliminar",
       "confirmDelete": "¿Eliminar \"{name}\"?",
       "grant": "Conceder o quitar puntos",
-      "grantUser": "ID de usuario",
+      "grantUser": "Nombre de usuario (o ID)",
       "grantAmount": "Cantidad (negativa para quitar)",
       "grantReason": "Motivo",
       "grantSubmit": "Aplicar",
-      "granted": "Saldo actualizado: {points} pts"
+      "granted": "Saldo de {username} actualizado: {points} pts"
     },
     "nav": {
       "shop": "Tienda",

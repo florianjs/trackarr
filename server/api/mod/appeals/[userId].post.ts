@@ -44,6 +44,9 @@ export default defineEventHandler(async (event) => {
         .update(schema.users)
         .set({ ipHold: false, ipExempt: true })
         .where(eq(schema.users.id, userId));
+      await tx
+        .delete(schema.ipHoldPeers)
+        .where(eq(schema.ipHoldPeers.heldUserId, userId));
     }
   });
 
