@@ -59,10 +59,9 @@
           :title="formatDate(torrent.createdAt)">{{ formatAge(torrent.createdAt) }}</time></td>
         <td class="actions">
           <div>
-            <a v-if="torrent.isApproved !== false" class="grab" :href="'/api/torrents/' + torrent.infoHash + '/download'" download
-              :title="t('torrents.detail.download')" :aria-label="t('torrents.detail.download') + ' ' + torrent.name">
+            <TorrentDownload v-if="torrent.isApproved !== false" class="grab" :hash="torrent.infoHash" :name="torrent.name">
               <Icon name="ph:download-simple-bold" />
-            </a>
+            </TorrentDownload>
             <button v-else-if="canDelete" type="button" class="approve" :title="t('common.approve')"
               :aria-label="t('common.approve')" @click="approveTorrent(torrent)"><Icon name="ph:check-bold" /></button>
             <button v-if="canDelete" type="button" class="remove" :title="t('torrents.table.deleteTorrent')"
@@ -217,7 +216,7 @@ td.stat .iconify { display:none }
 .actions div { gap:6px; justify-content:flex-end }
 .actions a,.actions button { border-radius:10px; height:36px; width:36px; justify-content:center; font-size:17px; transition:background .2s,color .2s }
 .grab,.approve { background:color-mix(in srgb,var(--tone) 9%,transparent); border:1px solid color-mix(in srgb,var(--tone) 14%,transparent); color:var(--tone) }
-.grab:hover,.approve:hover { background:color-mix(in srgb,var(--tone) 20%,transparent) }
+.grab:not(:disabled):hover,.approve:hover { background:color-mix(in srgb,var(--tone) 20%,transparent) }
 .approve { color:rgb(var(--seed)) }
 .actions .remove { width:29px; color:rgb(var(--ink-3)) }
 .actions .remove:hover { color:rgb(var(--danger)); background:rgb(var(--danger)/.1) }

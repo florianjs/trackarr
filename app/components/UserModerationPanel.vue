@@ -272,6 +272,8 @@ watch(
   { immediate: true }
 );
 
+const demo = useDemoMode();
+
 // Actions that only need a confirm button
 const confirmOnly: ActionKey[] = ['unban', 'unmute', 'avatar', 'sessions', 'passkey', 'twofactor'];
 
@@ -363,8 +365,8 @@ const actions = computed(() => {
   };
   add(r.ban && !s.isBanned, 'ban', 'ph:prohibit', true);
   add(r.ban && s.isBanned, 'unban', 'ph:arrow-counter-clockwise');
-  add(r.mute && !s.mute, 'mute', 'ph:speaker-slash');
-  add(r.mute && !!s.mute, 'unmute', 'ph:speaker-high');
+  add(!demo.value && r.mute && !s.mute, 'mute', 'ph:speaker-slash');
+  add(!demo.value && r.mute && !!s.mute, 'unmute', 'ph:speaker-high');
   add(r.moderate && s.ipHold, 'hold', 'ph:lock-open');
   add(r.moderate && s.hasAvatar, 'avatar', 'ph:image-broken');
   add(r.moderate, 'sessions', 'ph:sign-out');

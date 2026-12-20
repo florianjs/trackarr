@@ -56,6 +56,7 @@ definePageMeta({
 const { t } = useI18n();
 const route = useRoute();
 
+const demo = useDemoMode();
 const menuItems = computed(() => [
   {
     label: t('mod.nav.dashboard.label'),
@@ -87,12 +88,12 @@ const menuItems = computed(() => [
     icon: 'ph:lightning',
     description: t('mod.nav.hnr.description'),
   },
-  {
+  ...(demo.value ? [] : [{
     label: t('shoutbox.modNav.label'),
     path: '/mod/shoutbox',
     icon: 'ph:speaker-simple-slash',
     description: t('shoutbox.modNav.description'),
-  },
+  }]),
   {
     label: t('safeguards.modNav.label'),
     path: '/mod/appeals',

@@ -1,3 +1,4 @@
+import { isDemoMode } from '../../utils/demo';
 import { count, eq, and, isNull, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { missingCategories } from '../../db/defaultCategories';
@@ -226,6 +227,7 @@ export default defineEventHandler(async (event) => {
       isModerator: false,
       lastIp: storedLastIp,
       uploaded: starterUpload,
+      bonusPoints: isDemoMode() ? 5000 : 0,
       invitesRemaining: isFirstUser ? 10 : defaultInvites,
       panicPasswordHash,
       paymentPending,

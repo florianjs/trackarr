@@ -12,6 +12,7 @@ services:
       - "24678:24678" # Vite HMR
     environment:
       - NODE_ENV=development
+      - TRACKARR_DEMO=${TRACKARR_DEMO:-false}
       - DATABASE_URL=postgres://${DB_USER:-tracker}:${DB_PASSWORD:-tracker}@postgres:5432/${DB_NAME:-trackarr}
       - REDIS_URL=redis://redis:6379
       - REDIS_PASSWORD=${REDIS_PASSWORD}

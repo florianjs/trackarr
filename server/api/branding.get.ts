@@ -1,3 +1,4 @@
+import { isDemoMode } from '../utils/demo';
 import {
   getSiteName,
   getSiteLogo,
@@ -45,6 +46,7 @@ export default defineEventHandler(async () => {
   // Rich text fields are rendered with v-html: sanitize on the way out so
   // values stored before sanitization was added are covered too.
   return {
+    demoMode: isDemoMode(),
     trophiesEnabled: await trophiesEnabled(),
     siteName: sanitizeRichText(siteName),
     siteLogo,

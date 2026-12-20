@@ -4,6 +4,7 @@
  * Implements request validation, suspicious activity detection, and security headers
  */
 
+import { isDemoMode } from '../utils/demo';
 import {
   blacklistIP,
   detectDDoS,
@@ -112,6 +113,11 @@ export default defineEventHandler(async (event) => {
 
   // Apply security headers
   applySecurityHeaders(event);
+
+  // Includes channel management and moderation on the demo.
+  if (isDemoMode() && /^\/api\/(?:admin\/|mod\/)?shoutbox(?:\/|$)/i.test(pathname)) {
+    throw createError({ statusCode: 404, message: 'Shoutbox is disabled on the demo.' });
+  }
 
   // Get client info
   const ip = getClientIP(event);

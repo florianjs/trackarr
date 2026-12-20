@@ -13,11 +13,12 @@ export function useAdminNavigation() {
       exact: true,
     };
   }
+  const demo = useDemoMode();
   const groups = [
     { label: '', items: [page('dashboard', 'squares-four-fill')] },
     { label: 'shell.groups.community', items: [
       page('users', 'users'), page('roles', 'identification-badge'), page('invites', 'envelope-simple'),
-      page('shoutbox', 'chats-circle', 'shoutbox.adminNav'),
+      ...(demo.value ? [] : [page('shoutbox', 'chats-circle', 'shoutbox.adminNav')]),
     ] },
     { label: 'admin.layout.content', items: [
       page('reports', 'flag'), page('hnr', 'lightning'), page('categories', 'folders'), page('tags', 'tag'),

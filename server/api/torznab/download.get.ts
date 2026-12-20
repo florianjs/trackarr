@@ -5,6 +5,7 @@
  * Downloads a torrent file with personalized announce URL
  */
 
+import { requireTorrentDownloads } from '../../utils/demo';
 import { db, schema } from '../../db';
 import { eq } from 'drizzle-orm';
 import bencode from 'bencode';
@@ -25,6 +26,7 @@ import {
 } from '../../utils/torznabStats';
 
 export default defineEventHandler(async (event) => {
+  requireTorrentDownloads();
   const startTime = Date.now();
 
   // Check if Torznab API is enabled

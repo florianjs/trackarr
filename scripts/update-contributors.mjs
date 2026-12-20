@@ -106,6 +106,20 @@ export function replaceSection(readme, section) {
   );
 }
 
+// A cached list just after a merge can omit a newly credited author.
+// Keep those rows and still update everyone else. Match by ID as well as
+// login so a renamed account never appears twice.
+export function includeCredits(readme, entries, owner) {
+  const section = readme.slice(readme.indexOf(START_MARKER), readme.indexOf(END_MARKER));
+  const rows = /src="https:\/\/avatars\.githubusercontent\.com\/u\/(\d+)\?s=80".*?\*\*\[([\w-]+)\].*?\*\* \| (\d+) \|/g;
+  const combined = [...entries];
+  for (const [, id, login, contributions] of section.matchAll(rows)) {
+    if (combined.some(row => String(row.id) === id || row.login?.toLowerCase() === login.toLowerCase())) continue;
+    combined.push({ type: 'User', login, contributions, avatar_url: 'https://' + AVATAR_HOST + '/u/' + id });
+  }
+  return selectContributors(combined, owner);
+}
+
 async function fetchContributors(repository, token) {
   const entries = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -144,8 +158,8 @@ async function main() {
   if (entries.length === 0) {
     throw new Error('GitHub answered with no contributor at all: nothing changed');
   }
-  const contributors = selectContributors(entries, repository.split('/')[0]);
   const readme = await readFile(README_PATH, 'utf8');
+  const contributors = includeCredits(readme, entries, repository.split('/')[0]);
   const updated = replaceSection(readme, renderSection(contributors));
   if (updated === readme) {
     console.log(`Contributors: up to date (${contributors.length})`);

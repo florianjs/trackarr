@@ -1,3 +1,4 @@
+import { isDemoMode } from '../../utils/demo';
 import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 import { sql } from 'drizzle-orm';
 import { PANIC_LOCK_ID } from '../../utils/panic';
@@ -194,7 +195,7 @@ export default defineEventHandler(async (event) => {
         infoHash: existing.infoHash,
         name: existing.name,
         size: existing.size,
-        magnetLink: generateMagnetLink(infoHash, name),
+        magnetLink: isDemoMode() ? undefined : generateMagnetLink(infoHash, name),
       },
     };
   }
@@ -293,12 +294,12 @@ export default defineEventHandler(async (event) => {
     isActive: true,
     isApproved: canBypassModeration,
     createdAt: now.toISOString(),
-    magnetLink: generateMagnetLink(infoHash, name),
+    magnetLink: isDemoMode() ? undefined : generateMagnetLink(infoHash, name),
   };
 
   // The uploaded file has no personal announce URL (and a different hash if
   // it was not private): the uploader must seed the file served by the site.
-  const seedHint = normalized.madePrivate
+  const seedHint = isDemoMode() ? ' Downloads are disabled on the demo.' : normalized.madePrivate
     ? ' The private flag was added, so the info hash changed: download the .torrent from the site and seed that file.'
     : ' Download the .torrent from the site to seed it with your passkey.';
 

@@ -10,11 +10,11 @@
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/bbbkCPkdRk)
 
-[Features](#-features) • [Quick Start](#-quick-start) • [Security](#-security-architecture) • [Documentation](https://florianjs.github.io/trackarr/) • [Live Demo](https://trackarr.florianargaud.com/) • [Discord](https://discord.gg/bbbkCPkdRk)
+[Features](#-features) • [Product tour](#product-tour) • [Quick Start](#-quick-start) • [Security](#-security-architecture) • [Documentation](https://florianjs.github.io/trackarr/) • [Live Demo](https://trackarr.florianargaud.com/) • [Discord](https://discord.gg/bbbkCPkdRk)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/images/dashboard.png">
-  <img alt="Trackarr member dashboard" src="public/images/dashboard-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="doc/public/screens/dashboard.webp">
+  <img alt="Trackarr member dashboard" src="doc/public/screens/dashboard-light.webp">
 </picture>
 
 </div>
@@ -49,6 +49,29 @@
 | Hashed peer IPs in logs & stats  | Unrecoverable without password               |
 | Honeypots for scanners and bots  | Remote panic link, no session needed         |
 | Staff audit log                  | Warrant canary, expires unless renewed       |
+
+---
+
+## Product tour
+
+Explore the catalogue, compare editions and see how members personalize their profiles. The accounts, messages and activity shown here are fictional.
+
+<details>
+<summary>Watch the featured carousel and open the activity panel (8-second GIF)</summary>
+
+![The featured release changes from Solstice to Halcyon. The activity panel opens to show hourly additions and tracker totals.](doc/public/screens/activity.gif)
+
+</details>
+
+| Browse the catalogue | Compare release versions |
+| --- | --- |
+| [![Torrent list with filters](doc/public/screens/torrents.webp)](doc/public/screens/torrents.webp) | [![Release details and available editions](doc/public/screens/torrent.webp)](doc/public/screens/torrent.webp) |
+
+![Member profile with a custom banner, avatar frame and trophies](doc/public/screens/profile.webp)
+
+| Private messages | Admin dashboard |
+| --- | --- |
+| [![Member conversation](doc/public/screens/messages.webp)](doc/public/screens/messages.webp) | [![Tracker activity and moderation queue](doc/public/screens/admin.webp)](doc/public/screens/admin.webp) |
 
 ---
 
@@ -255,8 +278,21 @@ docker compose logs -f app
 
 **Open [http://localhost:3000](http://localhost:3000)**
 
-![Torrent list with category filters](public/images/torrents.png)
-![Torrent page with swarm stats and comments](public/images/torrent.png)
+### Populate a demo instance
+
+Use a separate database and Redis instance for the demo. Set `TRACKARR_DEMO=true` in its `.env`, recreate the app container and register the first administrator. On an existing installation, keep the current administrator. With the production Compose file, use these commands from the project root.
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+# After the first admin exists, preview the inserts in a transaction that rolls back.
+docker compose -f docker-compose.prod.yml exec app npm run seed:demo
+# Apply the same inserts.
+docker compose -f docker-compose.prod.yml exec app npm run seed:demo -- --apply
+```
+
+The seed adds 24 fictional profiles, 96 editions of 12 titles, artwork, comments, forum threads, bounties and the complete cosmetics catalogue. It also stocks upload credit, invites and animated avatars. The fictional accounts have no login credentials. Releases contain metadata and simulated counts only. You can run the seed again to fill gaps. Existing prices, disabled items and account balances are preserved. Leave the bonus shop enabled to let visitors try it.
+
+Demo mode disables the shoutbox and blocks torrent downloads on the website and through Torznab. Newly registered accounts receive 5,000 points. Other features, including uploads and private messages, remain live. Turning off demo mode leaves all seeded data in place.
 
 ---
 
@@ -446,12 +482,6 @@ npx drizzle-kit studio   # Database GUI
 
 **Translations**: strings live in `i18n/locales/<code>/*.json` (en, fr, es, de, it, zh, ja, ru, ar). To add a language, copy `i18n/locales/en/`, translate it, and declare the locale in `nuxt.config.ts` (`i18n.locales`). `tests/i18n-locales.test.ts` checks every locale against English (keys, placeholders, plural forms); languages with more plural forms than English get a rule in `i18n/plural.ts` (Russian and Arabic have one). A right-to-left language sets `dir: 'rtl'` on its locale: `<html dir>` follows it, so use logical Tailwind classes (`ms-`, `pe-`, `start-`, `text-end`…) rather than `ml-`, `pr-`, `left-`, `text-right`.
 
-| Private messages | Admin dashboard |
-| --- | --- |
-| ![Private messages](public/images/messages.png) | ![Admin dashboard](public/images/admin.png) |
-
-![User profile](public/images/profile.png)
-
 ---
 
 ## 🤝 Contributing
@@ -501,6 +531,7 @@ Thanks to all our contributors! Sorted by number of commits.
 | <img src="https://avatars.githubusercontent.com/u/50747004?s=80" width="40" height="40" alt=""> | **[Dim145](https://github.com/Dim145)** | 4 |
 | <img src="https://avatars.githubusercontent.com/u/64362443?s=80" width="40" height="40" alt=""> | **[IkiaeM](https://github.com/IkiaeM)** | 3 |
 | <img src="https://avatars.githubusercontent.com/u/184500545?s=80" width="40" height="40" alt=""> | **[Leadernelson](https://github.com/Leadernelson)** | 3 |
+| <img src="https://avatars.githubusercontent.com/u/176767717?s=80" width="40" height="40" alt=""> | **[BalderSKY](https://github.com/BalderSKY)** | 1 |
 
 <!-- CONTRIBUTORS:END -->
 

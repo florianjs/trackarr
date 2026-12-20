@@ -1,5 +1,7 @@
 {
   "common": {
+    "demoDownloads": "演示站已禁用下载。",
+    "demoChat": "演示站已禁用聊天室。",
     "categoryExists": "此分类已存在。",
     "confirm": "确认",
     "language": "语言",

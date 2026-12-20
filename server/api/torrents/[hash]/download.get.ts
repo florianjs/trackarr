@@ -1,3 +1,4 @@
+import { requireTorrentDownloads } from '../../../utils/demo';
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
 import bencode from 'bencode';
@@ -5,6 +6,7 @@ import { personalizeAnnounce, trackerBackupUrls } from '../../../utils/announce'
 import { torrentContentDisposition } from '../../../../shared/utils/downloadFilename';
 
 export default defineEventHandler(async (event) => {
+  requireTorrentDownloads();
   // Require authentication
   const { user } = await requireAuthSession(event);
   const passkey = await requireUserPasskey(event);

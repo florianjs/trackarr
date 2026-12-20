@@ -1,5 +1,7 @@
 {
   "common": {
+    "demoDownloads": "I download sono disattivati nella demo.",
+    "demoChat": "La chat è disattivata nella demo.",
     "categoryExists": "Questa categoria esiste già.",
     "confirm": "Conferma",
     "language": "Lingua",

@@ -34,6 +34,10 @@
         <ShellUserMenu @logout="handleLogout" />
       </template>
 
+      <div v-if="branding?.demoMode && user" class="flex items-center justify-center gap-2 px-4 py-2 text-sm text-accent bg-accent/10">
+        <Icon name="ph:info-bold" class="shrink-0" aria-hidden="true" />
+        <span>{{ shoutboxPage ? t('common.demoChat') : t('common.demoDownloads') }}</span>
+      </div>
       <ShellNotices v-if="user && !admin" :key="user.id" />
       <ClientOnly>
         <ShellSecurityUpdateBanner />
@@ -43,7 +47,10 @@
         id="main" class="flex-1 w-full min-w-0"
         :class="admin ? 'max-w-[1580px] px-[var(--gutter)] mx-auto py-6 lg:py-8' : route.path === '/' ? 'showcase-page' : route.path === '/torrents' ? 'max-w-[1780px] px-4 sm:px-6 lg:px-9 2xl:px-12 py-6 lg:py-8 mx-auto' : route.path.startsWith('/upload') ? 'max-w-[1430px] px-4 sm:px-6 lg:px-9 2xl:px-12 pt-6 lg:pt-8 mx-auto' : route.path === '/shoutbox' ? 'p-3 sm:p-5' : memberPage ? 'member-page max-w-[1430px] mx-auto px-4 sm:px-6 lg:px-9 2xl:px-12 py-6 lg:py-8' : 'max-w-[1240px] px-4 sm:px-6 py-6 lg:py-8'"
       >
-        <slot />
+        <NuxtLink v-if="branding?.demoMode && shoutboxPage" to="/" class="btn btn-secondary">
+          {{ t('shell.nav.home') }}
+        </NuxtLink>
+        <slot v-else />
       </main>
 
       <footer class="border-t border-border px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted">
@@ -94,6 +101,7 @@ const { t, locale } = useI18n();
 const { user, clear, fetch } = useUserSession();
 const router = useRouter();
 const route = useRoute();
+const shoutboxPage = computed(() => /^\/(?:admin\/|mod\/)?shoutbox\/?$/.test(route.path));
 const { active: admin } = useAdminNavigation();
 const memberPage = computed(() => /^\/(?:forum|trophies|bounties|users|messages|shop|invites|security|integrations|torrents\/[^/]+)(?:\/|$)/.test(route.path));
 
@@ -165,6 +173,7 @@ const { data: branding } = await useSharedFetch<{
   footerLinks?: FooterLink[];
   footerTagline?: string | null;
   trophiesEnabled?: boolean;
+  demoMode?: boolean;
   shoutboxEnabled?: boolean;
   canaryValidUntil?: string | null;
 }>('/api/branding');

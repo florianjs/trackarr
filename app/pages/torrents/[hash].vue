@@ -53,9 +53,9 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <a :href="`/api/torrents/${torrent.infoHash}/download`" class="btn btn-primary" download>
+        <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
-        </a>
+        </TorrentDownload>
         <NuxtLink v-if="torrent.isApproved" :to="{path:'/upload',query:{version:torrent.infoHash}}" class="btn btn-secondary">
           <Icon name="ph:stack-plus" />{{ t('torrents.detail.addVersion') }}
         </NuxtLink>

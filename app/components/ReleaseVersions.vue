@@ -38,9 +38,9 @@
         <b>{{ formatSize(row.size) }}</b>
         <span class="text-seed" :title="t('common.seeders')">↑ {{ row.seeders }}</span>
         <span class="text-leech" :title="t('common.leechers')">↓ {{ row.leechers }}</span>
-        <a :href="'/api/torrents/'+row.infoHash+'/download'" download class="btn btn-secondary" :aria-label="t('torrents.detail.download')+' '+row.name">
+        <TorrentDownload :hash="row.infoHash" :name="row.name" class="btn btn-secondary">
           <Icon name="ph:download-simple-bold" />
-        </a>
+        </TorrentDownload>
       </div>
     </article>
     <div v-if="!visible.length" class="card-body"><button class="btn btn-secondary" @click="reset">{{ t('common.reset') }}</button></div>

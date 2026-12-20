@@ -1,3 +1,4 @@
+import { demoSwarm } from '../utils/demo';
 import { redis } from './client';
 import { TtlCache } from '../utils/ttlCache';
 import { trackerInternal } from '../tracker/client';
@@ -66,7 +67,7 @@ export async function getStatsMany(
   const missingSet = new Set<string>();
 
   for (const hash of infoHashes) {
-    const cached = statsCache.get(hash);
+    const cached = demoSwarm(hash) ?? statsCache.get(hash);
     if (cached) result.set(hash, cached);
     else missingSet.add(hash);
   }

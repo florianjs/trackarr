@@ -40,6 +40,13 @@ COPY --from=builder --chown=nuxtjs:nodejs /app/package.json ./package.json
 COPY --from=builder --chown=nuxtjs:nodejs /app/drizzle.config.ts ./drizzle.config.ts
 COPY --from=builder --chown=nuxtjs:nodejs /app/server/db ./server/db
 COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/seed-categories.ts ./scripts/seed-categories.ts
+# Optional demo data, only loaded by npm run seed:demo
+COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/seed-demo.ts /app/scripts/demo-data.ts ./scripts/
+COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/demo-banners ./scripts/demo-banners
+COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/demo-posters ./scripts/demo-posters
+COPY --from=builder --chown=nuxtjs:nodejs /app/server/utils/demo.ts /app/server/utils/panic.ts ./server/utils/
+COPY --from=builder --chown=nuxtjs:nodejs /app/shared/utils/cosmetics.ts /app/shared/utils/profileScenes.ts ./shared/utils/
+COPY --from=builder --chown=nuxtjs:nodejs /app/i18n/locales/fr/app.json ./i18n/locales/fr/
 COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/db-push.sh ./scripts/db-push.sh
 COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/with-migration-lock.mjs ./scripts/with-migration-lock.mjs
 COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/apply-sql-migrations.mjs ./scripts/apply-sql-migrations.mjs
