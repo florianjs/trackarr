@@ -20,6 +20,10 @@ Fixes go into the latest release. Self-hosted instances should update with the c
 
 A release that fixes a vulnerability is announced inside every instance: admins get a red banner until they update. Maintainers trigger it by putting the fixes under a `## Security` heading in the body of the release pull request (it becomes the release notes). Describe the impact, not the way to exploit it.
 
+## What Trackarr protects against
+
+The [threat model](https://florianjs.github.io/trackarr/guide/threat-model) lists what Trackarr protects against and what it leaves to the operator. A limit written there is not a vulnerability.
+
 ## What has been tested
 
 Audits, attack tests and their results are published in the documentation: [Security Audits and Tests](https://florianjs.github.io/trackarr/guide/security-audits).

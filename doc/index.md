@@ -18,13 +18,13 @@ hero:
 
 features:
   - title: Zero-Knowledge Auth
-    details: Your password never leaves your device. All cryptographic operations happen client-side with PBKDF2 and challenge-response.
+    details: Your password never leaves your device. The browser derives a verifier with PBKDF2, and the server stores only a scrypt hash of it.
   - title: Lightning Fast
     details: In-memory swarms in the Rust tracker, Redis caching, PostgreSQL full-text search and optimized concurrent handling.
   - title: Panic Mode
     details: Instant AES-256-GCM encryption of all sensitive data. One click to protect everything, recoverable only with your password.
   - title: Security First
-    details: Distributed rate limiting, auto IP bans, SQL/XSS detection, SHA-256 hashed IPs, and comprehensive attack pattern detection.
+    details: Distributed rate limiting, auto IP bans, SQL/XSS detection, keyed IP hashes that change every day, and attack pattern detection.
   - title: Dedicated Tracker
     details: A standalone Rust tracker service handles HTTP announces and scrapes, with swarms kept in memory and credit written to PostgreSQL in batches.
   - title: Built-in Monitoring
@@ -33,7 +33,9 @@ features:
 
 ## Why Trackarr?
 
-Trackarr is designed for communities that value **privacy** and **security** above all else. Unlike traditional trackers that store passwords and personal data in plaintext or with reversible encryption, Trackarr uses cryptographic proofs that make it mathematically impossible to recover user credentials—even for administrators.
+Trackarr is designed for communities that value **privacy** and **security**. The server never receives a password: the browser derives a verifier from it, and the database keeps only a scrypt hash of that verifier. An administrator, or someone who copies the database, cannot read passwords and has to guess each one through PBKDF2 and scrypt.
+
+It is a tracker for the public Internet, not an anonymity system: the [threat model](/guide/threat-model) says what it protects against and what it does not.
 
 ### Tech Stack
 
@@ -42,7 +44,7 @@ Trackarr is designed for communities that value **privacy** and **security** abo
 | Frontend | Nuxt 4, Vue 3, Tailwind CSS         | SSR, Composition API                |
 | Backend  | Nitro Server Engine                 | API routes, middleware              |
 | Database | PostgreSQL 16 + Drizzle ORM         | Data persistence, full-text search  |
-| Cache    | Redis 7                             | Swarm counters, sessions, rate limiting |
+| Cache    | Redis 7                             | Swarm counters, rate limiting, alerts |
 | P2P      | Rust tracker service (`tracker/`)   | HTTP announces & scrapes            |
 | Crypto   | Web Crypto API, scrypt, AES-256-GCM | ZKE auth, Panic encryption          |
 | Monitor  | Beszel + admin dashboard            | Host/container stats, alerting, app metrics |

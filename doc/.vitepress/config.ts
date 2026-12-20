@@ -64,6 +64,7 @@ export default defineConfig({
           text: 'Security',
           items: [
             { text: 'Overview', link: '/guide/security' },
+            { text: 'Threat Model', link: '/guide/threat-model' },
             { text: 'Audits & Tests', link: '/guide/security-audits' },
             { text: 'Zero-Knowledge Auth', link: '/guide/zero-knowledge-auth' },
             { text: 'Two-Factor Auth', link: '/guide/two-factor' },
