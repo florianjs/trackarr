@@ -202,6 +202,7 @@ It covers SSH (keys only, no password for `root`), fail2ban, automatic security 
 
 ## Learn More
 
+- [Threat Model](/guide/threat-model): What Trackarr protects against, and what it does not
 - [Audits and Tests](/guide/security-audits): What was attacked and what changed
 - [Zero-Knowledge Authentication](/guide/zero-knowledge-auth): How passwords are never transmitted
 - [Two-Factor Authentication](/guide/two-factor): Authenticator codes, recovery, staff requirement

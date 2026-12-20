@@ -1,6 +1,6 @@
 # Zero-Knowledge Authentication
 
-Trackarr uses a **Zero-Knowledge** authentication system where the server **never sees or stores your password**. All cryptographic operations happen client-side in your browser.
+Trackarr uses a **Zero-Knowledge** authentication system where the server **never sees or stores your password**. The key derivation happens in your browser; the server only hashes and compares the value it receives.
 
 ## How It Works
 
@@ -105,4 +105,8 @@ The verifier itself is never stored: a database copy cannot be replayed to log i
 | Password storage | Hashed on server | Never reaches server |
 | Network exposure | Password sent over TLS | Only a derived verifier sent over TLS |
 | Database breach risk | Password hashes exposed | Hashes of derived verifiers exposed |
-| Server trust required | High | Minimal |
+| Server trust required | It receives the password | It never receives the password, but it sends the code that derives the verifier |
+
+## Limits
+
+This protects the password against a copy of the database and against someone reading the traffic. It does not protect it against a server that was taken over, or forced, to send modified JavaScript: that code runs in the browser and can capture the password as it is typed. See the [threat model](./threat-model.md).
