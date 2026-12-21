@@ -43,6 +43,9 @@ jobs:
       - name: Test
         run: npx vitest run
 
+      - name: Check federation certificate renewal and expiry on loopback
+        run: bash tests/federation/tls.sh
+
       - name: Rehearse an opt-in upgrade and a lossless federation pause
         run: |
           docker pull postgres:16-alpine
