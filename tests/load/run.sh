@@ -24,7 +24,7 @@ touch /tmp/sample.stop; wait $sampler 2>/dev/null
 "$D/snapshot.sh" > "$D/out/$name.snap" 2>&1
 echo "== $name ($cores cores for the stack, k6 on $K6_CPUS)"
 grep -E "^(web_page_ms |web_req_ms |page_|poll_|ssr_|announce_total|login_total|announce_ms|torznab_ms|http_req_duration)" "$D/out/$name.txt" | sed -E "s/ +/ /g; s/ n= /n=/; s/med= /med=/; s/p95= /p95=/; s/p99= /p99=/; s/max= /max=/" | sort
-grep -E "^web_tabs_opened|_ok |http_reqs|dropped|errors|^step" "$D/out/$name.txt"
+grep -E "^web_tabs_opened|^announce_all_p95_ms|_ok |http_reqs|dropped|errors|^step" "$D/out/$name.txt"
 python3 - "$D/out/$name.csv" "$warmup" <<'PY'
 import csv, sys, collections
 rows = list(csv.DictReader(open(sys.argv[1])))

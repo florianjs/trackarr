@@ -64,6 +64,10 @@ sudo ./run.sh t10k 2 USERS=10000 ANN_RATE=333 WEB_VUS=500 WEB_RAMP=120s WARMUP=1
 | `SHOUT_POLL=0` | Turn the shoutbox polling off, to see what it costs |
 | `EP_STATS=1` | Latency of every endpoint, most expensive first |
 
+When running a separate HTTPS generator, `announce_all_p95_ms` reports the individual p95 values for connecting, negotiating TLS and sending the HTTP request through receiving the response. These built-in metrics include warm-up. Do not add the percentiles. Use `announce_total_ms` for the end-to-end distribution after warm-up.
+
+If connection times climb under sustained load, repeat with `K6_WIDE_PORTS=1` in the **environment** of `k6.sh` or `run.sh` (for example, `sudo env K6_WIDE_PORTS=1 ./run.sh ...`). This sets the local port range to 1024–65535 inside the separate announce generator's network namespace only. Record which range you used. Leave the host and server containers unchanged.
+
 ### Extra scenarios
 
 For more accounting work, run this from the repository root **only on the disposable test install**, after `seed.sh 1 10000`. The [active history fixture](active-history.sql) reproduces the k6 hash distribution, excludes leechers, keeps existing history intact and adds pending obligations. Wait at least 30 seconds if the tracker has already cached history. Use `SPREAD=1` with `ANN` to spread renewals over accounts. Check that the counters of updated rows on `hnr_tracking` actually rise.
@@ -293,6 +297,32 @@ A separate 75-second HAProxy run at 500/s delivered 37,137 valid responses, p95 
 In a 90-second Nginx run at 333/s, all 28,553 sent requests succeeded, p95 was 387.5 ms and k6 missed 1,418 starts. The 200-VU limit was reached. The accounting queue drained to zero eight seconds later. The 20-second results would overstate what this configuration could sustain.
 
 For a repeat, the tracker shared CPUs 0–1 with Nginx, PostgreSQL and Redis used CPU 4 and k6 used CPUs 2–3. All 28,765 requests succeeded, p95 was 446.7 ms and k6 missed 1,208 starts. CPU steal averaged 2.7% across the host with a maximum one-second sample of 37.8%. Across the whole experiment the tracker counted 143,243 announces, PostgreSQL recorded 143,243 account updates and 129,154 history updates, and pending accounting returned to zero. A separate generator host and a full renewal cycle would be needed to estimate sustained capacity.
+
+### Maintenance and generator limits, 21 December 2026
+
+We repeated the 90-second Nginx scenario at 333/s on the same type of host with 500,000 registered accounts, 550,000 history entries and one million resident peers. Use the CPU allocation of the repeat above. Each run starts a fresh tracker, proxy and k6 container. Restore the same peer snapshot, keep PostgreSQL and Redis running, and set `TRACKER_WARMUP=1` to exercise a full publication during the test. The age of the snapshot and the database cache change between runs.
+
+Collect the upstream response time from Nginx at completion and probe the tracker's private `/health` endpoint over a persistent connection, waiting 40 ms between responses. This route does no SQL work. The table shows the largest probe latency and the number of upstream responses over 500 ms in seconds 55–62 after launching k6. This window covers the first periodic sweep and statistics publication. End-to-end p95 and missed starts cover all 90 seconds.
+
+| Rust build, in run order | Local port range in k6 | Peak probe | Slow upstream responses | HTTPS p95 | Starts missed |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Reference `02bd0d9` | 32768–60999 | 925 ms | 199 | 426.7 ms | 1,283 |
+| Maintenance `8229d9e` | 32768–60999 | 23 ms | 0 | 527.2 ms | 1,896 |
+| Maintenance `8229d9e` | 32768–60999 | 16 ms | 0 | 458.1 ms | 1,783 |
+| Reference `02bd0d9` | 32768–60999 | 980 ms | 200 | 392.0 ms | 1,816 |
+| Maintenance `8229d9e` | 1024–65535 | 133 ms | 0 | 51.6 ms | 100 |
+| Maintenance and Redis timeout fix `e324bc2` | 1024–65535 | 98 ms | 0 | 36.9 ms | 44 |
+| Same build, larger PostgreSQL memory limit | 1024–65535 | 124 ms | 0 | 33.9 ms | 12 |
+
+The maintenance change removed the long pause in these samples. End-to-end p95 did not improve with the original generator settings. Around second 43, roughly 14,120 even local ports were in TIME_WAIT and k6 reached its CPU cap. With `K6_WIDE_PORTS=1`, connection p95 fell from 214–233 ms to 2.4 ms on the same Rust build. This changes the test client only. VPS contention and cache state also varied.
+
+Redis started empty on the first run. Subsequent replacements of a populated hash triggered a timeout on both builds. Redis completed the two maintenance runs' large `RENAME` commands in 581 and 589 ms. Both exceeded the client's internal 500 ms limit. The tracker reported `trackarr_tracker_published 0` even though the hash contained all 277,887 fields. Check this gauge and both Redis hash sizes in addition to validating the response bodies and pending accounting.
+
+The final build applies `REDIS_COMMAND_TIMEOUT_MS` to the underlying connection as well. After restoring a fresh snapshot of the same peers, Redis took 549 ms to replace the swarm hash and the tracker confirmed publication. We checked 50,000 user fields, 277,887 swarm fields, 29,926 successful responses, 29,926 account updates and zero pending accounting entries eight seconds after the run.
+
+For the last run, raise only the PostgreSQL container memory limit from 950 to 1,650 MiB. Keep `shared_buffers=192MB`, one vCPU and the same 333/s target. Enable `track_io_timing` and reset `pg_stat_statements` before each run on this disposable instance. Cumulative block read time across the five main queries fell from 25.4 to 13.3 seconds. The client received 29,959 valid responses and p99 fell from 173 to 99 ms. The second run also had a warmer cache and lower CPU steal. One pair of runs cannot isolate the effect of memory.
+
+Across all seven runs, the tracker accepted 202,862 announces. PostgreSQL recorded 202,862 account updates and 182,872 history updates. The accounting queue drained every time. Every run missed some starts, so none establishes a sustained capacity of 333/s.
 
 ### PostgreSQL credits with 50,000 active accounts
 

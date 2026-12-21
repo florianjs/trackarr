@@ -142,8 +142,12 @@ export function handleSummary(data) {
   const line = t
     ? `announce_total_ms n=${t.count} med=${t.med.toFixed(1)} p95=${t['p(95)'].toFixed(1)} p99=${t['p(99)'].toFixed(1)} max=${t.max.toFixed(0)}`
     : 'announce_total_ms none';
+  // Built-in timings cover the whole run, including warm-up. These
+  // percentiles describe different samples and must not be added together.
+  const p95 = (name) => data.metrics[name]?.values?.['p(95)']?.toFixed(1) ?? 'n/a';
   return { stdout: [
     line,
+    `announce_all_p95_ms connect=${p95('http_req_connecting')} tls=${p95('http_req_tls_handshaking')} http=${p95('http_req_duration')}`,
     `announce_ok ok=${(ok.rate * 100).toFixed(2)}% (${ok.fails} failed of ${ok.passes + ok.fails})`,
     `announce_http_reqs ${requests.count} (${requests.rate.toFixed(1)}/s including warm-up and drain)`,
     `announce_dropped ${dropped}`,
