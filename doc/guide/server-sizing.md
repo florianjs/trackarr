@@ -22,15 +22,15 @@ Each dated entry records the hardware and workload behind the result. The monthl
 
 These short tests used 10,000 accounts, 20,000 torrents and 200,000 resident peers. Each host reserved another vCPU for the announce generator. The arrival rates were imposed independently of the peer count. At the default 600-second interval, 200,000 peers would average **333 announces/s**. A separate 500-tab trial at that rate missed scheduled starts. Allow extra capacity for the post-login backlog.
 
-**Budget examples** from the [OVHcloud France VPS price list](https://www.ovhcloud.com/fr/vps/), recorded 21 December 2026. Starting prices include French VAT. Check the term, renewal rate, region and storage before ordering.
+**Archived French price snapshot, 21 December 2026.** The first v2 guide used these starting prices including VAT. See [the current v2 budget model](./server-costs#what-to-budget) for the updated price reference.
 
-| Candidate to benchmark | Advertised resources | Starting monthly price |
+| Archived example | Advertised resources | Starting monthly price |
 | --- | --- | ---: |
 | VPS-1, smaller browsing workload | 2 vCores, 4 GB RAM, 40 GB NVMe | €4.57 |
 | VPS-2, more room for web workers and the database | 4 vCores, 8 GB RAM, 75 GB NVMe | €8.65 |
 | VPS-3, additional headroom for traffic spikes | 6 vCores, 12 GB RAM, 100 GB NVMe | €12.48 |
 
-Use these offers to estimate a budget. Processor speed, shared CPU contention, backups and database growth can change the choice. None of these exact plans has been benchmarked here.
+The original prices are preserved for historical comparison. Processor speed, shared CPU contention, backups and database growth can change the choice. None of these exact plans has been benchmarked here.
 
 ### v1.5 baseline · 1 December 2026 {#v15-costs}
 
@@ -240,7 +240,7 @@ Database on disk: 110 MB at 10,000 members and 1 GB at 100,000 in the test data,
 | Processor | shared with other customers: latency varies | reserved | whole machine, fastest cores, local NVMe |
 | Good to know | cheapest way to start; resize when needed | resizes in minutes | setup fee, hardware is yours to watch |
 
-Prices are orders of magnitude read in December 2026 from public price lists and comparisons (Hetzner CX, CPX, CCX and AX lines, OVHcloud VPS range). They changed several times in 2026 and sources disagree: check the provider's page before ordering.
+Prices are orders of magnitude read in December 2026 from public price lists and comparisons. They changed several times in 2026 and sources disagree: check the provider's page before ordering.
 
 The announce path is the part that grows fastest and it is pure CPU. A dedicated server gives more of it per euro once the shared VPS sizes are outgrown. Below 10,000 members a VPS is enough and far cheaper.
 
