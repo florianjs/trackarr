@@ -1,14 +1,74 @@
 ---
-description: Compare Trackarr VPS sizes and monthly budgets, estimate your announce rate and decide when to test dedicated hardware.
+description: Estimate how many registered members, concurrent visitors and active peers fit a monthly Trackarr hosting budget.
 ---
 
 <script setup>
+import ServerBudget from '../.vitepress/theme/ServerBudget.vue'
 import AnnounceRate from '../.vitepress/theme/AnnounceRate.vue'
 </script>
 
 # Server Size & Costs
 
-For a small community, start by testing **2 vCPUs, 4 GB of RAM and 40 GB of NVMe storage**. If several hundred people browse at once or you build releases on the same machine, try **4 vCPUs and 8 GB** first. Choose a plan you can resize. The number of registered accounts alone tells you little about peak load.
+With 20 active peers per account and 5% of members browsing at peak, **€5/month** gives a starting estimate of **2,250 members**. At **€10/month**, it rises to **3,015**. These projections use example VPS prices and leave 25% of the measured workload in reserve.
+
+<ServerBudget />
+
+## How many members per budget?
+
+Each row assumes the same 5% peak browsing share, 10-minute renewals and 25% reserve. Prices cover the server alone. Pick a column using **all active peers divided by registered accounts**, including people who rarely visit.
+
+| Server / month | 5 peers each | 20 peers each | 50 peers each |
+| --- | ---: | ---: | ---: |
+| €4.57 · 2 vCPUs | 3,360 | 2,250 | 900 |
+| €8.65 · 4 vCPUs | 12,060¹ | 3,015 | 1,206 |
+
+¹ The test database contained 10,000 accounts. The 12,060 figure extrapolates beyond that dataset. The €12.48 plan has more resources, but we have no equivalent mixed test for six vCPUs.
+
+**Why does the same €8.65 server range from 1,206 to 12,060 members?** Both groups contribute 60,300 peers. At ten-minute intervals they each generate about 100.5 renewals/s. In the first group about 61 members browse simultaneously, compared with 603 in the second.
+
+## What budget for my community?
+
+These examples start with a membership target. They use 20 peers per account, 5% browsing at peak, the default 600-second intervals and the same reserve. Each member browsing has one tab open.
+
+| Registered | Browsing | Peers | Renewals/s | First server to test |
+| ---: | ---: | ---: | ---: | --- |
+| 1,000 | 50 | 20,000 | 33 | €4.57/month |
+| 2,500 | 125 | 50,000 | 83 | €8.65/month |
+| 3,000 | 150 | 60,000 | 100 | €8.65/month |
+| 5,000 | 250 | 100,000 | 167 | Above both test profiles |
+| 10,000 | 500 | 200,000 | 333 | Above both test profiles |
+| 100,000 | 5,000 | 2 million | 3,333 | Benchmark dedicated hardware |
+
+At **5,000 members**, a 30-minute seed interval with 10-minute downloads would reduce the estimate to **67 renewals/s** if 90% of peers seed. That puts the projected traffic inside the four-vCPU profile. [Longer intervals](./server-sizing#options-to-test) also delay credit and the discovery of disconnected peers. Test this trade-off before changing your settings.
+
+For a rough budget beyond the measured range, the [v1.5 planning estimates](./server-sizing#v15-costs) allowed **€100–190/month for 20,000 members**, **€140–280 for 30,000** and **€260–600 for 100,000**. These were projections at 20–25 peers per member. We have no equivalent validated v2 prices at those sizes.
+
+## How the estimate works {#how-much-work-will-the-server-do}
+
+The calculator subtracts extras from your monthly budget. It uses the largest of the two priced configurations you can afford that has a corresponding [mixed HTTPS test](./server-sizing#v20-costs). The hosts and processors differed from the advertised plans.
+
+| Services in the test | Browsing tabs | Announces/s | Active peers in memory |
+| --- | ---: | ---: | ---: |
+| 2 shared vCPUs | 225 | 100 | 200,000 |
+| 4 shared vCPUs, two web processes | 1,000 | 134 | 200,000 |
+
+These loads ran together for short periods. The generator imposed the announce rate independently of the resident peers. On four service vCPUs, navigation p95 was **308 ms** in the final minute and **2.36 seconds** overall including sign-ins. Keep more headroom for synchronized logins.
+
+The calculator takes the smallest of three estimates after subtracting the reserve.
+
+- **Browsing** divides the remaining whole tabs by the fraction of members browsing.
+- **Announces** divides the remaining announces/s by each member's periodic renewal rate. The model assumes 90% seeders and 10% leechers, with 600 seconds for downloads.
+- **Resident peers** divides the remaining peer count by peers per member. This keeps the estimate within the mixed test's memory workload.
+
+The 25% reserve is a planning choice. Starts, stops, retries, searches and noisy VPS neighbours can use more. The [million-peer trial](./server-sizing#maintenance-and-client-limits) excluded web traffic and still missed starts. It does not justify a higher mixed workload.
+
+### Already tracking your peer counts?
+
+Enter actual seeders and leechers to check the periodic rate against the two test profiles. This independent calculator also supports different download intervals.
+
+<AnnounceRate />
+
+At **12 million active peers**, ten-minute renewals alone average **20,000/s**. Run a full HTTPS test with representative browsing and database writes before committing to a budget at this scale.
 
 ## What to budget
 
@@ -23,23 +83,6 @@ These [OVHcloud France VPS offers](https://www.ovhcloud.com/fr/vps/) show starti
 Check the renewal price, minimum term, region and transfer allowance. Add the domain, off-site backups, any extra storage or traffic, and setup fees. For example, an €8.65 VPS with €3/month for backups and a €12/year domain would cost **€12.65/month or €151.80/year**. The extras are illustrative.
 
 For sustained CPU demand, compare a dedicated-vCPU instance with a physical server. The [December 2026 audit](./server-sizing#vps-or-dedicated-server) budgeted about **€140/month** for 8 dedicated vCPUs and 32 GB, or **€100–190/month** for a physical server with 8 cores and 64 GB. Get a fresh quote and benchmark the processor before committing.
-
-## How much work will the server do?
-
-Count active torrent connections. One member seeding 100 torrents contributes 100 peers, even with the website closed. Enter both groups below to estimate the average renewal rate. Allow extra traffic for starts, stops, completions, scrapes and retries.
-
-<AnnounceRate />
-
-Measure simultaneous browsing and sign-ins separately. Here is how to read the [v2 test results](./server-sizing#v20-costs) when picking a machine to trial.
-
-| Workload | What the tests support |
-| --- | --- |
-| 150 browsing tabs and 100 HTTPS announces/s | Two shared vCPUs for services delivered 95% of navigations in 408 ms or less over the final 75 seconds. |
-| 1,000 tabs and 134/s | Four shared vCPUs and two web processes reached 308 ms in the final minute. The overall 95th percentile was 2.36 s including the sign-in surge. |
-| 200,000 peers renewing every 600 seconds | This needs about 333/s. A separate 500-tab trial missed scheduled starts. Allow more CPU or [test longer seed intervals](./server-sizing#options-to-test). |
-| One million peers or more | At 600 seconds, one million peers need about 1,667/s before bursts. [The million-peer test](./server-sizing#one-million-resident-peers-21-december-2026) measured memory and lower rates. There is no validated monthly budget at this load. |
-
-These were short tests. For example, a tracker with **12 million peers** needs roughly **20,000 renewals/s** at 600 seconds. The [large swarm benchmark](./server-sizing#version-comparison) measures Rust memory and processing time in isolation. Use a full HTTPS test with representative browsing and database writes before buying hardware at this scale.
 
 ## When to upgrade
 
