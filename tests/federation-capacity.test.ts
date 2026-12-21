@@ -41,6 +41,19 @@ describe('federated site capacity',()=>{
     advance(s,defaults,start+28000);
     expect(book(s,defaults,output).ticket?.bytes).toBe(MAX_RESPONSE);
   });
+  it('releases a full input reservation after a tiny response and gives the waiting site priority',()=>{
+    const state=emptyLedger(start);
+    const first={side:'input',id:'b',max:MAX_RESPONSE} as const;
+    const second={...first,id:'c'};
+    const ticket=book(state,defaults,first).ticket!;
+    expect(ticket.bytes).toBe(MAX_RESPONSE);
+    expect(book(state,defaults,second).retry).toBe(1);
+    expect(finish(state,ticket.token,320,113)).toBe(true);
+    advance(state,defaults,start+1000);
+    expect(state.input.bytes).toBe(320);
+    expect(book(state,defaults,first).ticket).toBeUndefined();
+    expect(book(state,defaults,second).ticket?.bytes).toBe(MAX_RESPONSE);
+  });
   it('charges expired work once and ignores stale completions and backwards time',()=>{
     const s=emptyLedger(start);
     const first=book(s,defaults,output).ticket!;
