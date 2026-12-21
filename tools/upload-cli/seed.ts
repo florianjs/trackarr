@@ -6,7 +6,7 @@ import { basename, join, relative, resolve } from 'node:path';
 import { MAX_TORRENT_BYTES, type SeedMode } from '../../shared/utils/release/crossSeed';
 import { SeedClient, SeedRequestError, type SeedInput } from '../../shared/utils/release/seedClient';
 
-async function* files(path: string, out: string): AsyncGenerator<SeedInput> {
+export async function* files(path: string, out?: string): AsyncGenerator<SeedInput> {
   const file = (name: string) => ({
     name,
     async read() {

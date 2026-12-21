@@ -1,5 +1,13 @@
 {
   "seed": {
+    "migrate": "My old tracker is gone",
+    "migrateHint": "Check that you trust this site. Only your account here is used. Your old ratio stays on your old tracker.",
+    "migrateSteps": "Stop the tasks. For the same hash, replace only the announce URL. For a compatible hash, add the new torrent stopped in the same folder. Force a recheck and wait for 100% before seeding.",
+    "migrateCli": "Local preview with qBittorrent 5. Replace old.example with the former announce domain. Use this site’s API key. Review the report before confirming.",
+    "replaceTask": "Replace announce URL",
+    "addTask": "Add stopped",
+    "unavailable": "Missing or unavailable",
+    "report": "Local report",
     "title": "Cross-seed & recovery",
     "cross-seed": "Cross-seed",
     "rescue": "Recover a tracker",

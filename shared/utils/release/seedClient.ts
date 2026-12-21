@@ -75,7 +75,10 @@ export class SeedClient {
       const matches: SeedMatch[] = await response.json();
       for (const row of batch) {
         const match = findSeedMatch(row.preview!, this.mode, matches);
-        if (match) {
+        if (match && this.mode === 'migrate' && match.approved !== true) {
+          row.status = 'pending';
+        } else if (match) {
+          if (!/^[a-f0-9]{40}$/.test(match.hash)) throw new Error('Invalid match');
           row.hash = match.hash;
           row.status = match.approved ? 'matched' : 'pending';
         } else if (this.mode === 'cross-seed' && row.preview!.original === row.preview!.hash) {
@@ -103,7 +106,7 @@ export class SeedClient {
   }
 
   async publish(row: SeedRow, categoryId: string, tags: string[], signal: AbortSignal, waiting: (seconds: number) => void) {
-    if (!row.preview || !['missing', 'failed'].includes(row.status)) throw new Error('Invalid selection');
+    if (this.mode === 'migrate' || !row.preview || !['missing', 'failed'].includes(row.status)) throw new Error('Invalid selection');
     for (let attempt = 0; ; attempt++) {
       if (this.uploads.length >= this.budget) {
         const ready = this.uploads.shift()! + 61_000;
@@ -161,7 +164,7 @@ export class SeedClient {
       headers: { 'X-Trackarr-Import': '1' },
     }, signal);
     const bytes = new Uint8Array(await res.arrayBuffer());
-    const check = prepareSeed(bytes, 'cross-seed', this.source);
+    const check = prepareSeed(bytes, this.mode === 'migrate' ? 'rescue' : 'cross-seed', this.source);
     if (check.original !== row.hash || check.fingerprint !== row.preview.fingerprint) {
       throw new Error('Downloaded torrent differs from preview');
     }

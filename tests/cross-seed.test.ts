@@ -25,6 +25,50 @@ const input = { name: 'personal.torrent', read: async () => make() };
 const signal = new AbortController().signal;
 const hash = (data: Uint8Array) => createHash('sha1').update(data).digest('hex');
 
+describe('member migration', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const item = prepareSeed(make(), 'migrate', source);
+  const other = prepareSeed(make(), 'cross-seed', source);
+  const exact = { hash: item.original, fingerprint: null, approved: true };
+  const compatible = { hash: other.hash, fingerprint: item.fingerprint, approved: true };
+  const client = () => new SeedClient('migrate', source, 10);
+  it('only compares identifiers, prefers the original task and cannot publish', async () => {
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(JSON.parse(String(init.body))).toEqual({ hashes: [item.original], fingerprints: [item.fingerprint] });
+      return Response.json([compatible, exact]);
+    });
+    vi.stubGlobal('fetch', fetch);
+    const tool = client();
+    const [row, duplicate] = await tool.scan([input, input], signal);
+    expect(row?.hash).toBe(item.original);
+    expect(duplicate?.status).toBe('duplicate');
+    await expect(tool.publish({ ...row!, status: 'missing' }, '', [], signal, () => {})).rejects.toThrow();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+  it('does not expose pending releases or silently switch swarms', async () => {
+    vi.stubGlobal('fetch', async () => Response.json([compatible, { ...exact, approved: false }]));
+    const [row] = await client().scan([input], signal);
+    expect(row?.status).toBe('pending');
+    expect(row?.hash).toBeUndefined();
+  });
+  it('checks compatible metadata again and refuses a changed payload', async () => {
+    vi.stubGlobal('fetch', async () => Response.json([compatible]));
+    const tool = client();
+    const [row] = await tool.scan([input], signal);
+    expect(row?.hash).toBe(other.hash);
+    vi.stubGlobal('fetch', async () => new Response(make({ name: 'other' })));
+    await expect(tool.download(row!, signal)).rejects.toThrow('differs');
+  });
+  it('keeps unsafe or public metadata out of the lookup', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const rows = await client().scan([{ ...input, read: async () => make({ source: leak }) },
+      { ...input, read: async () => make({ private: 0 }) }], signal);
+    expect(rows.map(r => r.status)).toEqual(['unsafe', 'unsafe']);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe('torrent recovery', () => {
   it('keeps the original private hash, not the personal metadata, through upload and download', () => {
     const prepared = prepareSeed(make(), 'rescue', source);

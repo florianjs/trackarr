@@ -2,9 +2,10 @@ import bencode from 'bencode';
 import { sha1 } from '@noble/hashes/legacy.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { toHex } from './torrent';
+import { MAX_BATCH_BYTES } from '../federationLimits';
 
-export type SeedMode = 'cross-seed' | 'rescue';
-export const MAX_TORRENT_BYTES = 5 * 1024 * 1024;
+export type SeedMode = 'cross-seed' | 'rescue' | 'migrate';
+export const MAX_TORRENT_BYTES = MAX_BATCH_BYTES;
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 function check(valid: unknown): asserts valid {
@@ -128,13 +129,18 @@ export function seedFingerprint(info: Dict): string | null {
   try { return layout(info).fingerprint; } catch { return null; }
 }
 
+// Distinguish a refused source tag in local reports without returning its value.
+export class UnsafeSourceError extends Error {
+  constructor() { super('Cannot preserve private info'); }
+}
+
 export function prepareSeed(bytes: Uint8Array, mode: SeedMode, source: string) {
   const raw = rawInfo(bytes);
   const info: Dict = bencode.decode(raw);
   const { fields, name, size, largestFile, fileCount, fingerprint } = layout(info);
   const original = toHex(sha1(raw));
   let target: Dict;
-  if (mode === 'rescue') {
+  if (mode !== 'cross-seed') {
     // Preserve the dictionary verbatim or refuse. Do not copy arbitrary
     // extension fields (private URLs, notes, tracker-specific credentials).
     const keys = new Set([...Object.keys(fields), 'private', 'source', 'name.utf-8', 'md5sum']);
@@ -147,7 +153,8 @@ export function prepareSeed(bytes: Uint8Array, mode: SeedMode, source: string) {
       ['length', 'path', 'path.utf-8', 'attr', 'md5sum'].includes(k)) &&
       safeChecksum(file);
     const encoded = bencode.encode(info);
-    if (info.private !== 1 || !safeSource || !Object.keys(info).every(k => keys.has(k)) ||
+    if (!safeSource) throw new UnsafeSourceError();
+    if (info.private !== 1 || !Object.keys(info).every(k => keys.has(k)) ||
         !safeChecksum(info) ||
         (info.files && !info.files.every(safeFile)) ||
         encoded.length !== raw.length || !encoded.every((v, i) => v === raw[i])) {
@@ -170,6 +177,10 @@ export interface SeedMatch { hash: string; fingerprint: string | null; approved:
 
 export function findSeedMatch(item: SeedPreview, mode: SeedMode, matches: SeedMatch[]) {
   const exact = matches.find(m => m.hash === item.hash);
+  if (mode === 'migrate') {
+    // Never turn a withheld exact listing into permission to use another swarm.
+    return exact ?? matches.find(m => m.fingerprint === item.fingerprint);
+  }
   if (mode === 'rescue' || (exact && exact.hash !== item.original)) return exact;
   // A client cannot add a second torrent with its current info hash.
   return matches.find(m => m.fingerprint === item.fingerprint && m.hash !== item.original);

@@ -111,6 +111,29 @@ describe('batch release metadata', () => {
 
 describe('qBittorrent 5 handoff', () => {
   const item = preview('demo.bin');
+  it.each([
+    { state: 'uploading', trackers: ['https://old.example/a'], expected: 'stop-first' },
+    { state: 'stoppedUP', trackers: ['https://unknown.example/a'], expected: 'manual' },
+    { state: 'stoppedUP', trackers: ['https://old.example/a', 'https://other.example/a'], expected: 'manual' },
+    { state: 'stoppedUP', trackers: ['https://old.example/a'], expected: 'check-files' },
+  ])('does not edit ambiguous or unsafe tasks %o', async ({state, trackers, expected}) => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname.replace('/api/v2/', '');
+      if (path === 'auth/login') return new Response('Ok.', {headers: {'Set-Cookie':'SID=test'}});
+      if (path === 'app/version') return new Response('v5.1.0');
+      if (path === 'torrents/info') return Response.json([{hash:item.original,progress:1,save_path:'/data',state}]);
+      if (path === 'torrents/trackers') return Response.json(trackers.map(url => ({tier:0,url})));
+      if (path === 'torrents/files') return Response.json([{name:item.name,size:10,progress:0.5}]);
+      calls.push(path);
+      return new Response('Ok.');
+    });
+    const qb = await connectQbit('https://seedbox.example', 'member', 'test');
+    const result = await qb.inspect(item,item.original,item.torrent,'https://old.example','https://new.example/announce');
+    expect(result.action).toBe(expected);
+    expect(calls).toEqual([]);
+  });
+
   function mock(options: { existing?: boolean; incomplete?: boolean; renamed?: boolean } = {}) {
     const actions: string[] = [];
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {

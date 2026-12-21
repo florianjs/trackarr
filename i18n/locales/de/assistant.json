@@ -1,5 +1,13 @@
 {
   "seed": {
+    "migrate": "Mein alter Tracker ist weg",
+    "migrateHint": "Prüfe, ob du dieser Seite vertraust. Nur dein Konto hier wird verwendet. Deine alte Ratio wird nicht übertragen.",
+    "migrateSteps": "Stoppe die Torrents. Bei gleichem Hash nur die Announce-URL ersetzen. Kompatible Torrents mit anderem Hash gestoppt im selben Ordner hinzufügen. Prüfung erzwingen und erst bei 100 % seeden.",
+    "migrateCli": "Lokale Vorschau mit qBittorrent 5. Ersetze old.example durch die alte Announce-Domain. Nutze den API-Schlüssel dieser Seite und prüfe den Bericht vor der Bestätigung.",
+    "replaceTask": "Announce-URL ersetzen",
+    "addTask": "Gestoppt hinzufügen",
+    "unavailable": "Fehlt oder gesperrt",
+    "report": "Lokaler Bericht",
     "title": "Cross-Seeding und Wiederherstellung",
     "cross-seed": "Cross-Seeding",
     "rescue": "Tracker wiederherstellen",
