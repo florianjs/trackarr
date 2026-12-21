@@ -261,6 +261,23 @@ For the four-version comparison, build each checkout with its own locked depende
 
 The v1.5 audit commit `547c8ae` and v2.0.0 release `fa896f0` predate this test. In temporary exports, register a test-only module containing just `large_swarm_capacity` from `56aa41e` with its imports. Change the update's `clock: || now` to `now`. Construct one `crate::dedupe::Dedupe::default()` outside the loop, call its `purge(now)` in place of `swarms.purge_duplicates(now)` and assert that `dedupe.claim(&info_hash, &peer_id, Event::Started, now)` succeeds after each insert. The newer tracker performs this check inside the swarm. Keep all totals and role assertions. No production code was backported.
 
+### v1.5.0 vs v2.1.0, 21 December 2026
+
+This comparison uses the v1.5.0 tag (`2365641`) and the v2.1.0 tracker source (`19d7e35`). The earlier audit used a later v1.5 commit. Each process populated 12,020,656 peers (60,747 leechers) over 347,871 torrents and 453,111 owners, then computed statistics and checked ten deadlines before any peer could expire.
+
+| Run | Build | Peak footprint | Peak RSS | Population | Statistics | Ten expiry checks |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | v1.5.0 | 3.550 GB | 3.287 GB | 14.159 s | 2.240 s | 1.097 s |
+| 2 | v2.1.0 | 3.085 GB | 3.749 GB | 10.381 s | 1.067 s | 5.541 µs |
+| 3 | v2.1.0 | 2.781 GB | 3.631 GB | 10.406 s | 1.042 s | 4.167 µs |
+| 4 | v1.5.0 | 3.551 GB | 3.915 GB | 13.788 s | 2.539 s | 1.021 s |
+| 5 | v1.5.0 | 3.550 GB | 3.523 GB | 13.787 s | 2.155 s | 0.889 s |
+| 6 | v2.1.0 | 2.872 GB | 3.550 GB | 10.463 s | 1.139 s | 4.083 µs |
+
+Medians use unrounded timings. Statistics took **52% less time** and population took **25% less time**. The macOS peak footprint fell by 19% while peak RSS rose. Both measures are in decimal GB. These results do not predict Linux container memory, peak website traffic or live announce throughput. The expiry checks measure the fast path when there is nothing to remove.
+
+To repeat, use macOS arm64, Rust 1.95.0 and each version’s locked dependencies. For v1.5.0, copy only the v2.1.0 `large_swarm_capacity` test with the clock and deduplication adaptations above. For each pre-expiry check, check that the returned vector is empty with `.is_empty()`. Leave production code unchanged. In each tracker directory, build with `cargo test --locked --release --no-run`, then run `/usr/bin/time -l <test-binary> --ignored --nocapture --exact capacity::large_swarm_capacity` in the order shown.
+
 ### Expiry sweeps before the first deadline
 
 Run `cargo test --release --locked large_swarm_capacity -- --ignored --nocapture` in `tracker/`. To reproduce the reference, use `02bd0d9` with only the same test change in `src/capacity.rs`. Both versions populate 12,020,656 peers over ten simulated minutes. After computing statistics, the test runs the expiry check once per simulated minute from minute 10 through 19. No peer can expire yet.
