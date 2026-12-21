@@ -73,6 +73,7 @@ jobs:
         run: |
           docker pull redis:7-alpine
           cargo fetch --manifest-path tracker/Cargo.toml --locked
+          bash tests/federation/lab.sh --partition --quick
           bash tests/federation/lab.sh --capacity
           bash tests/federation/lab.sh --succession
           bash tests/federation/lab.sh --rarity
