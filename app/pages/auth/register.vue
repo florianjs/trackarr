@@ -298,20 +298,7 @@ const { data: branding } = await useSharedFetch<{
 
 // Set dynamic favicon
 useHead({
-  link: [
-    {
-      rel: 'icon',
-      type: computed(() => {
-        const url = branding.value?.siteFavicon;
-        if (!url) return 'image/svg+xml';
-        if (url.endsWith('.svg')) return 'image/svg+xml';
-        if (url.endsWith('.png')) return 'image/png';
-        if (url.endsWith('.webp')) return 'image/webp';
-        return 'image/x-icon';
-      }),
-      href: computed(() => branding.value?.siteFavicon || '/favicon.svg'),
-    },
-  ],
+  link: computed(() => siteIcons(branding.value?.siteFavicon)),
 });
 
 const form = reactive({

@@ -9,6 +9,7 @@ export default defineConfig({
   ignoreDeadLinks: [/^http:\/\/localhost/],
 
   head: [
+    ['link', { rel: 'icon', type: 'image/png', href: '/trackarr/favicon.png' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     [
       'link',
@@ -31,7 +32,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: '/logo.svg',
+    logo: '/logo.webp',
 
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },

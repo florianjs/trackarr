@@ -1,5 +1,5 @@
 import { isDemoMode } from './demo';
-import { TRACKARR_LOGO } from '../../shared/utils/brand';
+import { resolveSiteLogo } from '../../shared/utils/brand';
 import { eq } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
@@ -371,7 +371,7 @@ export async function getSiteName(): Promise<string> {
  */
 export async function getSiteLogo(): Promise<string> {
   const value = await getSetting(SETTINGS_KEYS.SITE_LOGO);
-  return value || TRACKARR_LOGO;
+  return resolveSiteLogo(value);
 }
 
 /**

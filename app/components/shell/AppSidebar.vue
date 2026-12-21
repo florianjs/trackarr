@@ -17,7 +17,7 @@
     <!-- Brand -->
     <div class="brand h-14 shrink-0 flex items-center gap-2.5 px-4 border-b border-border">
       <NuxtLink to="/" :aria-label="branding?.siteName || 'Trackarr'" :no-prefetch="preview" class="flex items-center gap-2 min-w-0" @click.capture="follow($event, '/', 'shell.nav.home')">
-        <KrakenMark v-if="kraken" class="size-8 shrink-0" />
+        <TrackarrMark v-if="defaultMark" class="size-8 shrink-0" />
         <span
           v-else-if="!admin"
           class="w-7 h-7 shrink-0 rounded flex items-center justify-center overflow-hidden"
@@ -32,7 +32,7 @@
           <Icon v-else :name="branding?.siteLogo || 'ph:broadcast-bold'" class="text-black text-base" />
         </span>
         <span v-else class="admin-mark"><Icon name="ph:shield-check-fill" /></span>
-        <KrakenName v-if="kraken && isTrackarrName(branding?.siteName, branding?.siteNameColor, branding?.siteNameBold)" class="brand-name" />
+        <TrackarrName v-if="defaultMark && isTrackarrName(branding?.siteName, branding?.siteNameColor, branding?.siteNameBold)" class="brand-name" />
         <span v-else
           class="brand-name text-sm truncate"
           :class="(branding?.siteNameBold ?? true) ? 'font-semibold' : 'font-medium'"
@@ -95,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { isKrakenMark, isTrackarrName } from '~~/shared/utils/brand';
+import { isTrackarrMark, isTrackarrName } from '~~/shared/utils/brand';
 import type { HomeBranding } from '~/utils/home';
 
 interface NavItem {
@@ -117,7 +117,7 @@ const props = defineProps<{
   preview?: boolean;
   branding: HomeBranding | null;
 }>();
-const kraken = computed(() => isKrakenMark(props.branding?.siteLogo, props.branding?.siteLogoImage));
+const defaultMark = computed(() => isTrackarrMark(props.branding?.siteLogo, props.branding?.siteLogoImage));
 const emit = defineEmits<{ toggle: []; close: []; preview: [path: string, label: string] }>();
 
 function follow(event: MouseEvent, path: string, label: string) {
@@ -212,8 +212,8 @@ function isActive(item: NavItem): boolean {
 .admin-label { color:var(--site-tone); background:rgb(var(--free)/.14); padding:3px 7px; border-radius:6px; font-size:12px; line-height:1.4; font-weight:600 }
 @media(min-width:1024px) { .compact .admin-label { display:none } }
 
-.brand .brand-name.kraken-name { font-size:21px }
-.admin-sidebar .brand-name:not(.kraken-name) { font:700 15px var(--display); letter-spacing:.015em }
+.brand .brand-name.trackarr-name { font-size:21px }
+.admin-sidebar .brand-name:not(.trackarr-name) { font:700 15px var(--display); letter-spacing:.015em }
 .admin-sidebar:not(.compact) nav { padding:16px 13px }
 .admin-sidebar nav > div+div { margin-top:18px }
 .admin-sidebar nav p { margin:0 12px 6px; padding:0; color:rgb(var(--ink-3)); font-size:12px; font-weight:600 }
