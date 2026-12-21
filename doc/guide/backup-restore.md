@@ -14,14 +14,17 @@ Do the three things on this page: make backups **every night**, copy them **off 
 | --- | --- | --- |
 | Database | `postgres_data` volume | `scripts/backup.sh` |
 | `.env` | `/opt/trackarr/.env` | Encrypted copy made by `scripts/backup.sh`, or your password manager |
-| Uploaded images | `uploads_data` volume | `scripts/backup.sh --uploads` |
+| Logos, avatars and other uploaded images | PostgreSQL after the disk import | Included in the database dump |
+| Legacy files still on disk | `uploads_data` volume | `scripts/backup.sh --uploads` |
+
+For experimental storage with two consenting operators, see the [private archive pilot](./archive-storage.md). A catalogue partnership does not authorize depositing a backup.
 
 Two values of `.env` cannot be regenerated without consequences:
 
 | Variable | If you lose it |
 | --- | --- |
 | `IP_HASH_SECRET` | Stored IP hashes no longer match anyone: IP bans and abuse history are void |
-| `NUXT_SESSION_SECRET` | Every user is logged out |
+| `NUXT_SESSION_SECRET` | Users lose their sessions. In the single-server Compose configuration this secret also protects paired federation credentials. |
 
 The others (`DB_PASSWORD`, `PG_SUPERUSER_PASSWORD`, `REDIS_PASSWORD`, `TRACKER_INTERNAL_TOKEN`) belong to one install and are generated again on a new server. Passkeys and login verifiers are in the database: they come back with it.
 
@@ -130,6 +133,10 @@ sudo shred -u /root/trackarr-backup.key
 
 ## Restoring
 
+::: warning Federated or previously federated installations
+Follow the [isolated recovery procedure](./archive-storage.md#restore-one-origin) before starting services. A normal restore also leaves the app and tracker stopped when the database contains federation records. Manual imports and older releases do not automatically apply this safeguard.
+:::
+
 ### On the Same Server
 
 ```bash
@@ -137,7 +144,7 @@ cd /opt/trackarr
 sudo ./scripts/restore.sh /var/backups/trackarr/trackarr-db-20261201-033000.sql.gz
 ```
 
-The script checks that the file can be read, asks you to type `restore`, dumps the current database first (in case the restore is the mistake), stops the app and the tracker, replaces the database, gives every table to the role the app connects with (`DB_USER`) and starts everything again. Add `--identity FILE` for an encrypted backup and `--uploads ARCHIVE` to put uploaded images back.
+The script checks the file, asks you to type `restore`, makes a safety backup, stops the app and tracker, replaces the database and transfers ownership to `DB_USER`. A standalone restore starts the services again. Add `--identity FILE` for an encrypted backup and `--uploads ARCHIVE` for legacy files. Under a recovery hold, the archive is checked only and must be restored separately offline.
 
 Everything written since the backup was made is lost. If the load fails, the app is left stopped on purpose: on an empty database, the first visitor to register becomes the administrator.
 
@@ -175,7 +182,7 @@ sudo ./scripts/restore.sh /root/trackarr-db-20261201-033000.sql.gz.age --identit
 sudo shred -u /root/trackarr-backup.key
 ```
 
-The restore starts every service again, which also applies the new secrets.
+A standalone restore starts every service again and applies the new secrets. If the script reports a recovery hold, keep the replacement offline and [review changes since the backup](./archive-storage.md#restore-one-origin).
 
 ### By Hand
 
