@@ -29,7 +29,7 @@ The **Panic Button** allows administrators to **instantly encrypt all sensitive 
                               ▼
 ┌───────────────────────────────────────────────────────────────────┐
 │                       RESTORED STATE                              │
-│  All data restored to original state                              │
+│  Protected data restored, sharing still suspended                 │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
@@ -79,8 +79,11 @@ Everything below is encrypted in a single database transaction: a crash midway l
 | IP appeals | Member's message, staff note |
 | Shoutbox mutes | Reason |
 | Audit log | Summary and details of every staff action (action code, actor and time stay) |
+| Federation | Operator and zone labels on custody checks |
 
 ### What Gets Deleted
+
+The database transaction removes the warrant canary, outstanding pairing invitations, source measurements and calls for seeders. It switches off source monitoring and invalidates active federation leases and peer sharing permissions. Used invitation identifiers remain for replay protection.
 
 Logs that hold passkeys or IPs are deleted from Redis, not encrypted, and are **not restored**:
 
@@ -93,6 +96,8 @@ Logs that hold passkeys or IPs are deleted from Redis, not encrypted, and are **
 | `tracker:abuse_events` | Pending tracker abuse events (IPs) |
 
 ### What Stays in Clear
+
+- Federation link identifiers, policy, activity counters, info hashes, inventory revisions, withdrawals and signed custody records. Stored pairing secrets and private signing keys retain their separate encryption.
 
 - Usernames, roles, ratios, bonus points and timestamps
 - Info hashes: the tracker and torrent stats reference them
@@ -116,7 +121,11 @@ To restore from Panic Mode:
 2. Enter the original Panic Password
 3. Click **Restore**
 
-The system will decrypt all data and return to normal operation.
+Restore with the same application version that started panic mode or a compatible newer version. Older builds cannot decrypt the custody labels added in this release.
+
+Active [federation links](/guide/federation) remain in quarantine. Check the incident and the partner identities before publishing a new canary. Both operators must manually resume a suspended relationship after verification. A revoked link stays closed. Re-enable source monitoring separately to start collecting new measurements.
+
+Panic mode cannot recall copies already delivered to other operators, erase existing backups or stop an independently operated preservation agent.
 
 Nobody can sign in while the data is encrypted. If no admin session is left open, open `/emergency` on your site: the page has a **Restore the database** form that needs only the panic password.
 
