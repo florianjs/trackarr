@@ -59,6 +59,20 @@ describe('TtlCache', () => {
     expect(cache.size).toBe(100);
   });
 
+  it.each(['delete', 'expire'])('releases the eviction cursor when %s empties the cache', mode => {
+    let now = 0;
+    const cache = new TtlCache<number, number>(10, 4, () => now);
+    for (let i = 0; i < 5; i++) cache.set(i, i);
+    now = 11;
+    for (let i = 1; i < 5; i++) {
+      if (mode === 'delete') cache.delete(i);
+      else cache.get(i);
+    }
+    expect(cache.size).toBe(0);
+    // A live iterator can retain the backing tables of the empty Map.
+    expect(cache).toHaveProperty('oldest', undefined);
+  });
+
   it('shares one load between concurrent callers', async () => {
     const cache = new TtlCache<string, number>(1000);
     let loads = 0;
