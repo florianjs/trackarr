@@ -249,6 +249,49 @@ The 175-second announce run measured 17,101 responses after warm-up, with a 34 m
 
 With one navigation every 20–40 seconds per tab, **225 browsing members plus 100 announces/s** met the navigation budget in the second half on both optimized runs. Allow more headroom for synchronized sign-ins and full page reloads. These short tests exclude browser rendering and asset downloads.
 
+## Comparing tracker versions, 21 December 2026
+
+The [server sizing history](https://florianjs.github.io/trackarr/guide/server-sizing.html#historical-sizing-estimates) keeps dated measurements alongside the original hardware and price assumptions. For each new comparison, append the commit, test date, hardware, workload, metric and result. Keep the older rows. Record the provider, currency, tax treatment and quote date separately from measured capacity. A change in the hosting offer alone says nothing about a performance improvement.
+
+For the four-version comparison, build each checkout with its own locked dependencies and run `large_swarm_capacity` alone in release mode on macOS arm64 under `/usr/bin/time -l`. Use a fresh process for each of three runs. Compare peak memory footprint, population time and elapsed time for one statistics pass. Use the same counters and units for every version.
+
+The v1.5 audit commit `547c8ae` and v2.0.0 release `fa896f0` predate this test. In temporary exports, register a test-only module containing just `large_swarm_capacity` from `56aa41e` with its imports. Change the update's `clock: || now` to `now`. Construct one `crate::dedupe::Dedupe::default()` outside the loop, call its `purge(now)` in place of `swarms.purge_duplicates(now)` and assert that `dedupe.claim(&info_hash, &peer_id, Event::Started, now)` succeeds after each insert. The newer tracker performs this check inside the swarm. Keep all totals and role assertions. No production code was backported.
+
+## One million resident peers on a shared VPS, 21 December 2026
+
+This announce-only run used the compact Rust build from [#222](https://github.com/florianjs/trackarr/pull/222), PostgreSQL 16, Redis 7 and one active HTTPS proxy at a time. No web workload or PgBouncer ran in this test. Docker used an internal network on a 5-vCPU Xeon E5-2680 v2 host with 5,931 MiB of RAM. The proxy had CPUs 0–1, k6 had CPUs 2–3 capped at 1.75 cores, and Rust and PostgreSQL shared CPUs 3–4 with a one-core limit each. The generator and database could contend for CPU 3.
+
+We used the Trackarr schema and the synthetic IDs from `scale.sql`. Increase the account and history counts to 500,000, approve all 347,871 torrents and add an unfinished history record for slot zero of each of the first 50,000 accounts. The resulting 550,000 history rows are much smaller than a long-running tracker's history. Restore a version-1 snapshot with 20 peers per active account, constructed from `peerOf` in `k6/announce.js`. Set the previous counters and timestamps ten minutes back. The restored tracker reported 899,859 seeders and 100,141 leechers across 277,887 populated swarms.
+
+Use the certificate generation and proxy settings from the [fixed-response HTTPS comparison](https://github.com/florianjs/trackarr/tree/e5b6f61/tests/load/edge). Replace its Nginx origin with the Rust tracker at `trackarr-tracker:8080`. Only inside the private network, forward the synthetic test IPs. Use `USERS=50000 TORRENTS=347871 PPU=20 SPREAD=1 PREALLOCATED_VUS=100 MAX_VUS=200` with fresh HTTPS connections and default intervals. Every run restarts the sequence at zero, reusing some accounts and lookups.
+
+Warm up each proxy for eight seconds at 100/s. The first 20-second Caddy run at 333/s overlapped a full stats publication. All 6,478 requests succeeded but k6 missed 182 starts. Keep this cold result separate. The following six 20-second runs used the order Nginx, HAProxy, Caddy, Caddy, HAProxy, Nginx.
+
+| Proxy | CPU (vCPUs), each run | p95 including TLS | Missed starts |
+| --- | ---: | ---: | ---: |
+| Nginx | 0.64 / 0.58 | 18.4 / 6.5 ms | 0 / 0 |
+| HAProxy | 0.74 / 0.68 | 16.9 / 20.1 ms | 0 / 0 |
+| Caddy | 0.91 / 0.87 | 37.0 / 9.3 ms | 58 / 0 |
+
+All 39,907 delivered requests succeeded. Pending accounting returned to zero after the series. Rust used roughly 237–239 MiB of anonymous memory at the six endpoints. PostgreSQL CPU ranged from about 0.04 to 0.61 vCPU, depending on cache state and the timing of writes. Background maintenance, shared CPU and missed starts limit comparisons between individual runs.
+
+A separate 75-second HAProxy run at 500/s delivered 37,137 valid responses, p95 106.5 ms, and missed 364 starts. Dividing service CPU deltas by 75 s gives 1.08 vCPUs for HAProxy, 0.79 for PostgreSQL, 0.27 for Rust and 0.007 for Redis. At the end 1,804 entries awaited accounting and the count returned to zero before the next test. This workload exceeded the rate the setup could reliably deliver.
+
+In a 90-second Nginx run at 333/s, all 28,553 sent requests succeeded, p95 was 387.5 ms and k6 missed 1,418 starts. The 200-VU limit was reached. The accounting queue drained to zero eight seconds later. The 20-second results would overstate what this configuration could sustain.
+
+For a repeat, the tracker shared CPUs 0–1 with Nginx, PostgreSQL and Redis used CPU 4 and k6 used CPUs 2–3. All 28,765 requests succeeded, p95 was 446.7 ms and k6 missed 1,208 starts. CPU steal averaged 2.7% across the host with a maximum one-second sample of 37.8%. Across the whole experiment the tracker counted 143,243 announces, PostgreSQL recorded 143,243 account updates and 129,154 history updates, and pending accounting returned to zero. A separate generator host and a full renewal cycle would be needed to estimate sustained capacity.
+
+### PostgreSQL credits with 50,000 active accounts
+
+After the 90-second run, copy the first 50,000 synthetic accounts in ID order into two tables with the same indexes, following `scale-writes.sql`. Use fillfactor 100 and 75. In one transaction run ten disjoint batches of 2,500 accounts each in numeric member order, alternating which table runs first. Add 0.20 bonus points per account using the same array update as the tracker. Verify affected row counts, read `pg_stat_xact_user_tables` and roll back both copies.
+
+| Fillfactor | Initial heap | Median statement | Slowest statement | Same-page updates |
+| --- | ---: | ---: | ---: | ---: |
+| 100 | 10 MiB | 174 ms | 255 ms | 0 / 25,000 |
+| 75 | 14 MiB | 77 ms | 406 ms | 17,732 / 25,000 |
+
+These are freshly packed copies. The running fixture already saw 49,097 same-page updates out of 114,478 account updates. The transaction excludes commit costs and sustained vacuum activity. It cannot establish the impact of a fillfactor change on an existing installation.
+
 ## Large catalogue completion reads, 21 December 2026
 
 Compare the optimized web cache (`3ba5734`, A) with the same code plus deferred swarm counts and read-only batches (B). Use Node 26.15.1 on macOS and a dedicated Redis 7 container with one CPU and 512 MiB. Generate 347,871 ascending hashes as 40-digit hexadecimal strings with leading zeroes. For each zero-based index i, store i completions, i modulo 100 seeders and one leecher using the normal prefixed keys.
