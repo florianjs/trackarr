@@ -216,7 +216,8 @@ async fn renewals() {
     let start = Instant::now();
     stream::iter(requests)
         .for_each_concurrent(128, |(req, ip)| async move {
-            let response = tracker.announce(&req, ip).await.unwrap();
+            let (response, applied) = tracker.announce(&req, ip).await.unwrap();
+            assert_eq!(applied, Applied::Updated);
             let expected = if req.is_seeder() {
                 "8:intervali1800e"
             } else {

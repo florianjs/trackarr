@@ -31,6 +31,9 @@ pub struct Batch<K, V> {
 
 impl<K: Send + 'static, V: Send + 'static> Batch<K, V> {
     /// The loader must return exactly one result per input, in input order.
+    /// Timeout drops the loader future. A PostgreSQL loader must detach a
+    /// busy connection on drop (see lookups::batch_query), since a timed
+    /// out client read does not guarantee server-side cancellation.
     pub fn new<F, Fut>(load: F) -> Self
     where
         F: Fn(Vec<K>) -> Fut + Send + 'static,
@@ -113,6 +116,22 @@ mod tests {
         for (index, key) in keys.enumerate() {
             assert_eq!(got[index], Ok((key % 3 != 0).then_some(key)));
         }
+    }
+
+    #[tokio::test]
+    async fn a_failed_batch_does_not_poison_later_reads() {
+        let batch = Batch::new(|keys: Vec<usize>| async move {
+            if keys.contains(&0) {
+                Err("offline".to_owned())
+            } else {
+                Ok(keys)
+            }
+        });
+        // The current-thread runtime queues all keys before the worker runs.
+        let results = join_all((0..MAX_BATCH + 1).map(|key| batch.get(key))).await;
+        assert!(results[..MAX_BATCH].iter().all(Result::is_err));
+        assert_eq!(results[MAX_BATCH], Ok(MAX_BATCH));
+        assert_eq!(batch.get(1).await, Ok(1));
     }
 
     #[tokio::test]

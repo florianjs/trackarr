@@ -140,7 +140,11 @@ impl Tracker {
         Ok(())
     }
 
-    pub async fn announce(&self, request: &AnnounceRequest, ip: IpAddr) -> Result<Vec<u8>, String> {
+    pub async fn announce(
+        &self,
+        request: &AnnounceRequest,
+        ip: IpAddr,
+    ) -> Result<(Vec<u8>, Applied), String> {
         let Some(passkey) = request.passkey.as_deref() else {
             return Err("Passkey required".into());
         };
@@ -246,12 +250,15 @@ impl Tracker {
         }
 
         self.announces.fetch_add(1, Ordering::Relaxed);
-        Ok(response::announce(
-            self.config.intervals.seconds(request.is_seeder()),
-            outcome.seeders,
-            outcome.leechers,
-            &outcome.peers,
-            request.compact,
+        Ok((
+            response::announce(
+                self.config.intervals.seconds(request.is_seeder()),
+                outcome.seeders,
+                outcome.leechers,
+                &outcome.peers,
+                request.compact,
+            ),
+            outcome.applied,
         ))
     }
 

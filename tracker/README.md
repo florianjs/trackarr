@@ -108,7 +108,9 @@ Abuse counters in `/metrics`: `trackarr_tracker_rejected_total{reason="invalid_p
 
 ### Monitoring database pressure
 
-Cache misses for users, torrents and download history each have their own bounded queue. A worker sends the first read immediately and groups up to 128 waiting keys on the next read. Each queue holds up to 2,048 requests. A read has a five-second deadline. Errors never enter the cache as successful results.
+Cache misses for users, torrents and download history each have their own bounded queue. A worker sends the first read immediately and groups up to 128 waiting keys on the next read. Each queue holds up to 2,048 requests. A read has a five-second deadline. A failed statement fails the whole batch. A slow statement can also exhaust the deadlines of callers waiting behind it. Errors never enter the cache as successful results.
+
+If a batch times out during a query, the tracker discards the connection so later reads can use a fresh one. PostgreSQL may continue executing the abandoned statement until it finishes or detects the disconnect. Check active statements on the database during an incident. The tracker deadline alone does not bound server execution time.
 
 The private `/metrics` endpoint exposes `trackarr_tracker_lookup_` metrics by `kind` (user, torrent or snatch). Divide the increase of `keys_total` by the increase of `batches_total` for the mean batch size. Watch `busy_microseconds_total`, `queued`, `failed_batches_total` and `rejected_total`. A growing queue and a worker busy almost the entire minute indicate read pressure. Check `trackarr_tracker_pending_accounting` separately. If it keeps growing across several flush intervals, inspect the database write times and tracker errors.
 

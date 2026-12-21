@@ -12,6 +12,7 @@ use axum::routing::get;
 use crate::client_ip::{client_ip, forwarded_for};
 use crate::query::{self, MAX_SCRAPE_HASHES, Params};
 use crate::response;
+use crate::swarms::Applied;
 use crate::tracker::Tracker;
 
 pub fn router(tracker: Arc<Tracker>) -> Router {
@@ -60,9 +61,9 @@ async fn announce(
 
 // Both outcomes have HTTP status 200. Only the tracker can tell the proxy
 // which routine successes it can omit from the access log.
-fn announce_response(result: Result<Vec<u8>, String>) -> Response {
+fn announce_response(result: Result<(Vec<u8>, Applied), String>) -> Response {
     match result {
-        Ok(body) => {
+        Ok((body, Applied::Updated | Applied::Removed)) => {
             let mut response = bencoded(body);
             response.headers_mut().insert(
                 "x-trackarr-announced",
@@ -70,6 +71,9 @@ fn announce_response(result: Result<Vec<u8>, String>) -> Response {
             );
             response
         }
+        // Preserve the existing wire response for an ownership conflict,
+        // but keep the access log for this ignored update.
+        Ok((body, _)) => bencoded(body),
         Err(reason) => fail(&reason),
     }
 }
@@ -107,9 +111,11 @@ mod tests {
 
     #[test]
     fn only_accepted_announces_can_skip_access_logging() {
-        let accepted = announce_response(Ok(response::announce(600, 0, 0, &[], true)));
+        let body = response::announce(600, 0, 0, &[], true);
+        let accepted = announce_response(Ok((body.clone(), Applied::Updated)));
         assert_eq!(accepted.headers()["x-trackarr-announced"], "1");
         for refused in [
+            announce_response(Ok((body, Applied::NotOwner))),
             fail("invalid ip"),
             announce_response(Err("Invalid passkey".into())),
         ] {
