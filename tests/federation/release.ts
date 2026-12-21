@@ -55,17 +55,26 @@ async function seed() {
   console.log('OK non-superuser on PostgreSQL',role.version);
   const [before]=await sqlA`select to_regclass('public.federation_links') as links`;
   assert.equal(before!.links,null);
-  await sqlA`insert into users(id,username,passkey,uploaded) values('owner','owner','fixture',41)`;
+  await sqlA`insert into users(id,username,passkey,uploaded,downloaded) values('owner','owner','fixture',41,17)`;
   await sqlA`insert into categories(id,name,slug) values ('pilot','Pilot','pilot'),('other','Other','other')`;
-  await sqlA`insert into torrents(id,info_hash,name,size,uploader_id,is_approved)
-    values('local',${file(0).infoHash},'Before upgrade',20,'owner',true)`;
+  const legacy=file(0);
+  await sqlA`insert into torrents(id,info_hash,name,size,uploader_id,is_approved,category_id,torrent_data)
+    values('local',${legacy.infoHash},'Before upgrade',20,'owner',true,'other',${legacy.torrentData})`;
   console.log('OK v2.1.0 existing installation seeded before migrations');
 }
 async function exercise() {
   const start=Date.now();
   for (const site of [a,b]) {
-    assert.equal((await site.select().from(users))[0]!.uploaded,41);
-    assert.equal((await site.select().from(torrents))[0]!.name,'Before upgrade');
+    assert.deepEqual(await site.select({uploaded:users.uploaded,downloaded:users.downloaded}).from(users),
+      [{uploaded:41,downloaded:17}]);
+    const [legacy]=await site.select().from(torrents);
+    assert.equal(legacy?.name,'Before upgrade');
+    assert.equal(legacy.uploaderId,'owner');
+    assert.equal(legacy.categoryId,'other');
+    assert.equal(legacy.isApproved,true);
+    assert.equal(legacy.infoHash,file(0).infoHash);
+    assert.deepEqual(legacy.torrentData,file(0).torrentData);
+    assert.deepEqual(await site.select().from(schema.federationSources),[]);
     assert.deepEqual(await site.select().from(links),[]);
     assert.deepEqual(await site.select().from(schema.federationCredentials),[]);
     assert.deepEqual(await site.select().from(schema.federationOutbox),[]);
@@ -76,7 +85,7 @@ async function exercise() {
   await a.insert(torrents).values([file(1),{...file(2),categoryId:'other'}]);
   assert.equal(await serve(a,toB.id,{action:'list',after:'',check:[]}),null);
   assert.deepEqual(await a.select().from(schema.federationOutbox),[]);
-  console.log('OK two schema pushes, no peers or offers and original rows intact');
+  console.log('OK two schema pushes, original torrent, owner and both ratio counters intact, no links, sources or offers');
   await activate();
   const sync=async()=>pull(b,toA,await readLink(b,toA),send);
   await sync();
@@ -139,6 +148,7 @@ async function exercise() {
   assert.deepEqual(await readLink(b,toA),stopped);
   const [owner]=await b.select().from(users);
   assert.equal(owner!.uploaded,241+(process.env.LAB_PREVIOUS?4:0));
+  assert.equal(owner!.downloaded,17);
   assert.equal((await imported(0))?.name,'Edited during pause');
   await activate();
   process.env.FEDERATION_DISABLED='true';
@@ -151,6 +161,11 @@ async function exercise() {
   assert.equal((await imported(1))?.isActive,false);
   assert.equal(await imported(2),undefined);
   for (const n of [3,4]) assert.equal((await imported(n))?.isApproved,false);
+  assert.equal((await imported(0))?.uploaderId,'owner');
+  assert.deepEqual(await a.select().from(schema.federationOutbox)
+    .where(eq(schema.federationOutbox.infoHash,file(0).infoHash)),[]);
+  assert.deepEqual(await b.select().from(schema.federationSources)
+    .where(eq(schema.federationSources.infoHash,file(0).infoHash)),[]);
   assert.equal((await imported(0))?.name,'Edited during pause');
   assert.deepEqual(await b.select().from(schema.federationPeerChoices),[]);
   console.log('OK disabled worker made zero calls, explicit reactivation applied withdrawal and two pending proposals, no scope expansion');
