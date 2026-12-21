@@ -11,6 +11,15 @@ const [a] = parsePartners(partner('a.example'));
 const [b] = parsePartners(partner('b.example'));
 
 describe('voluntary federation', () => {
+  it('requires an explicit matching catalogue profile even on the first canary check', () => {
+    const message = issue(a!, { action:'canary' });
+    expect(message.profile).toBe('catalogue-v1');
+    expect(authentic(b!,envelope.parse(message))).toBe(true);
+    for (const profile of [undefined, 'catalogue-v0', 'catalogue-v2', null]) {
+      expect(envelope.safeParse({...message,profile}).success).toBe(false);
+    }
+    expect(envelope.safeParse({...message,capabilities:['peers']}).success).toBe(false);
+  });
   it.each(['localhost', 'example.com:443', '127.1', 'user@host.example', '-site.example', 'sub.local', 'intranet'])(
     'rejects invitation domain %s', to => {
       expect(pairingSchema.safeParse({ action: 'invite', from: 'a.example', to, address: '8.8.8.8' }).success).toBe(false);

@@ -3,13 +3,13 @@ import type { db } from '../db';
 import { checkPartner, pull, type Exchange, type Link } from './catalog';
 import { auditCustody } from './protection';
 import { acquire, release, LeaseExpired, Overloaded, type Failure } from './lease';
-import { InvalidPage, type Partner } from './protocol';
+import { federationDisabled, InvalidPage, type Partner } from './protocol';
 
 // No HTTP request holds a SQL transaction open. Both SQL writes and lease
 // release require the current token, including on the error path.
 export async function synchronize(database: typeof db, peer: Partner, target: Link,
   send: Exchange, invalidate: () => void, stopping = () => false) {
-  if (target.id !== peer.id || stopping()) return;
+  if (federationDisabled() || target.id !== peer.id || stopping()) return;
   const lease = await acquire(database,target);
   if (!lease) return;
   let verified = false;

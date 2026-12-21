@@ -119,7 +119,11 @@ export function partners() {
   return parsePartners(readOptionalSecret('FEDERATION_PEERS') || '');
 }
 
+// Both peers must accept the same complete catalogue profile before data
+// flows. Never retry a rejected request without epochs, audits or byte limits.
+export const CATALOGUE_PROFILE = 'catalogue-v1';
 export const envelope = z.object({
+  profile: z.literal(CATALOGUE_PROFILE),
   channel: hex, nonce: hex, time: z.number().int().positive(),
   query: requestSchema, proof: hex,
 }).strict();
@@ -128,19 +132,21 @@ type Message = z.infer<typeof envelope>;
 export function issue(peer: Partner, query: Query): Message {
   const nonce = randomBytes(32).toString('hex');
   const time = Date.now();
-  const proof = mac(peer.key, JSON.stringify(['request', nonce, time, query]));
-  return { channel: peer.channel, nonce, time, query, proof };
+  const profile = CATALOGUE_PROFILE;
+  const proof = mac(peer.key, JSON.stringify(['request', profile, nonce, time, query]));
+  return { profile, channel: peer.channel, nonce, time, query, proof };
 }
 
 export function authentic(peer: Partner, message: Message) {
-  const { nonce, time, query, proof } = message;
+  const { profile, nonce, time, query, proof } = message;
+  if (profile !== CATALOGUE_PROFILE) return false;
   if (peer.channel !== message.channel || Math.abs(Date.now() - time) > 60_000) return false;
-  const expected = mac(peer.key, JSON.stringify(['request', nonce, time, query]));
+  const expected = mac(peer.key, JSON.stringify(['request', profile, nonce, time, query]));
   return timingSafeEqual(Buffer.from(proof), Buffer.from(expected));
 }
 
 export function responseProof(peer: Partner, nonce: string, body: string) {
-  return mac(peer.key, 'response:' + nonce + ':' + body);
+  return mac(peer.key, 'response:' + CATALOGUE_PROFILE + ':' + nonce + ':' + body);
 }
 
 // Only the canonical private v1 info dictionary may cross the boundary.
