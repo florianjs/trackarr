@@ -15,32 +15,40 @@ Choose a monthly budget or enter **1 to 500,000 registered members**. This guide
 
 ## What budget for my community?
 
-These v2 examples assume 5% of members browsing at peak, 20 active peers per account, 90% seeders and 25% headroom. The two price columns compare **10-minute and 30-minute seed intervals**. Downloads always renew every ten minutes. Amounts are monthly server costs before extras.
+These v2 examples assume 5% of members browsing at peak, 20 active peers per account, 90% seeders and 25% headroom. Compare **10, 30 and 60 minutes between seed announces**. Downloads always renew every ten minutes. Amounts are monthly server costs before extras.
 
-| Registered | Browsing | Peers | 10 min | 30 min |
-| ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 50 | 20,000 | €8.26 | €8.26 |
-| 2,500 | 125 | 50,000 | €14.50 | €8.26 |
-| 3,000 | 150 | 60,000 | €14.50 | €8.26 |
-| 5,000 | 250 | 100,000 | €26.92 | €14.50 |
-| 10,000 | 500 | 200,000 | €26.92 | €26.92 |
-| 20,000 | 1,000 | 400,000 | €45.36 | €26.92 |
-| 30,000 | 1,500 | 600,000 | €45.36 | €26.92 |
-| 50,000 | 2,500 | 1 million | €134.22 | €67.11 |
-| 100,000 | 5,000 | 2 million | €201.33 | €134.22 |
-| 200,000 | 10,000 | 4 million | €335.55 | €201.33 |
-| 250,000 | 12,500 | 5 million | €402.66 | €268.44 |
-| **500,000** | **25,000** | **10 million** | **€738.21** | **€469.77** |
+| Registered | Browsing | Peers | 10 min | 30 min | 60 min |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 50 | 20,000 | €8.26 | €8.26 | €8.26 |
+| 2,500 | 125 | 50,000 | €14.50 | €8.26 | €8.26 |
+| 3,000 | 150 | 60,000 | €14.50 | €8.26 | €8.26 |
+| 5,000 | 250 | 100,000 | €26.92 | €14.50 | €14.50 |
+| 10,000 | 500 | 200,000 | €26.92 | €26.92 | €26.92 |
+| 20,000 | 1,000 | 400,000 | €45.36 | €26.92 | €26.92 |
+| 30,000 | 1,500 | 600,000 | €45.36 | €26.92 | €26.92 |
+| 50,000 | 2,500 | 1 million | €134.22 | €67.11 | €45.36 |
+| 100,000 | 5,000 | 2 million | €201.33 | €134.22 | €134.22 |
+| 200,000 | 10,000 | 4 million | €335.55 | €201.33 | €201.33 |
+| 250,000 | 12,500 | 5 million | €402.66 | €268.44 | €268.44 |
+| **500,000** | **25,000** | **10 million** | **€738.21** | **€469.77** | **€402.66** |
 
 **Read the prices as tiers.** The €8.26 and €14.50 examples use short mixed tests on different hardware. All higher amounts are CPU budget projections. The cents come from the price list. Real costs depend on processor speed, disk I/O, network capacity, redundancy and backups. No listed plan has been benchmarked directly.
 
-At **5,000 members**, a 30-minute seed interval reduces periodic traffic from 167 to 67 announces/s. That puts the projected workload inside the four-vCPU profile. [Longer intervals](./server-sizing#options-to-test) also delay credit and the discovery of disconnected peers.
+**Is an hour worth it?** At 5,000 members, moving from 30 to 60 minutes cuts renewals from about 67 to 42/s but keeps the same €14.50 tier. At 50,000 members it drops one tier, from €67.11 to €45.36.
+
+At 60 minutes, a late announce can cost a member seed time. Trackarr credits at most one hour per renewal, so a 65-minute gap earns 60 minutes. A disconnected seeder can remain listed for 70 minutes. [Compare the trade-offs](./server-sizing#options-to-test) before changing the default.
 
 ### Planning for 500,000 members
 
-With **10 million active peers**, budget roughly **€470–740/month for compute** in these two scenarios. The model gives about 110 vCPUs at 30 minutes and 170 at 10 minutes, rounded up to seven and eleven 16-vCPU price units. The corresponding renewal rates are about 6,667/s and 16,667/s. These are averages before retries and bursts.
+With **10 million active peers** and **25,000 people browsing**, estimated compute costs range from **€403 to €738/month**. The website load stays the same across all three scenarios.
 
-This is a way to price CPU demand. **Do not run independent trackers behind a load balancer.** Keep one active tracker for the swarm and test the database, TLS termination and web workers separately. The [12-million-peer memory test](./server-sizing#version-comparison) did not include 25,000 simultaneous visitors or sustained renewals. Both scenarios need full-scale testing before purchase.
+| Seed interval | Renewals/s | Estimated vCPUs | 16-vCPU price units |
+| --- | ---: | ---: | ---: |
+| 10 min | 16,667 | 170 | 11 |
+| 30 min | 6,667 | 110 | 7 |
+| 60 min | 4,167 | 95 | 6 |
+
+Renewal rates are averages before retries and bursts. This is a way to price CPU demand. **Do not run independent trackers behind a load balancer.** Keep one active tracker for the swarm and test the database, TLS termination and web workers separately. The [12-million-peer memory test](./server-sizing#version-comparison) did not include 25,000 simultaneous visitors or sustained renewals. All three scenarios need full-scale testing before purchase.
 
 ## How many members per budget?
 

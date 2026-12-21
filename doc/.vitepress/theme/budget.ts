@@ -10,6 +10,7 @@ const blocks = [
   { price: 6711, cores: 16, ram: 64 },
 ]
 const largest = blocks[2]
+export const seedIntervals = [600, 1200, 1800, 3600]
 export const maxMembers = 500000
 export const defaults = {
   budget: 15, extras: 0, peers: 20, browsing: 5, seedInterval: 600, reserve: 25,
@@ -68,7 +69,7 @@ export function plan(settings: Settings, target?: number) {
   if (!Number.isInteger(peers) || peers < 1 || peers > 10000 ||
       !Number.isInteger(browsing) || browsing < 1 || browsing > 100 ||
       !Number.isInteger(reserve) || reserve < 0 || reserve > 90 ||
-      ![600, 1200, 1800].includes(seedInterval)) {
+      !seedIntervals.includes(seedInterval)) {
     return { error: 'Use whole numbers for peers (1–10,000), browsing (1–100%) and reserve (0–90%).' }
   }
   // Invert the same increasing price steps used by the community table.
