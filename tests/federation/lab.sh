@@ -73,20 +73,29 @@ if [[ ${1:-} == --inventory ]]; then
   ./node_modules/.bin/tsx tests/federation/inventory.ts resume
   exit
 fi
-if [[ ${1:-} == --tracker ]]; then
+if [[ ${1:-} == --tracker || ${1:-} == --partition ]]; then
   cargo build --manifest-path tracker/Cargo.toml --locked --offline
-  export LAB_TRACKER=1
+  if [[ ${1:-} == --tracker ]]; then export LAB_TRACKER=1; fi
 fi
 if [[ ${1:-} == --rarity-ui ]]; then export LAB_RARITY_UI=1; set -- --browser; fi
 if [[ ${1:-} == --panic ]]; then export LAB_PANIC=1; set -- --browser; fi
-if [[ ${1:-} == --browser || ${1:-} == --tracker ]]; then
-  docker exec "$container" createdb -U postgres -T lab_a lab_web
-  docker exec "$container" createdb -U postgres -T lab_a lab_receiver
+if [[ ${1:-} == --browser || ${1:-} == --tracker || ${1:-} == --partition ]]; then
   cache=$(docker run --rm -d --pull=never -p 127.0.0.1::6379 redis:7-alpine redis-server --requirepass "$password")
   trap 'docker stop "$container" "$cache" >/dev/null' EXIT
   export REDIS_PASSWORD="$password" REDIS_URL="redis://127.0.0.1:$(docker port "$cache" 6379/tcp | cut -d: -f2)"
   certs=$(mktemp -d)
   trap 'docker stop "$container" "$cache" >/dev/null; unlink "$certs/key.pem"; unlink "$certs/cert.pem"; rmdir "$certs"' EXIT
+  if [[ ${1:-} == --partition ]]; then
+    test -f .output/server/index.mjs
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
+      -subj '/CN=a.example' -addext 'subjectAltName=DNS:a.example,DNS:b.example,DNS:c.example,IP:127.0.0.1' \
+      -keyout "$certs/key.pem" -out "$certs/cert.pem"
+    NODE_EXTRA_CA_CERTS="$certs/cert.pem" LAB_KEY="$certs/key.pem" NODE_ENV=test \
+      FEDERATION_DISABLED=false TRACKARR_DEMO=false ./node_modules/.bin/tsx tests/federation/partition/run.ts "${@:2}"
+    exit
+  fi
+  docker exec "$container" createdb -U postgres -T lab_a lab_web
+  docker exec "$container" createdb -U postgres -T lab_a lab_receiver
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
     -subj '/CN=partner.example' -addext 'subjectAltName=DNS:partner.example,IP:127.0.0.1' \
     -keyout "$certs/key.pem" -out "$certs/cert.pem"

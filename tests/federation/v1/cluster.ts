@@ -78,7 +78,7 @@ export async function cluster(name:Name) {
   }
   try {
     const line=await lines.next();
-    assert.match(line.value ?? '',/^READY \d+$/,'cluster startup '+name);
+    assert(!line.done && /^READY \d+$/.test(line.value),'cluster startup '+name);
     const dbPort=Number(line.value.split(' ')[1]);
     const local=remote?await port():dbPort;
     if (remote) {
