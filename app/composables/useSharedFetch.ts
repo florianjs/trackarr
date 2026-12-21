@@ -12,21 +12,21 @@ const MAX_AGE_MS = 60_000;
 export function useSharedFetch<T>(url: string, options: { lazy?: boolean; server?: boolean } = {}) {
   const fetchedAt = useState<Record<string, number>>('shared-fetch-at', () => ({}));
   const key = `shared:${url}`;
-  return useFetch<T>(url, {
-    key,
+  const load = usePageLoader<T>(url);
+  return useAsyncData(key, async (app, context) => {
+    const data = await load(app, context);
+    if (import.meta.client) fetchedAt.value[key] = Date.now();
+    return data;
+  }, {
     lazy: options.lazy ?? false,
     server: options.server ?? true,
     getCachedData: (cacheKey, nuxtApp, context) => {
       // An explicit refresh() always asks the server
       if (context.cause !== 'initial') return undefined;
-      // First render in the browser: what the server already fetched
-      if (nuxtApp.isHydrating) return nuxtApp.payload.data[cacheKey];
+      // Reuse a completed read within this render and during hydration.
+      if (import.meta.server || nuxtApp.isHydrating) return nuxtApp.payload.data[cacheKey];
       const at = fetchedAt.value[cacheKey];
       return at && Date.now() - at < MAX_AGE_MS ? nuxtApp.payload.data[cacheKey] : undefined;
-    },
-    onResponse({ response }) {
-      // Stamped in the browser only: the server's clock is not the visitor's
-      if (import.meta.client && response.ok) fetchedAt.value[key] = Date.now();
     },
   });
 }

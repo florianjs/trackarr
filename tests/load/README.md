@@ -284,6 +284,21 @@ A separate replay of the two ledger statements against the original fixture, wit
 
 The catalogue probe compares the original relational query against the new query for the same 25 results. It alternates order and checks the contents, pagination, ties, hidden releases and omission of private torrent blobs. In one repeat with the newest torrent awaiting approval, median time for the first page went from 4.78 to 2.64 ms. At offsets 2,500 and 25,000 it went from 12.97 to 3.00 ms and from 96.98 to 6.90 ms. Offset 25 stayed near 2.1 ms. The measurements exclude network access to the site, page counts, version matching and Redis enrichment.
 
+## Authenticated homepage rendering, 21 December 2026
+
+Compare `50fad76` (A) with request-scoped Nuxt reads (B). Use a production build on macOS with Node 26.15.1, PostgreSQL 16 (2 CPUs, 1 GiB) and Redis 7 (1 CPU, 512 MiB). Use `seed.sql` with `lo=1` and `hi=1000` for 1,000 members, 2,000 torrents and 10,000 history entries. Leave posters and the tracker off.
+
+1. Start a fresh Nuxt process for each run in order A, B, B, A, A, B. Sign in as `load_u101` through `load_u108` and set the English locale.
+2. Warm up with 32 requests. Then issue 400 full `GET /` requests over loopback HTTP in a closed loop, one outstanding request per session. Read the entire HTML response. Reject redirects, wrong usernames or balances, exposed passkeys and repeated CSP nonces.
+3. Measure Node user plus system CPU with `process.cpuUsage()` around the timed requests and divide by 400. Record elapsed time, p95 per request and process peak RSS. Report the median of three runs per build.
+
+| Build | CPU ms/page | Pages/s | p95 | Peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| A | 11.04 | 121 | 82 ms | 436 MiB |
+| B | 9.24 | 156 | 62 ms | 430 MiB |
+
+The 2,400 timed renders exclude login, TLS, static assets and browser execution. Separate Chromium checks covered hydration, catalogue navigation, returning home and session revocation in English, French and Arabic.
+
 ## Mixed HTTPS tests on a five-vCPU VPS, 21 December 2026
 
 The VPS had 5 shared Xeon E5-2680 v2 vCPUs and 5,931 MiB of RAM. The stack used CPUs 0–3. k6 1.4.2 used CPU 4 for announces and an external Mac ran k6 2.4.0 over an SSH tunnel to the private Caddy listener for web traffic. The tunnel adds latency and can introduce queueing. All services ran in a separate Docker project without published ports. The tests used local certificates, synthetic IPs, 10,000 users, 20,000 torrents, 100,000 completed history entries and 200,000 announced peers. The distribution was skewed towards popular torrents, with 179,961 seeders and 20,039 leechers. The warm-up for publishing tracker metrics was 15 seconds. The production interval remained 600 seconds.

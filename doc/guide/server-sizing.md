@@ -2,6 +2,14 @@
 
 Which server a tracker needs for a given number of members and peers, from a load audit of the production stack.
 
+## Website CPU, 21 December 2026
+
+Nuxt can read the dashboard, notices, categories, public statistics, branding and appearance on the current page request. Protected reads still check the member session. This saves CPU on a full page load. In-browser navigation continues to use the API.
+
+On a local production build, eight signed-in sessions loaded the homepage concurrently. Median Node CPU time per page fell from **11.04 to 9.24 ms**. Throughput rose from 121 to 156 pages/s and p95 fell from 82 to 62 ms. Peak process RSS was similar at 436 and 430 MiB. The [test procedure](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#authenticated-homepage-rendering-21-december-2026) excludes login, TLS and tracker traffic.
+
+For a first CPU estimate, multiply full homepage loads per second by CPU seconds per page measured on your hardware. At 50 loads/s and 9.24 ms per render, Node alone would consume about 0.46 of one core. Budget separately for API requests, sign-ins, TLS, PostgreSQL and Redis. Use a mixed test to check latency during bursts.
+
 ## Five-vCPU shared VPS, 21 December 2026
 
 A private test used four vCPUs for the site and one for the announce generator. With 10,000 accounts, 200,000 peers and 134 fresh HTTPS announces/s, two Nuxt processes handled 1,000 authenticated browsing tabs. All 29,030 web HTTP requests and 41,809 announces succeeded. Navigation p95 was **2.36 seconds overall**, falling to **308 ms in the final minute**. A separate 750-tab hold measured 338 ms. These are short load tests. Keep headroom for sign-ins and contention with other VPS tenants.
@@ -41,7 +49,7 @@ The [reproduction notes](https://github.com/florianjs/trackarr/blob/main/tests/l
 > [!NOTE]
 > **Baseline: measured on 1 December 2026**, Trackarr 1.5.0 plus the unreleased changes on `main` (commit `547c8ae`: Node 26, postgres.js 4.2, nuxt-auth-utils 0.6). The figures describe this version. They are kept as the reference to compare later versions against: when an optimization lands, the same tests are run again and this page is updated with a new date.
 
-## Quick answer
+### Historical sizing estimates
 
 | Members | Peers | Server | Indicative price (Dec 2026) |
 | --- | --- | --- | --- |

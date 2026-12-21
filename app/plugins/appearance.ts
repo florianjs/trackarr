@@ -10,7 +10,7 @@ export default defineNuxtPlugin({
   dependsOn: ['i18n:plugin', 'trackarr:locale-cookie'],
   async setup(nuxtApp) {
     const appearance = useAppearance();
-    const { data } = await useAsyncData('appearance', () => $fetch<Appearance>('/api/appearance'));
+    const { data } = await useAsyncData('appearance', usePageLoader<Appearance>('/api/appearance'));
     if (data.value) appearance.value = data.value;
 
     useHead({

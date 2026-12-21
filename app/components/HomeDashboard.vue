@@ -144,7 +144,8 @@ const { t, locale } = useI18n();
 const props = defineProps<{ home: HomeSettings; preview?: boolean }>();
 
 const { user } = useUserSession();
-const { data } = await useFetch<Dashboard>(props.preview ? '/api/dashboard' : '/api/dashboard?home=1');
+const dashboardUrl = props.preview ? '/api/dashboard' : '/api/dashboard?home=1';
+const { data } = await useAsyncData(dashboardUrl, usePageLoader<Dashboard>(dashboardUrl));
 
 const blocks = computed(() => homeSections(props.home).filter(block => block.visible));
 const lists = computed(() => {
