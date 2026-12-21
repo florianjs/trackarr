@@ -426,6 +426,21 @@ try {
   const [ready] = await a.select().from(federationLinks).where(eq(federationLinks.id,left.id));
   assert.equal(ready.state,'ready');
   assert.equal(await serve(a,left.id,{action:'list',after:'',check:[]}),null);
+  // Give the old operator real rights. A new hostname on the same address
+  // or a new pairing at the same hostname must not inherit them.
+  assert.equal(await changePolicy(b,[right],{action:'activate',generation:(await current(right)).generation,
+    id:right.id,exports:['music'],destination:'music'}),false);
+  const priorLink = await current(right);
+  assert.equal(priorLink.state,'active');
+  assert.deepEqual(priorLink.exports,['music']);
+  assert.equal(priorLink.destination,'music');
+  const [moved] = parsePartners('moved.example@'+right.address+'@'+right.key.toString('hex'));
+  assert(moved);
+  assert.notEqual(moved.id,right.id);
+  assert.equal(await current(moved),undefined);
+  assert.equal(await serve(b,moved.id,{action:'list',after:'',check:[]}),null);
+  assert.equal(await changePolicy(b,[moved],{action:'activate',generation:priorLink.generation,
+    id:moved.id,exports:['music'],destination:'music'}),null);
   assert.equal(await changePolicy(a,[],{action:'revoke',generation:ready.generation,id:left.id,exports:[],destination:null}),false);
   assert.equal(await incomingPeer(a,aSecret,left.channel),null);
   assert(await make());
@@ -443,7 +458,22 @@ try {
   const [finalB] = await pendingInvites(b,bSecret);
   assert(finalB);
   assert(await changePairing(b,bSecret,[],{action:'pair',id:finalB.id,code:finalA.code,fingerprint:finalA.fingerprint}));
-  assert.notEqual((await loadPeers(b,bSecret,[])).peers[0]!.channel,right.channel);
+  const replacement = (await loadPeers(b,bSecret,[])).peers[0]!;
+  assert.equal(replacement.host,right.host);
+  assert.equal(replacement.address,right.address);
+  assert.notEqual(replacement.channel,right.channel);
+  assert.notEqual(replacement.id,right.id);
+  assert.equal((await current(right)).state,'revoked');
+  assert.equal(await incomingPeer(b,bSecret,right.channel),null);
+  assert(!authentic(replacement,issue(left,{action:'canary'})));
+  const fresh = await current(replacement);
+  assert.equal(fresh.state,'ready');
+  assert.deepEqual(fresh.exports,[]);
+  assert.equal(fresh.destination,null);
+  assert.equal(await serve(b,replacement.id,{action:'list',after:'',check:[]}),null);
+  assert.equal(await changePolicy(b,[replacement],{action:'activate',generation:priorLink.generation,
+    id:replacement.id,exports:['music'],destination:'music'}),null);
+  console.log('OK moved domain and replacement operator on original domain inherit no permissions');
   assert(await changePairing(b,bSecret,[],{...respond,to:'third.example'}));
   await changePolicy(b,[],{action:'leave'});
   assert.equal((await pendingInvites(b,bSecret)).length,0);

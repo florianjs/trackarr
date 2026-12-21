@@ -15,6 +15,12 @@ The pilot exchanges **private v1 torrent metadata**. A receiving moderator revie
 5. On each site paste the other operator's code and fingerprint and click **Verify and pair**. Both codes must be less than 15 minutes old. Each can be consumed only once at its intended site. Confirmation removes the local invitation. If only one side finishes before expiry, remove that incomplete link and start over on both sides.
 6. Each site now shows **Awaiting approval**. No categories have been selected and no data has been sent. Follow the authorization steps below. Repeat with each partner, up to eight, counting pending invitations and manual configurations.
 
+### Renew a certificate or change operators
+
+For a routine HTTPS renewal, keep the same hostname, verified address and pairing. A new valid certificate and server key can be used on the next connection. An expired certificate or a hostname mismatch blocks the exchange. If a canary check has already put a link in quarantine, review the incident and resume it manually.
+
+If the domain or operator changes, revoke the existing link. Contact the operator through a channel you already trust and verify the new domain and address. Create fresh codes on both sides, compare fingerprints independently and approve the categories again. With manual configuration, replace the shared key on both sides. A certificate alone cannot establish that the same person still runs a site. Report any suspected transfer of the old credentials to your partners.
+
 ### Manual alternative
 
 Keep using the following method for operator-provisioned deployments. Choose one method per partner.
