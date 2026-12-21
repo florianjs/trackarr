@@ -76,10 +76,10 @@ fn encode_peer(
     out.extend_from_slice(&peer.port.to_le_bytes());
     out.extend_from_slice(&peer.uploaded.to_le_bytes());
     out.extend_from_slice(&peer.downloaded.to_le_bytes());
-    match peer.left {
+    match peer.left_le {
         Some(left) => {
             out.push(1);
-            out.extend_from_slice(&left.to_le_bytes());
+            out.extend_from_slice(&left);
         }
         None => {
             out.push(0);
@@ -137,7 +137,7 @@ pub fn restore(
         let uploaded = u64::from_le_bytes(read(&mut input)?);
         let downloaded = u64::from_le_bytes(read(&mut input)?);
         let [has_left] = read(&mut input)?;
-        let left = u64::from_le_bytes(read(&mut input)?);
+        let left = read(&mut input)?;
         let updated_at = u64::from_le_bytes(read(&mut input)?);
         let [role] = read(&mut input)?;
         if role > 1 || has_left > 1 {
@@ -153,7 +153,7 @@ pub fn restore(
             port,
             uploaded,
             downloaded,
-            left: (has_left == 1).then_some(left),
+            left_le: (has_left == 1).then_some(left),
             updated_at,
         };
         swarms.restore(hash, peer_id, peer, seeder);
@@ -263,7 +263,7 @@ mod tests {
                 port: 6881,
                 uploaded: 1 << 40,
                 downloaded: 12345,
-                left,
+                left_le: left.map(u64::to_le_bytes),
                 updated_at,
             },
             seeder: left == Some(0),
@@ -276,6 +276,7 @@ mod tests {
             entry(1, "203.0.113.5", Some(0), 1000),
             entry(2, "2001:db8::1", None, 2000),
             entry(3, "10.0.0.1", Some(77), 3000),
+            entry(4, "2001:db8::2", Some(u64::MAX), 4000),
         ];
         let snapshot = decode(&encode(42, &entries)).unwrap();
         assert_eq!(snapshot.saved_at, 42);
