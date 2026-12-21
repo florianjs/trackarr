@@ -283,6 +283,17 @@ The renewal test uses 30,000 distinct members, one peer each, with 29,850 seeder
 - The final swarm test inserted 12,020,656 synthetic peers, with 60,747 leechers, over 347,871 uniformly populated swarms and 453,111 simulated endpoints. Peak resident memory was 5.14 GB (decimal). The statistics pass took 1.14 seconds. This excludes the database, HTTP stack, owner strings, bonus sets and lookup caches.
 - Restoring 1,200,000 peers from a separate binary fixture peaked at 851–853 MB before streaming and 631–639 MB after. The final restore took 917 ms. Compare with the same version-1 file layout and a similar distribution of owners.
 
+### Compact peer counters, 21 December 2026
+
+Compare `56aa41e` (A) with compact remaining-byte counters and owner clocks (B). Run the release test executable under `/usr/bin/time -l` on macOS arm64 with `--ignored large_swarm_capacity --nocapture`. Alternate A, B, B, A, A, B with a fresh process for each run. Each inserts the same 12,020,656 peers and checks swarm, endpoint, user and role totals. Units below are decimal GB.
+
+| Median of three runs | Peak memory footprint | Maximum RSS | Population | Statistics pass |
+| --- | ---: | ---: | ---: | ---: |
+| A | 3.68 GB | 3.74 GB | 10.55 s | 1.07 s |
+| B | 2.94 GB | 3.80 GB | 10.26 s | 1.05 s |
+
+Footprint ranged from 3.67 to 3.68 GB for A and from 2.88 to 3.12 GB for B. RSS ranges overlapped. Only the footprint metric showed a clear reduction. The isolated test excludes live connections, lookup caches and the database. A separate `snapshot_capacity` run on the same 1,200,000-peer version-1 fixture restored every peer in both binaries, with peak footprints of 334 MB and 310 MB respectively.
+
 ### PostgreSQL writes and catalogue
 
 The write probe copies the accounts to two indexed tables, updates the same scattered accounts in each and rolls back. Each table receives the smaller batch first. The batches deliberately assume a different member per update. A live tracker merges credit by member. These times exclude commit, HnR updates, network transfer and sustained vacuum work.

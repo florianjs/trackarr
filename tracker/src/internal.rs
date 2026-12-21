@@ -252,7 +252,7 @@ async fn swarm(
             is_seeder,
             uploaded: peer.uploaded,
             downloaded: peer.downloaded,
-            left: peer.left,
+            left: peer.left_le.map(u64::from_le_bytes),
             updated_at: peer.updated_at,
         })
         .collect();

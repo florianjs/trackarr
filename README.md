@@ -83,9 +83,10 @@ Size the website by concurrent browsing and sign-ins. For the tracker, start wit
 | --- | --- |
 | Mixed HTTPS traffic on a shared VPS (5 vCPUs, 5.8 GiB RAM) | In a five-minute run, 1,000 tabs signed in while 200,000 peers were resident and the generator sent 134 fresh HTTPS announces/s. Navigation p95 was 2.36 s overall and 308 ms in the final minute. |
 | Signed-in homepage on a local production build | Reusing the page request during server rendering reduced Node CPU time per page from 11.04 to 9.24 ms (16%). |
+| In-memory tracker with 12,020,656 peers | Compact counters reduced median peak memory footprint from 3.68 to 2.94 GB on macOS (20%). This isolates swarm storage and excludes the rest of the service. |
 | Cold sort of 347,871 torrents by completed downloads | With the [web cache optimization](https://github.com/florianjs/trackarr/pull/219) in both runs, [batching Redis reads and deferring swarm counts](https://github.com/florianjs/trackarr/pull/221) reduced ranking time from 2.39 to 1.77 s and peak Node RSS from 560 to 303 MiB. |
 
-The VPS test used four vCPUs for the stack, two Nuxt processes and one vCPU for the announce generator. The two local tests measured HTML rendering and catalogue ranking separately. All three used synthetic data. Allow headroom for login bursts, TLS and database growth.
+The VPS test used four vCPUs for the stack, two Nuxt processes and one vCPU for the announce generator. The local tests measured individual components separately. All tests used synthetic data. Allow headroom for login bursts, TLS and database growth.
 
 See the [server sizing guide](doc/guide/server-sizing.md) for memory estimates and [load tests](tests/load/README.md) for workloads, results and limitations.
 

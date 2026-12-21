@@ -188,7 +188,7 @@ async fn renewals() {
                     port: 6881,
                     uploaded: 0,
                     downloaded: 0,
-                    left,
+                    left_le: left.map(u64::to_le_bytes),
                     updated_at: now_ms() - if seeder { 1_800_000 } else { 600_000 },
                 },
                 seeder,

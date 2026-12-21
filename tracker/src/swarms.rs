@@ -28,7 +28,9 @@ pub struct Peer {
     pub port: u16,
     pub uploaded: u64,
     pub downloaded: u64,
-    pub left: Option<u64>,
+    // Same representation as the snapshot. A byte array keeps the presence
+    // flag without the padding of Option<u64> or a reserved counter value.
+    pub left_le: Option<[u8; 8]>,
     pub updated_at: u64,
 }
 
@@ -46,7 +48,9 @@ struct Swarm {
 struct OwnerState {
     seeders: u16,
     leechers: u16,
-    claimed_at: u64,
+    // Keep (Owner, OwnerState) at 16 bytes even on 64-bit targets. The
+    // timestamp is read by value, so no aligned reference is needed.
+    claimed_at: [u8; 8],
 }
 
 fn tally(owners: &mut HashMap<Owner, OwnerState>, owner: Owner, seeder: bool, added: bool) {
@@ -293,7 +297,7 @@ impl Swarms {
                     Previous {
                         uploaded: peer.uploaded,
                         downloaded: peer.downloaded,
-                        left: peer.left,
+                        left: peer.left_le.map(u64::from_le_bytes),
                         updated_at: peer.updated_at,
                         seeder,
                     },
@@ -318,7 +322,7 @@ impl Swarms {
             port: update.port,
             uploaded: update.uploaded,
             downloaded: update.downloaded,
-            left: update.left,
+            left_le: update.left.map(u64::to_le_bytes),
             updated_at: now,
         };
         let applied = if not_owner {
@@ -369,7 +373,7 @@ impl Swarms {
         if let Some(previous) = &previous
             && !not_owner
         {
-            let mut claimed = owner.claimed_at;
+            let mut claimed = u64::from_ne_bytes(owner.claimed_at);
             if account && seeder {
                 let elapsed = now.saturating_sub(previous.updated_at.max(claimed)) / 1000;
                 // Long intervals can keep a peer alive for over an hour.
@@ -379,7 +383,7 @@ impl Swarms {
             }
             // A role change can remove and recreate the tally.
             if let Some(current) = swarm.owners.get_mut(&update.owner) {
-                current.claimed_at = claimed;
+                current.claimed_at = claimed.to_ne_bytes();
             }
         }
 
@@ -572,6 +576,23 @@ mod tests {
     use super::*;
 
     const HASH: Hash = [1; 20];
+
+    #[test]
+    fn compact_counters_keep_the_full_range() {
+        assert!(size_of::<Peer>() <= 56);
+        assert!(size_of::<(Owner, OwnerState)>() <= 16);
+        let swarms = Swarms::default();
+        let mut previous = None;
+        for (i, left) in [None, Some(u64::MAX), Some(0), Some(1), None]
+            .into_iter()
+            .enumerate()
+        {
+            let result = swarms.announce(&update(1, 1, left, Event::Update, (i as u64 + 1) * 5000));
+            assert_eq!(result.applied, Applied::Updated);
+            assert_eq!(result.previous.map(|p| p.left), previous);
+            previous = Some(left);
+        }
+    }
 
     fn update(
         peer: u8,
