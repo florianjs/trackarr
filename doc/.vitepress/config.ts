@@ -54,6 +54,7 @@ export default defineConfig({
             { text: 'Upload Assistant', link: '/guide/upload-assistant' },
             { text: 'Cross-seed & recovery', link: '/guide/cross-seed' },
             { text: 'Catalogue federation', link: '/guide/federation' },
+            { text: 'Federation rollout and rollback', link: '/guide/federation-release' },
             { text: 'Preserving complete files', link: '/guide/preservation' },
             { text: 'Posters', link: '/guide/posters' },
             { text: 'Monitoring', link: '/guide/monitoring' },

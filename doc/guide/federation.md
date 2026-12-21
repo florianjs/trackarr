@@ -1,5 +1,7 @@
 # Catalogue federation (pilot)
 
+Before upgrading an existing pair, follow the [rollout and rollback procedure](./federation-release.md). Both sites must support the same authenticated catalogue profile.
+
 Trackarr runs independently by default. A site can share selected categories with one or several other sites. Pairing A with B and C gives B and C no access to each other. Each site keeps its database, moderation, accounts, passkeys, ratios, tracker and traffic.
 
 The pilot exchanges **private v1 torrent metadata**. A receiving moderator reviews each new proposal. Members get their own site's announce URL. A copied listing can have zero local seeders even when the source has active peers. Files on disk, peers, comments, artwork and editorial descriptions stay outside this exchange. To start seeding a local copy, see [Cross-seed and recovery](./cross-seed.md).
