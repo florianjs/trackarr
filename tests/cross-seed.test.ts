@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import bencode from 'bencode';
 import { normalizeTorrent } from '../server/utils/torrentFile';
-import { personalizeAnnounce } from '../server/utils/announce';
+import { personalizeTorrent } from '../server/utils/torrentDownload';
 import { findSeedMatch, prepareSeed, MAX_TORRENT_BYTES } from '../shared/utils/release/crossSeed';
 import { SeedClient, SeedRequestError } from '../shared/utils/release/seedClient';
 
@@ -35,11 +35,10 @@ describe('torrent recovery', () => {
     expect(saved.fingerprint).toBe(prepared.fingerprint);
     const decoded = bencode.decode(saved.data);
     expect(Object.keys(decoded)).toEqual(['info']);
-    personalizeAnnounce(decoded, 'https://new.example/announce', [], 'fresh');
-    const file = Buffer.from(bencode.encode(decoded));
+    const file = personalizeTorrent(saved.data, 'https://new.example/announce', [], 'fresh', true);
     expect(file.includes('secret')).toBe(false);
     expect(file.includes('passkey=fresh')).toBe(true);
-    expect(hash(bencode.encode(decoded.info))).toBe(prepared.original);
+    expect(hash(bencode.encode(bencode.decode(file).info))).toBe(prepared.original);
   });
 
   it.each([{ private: 0 }, { source: leak }, { comment: leak }, { foo: 2 }])('refuses unsafe rescue %o', changes => {

@@ -8,8 +8,8 @@
 import { requireTorrentDownloads } from '../../utils/demo';
 import { db, schema } from '../../db';
 import { eq } from 'drizzle-orm';
-import bencode from 'bencode';
-import { personalizeAnnounce, trackerBackupUrls } from '../../utils/announce';
+import { personalizeTorrent } from '../../utils/torrentDownload';
+import { trackerBackupUrls } from '../../utils/announce';
 import { torrentContentDisposition } from '../../../shared/utils/downloadFilename';
 import { authenticateTorznab } from './utils/auth';
 import { TORZNAB_ERRORS, buildErrorXml } from './utils/xml';
@@ -130,10 +130,14 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Inject passkey into torrent data
-  let decoded: any;
+  let personalizedData: Buffer;
   try {
-    decoded = bencode.decode(torrent.torrentData);
+    personalizedData = personalizeTorrent(
+      torrent.torrentData,
+      config.public.trackerHttpUrl as string,
+      trackerBackupUrls(),
+      user.passkey
+    );
   } catch (err) {
     setHeader(event, 'Content-Type', 'application/xml; charset=utf-8');
     throw createError({
@@ -142,21 +146,6 @@ export default defineEventHandler(async (event) => {
       data: buildErrorXml(TORZNAB_ERRORS.INTERNAL_ERROR),
     });
   }
-
-  // Personalize announce URL (plus backup nodes of a replicated deployment)
-  personalizeAnnounce(
-    decoded,
-    config.public.trackerHttpUrl as string,
-    trackerBackupUrls(),
-    user.passkey
-  );
-
-  // Never touch the info dict here: changing it (e.g. the private flag)
-  // changes the info hash, and clients would announce a hash unknown to the
-  // tracker ("Torrent not found or inactive", issue #49). Uploads are made
-  // private when stored.
-
-  const personalizedData = bencode.encode(decoded);
 
   // Log the download request
   const loggingEnabled = await getTorznabEnableLogging();

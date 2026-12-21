@@ -24,6 +24,22 @@ The tooling of the load audit behind the [Server Sizing](../../doc/guide/server-
 | `record-traffic.mjs` | Records what a browser sends per page (needs Playwright), to refresh the scenario after a UI change |
 | `k6/endpoint.js` | One URL at a fixed rate, to see what a single endpoint costs |
 | `profile-summary.py` | Where the CPU time of a Node.js profile goes (`--cpu-prof`), by module and by function |
+| `torrent-download.ts` | Local comparison of .torrent personalization for single files and large packs |
+
+## Local .torrent download benchmark
+
+Run `node --import tsx tests/load/torrent-download.ts` from the repository root with dependencies installed. This comparison runs in memory and needs no server. The k6 fixture in `seed.sql` uses the same 161-byte file for every torrent to keep database size down. Use this separate benchmark to measure the cost of large piece tables and file lists.
+
+Each synthetic torrent describes 1 GiB of data. The script checks byte-for-byte equality with the previous decode, personalize and re-encode path. It then alternates the order of the two implementations, discards a warm-up round and reports the median of five batch averages in milliseconds per download.
+
+Median timings across three runs on macOS arm64 with Node 26.15.1 follow. They exclude authentication, PostgreSQL, HTTP and network transfer.
+
+| Files | Piece size | .torrent bytes | Previous (ms) | Current (ms) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 MiB | 20,628 | 0.0115 | 0.0050 |
+| 1 | 16 KiB | 1,310,868 | 0.2337 | 0.0578 |
+| 1,024 | 1 MiB | 69,683 | 1.8516 | 0.1042 |
+| 8,192 | 1 MiB | 412,723 | 16.1110 | 0.7775 |
 
 ## Run it
 
