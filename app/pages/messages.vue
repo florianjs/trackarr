@@ -166,6 +166,8 @@
 </template>
 
 <script setup lang="ts">
+import { createPollSchedule } from '~/utils/polling';
+
 interface ConversationRow {
   id: string;
   lastMessageAt: string;
@@ -224,13 +226,14 @@ async function scrollToBottom() {
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight });
 }
 
-let requestId = 0;
+const threadPoll = createPollSchedule();
 async function loadThread(scroll = true) {
-  const request = ++requestId;
   if (!activeId.value) {
+    threadPoll.reset();
     thread.value = null;
     return;
   }
+  const request = threadPoll.start();
   const atBottom =
     !scroller.value ||
     scroller.value.scrollHeight - scroller.value.scrollTop - scroller.value.clientHeight < 80;
@@ -238,7 +241,7 @@ async function loadThread(scroll = true) {
   const data = await $fetch<Thread>(`/api/messages/${activeId.value}`, {
     headers: cursor ? { 'x-trackarr-thread': cursor } : {},
   }).catch(() => null);
-  if (request !== requestId) return;
+  if (!threadPoll.finish(request)) return;
   if (!data) {
     router.replace('/messages');
     return;
@@ -361,10 +364,13 @@ onMounted(() => {
   poll = setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     refreshList();
-    if (activeId.value) loadThread(false);
+    if (activeId.value && threadPoll.due()) loadThread(false);
   }, 15_000);
 });
-onUnmounted(() => clearInterval(poll));
+onUnmounted(() => {
+  clearInterval(poll);
+  threadPoll.reset();
+});
 </script>
 
 <style scoped>

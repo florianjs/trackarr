@@ -180,6 +180,8 @@
 </template>
 
 <script setup lang="ts">
+import { createPollSchedule } from '~/utils/polling';
+
 interface Channel {
   id: string;
   slug: string;
@@ -287,40 +289,33 @@ async function loadChannels() {
 
 // Refresh changed profiles even in a quiet channel.
 let lastFullFeed = 0;
-let quietPolls = 0;
-let nextPoll = 0;
+const feedPoll = createPollSchedule(POLL_MS);
 async function loadFeed(initial: boolean) {
+  if (initial) feedPoll.reset();
   const channelId = activeId.value;
   if (!channelId) return;
-  if (initial) quietPolls = 0;
-  nextPoll = Date.now() + POLL_MS;
+  const request = feedPoll.start();
+  let data: FeedResponse;
   try {
-    const data = await $fetch<FeedResponse>(`/api/shoutbox/channels/${channelId}/messages`, {
+    data = await $fetch<FeedResponse>(`/api/shoutbox/channels/${channelId}/messages`, {
       query: initial || !version.value || Date.now()-lastFullFeed>60000 ? {} : { v: version.value },
     });
-    // The member switched channel while this request was in flight
-    if (channelId !== activeId.value) return;
-    // Keep active channels responsive. After 5 and 10 quiet checks, wait
-    // 8 and 12 seconds. The periodic profile refresh still runs.
-    if (data.version && data.version === version.value) {
-      quietPolls++;
-      nextPoll += POLL_MS * Math.min(2, Math.floor(quietPolls / 5));
-    } else {
-      quietPolls = 0;
-    }
-    if (data.unchanged) return;
-    lastFullFeed = Date.now();
-    const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages) : [];
-    feed.value = { ...data, messages: [...keepOlder, ...data.messages] };
-    version.value = data.version;
-    loadError.value = '';
-    if (initial || stickToBottom.value) scrollToBottom();
   } catch (err) {
+    if (!feedPoll.finish(request) || channelId !== activeId.value) return;
     if (initial) loadError.value = apiError(err);
     // Channel deleted or no longer readable: refresh the list, which moves
     // the member to a channel they can see
     if ((err as { statusCode?: number }).statusCode === 404) loadChannels();
+    return;
   }
+  const unchanged = Boolean(data.version && data.version === version.value);
+  if (!feedPoll.finish(request, unchanged) || channelId !== activeId.value || data.unchanged) return;
+  lastFullFeed = Date.now();
+  const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages) : [];
+  feed.value = { ...data, messages: [...keepOlder, ...data.messages] };
+  version.value = data.version;
+  loadError.value = '';
+  if (initial || stickToBottom.value) scrollToBottom();
 }
 
 /** Messages loaded with "earlier" that a refresh of the latest page would drop */
@@ -496,7 +491,7 @@ onMounted(() => {
   // Timers first: if the member leaves before the channels load, onUnmounted
   // still finds and clears them
   poll = setInterval(() => {
-    if (document.visibilityState === 'visible' && Date.now() + 100 >= nextPoll) loadFeed(false);
+    if (document.visibilityState === 'visible' && feedPoll.due()) loadFeed(false);
   }, POLL_MS);
   // Rights, new channels and mutes change rarely
   channelsPoll = setInterval(() => {
@@ -505,6 +500,7 @@ onMounted(() => {
   loadChannels();
 });
 onUnmounted(() => {
+  feedPoll.reset();
   clearInterval(poll);
   clearInterval(channelsPoll);
 });

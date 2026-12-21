@@ -17,6 +17,8 @@
 </template>
 
 <script setup lang="ts">
+import { noticeFingerprint } from '~/utils/polling';
+
 const emit = defineEmits<{ freeleech: [state: { active: boolean; until: string | null } | null] }>();
 const { user } = useUserSession();
 const { count: unread } = useUnreadMessages();
@@ -41,11 +43,9 @@ const interval = 30_000;
 let channel: BroadcastChannel | undefined;
 let timer: ReturnType<typeof setTimeout>;
 let lastRefresh = 0;
-async function fingerprint() {
+function noticeSnapshot() {
   if (!channel || !user.value?.id || error.value || !data.value || data.value.unread !== unread.value) return;
-  const bytes = new TextEncoder().encode(JSON.stringify([user.value.id, data.value]));
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
-  return btoa(String.fromCharCode(...new Uint8Array(hash)));
+  return JSON.stringify([user.value.id, data.value]);
 }
 function schedule(checkedAt: number) {
   lastRefresh = checkedAt;
@@ -57,7 +57,7 @@ async function refreshVisible() {
   const checkedAt = Date.now();
   schedule(checkedAt);
   await refresh();
-  const version = await fingerprint().catch(() => undefined);
+  const version = await noticeFingerprint(noticeSnapshot).catch(() => undefined);
   if (version) channel?.postMessage({ version, checkedAt });
 }
 function refreshIfDue() {
@@ -75,7 +75,7 @@ onMounted(() => {
       channel = new BroadcastChannel('trackarr-notices');
       channel.onmessage = async ({ data: update }) => {
         if (!update?.version || !Number.isFinite(update.checkedAt) || update.checkedAt > Date.now()) return;
-        const local = await fingerprint().catch(() => undefined);
+        const local = await noticeFingerprint(noticeSnapshot).catch(() => undefined);
         if (channel && local === update.version && update.checkedAt > lastRefresh) schedule(update.checkedAt);
       };
     }
