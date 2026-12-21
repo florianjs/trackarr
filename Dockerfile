@@ -40,6 +40,8 @@ COPY --from=builder --chown=nuxtjs:nodejs /app/package.json ./package.json
 COPY --from=builder --chown=nuxtjs:nodejs /app/drizzle.config.ts ./drizzle.config.ts
 COPY --from=builder --chown=nuxtjs:nodejs /app/server/db ./server/db
 COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/seed-categories.ts ./scripts/seed-categories.ts
+COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/index-seeds.ts ./scripts/
+COPY --from=builder --chown=nuxtjs:nodejs /app/shared/utils/release/crossSeed.ts /app/shared/utils/release/torrent.ts ./shared/utils/release/
 # Optional demo data, only loaded by npm run seed:demo
 COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/seed-demo.ts /app/scripts/demo-data.ts ./scripts/
 COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/demo-banners ./scripts/demo-banners

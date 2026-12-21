@@ -1,3 +1,4 @@
+import { requireUploader } from '../../../utils/uploaderAuth';
 import { requireTorrentDownloads } from '../../../utils/demo';
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
@@ -8,8 +9,7 @@ import { torrentContentDisposition } from '../../../../shared/utils/downloadFile
 export default defineEventHandler(async (event) => {
   requireTorrentDownloads();
   // Require authentication
-  const { user } = await requireAuthSession(event);
-  const passkey = await requireUserPasskey(event);
+  const user = await requireUploader(event);
   const config = useRuntimeConfig();
 
   const hash = getRouterParam(event, 'hash');
@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
       name: schema.torrents.name,
       torrentData: schema.torrents.torrentData,
       isApproved: schema.torrents.isApproved,
+      isActive: schema.torrents.isActive,
       uploaderId: schema.torrents.uploaderId,
     })
     .from(schema.torrents)
@@ -37,8 +38,9 @@ export default defineEventHandler(async (event) => {
 
   const torrent = torrents[0];
 
+  const importing = getHeader(event, 'x-trackarr-import') === '1';
   const canAccess =
-    torrent &&
+    torrent && (!importing || torrent.isActive) &&
     (torrent.isApproved ||
       torrent.uploaderId === user.id ||
       user.isAdmin ||
@@ -62,12 +64,15 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  // A legacy upload can contain web seeds or other third-party URLs.
+  if (importing) decoded = { info: decoded.info };
+
   // Personalize announce URL (plus backup nodes of a replicated deployment)
   personalizeAnnounce(
     decoded,
     config.public.trackerHttpUrl as string,
     trackerBackupUrls(),
-    passkey
+    user.passkey
   );
 
   // Never touch the info dict here: changing it (e.g. the private flag)

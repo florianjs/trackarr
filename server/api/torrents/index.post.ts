@@ -1,3 +1,4 @@
+import { MAX_TORRENT_BYTES, prepareSeed } from '../../../shared/utils/release/crossSeed';
 import { isDemoMode } from '../../utils/demo';
 import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 import { sql } from 'drizzle-orm';
@@ -14,8 +15,6 @@ import { parseMediaIds } from '../../../shared/utils/mediaIds';
 import { awardUploadBonus } from '../../utils/bonus';
 import { requireUploader } from '../../utils/uploaderAuth';
 
-// readMultipartFormData buffers the whole body: reject oversized requests first
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 // Room for a full MediaInfo report (upload assistant)
 const MAX_DESCRIPTION_LENGTH = 50000;
 const MAX_NAME_LENGTH = 255;
@@ -26,8 +25,12 @@ export default defineEventHandler(async (event) => {
   const user = await requireUploader(event);
 
   const role = await requireRolePermission(user, 'canUpload');
-  // Rate limit uploads
-  await rateLimit(event, RATE_LIMITS.mutation);
+  // The catalogue importer shares all upload checks. Only administrators
+  // have a separate, higher budget for rebuilding an instance.
+  const importing = getHeader(event, 'x-trackarr-import') === '1';
+  await rateLimit(event, importing && user.isAdmin
+    ? { windowSec: 60, maxRequests: 240, prefix: 'admin-import' }
+    : RATE_LIMITS.mutation);
 
   // Panic mode: restore could not unpack a torrent stored in clear
   const [panic] = await db.select().from(schema.panicState).limit(1);
@@ -83,7 +86,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const captures = formData.filter(f => f.name === 'screenshot');
-  if (file.data.length > MAX_UPLOAD_BYTES || captures.length > 12 ||
+  if (file.data.length > MAX_TORRENT_BYTES || captures.length > 12 ||
       captures.some(f => f.data.length > 1024 ** 2)) {
     throw createError({ statusCode: 413, message: 'Maximum 5 MB per torrent and 12 screenshots of 1 MB each' });
   }
@@ -126,6 +129,15 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: 'Invalid tags' });
     }
     tagIds = parsedTags.data;
+  }
+
+  if (importing) {
+    // Limit the admin import budget to sanitized private v1 metadata.
+    let valid = false;
+    try {
+      valid = !captures.length && file.data.equals(prepareSeed(file.data, 'rescue', '').torrent);
+    } catch { /* malformed or unsafe */ }
+    if (!valid) throw createError({ statusCode: 400, message: 'Invalid seed import' });
   }
 
   // Parse the torrent file
@@ -181,10 +193,13 @@ export default defineEventHandler(async (event) => {
   const existing = await db.query.torrents.findFirst({
     where: (t, { eq }) => eq(t.infoHash, infoHash),
     // Raw .torrent blob embeds the uploader's announce URL (passkey)
-    columns: { torrentData: false },
+    columns: { id: true, infoHash: true, name: true, size: true, isApproved: true, isActive: true, uploaderId: true },
   });
 
   if (existing) {
+    if (importing && (!existing.isActive || (!existing.isApproved && existing.uploaderId !== user.id))) {
+      throw createError({ statusCode: 409, message: 'Unavailable release' });
+    }
     // Only what the uploader's own file already tells: the existing row may
     // be another user's pending torrent (description, uploader, status)
     return {
@@ -237,7 +252,7 @@ export default defineEventHandler(async (event) => {
       )) throw createError({statusCode:400,message:'Conflicting media identifiers'});
       versionGroup = original.versionGroup ?? original.id;
     }
-    await tx.insert(schema.torrents).values({
+    const [created] = await tx.insert(schema.torrents).values({
       versionGroup,
       id,
       infoHash,
@@ -251,7 +266,11 @@ export default defineEventHandler(async (event) => {
       isActive: true,
       isApproved: canBypassModeration,
       createdAt: now,
-    });
+    }).onConflictDoNothing().returning({ id: schema.torrents.id });
+    if (!created) throw createError({ statusCode: 409, message: 'Concurrent upload, check catalogue again' });
+    if (normalized.fingerprint) {
+      await tx.insert(schema.seedFingerprints).values({ infoHash, fingerprint: normalized.fingerprint });
+    }
 
     // Initialize stats
     await tx.insert(schema.torrentStats).values({

@@ -10,6 +10,8 @@ Creating a good torrent takes many steps: build the `.torrent`, run MediaInfo, t
 | Description | BBCode, in the language you pick (8 languages): title, release details read from the name (source, group), tracks, screenshots, file list. Editable before publishing. |
 | Publish | Name, category, tags, IMDb/TMDb/TVDB IDs, and the torrent goes to the tracker (moderation rules apply as usual). |
 
+Already have `.torrent` files? [Cross-seed or recover a tracker](./cross-seed) from an existing collection.
+
 ## In the browser
 
 **Home → Upload assistant** (also linked from the upload window), or `/upload/assistant`.

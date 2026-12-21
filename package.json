@@ -49,6 +49,7 @@
     "create-torrent": "^6.1.0",
     "dompurify": "^3.5.1",
     "drizzle-orm": "^0.45.1",
+    "fflate": "^0.8.4",
     "ioredis": "^6.2.0",
     "marked": "^18.4.2",
     "mediainfo.js": "^0.3.9",
