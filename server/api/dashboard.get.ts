@@ -1,3 +1,4 @@
+import type { H3Event } from 'h3';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { getStatsMany, type TorrentStats } from '../redis/cache';
@@ -43,7 +44,9 @@ const topicsQuery = db.query.forumTopics.findMany({
   limit: 5,
 }).prepare('dashboard_topics');
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(event => readDashboard(event, getQuery(event).home === '1'));
+
+export async function readDashboard(event: H3Event, includePosters: boolean) {
   const { user } = await requireAuthSession(event);
 
   const [[account], activity, bonus, welcome, latest, bounties, topics, posters] =
@@ -56,7 +59,7 @@ export default defineEventHandler(async (event) => {
       bountiesQuery.execute(),
       topicsQuery.execute(),
       // A poster outage must not replace real balances and HnR with zeros.
-      getQuery(event).home === '1'
+      includePosters
         ? getAppearance().then(({ home }) => homePosters(home)).catch(() => undefined)
         : undefined,
     ]);
@@ -94,4 +97,4 @@ export default defineEventHandler(async (event) => {
       category: t.category?.name ?? null,
     })),
   };
-});
+}

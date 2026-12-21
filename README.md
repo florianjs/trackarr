@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/bbbkCPkdRk)
 
-[Features](#-features) • [Product tour](#product-tour) • [Quick Start](#-quick-start) • [Security](#-security-architecture) • [Documentation](https://florianjs.github.io/trackarr/) • [Live Demo](https://trackarr.florianargaud.com/) • [Discord](https://discord.gg/bbbkCPkdRk)
+[Features](#-features) • [Product tour](#product-tour) • [Performance](#performance) • [Quick Start](#-quick-start) • [Security](#-security-architecture) • [Documentation](https://florianjs.github.io/trackarr/) • [Live Demo](https://trackarr.florianargaud.com/) • [Discord](https://discord.gg/bbbkCPkdRk)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/public/screens/dashboard.webp">
@@ -74,6 +74,19 @@ Explore the catalogue, compare editions and see how members personalize their pr
 | [![Member conversation](doc/public/screens/messages.webp)](doc/public/screens/messages.webp) | [![Tracker activity and moderation queue](doc/public/screens/admin.webp)](doc/public/screens/admin.webp) |
 
 ---
+
+## Performance
+
+Size the website by concurrent browsing and sign-ins. For the tracker, start with **active peers ÷ announce interval in seconds**. For example, 200,000 peers renewing every 600 seconds average 333 announces/s before starts, stops and retries. One member can have hundreds of active peers.
+
+| Test | What we measured |
+| --- | --- |
+| Mixed HTTPS traffic on a shared VPS (5 vCPUs, 5.8 GiB RAM) | In a five-minute run, 1,000 tabs signed in while 200,000 peers were resident and the generator sent 134 fresh HTTPS announces/s. Navigation p95 was 2.36 s overall and 308 ms in the final minute. |
+| Signed-in homepage on a local production build | Reusing the page request during server rendering reduced Node CPU time per page from 11.04 to 9.24 ms (16%). |
+
+The VPS test used four vCPUs for the stack, two Nuxt processes and one vCPU for the announce generator. The local test measured HTML rendering separately. Both used synthetic data. Allow headroom for login bursts, TLS and database growth.
+
+See the [server sizing guide](doc/guide/server-sizing.md) for memory estimates and [load tests](tests/load/README.md) for workloads, results and limitations.
 
 ## 🔐 Security Architecture
 

@@ -21,7 +21,8 @@ const emit = defineEmits<{ freeleech: [state: { active: boolean; until: string |
 const { count: unread } = useUnreadMessages();
 const { t } = useI18n();
 const notifications = useNotificationStore();
-const { data, error, refresh } = await useFetch('/api/notices', { key: 'member-notices' });
+type Notices = Awaited<ReturnType<typeof import('~~/server/api/notices.get').default>>;
+const { data, error, refresh } = await useAsyncData('member-notices', usePageLoader<Notices>('/api/notices'));
 async function dismiss(kind: 'site' | 'channel', id: string) {
   if (data.value) data.value = { ...data.value, [kind]: null };
   try {
