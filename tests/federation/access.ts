@@ -9,7 +9,7 @@ import { createServer } from 'node:net';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
-import type { Page } from '../../e2e/node_modules/@playwright/test/index.mjs';
+import type { Page } from './playwright';
 import * as schema from '../../server/db/schema';
 import { capacityReport, defaults, reserve, settle } from '../../server/federation/capacity';
 import { Overloaded } from '../../server/federation/lease';
@@ -86,7 +86,7 @@ export async function accessTest(page:Page, base:string, hash:string, database:s
       }
     }
 
-    async function verify(phase:'pending'|'approved'|'withdrawn') {
+    const verify = async (phase:'pending'|'approved'|'withdrawn') => {
       const allowed = phase==='approved';
       const encoded = hash.replace(/../g,byte=>'%'+byte);
       const query = 'info_hash='+encoded+'&passkey='+passkey;
@@ -232,7 +232,7 @@ export async function accessTest(page:Page, base:string, hash:string, database:s
         }
       } finally { await role(true); }
       console.log('OK member access '+phase+' on catalogue, hash and title search, detail, downloads, image, matches, RSS and Torznab');
-    }
+    };
     return {verify,close};
   } catch (error) {
     await close();

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
-import { chromium, expect } from '../../e2e/node_modules/@playwright/test/index.mjs';
+import { chromium, expect } from './playwright';
 import bencode from 'bencode';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -300,7 +300,7 @@ async function exercise(receiving: boolean) {
           const attached = await site.select().from(schema.torrentTags);
           assert.deepEqual(attached.map(row=>row.tagId),[tagId]);
           const [offer] = await site.select().from(schema.federationOutbox);
-          assert.equal(offer.revision,2n);
+          assert.equal(offer?.revision,2n);
           const [current] = await site.select().from(schema.federationLinks);
           assert(current);
           const sender = {...peer,id:current.id,host:'receiver.example'};

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, type Page } from '../../e2e/node_modules/@playwright/test/index.mjs';
+import { expect, type Page } from './playwright';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '../../server/db/schema';

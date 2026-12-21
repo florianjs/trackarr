@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import type { Page } from '../../e2e/node_modules/@playwright/test/index.mjs';
+import type { Page } from './playwright';
 import bencode from 'bencode';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
