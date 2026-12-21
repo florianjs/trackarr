@@ -33,7 +33,7 @@ export function sharedRanking(
 // Input is already in deterministic SQL order. Keep that order for equal counters.
 export async function rankCatalog(
   candidates: { infoHash: string }[], q: Query,
-  load: (hashes: string[]) => Promise<Map<string, Stats>>,
+  load: (hashes: string[], options?: { scanSize: number }) => Promise<Map<string, Stats>>,
   loadSwarms?: (hashes: string[]) => Promise<Map<string, Swarm>>,
 ): Promise<Ranking> {
   const key = counters.find(k => k === q.sortBy);
@@ -53,7 +53,9 @@ export async function rankCatalog(
   const size = needCompleted ? 512 : 2048;
   for (let i = 0; i < candidates.length; i += size) {
     const hashes = candidates.slice(i, i + size).map(row => row.infoHash);
-    const batch = needCompleted ? await load(hashes) : await loadSwarms(hashes);
+    const batch = needCompleted
+      ? await load(hashes, { scanSize: candidates.length })
+      : await loadSwarms(hashes);
     for (const hash of hashes) {
       const stats = batch.get(hash)!;
       const completed = stats.completed ?? 0;

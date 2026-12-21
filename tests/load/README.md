@@ -344,3 +344,16 @@ Run `psql "$DATABASE_URL" -f tests/load/history-layout.sql` on the idle disposab
 These figures measure relation sizes and statement time, not process RAM or CPU savings. The probe updates the credit fields using a fixed 30-second delta and returns affected rows. It excludes application traffic, foreign keys, commit and long-running vacuum. Freshly packed copies are particularly unfavourable to [same-page updates](https://www.postgresql.org/docs/16/storage-hot.html). In the actual two-tunnel run, **34,596 of 37,640** updates to the existing text history table already used HOT. Changing fillfactor on that table might have little benefit and would require more space.
 
 [Native UUID keys](https://www.postgresql.org/docs/16/datatype-uuid.html) reduced this fixture's total history footprint by 41% at equal fillfactor 100. Converting a real database requires checking historical IDs, foreign keys across the schema, and text bindings in the tracker and web application. No migration or PostgreSQL setting change was applied.
+
+### Web cache under catalogue churn
+
+Local Node 26.15.1 on macOS, Redis 7 in Docker with one CPU and 512 MiB. For each run, start a fresh Node process, generate 347,871 ascending zero-padded 40-digit hexadecimal hashes, and time `rankCatalog` with the real Redis loaders. Sort by completed descending, page 1, limit 25. For zero-based index i, set the completed count to i, seeders to i modulo 100 and leechers to 1. Check all 25 hashes and counters and the total. The timing excludes fixture generation, SQL, HTTP and rendering.
+
+| Median of three cold scans | Wall time | Node CPU time | Longest event loop delay (1 ms sampling) |
+| --- | ---: | ---: | ---: |
+| Main after #218 (`50fad76`) | 14.53 s | 13.92 s | 68 ms |
+| Reuse the FIFO eviction iterator and skip cache writes on oversized scans | 2.67 s | 2.25 s | 17 ms |
+
+The median peak RSS of the Node process rose from 547 to 556 MiB. The test kept the full candidate array in memory. All six runs returned the expected page, counters and total.
+
+In a separate alternating comparison with iterator reuse enabled, dropping the candidate array and forcing garbage collection after each scan left 38.5 MiB of JS heap with cache writes and 10.3 MiB without (medians of three). Peak process RSS was similar. Oversized scans can issue more Redis reads on subsequent overlapping searches. Only matching requests that overlap in time can share an eligible ranking. A later request recomputes the total to reflect moderation changes. These measurements do not predict whole-site throughput.

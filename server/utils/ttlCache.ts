@@ -6,6 +6,8 @@
  */
 export class TtlCache<K, V> {
   private entries = new Map<K, { value: V; expiresAt: number }>();
+  private oldest?: IterableIterator<K>;
+  private changesSinceReset = 0;
   private pending = new Map<K, Promise<V>>();
   // Bumped by delete/clear: a load started before an invalidation must not
   // write its (possibly stale) result back afterwards
@@ -21,16 +23,32 @@ export class TtlCache<K, V> {
     const entry = this.entries.get(key);
     if (!entry) return undefined;
     if (entry.expiresAt <= this.now()) {
-      this.entries.delete(key);
+      this.removeEntry(key);
       return undefined;
     }
     return entry.value;
   }
 
+  private removeEntry(key: K): void {
+    if (this.entries.delete(key)) this.noteChange();
+  }
+
+  private noteChange(): void {
+    // A live Map iterator skips deleted keys and follows later insertions.
+    // Restarting it for each eviction rescans a growing prefix of deleted
+    // slots in V8. Renew periodically so even a cache with few evictions
+    // releases old backing tables after repeated expiry and reinsertion.
+    if (this.entries.size === 0 || ++this.changesSinceReset >= 1024) {
+      this.oldest = undefined;
+      this.changesSinceReset = 0;
+    }
+  }
+
   set(key: K, value: V): void {
+    this.noteChange();
     if (this.entries.size >= this.maxSize && !this.entries.has(key)) {
-      // Map keeps insertion order: drop the oldest entry
-      const oldest = this.entries.keys().next();
+      this.oldest ??= this.entries.keys();
+      const oldest = this.oldest.next();
       if (!oldest.done) this.entries.delete(oldest.value);
     }
     this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });
@@ -62,12 +80,14 @@ export class TtlCache<K, V> {
 
   delete(key: K): void {
     this.generation++;
-    this.entries.delete(key);
+    this.removeEntry(key);
     this.pending.delete(key);
   }
 
   clear(): void {
     this.generation++;
+    this.oldest = undefined;
+    this.changesSinceReset = 0;
     this.entries.clear();
     // Callers arriving after the invalidation start a fresh load
     this.pending.clear();

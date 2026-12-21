@@ -47,6 +47,7 @@ describe('catalogue', () => {
     expect([...filtered.stats.keys()]).toEqual(['3', '4']);
     expect(filtered.total).toBe(5);
     expect(swarm).not.toHaveBeenCalled();
+    expect(full).toHaveBeenLastCalledWith(expect.any(Array), { scanSize: rows.length });
   });
 
   it('shares simultaneous rankings only within one visibility scope and filter set', async () => {
