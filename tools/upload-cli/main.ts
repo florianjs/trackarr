@@ -1,3 +1,4 @@
+import type { SeedCategory } from '../../shared/utils/release/seedDraft';
 /**
  * trackarr-upload: the upload assistant from a terminal.
  *   node trackarr-upload.mjs <file-or-folder> --url https://tracker.example --key tk_...
@@ -8,6 +9,7 @@
  * Needs Node.js 20+, ffmpeg and mediainfo in the PATH.
  */
 
+import { runSeeds } from './seed';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, open, readFile, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises';
@@ -26,6 +28,17 @@ const CONFIG_FILE = join(homedir(), '.config', 'trackarr-upload.json');
 const VIDEO = /\.(mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|webm|mpg|mpeg)$/i;
 
 const HELP = `Usage: node trackarr-upload.mjs <file-or-folder> [options]
+
+Existing .torrent file or directory (recursive, no media tools needed)
+  --cross-seed           Match or create an independent private torrent
+  --rescue               Keep the existing private info hash
+  --tmdb-search          Send movie and series titles for TMDB enrichment
+  --qbittorrent          Add approved cross-seeds stopped and request a recheck
+                         (QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD)
+  --catalog-only         Publish without downloading personal .torrent files
+  --matches-only         Download matches without publishing missing releases
+  --dry-run              Compare only. --yes publishes missing releases
+  --out <dir>            Personal .torrent files (default: ./trackarr-seeds)
 
 Connection (or TRACKARR_URL / TRACKARR_API_KEY, or saved with --save)
   --url <url>            Tracker address, e.g. https://tracker.example
@@ -158,6 +171,8 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      'tmdb-search': { type: 'boolean' }, qbittorrent: { type: 'boolean' },
+      'catalog-only': { type: 'boolean' }, 'cross-seed': { type: 'boolean' }, rescue: { type: 'boolean' }, 'matches-only': { type: 'boolean' },
       url: { type: 'string' }, key: { type: 'string' }, save: { type: 'boolean' },
       name: { type: 'string' }, title: { type: 'string' }, category: { type: 'string' },
       tags: { type: 'string' }, imdb: { type: 'string' }, tmdb: { type: 'string' }, tvdb: { type: 'string' },
@@ -190,7 +205,9 @@ async function main() {
     siteName: string;
     announceUrl: string;
     source: string;
-    categories: { id: string; name: string; parentId: string | null }[];
+    importPerMinute: number;
+    categories: SeedCategory[];
+    tmdbEnabled: boolean;
     tags: { id: string; name: string }[];
   }>(base, key, '/api/upload-assistant/config');
   step(`Connected to ${config.siteName}`);
@@ -218,6 +235,24 @@ async function main() {
     .map((t) => t.trim().toLowerCase())
     .filter(Boolean)
     .map((name) => config.tags.find((t) => t.name.toLowerCase() === name)?.id ?? fail(`Unknown tag "${name}"`));
+
+  if (values.qbittorrent && (!values['cross-seed'] || values['catalog-only'])) {
+    fail('--qbittorrent requires --cross-seed and cannot be used with --catalog-only');
+  }
+  if (values['tmdb-search'] && (!config.tmdbEnabled || !(values.rescue || values['cross-seed']))) {
+    fail('--tmdb-search requires a configured TMDB integration and a torrent import mode');
+  }
+  if (values['catalog-only'] && values['matches-only']) fail('Choose either --catalog-only or --matches-only');
+  if (values.rescue && values['cross-seed']) fail('Choose either --rescue or --cross-seed');
+  if (values.rescue || values['cross-seed']) {
+    return runSeeds({
+      base, key, lang, categories: config.categories, tmdb: !!values['tmdb-search'], qbittorrent: !!values.qbittorrent,
+      source: config.source, budget: config.importPerMinute ?? 10,
+      mode: values.rescue ? 'rescue' : 'cross-seed', path: positionals[0]!, out: values.out,
+      catalogOnly: !!values['catalog-only'], categoryId, tags: tagIds, dryRun: !!values['dry-run'], yes: !!values.yes, onlyMatches: !!values['matches-only'],
+    });
+  }
+  if (values['matches-only'] || values['catalog-only']) fail('Use this option with --cross-seed or --rescue');
 
   const release = await scan(resolve(positionals[0]!));
   const totalSize = release.files.reduce((s, f) => s + f.size, 0);

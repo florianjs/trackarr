@@ -51,6 +51,7 @@ export default defineConfig({
             { text: 'Appearance', link: '/guide/appearance' },
             { text: 'Paid Registration', link: '/guide/paid-registration' },
             { text: 'Upload Assistant', link: '/guide/upload-assistant' },
+            { text: 'Cross-seed & recovery', link: '/guide/cross-seed' },
             { text: 'Posters', link: '/guide/posters' },
             { text: 'Monitoring', link: '/guide/monitoring' },
             { text: 'Benchmarks & Sizing History', link: '/guide/server-sizing' },

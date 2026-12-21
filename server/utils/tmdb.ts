@@ -1,5 +1,5 @@
 import { readSecret } from './secrets';
-import { POSTER_MAX_INPUT_BYTES } from './poster';
+import { optimizePoster, POSTER_MAX_INPUT_BYTES } from './poster';
 
 /**
  * TMDB lookups, from the server only (issue #168). Visitors never reach
@@ -30,6 +30,7 @@ export interface TmdbResult {
   kind: TmdbKind;
   title: string;
   originalTitle: string | null;
+  overview?: string;
   year: number | null;
   /** Path on TMDB (/abc.jpg), never sent to the browser as a URL */
   posterPath: string | null;
@@ -72,6 +73,7 @@ export function toTmdbResult(raw: unknown, fallbackKind?: TmdbKind): TmdbResult 
     id: r.id,
     kind,
     title,
+    ...(str(r.overview) ? { overview: str(r.overview)!.slice(0, 4000) } : {}),
     originalTitle: original && original !== title ? original : null,
     year,
     posterPath: posterPath && /^\/[\w.-]+$/.test(posterPath) ? posterPath : null,
@@ -130,5 +132,25 @@ export async function downloadTmdbPoster(posterPath: string): Promise<Uint8Array
   if (length > POSTER_MAX_INPUT_BYTES) throw createError({ statusCode: 502, message: 'TMDB poster too large' });
   const data = new Uint8Array(await res.arrayBuffer());
   if (data.length > POSTER_MAX_INPUT_BYTES) throw createError({ statusCode: 502, message: 'TMDB poster too large' });
+  return data;
+}
+
+// Many episodes in one batch share a series. Reuse the optimized bytes
+// briefly, but give each torrent its own upload so removal stays independent.
+const batchPosters = new Map<string, { expires: number; data: Buffer }>();
+
+export async function batchPoster(tmdbId: number, kind: TmdbKind) {
+  if (!tmdbEnabled()) return null;
+  const key = kind + '/' + tmdbId;
+  const cached = batchPosters.get(key);
+  if (cached && cached.expires > Date.now()) return cached.data;
+
+  const title = await findTmdbTitle({ tmdbId, kind });
+  if (!title?.posterPath) return null;
+  const data = await optimizePoster(await downloadTmdbPoster(title.posterPath));
+  if (data.length <= 512 * 1024) {
+    if (batchPosters.size >= 16) batchPosters.delete(batchPosters.keys().next().value!);
+    batchPosters.set(key, { data, expires: Date.now() + 10 * 60_000 });
+  }
   return data;
 }

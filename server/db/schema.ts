@@ -1074,3 +1074,9 @@ export const memberCosmetics = pgTable('member_cosmetics', {
   variant: integer('variant').notNull(),
   equipped: boolean('equipped').notNull().default(false),
 }, table => [uniqueIndex('cosmetic_owner_idx').on(table.userId, table.type, table.variant)]);
+
+// Separate from the release so catalogue queries never return this index.
+export const seedFingerprints = pgTable('seed_fingerprints', {
+  infoHash: text('info_hash').primaryKey().references(() => torrents.infoHash, { onDelete: 'cascade' }),
+  fingerprint: text('fingerprint').notNull(),
+}, table => [index('seed_fingerprints_lookup_idx').on(table.fingerprint)]);

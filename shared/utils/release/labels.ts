@@ -4,7 +4,7 @@
  * language has every key.
  */
 
-export const DESCRIPTION_LANGUAGES = ['en', 'fr', 'es', 'de', 'it', 'zh', 'ja', 'ru'] as const;
+export const DESCRIPTION_LANGUAGES = ['en', 'fr', 'es', 'de', 'it', 'zh', 'ja', 'ru', 'ar'] as const;
 export type DescriptionLanguage = (typeof DESCRIPTION_LANGUAGES)[number];
 
 export interface DescriptionLabels {
@@ -89,6 +89,13 @@ export const DESCRIPTION_LABELS: Record<DescriptionLanguage, DescriptionLabels> 
     container: 'Контейнер', duration: 'Длительность', size: 'Размер', bitrate: 'Битрейт', bits: 'бит',
     forced: 'форсированные', screenshots: 'Скриншоты', files: 'Файлы', notes: 'Примечания',
     hours: 'ч', minutes: 'мин', units: ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'],
+  },
+  ar: {
+    release: 'الإصدار', source: 'المصدر', group: 'الفريق', season: 'الموسم', episode: 'الحلقة',
+    video: 'الفيديو', audio: 'الصوت', subtitles: 'الترجمة', general: 'معلومات عامة',
+    container: 'الحاوية', duration: 'المدة', size: 'الحجم', bitrate: 'معدل البت', bits: 'بت',
+    forced: 'إجبارية', screenshots: 'لقطات الشاشة', files: 'الملفات', notes: 'ملاحظات',
+    hours: 'س', minutes: 'د', units: ['بايت', 'كيلوبايت', 'ميغابايت', 'غيغابايت', 'تيرابايت'],
   },
 };
 

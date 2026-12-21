@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { seedFingerprint } from '../../shared/utils/release/crossSeed';
 import bencode from 'bencode';
 
 export interface NormalizedTorrent {
@@ -8,6 +9,7 @@ export interface NormalizedTorrent {
   infoHash: string;
   /** True when the uploaded file was not flagged private */
   madePrivate: boolean;
+  fingerprint: string | null;
 }
 
 /**
@@ -36,5 +38,5 @@ export function normalizeTorrent(data: Uint8Array): NormalizedTorrent {
     .update(bencode.encode(decoded.info))
     .digest('hex');
 
-  return { data: Buffer.from(bencode.encode(decoded)), infoHash, madePrivate };
+  return { data: Buffer.from(bencode.encode(decoded)), infoHash, madePrivate, fingerprint: seedFingerprint(decoded.info) };
 }

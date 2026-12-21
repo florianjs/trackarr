@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { requireAuthSession } from '../../utils/adminAuth';
+import { requireUploader } from '../../utils/uploaderAuth';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { searchTmdb, tmdbEnabled } from '../../utils/tmdb';
 
@@ -10,11 +10,11 @@ const querySchema = z.object({
 
 /**
  * GET /api/tmdb/search?q= (issue #168)
- * Titles, years and ids only: no TMDB image URL reaches the browser.
+ * Titles, years, synopses and ids: no TMDB image URL reaches the browser.
  */
 export default defineEventHandler(async (event) => {
   await rateLimit(event, RATE_LIMITS.public);
-  await requireAuthSession(event);
+  await requireUploader(event);
   if (!tmdbEnabled()) throw createError({ statusCode: 404, message: 'TMDB is not configured' });
 
   const query = querySchema.safeParse(getQuery(event));

@@ -157,6 +157,9 @@ async function upload() {
     <template v-else>
       <header class="heading">
         <h1>{{ t('upload.title') }}</h1>
+        <NuxtLink to="/upload/cross-seed" class="btn btn-secondary ms-auto">
+          <Icon name="ph:git-fork-duotone" />{{ t('seed.title') }}
+        </NuxtLink>
         <NuxtLink to="/upload/assistant" class="btn btn-secondary">
           <Icon name="ph:magic-wand-duotone" />{{ t('assistant.entry') }}<Icon name="ph:arrow-up-right" class="rtl:-scale-x-100" />
         </NuxtLink>

@@ -7,8 +7,10 @@ Creating a good torrent takes many steps: build the `.torrent`, run MediaInfo, t
 | `.torrent` | Private, with your personal announce URL, and a `source` tag (the tracker's host) so the same files shared elsewhere get another info hash. The tracker keeps the same info hash: you seed the file you just created. |
 | MediaInfo | Read from the largest video: container, duration, size, every video, audio and subtitle track. The full report goes in a spoiler, without your local path. |
 | Screenshots | Spread over the video (intro and credits skipped), hosted on [Pixhost](https://pixhost.to). Tick **Adult content** to file them as NSFW there. |
-| Description | BBCode, in the language you pick (8 languages): title, release details read from the name (source, group), tracks, screenshots, file list. Editable before publishing. |
+| Description | Choose any of the nine interface languages. The editable BBCode includes the title, source, release group, tracks, screenshots and file list. |
 | Publish | Name, category, tags, IMDb/TMDb/TVDB IDs, and the torrent goes to the tracker (moderation rules apply as usual). |
+
+Already have `.torrent` files? [Cross-seed or recover a tracker](./cross-seed) from an existing collection.
 
 ## In the browser
 
