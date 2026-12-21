@@ -62,6 +62,16 @@ describe('catalogue', () => {
     expect(load).toHaveBeenCalledTimes(6);
   });
 
+  it('recomputes the live total after moderation and retries failed rankings', async () => {
+    const q = torrentQuerySchema.parse({ sortBy: 'seeders' });
+    const rank = (total: number) => sharedRanking(q, [], false, async () => ({ total, stats: new Map() }));
+    expect((await rank(1)).total).toBe(1);
+    expect((await rank(0)).total).toBe(0);
+    await expect(sharedRanking(q, [], false, async () => { throw new Error('offline'); }))
+      .rejects.toThrow('offline');
+    expect((await rank(2)).total).toBe(2);
+  });
+
   it('validates presets and excludes arbitrary route parameters', () => {
     expect(catalogPresetsSchema.parse([{ name: ' HD ', query: { maxAge: 1, page: 2, sort: 'name:desc' } }]))
       .toEqual([{ name: 'HD', query: { maxAge: '1', sort: 'name:desc' } }]);

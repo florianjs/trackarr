@@ -114,7 +114,7 @@ Seed 50,000 accounts with `seed.sql` and 100,000 torrents. For torrent number `n
 | Same page requested by two other members | 152 / 139 ms | 7 / 6 ms |
 | Four simultaneous requests sorting by leechers, time until all complete | 450 ms | 244 ms |
 
-The sidebar measurement batches notices and unread requests together on the baseline. The new notices response includes both and the freeleech banner. A visible tab polls every 30 seconds. Navigation no longer triggers those requests. The live sort uses the default page size of 20. The app caches the ranked page for five seconds, checks visibility again before serving details, and bypasses sharing for members with pending uploads. A recent moderation change can leave a short page or an outdated total until expiry.
+The sidebar measurement batches notices and unread requests together on the baseline. The new notices response includes both and the freeleech banner. A visible tab polls every 30 seconds. Navigation no longer triggers those requests. The live sort uses the default page size of 20. The benchmark build cached ranked pages for five seconds. After review, only in-flight rankings are shared. Each new lookup after completion recomputes the total. The app still checks visibility before serving details and bypasses sharing for members with pending uploads. Sequential live sorts may now cost more than in this benchmark.
 
 ### Tracker
 

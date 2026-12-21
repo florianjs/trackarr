@@ -1,6 +1,5 @@
 import { counters } from '../../shared/utils/catalogFilters';
 import type { torrentQuerySchema } from './schemas';
-import { TtlCache } from './ttlCache';
 
 type Query = ReturnType<typeof torrentQuerySchema.parse>;
 type Stats = Record<(typeof counters)[number], number>;
@@ -13,16 +12,22 @@ export function usesLiveStats(q: Query) {
       .some(value => value != null);
 }
 
-// Cache just the page of hashes and counters, never release data. A member's
-// private queue must never contribute to a shared result, even to its total.
-const rankings = new TtlCache<string, Ranking>(5_000, 256);
+// Only coalesce work in progress. A completed total could reveal a release
+// hidden by moderation, even when the final page rechecks every row.
+const pending = new Map<string, Promise<Ranking>>();
 
 export function sharedRanking(
   query: Query, categories: string[], staff: boolean, load: () => Promise<Ranking>,
 ) {
   // Relative date bounds move with each request.
   if (query.minAge != null || query.maxAge != null) return load();
-  return rankings.getOrLoad(JSON.stringify([staff, categories, query]), load);
+  const key = JSON.stringify([staff, categories, query]);
+  const active = pending.get(key);
+  if (active) return active;
+  if (pending.size >= 256) return load();
+  const ranking = load().finally(() => pending.delete(key));
+  pending.set(key, ranking);
+  return ranking;
 }
 
 // Input is already in deterministic SQL order. Keep that order for equal counters.
