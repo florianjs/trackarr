@@ -2,7 +2,9 @@
 import AnnounceRate from '../.vitepress/theme/AnnounceRate.vue'
 </script>
 
-# Server Sizing
+# Benchmarks & Sizing History {#server-sizing}
+
+For a first deployment, [compare server sizes and monthly costs](./server-costs). This page records the tests, prices and assumptions behind those choices.
 
 Start with two numbers. **Active peers and their intervals** determine how many announcements arrive. **Simultaneous browsing and sign-ins** determine website demand. A member can seed hundreds of torrents while the website is closed.
 

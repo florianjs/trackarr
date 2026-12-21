@@ -1,6 +1,6 @@
 # Getting Started
 
-This guide will help you get Trackarr up and running in minutes.
+Choosing a host? Check [server sizes and monthly costs](./server-costs) before installing Trackarr.
 
 ## Prerequisites
 
