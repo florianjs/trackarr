@@ -351,8 +351,9 @@ Local Node 26.15.1 on macOS, Redis 7 in Docker with one CPU and 512 MiB. For eac
 
 | Median of three cold scans | Wall time | Node CPU time | Longest event loop delay (1 ms sampling) |
 | --- | ---: | ---: | ---: |
-| `f5c5cf1` | 14.39 s | 13.85 s | 67 ms |
-| Reuse the FIFO eviction iterator | 2.72 s | 2.43 s | 14 ms |
-| Also avoid filling the 100,000-entry cache on oversized scans | 2.57 s | 2.24 s | 14 ms |
+| Main after #218 (`50fad76`) | 14.53 s | 13.92 s | 68 ms |
+| Reuse the FIFO eviction iterator and skip cache writes on oversized scans | 2.67 s | 2.25 s | 17 ms |
 
-In a separate alternating comparison with iterator reuse enabled, dropping the candidate array and forcing garbage collection after each scan left 38.5 MiB of JS heap with cache writes and 10.3 MiB without (medians of three). Peak process RSS was similar. Oversized scans can issue more Redis reads on subsequent overlapping searches. The shared ranking cache still covers repeated identical requests. These measurements do not predict whole-site throughput.
+The median peak RSS of the Node process rose from 547 to 556 MiB. The test kept the full candidate array in memory. All six runs returned the expected page, counters and total.
+
+In a separate alternating comparison with iterator reuse enabled, dropping the candidate array and forcing garbage collection after each scan left 38.5 MiB of JS heap with cache writes and 10.3 MiB without (medians of three). Peak process RSS was similar. Oversized scans can issue more Redis reads on subsequent overlapping searches. Only matching requests that overlap in time can share an eligible ranking. A later request recomputes the total to reflect moderation changes. These measurements do not predict whole-site throughput.
