@@ -13,6 +13,8 @@ services:
     environment:
       - NODE_ENV=development
       - TRACKARR_DEMO=${TRACKARR_DEMO:-false}
+      - FEDERATION_PEERS=${FEDERATION_PEERS:-}
+      - FEDERATION_DISABLED=${FEDERATION_DISABLED:-}
       - DATABASE_URL=postgres://${DB_USER:-tracker}:${DB_PASSWORD:-tracker}@postgres:5432/${DB_NAME:-trackarr}
       - REDIS_URL=redis://redis:6379
       - REDIS_PASSWORD=${REDIS_PASSWORD}

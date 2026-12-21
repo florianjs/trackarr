@@ -54,12 +54,8 @@ export default defineEventHandler(async (event) => {
     },
   });
 
-  // Also delete associated stats
-  await db
-    .delete(schema.torrentStats)
-    .where(eq(schema.torrentStats.infoHash, hash.toLowerCase()));
-
-  // Tracker caches the row for a few seconds
+  // Stats cascade with the original row. A separate delete by hash could
+  // remove a new local upload's counters after a concurrent replacement.
   invalidateTrackerTorrents();
 
   return {

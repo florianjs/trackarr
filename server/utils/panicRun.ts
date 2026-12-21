@@ -1,9 +1,10 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
   users,
   torrents,
   panicState,
+  federationInvitations,
   panicRemote,
   forumPosts,
   forumTopics,
@@ -25,6 +26,7 @@ import {
 import { encryptField, encryptJson, encryptList, encrypt, PANIC_LOCK_ID } from './panic';
 import { generateDataKey, sealDataKey } from './panicEnvelope';
 import { purgePanicRedisData } from './panicPurge';
+import { quarantine } from '../federation/canary';
 import { invalidateBannedIps } from './bannedIps';
 import { SETTINGS_KEYS, deleteSetting, forgetSetting } from './settings';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../tracker/client';
@@ -124,6 +126,12 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
     // =====================================================================
     // Encrypt torrent data (including .torrent file and metadata)
     // =====================================================================
+    // Close all channels before restore. In-flight imports carry the old
+    // generation and cannot commit after an administrator resumes a link.
+    await tx.delete(federationInvitations).where(isNotNull(federationInvitations.sealed));
+    await quarantine(tx);
+    // Temporary redaction is not a permanent withdrawal.
+    await tx.execute(sql`set local trackarr.panic_rewrite = 'on'`);
     const allTorrents = await tx.select().from(torrents);
     for (const torrent of allTorrents) {
       // Store original metadata for restoration (size, categoryId, and the

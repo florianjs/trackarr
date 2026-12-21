@@ -2,7 +2,7 @@ import { batchPoster } from '../../utils/tmdb';
 import { MAX_TORRENT_BYTES, prepareSeed } from '../../../shared/utils/release/crossSeed';
 import { isDemoMode } from '../../utils/demo';
 import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { PANIC_LOCK_ID } from '../../utils/panic';
 import { MAX_MULTIPART_BODY_BYTES } from '../../utils/requestGuards';
 import { memberImage } from '../../utils/memberImage';
@@ -198,7 +198,7 @@ export default defineEventHandler(async (event) => {
   });
 
   if (existing) {
-    if (importing && (!existing.isActive || (!existing.isApproved && existing.uploaderId !== user.id))) {
+    if (!existing.isActive || (!existing.isApproved && existing.uploaderId !== user.id)) {
       throw createError({ statusCode: 409, message: 'Unavailable release' });
     }
     // Only what the uploader's own file already tells: the existing row may
@@ -302,26 +302,18 @@ export default defineEventHandler(async (event) => {
 
     if (canBypassModeration) await refreshMemberRoles(tx, [user.id]);
     if (pictures.length) await tx.insert(schema.torrentScreenshots).values(pictures);
+    // Keep the gallery, known tags and publication in one commit.
+    if (tagIds.length) {
+      const known = await tx.select({ tagId:schema.tags.id }).from(schema.tags)
+        .where(inArray(schema.tags.id,tagIds)).for('share');
+      if (known.length) await tx.insert(schema.torrentTags).values(known.map(row => ({torrentId:id,...row})));
+    }
   });
 
   if (canBypassModeration) {
     await awardUploadBonus(db, { id, infoHash, uploaderId: user.id, name }).catch((err) =>
       console.error('[Bonus] Upload bonus failed:', err)
     );
-  }
-
-  // Add tags if provided (unknown tag ids are ignored)
-  if (tagIds.length > 0) {
-    try {
-      await db.insert(schema.torrentTags).values(
-        tagIds.map((tagId) => ({
-          torrentId: id,
-          tagId,
-        }))
-      );
-    } catch {
-      // Ignore tags that do not exist
-    }
   }
 
   const torrent = {

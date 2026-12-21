@@ -30,7 +30,7 @@ export default defineEventHandler(async (event) => {
   const pendingOnly = Boolean(query.pending && canSeeUnapproved);
 
   if (pendingOnly) {
-    conditions.push(eq(schema.torrents.isApproved, false));
+    conditions.push(eq(schema.torrents.isApproved, false), eq(schema.torrents.isActive, true));
   }
 
   if (query.search) {
@@ -68,8 +68,9 @@ export default defineEventHandler(async (event) => {
   }
 
   // Regular members see approved torrents, plus their own pending ones
-  const approved = eq(schema.torrents.isApproved, true);
+  const approved = and(eq(t.isActive, true), eq(t.isApproved, true));
   const ownPending = and(
+    eq(t.isActive, true),
     eq(schema.torrents.uploaderId, user.id),
     eq(schema.torrents.isApproved, false)
   );

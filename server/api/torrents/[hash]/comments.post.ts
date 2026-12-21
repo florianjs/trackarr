@@ -1,4 +1,5 @@
 import { requireRolePermission } from '~~/server/utils/memberRoles';
+import { canAccessTorrent } from '../../../../shared/utils/contentRights';
 import { eq } from 'drizzle-orm';
 import { db } from '../../../db';
 import { torrents, torrentComments } from '../../../db/schema';
@@ -26,17 +27,11 @@ export default defineEventHandler(async (event) => {
   // Find torrent by hash to get its UUID
   const torrent = await db.query.torrents.findFirst({
     where: eq(torrents.infoHash, hash.toLowerCase()),
+    columns: { id:true, isActive:true, isApproved:true, uploaderId:true },
   });
 
   // Pending torrents are only visible to their uploader and staff
-  const canSee =
-    torrent &&
-    (torrent.isApproved ||
-      torrent.uploaderId === session.user.id ||
-      session.user.isAdmin ||
-      session.user.isModerator);
-
-  if (!torrent || !canSee) {
+  if (!torrent || !canAccessTorrent(session.user, torrent)) {
     throw createError({
       statusCode: 404,
       message: 'Torrent not found',

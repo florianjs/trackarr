@@ -190,6 +190,8 @@ export default defineEventHandler(async (event) => {
       // ===================================================================
       // Decrypt torrent data (including .torrent file and metadata)
       // ===================================================================
+      // Restore existing offers without making them new publications.
+      await tx.execute(sql`set local trackarr.panic_rewrite = 'on'`);
       const allTorrents = await tx.select().from(torrents);
       for (const torrent of allTorrents) {
         // Parse the description to extract encrypted metadata

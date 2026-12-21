@@ -1,4 +1,5 @@
 import { requireUploader } from '../../../utils/uploaderAuth';
+import { canAccessTorrent } from '../../../../shared/utils/contentRights';
 import { requireTorrentDownloads } from '../../../utils/demo';
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
@@ -39,14 +40,7 @@ export default defineEventHandler(async (event) => {
   const torrent = torrents[0];
 
   const importing = getHeader(event, 'x-trackarr-import') === '1';
-  const canAccess =
-    torrent && (!importing || torrent.isActive) &&
-    (torrent.isApproved ||
-      torrent.uploaderId === user.id ||
-      user.isAdmin ||
-      user.isModerator);
-
-  if (!torrent || !torrent.torrentData || !canAccess) {
+  if (!torrent || !torrent.torrentData || !canAccessTorrent(user, torrent)) {
     throw createError({
       statusCode: 404,
       message: 'Torrent not found',

@@ -16,7 +16,7 @@ const fields = {
 // Reuse the query plan, never the member's rows.
 const newest = db.query.torrents.findMany({
   ...fields,
-  where: or(eq(t.isApproved, true), eq(t.uploaderId, sql.placeholder('member'))),
+  where: and(eq(t.isActive, true), or(eq(t.isApproved, true), eq(t.uploaderId, sql.placeholder('member')))),
   orderBy: [desc(t.createdAt), asc(t.id)],
   limit: sql.placeholder('size'),
 }).prepare('catalog_newest');
