@@ -20,6 +20,17 @@ const film = { id: 21, kind: 'movie' as const, year: 2011, title: 'Échos', orig
 afterEach(() => vi.unstubAllGlobals());
 
 describe('batch release metadata', () => {
+  it('uses Arabic for the draft and its optional TMDB search', async () => {
+    const d = createSeedDraft(preview('Voyage.S02E03.1080p.mkv'), categories, 'ar');
+    for (const text of ['الموسم 2', 'الحلقة 3', 'الفيديو', 'الملفات', 'بايت']) {
+      expect(d.description).toContain(text);
+    }
+    const fetch = vi.fn(async (_url: string) => Response.json([]));
+    vi.stubGlobal('fetch', fetch);
+    await new SeedClient('cross-seed', source, 10).enrich(d, signal);
+    expect(fetch.mock.calls[0]?.[0]).toContain('language=ar');
+  });
+
   it.each([
     ['Delta.2025.MULTI.2160p.WEB-DL.x265-GROUP.mkv', 'movies-uhd'],
     ['Delta.S01E03.VOSTFR.720p.HEVC.mkv', 'tv-hd'],

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'fs';
 import { join } from 'path';
+import { DESCRIPTION_LANGUAGES } from '../shared/utils/release/labels';
 
 /**
  * Every locale mirrors English: same files, same keys, same placeholders and
@@ -33,6 +34,10 @@ const pluralForms = (text: string) => text.split(' | ').length;
 
 const files = readdirSync(join(ROOT, SOURCE)).filter((f) => f.endsWith('.json'));
 const locales = readdirSync(ROOT).filter((l) => l !== SOURCE && existsSync(join(ROOT, l)));
+
+it('can generate upload and cross-seed descriptions for every UI locale', () => {
+  expect(DESCRIPTION_LANGUAGES).toEqual(expect.arrayContaining([SOURCE, ...locales]));
+});
 
 describe.each(locales)('locale %s', (locale) => {
   it.each(files)('%s mirrors English', (file) => {

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { createSeedDraft, needsReview, type SeedCategory, type SeedDraft } from '~~/shared/utils/release/seedDraft';
 import { isDescriptionLanguage } from '~~/shared/utils/release/labels';
+import { formatSize as formatReleaseSize } from '~~/shared/utils/release/description';
 import { categoryTree, flattenCategories } from '~~/shared/utils/categoryTree';
 import { MAX_TORRENT_BYTES, type SeedMode } from '~~/shared/utils/release/crossSeed';
 import { SeedClient, SeedRequestError, type SeedRow } from '~~/shared/utils/release/seedClient';
 
 const { t, locale } = useI18n();
+const language = computed(() => isDescriptionLanguage(locale.value) ? locale.value : 'en');
 const demo = useDemoMode();
 useHead({ title: () => t('seed.title') });
 const { data: config, refresh } = await useFetch<{
@@ -135,9 +137,8 @@ function choose(files?: FileList | null) {
         return new Uint8Array(await file.arrayBuffer());
       },
     })), signal);
-    const lang = isDescriptionLanguage(locale.value) ? locale.value : 'en';
     for (const row of rows.value) {
-      if (row.preview && canPublish(row)) row.draft = createSeedDraft(row.preview, settings.categories, lang);
+      if (row.preview && canPublish(row)) row.draft = createSeedDraft(row.preview, settings.categories, language.value);
     }
     selectAll(true);
   });
@@ -273,7 +274,7 @@ async function copyAnnounce() {
                 <button v-else-if="row.draft" class="text-start" @click="editing = editing === i ? -1 : i">{{ row.draft.name || row.input.name }}</button>
                 <span v-else>{{ row.preview?.name || row.input.name }}</span>
                 <small v-if="row.preview" dir="ltr">
-                  {{ formatSize(row.preview.size) }}
+                  <bdi>{{ formatReleaseSize(row.preview.size, language) }}</bdi>
                   <code :title="row.preview.original">{{ row.preview.original.slice(0, 10) }}</code>
                   <template v-if="row.preview.original !== (row.hash || row.preview.hash)">
                     → <code :title="row.hash || row.preview.hash">{{ (row.hash || row.preview.hash).slice(0, 10) }}</code>
