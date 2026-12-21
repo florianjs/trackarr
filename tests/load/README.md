@@ -8,6 +8,7 @@ The tooling of the load audit behind the [Server Sizing](../../doc/guide/server-
 
 | File | Role |
 | --- | --- |
+| `edge/run.sh` | Compare HTTPS reverse proxies against a fixed private response with no live tracker or public listener. |
 | `prepare-server.sh` | Test-only Caddy change (one IP per simulated member), pulls k6 |
 | `seed.sql`, `seed.sh` | Fake data, additive: `./seed.sh 1 1000` then `./seed.sh 1001 10000` |
 | `active-history.sql` | Optional outstanding seed-time obligations matching the k6 peers. Use after seeding the full fixture. |
@@ -128,6 +129,22 @@ Run `k6/announce.js` with `MODE=populate USERS=5000 TORRENTS=10000 PPU=20 VUS=48
 | Peak resident memory including snapshot | 170.2 MiB | 126.6 MiB |
 
 The largest memory saving comes at shutdown. The tracker streams the snapshot and stores the seed time clock with each swarm's owner counts. The first pass pays for the clock before the first renewal. Both binaries restored all 100,000 peers from the other version's snapshot.
+
+## HTTPS proxy comparison, 21 December 2026
+
+On a disposable Linux host with Docker, cgroup v2, OpenSSL and five logical CPUs, run `bash tests/load/edge/run.sh`. The script starts an internal Docker network with no published ports. The proxy configurations are benchmark fixtures. They omit production controls such as automatic certificate renewal and should never be deployed. Adjust `PROXY_CPUS`, `CLIENT_CPUS` and `ORIGIN_CPU` to select CPU sets, and `RATE`, `SECONDS_PER_RUN` and `REPEATS` to adjust the workload.
+
+On the shared Xeon E5-2680 v2 VPS, k6 1.4.2 opened a new HTTPS connection per request. Each proxy had CPUs 0–1, the client had CPUs 2–3 capped at 1.75 cores and an Nginx origin on CPU 4 returned the same valid, empty peer list. All proxies used the same temporary certificate. Caddy used the project's tracker route with the success header that suppresses accepted-request logs. The other proxies had access logs disabled.
+
+After three seconds of warm-up per proxy we rotated the starting order across three 20-second rounds at 333/s. CPU is the median cgroup `usage_usec` delta divided by elapsed target time. The latency column gives the range of run p95s, including connection setup.
+
+| Proxy | CPU (vCPUs) | p95 range | Missed starts |
+| --- | ---: | ---: | ---: |
+| Caddy 2.11.9 | 0.90 | 7.6–13.1 ms | 0 |
+| Nginx 1.28 | 0.67 | 7.5–100.4 ms | 17 |
+| HAProxy 3.2 | 0.72 | 7.8–8.4 ms | 0 |
+
+All sent requests returned valid responses. The final Nginx run missed 17 starts. The script flags a missed start with a nonzero exit code. This comparison excludes the tracker and database and measures complete proxy configurations. It does not isolate a particular TLS operation or establish sustained capacity.
 
 ## Mixed HTTPS load on a shared VPS, 20 December 2026
 
