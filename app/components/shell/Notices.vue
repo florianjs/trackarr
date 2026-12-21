@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 const emit = defineEmits<{ freeleech: [state: { active: boolean; until: string | null } | null] }>();
+const { user } = useUserSession();
 const { count: unread } = useUnreadMessages();
 const { t } = useI18n();
 const notifications = useNotificationStore();
@@ -35,16 +36,32 @@ async function dismiss(kind: 'site' | 'channel', id: string) {
 // One refresh for the whole member bar, independent of how fast the reader
 // navigates. Actions in the inbox and announcements still refresh immediately.
 const interval = 30_000;
-let timer: ReturnType<typeof setInterval>;
+// A second visible tab may defer its poll only if its own data still
+// matches a successful refresh. Never broadcast notice text or unread counts.
+let channel: BroadcastChannel | undefined;
+let timer: ReturnType<typeof setTimeout>;
 let lastRefresh = 0;
-function refreshVisible() {
-  if (!document.hidden) {
-    lastRefresh = Date.now();
-    void refresh();
-  }
+async function fingerprint() {
+  if (!channel || !user.value?.id || error.value || !data.value || data.value.unread !== unread.value) return;
+  const bytes = new TextEncoder().encode(JSON.stringify([user.value.id, data.value]));
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return btoa(String.fromCharCode(...new Uint8Array(hash)));
+}
+function schedule(checkedAt: number) {
+  lastRefresh = checkedAt;
+  clearTimeout(timer);
+  timer = setTimeout(refreshVisible, Math.max(0, interval - (Date.now() - checkedAt)));
+}
+async function refreshVisible() {
+  if (document.hidden) return;
+  const checkedAt = Date.now();
+  schedule(checkedAt);
+  await refresh();
+  const version = await fingerprint().catch(() => undefined);
+  if (version) channel?.postMessage({ version, checkedAt });
 }
 function refreshIfDue() {
-  if (Date.now() - lastRefresh >= interval) refreshVisible();
+  if (Date.now() - lastRefresh >= interval) void refreshVisible();
 }
 onMounted(() => {
   watch([data, error], ([current, failure]) => {
@@ -52,12 +69,23 @@ onMounted(() => {
     emit('freeleech', failure ? null : current?.freeleech ?? null);
     if (!failure && current?.unread != null) unread.value = current.unread;
   }, { immediate: true });
-  lastRefresh = Date.now();
-  timer = setInterval(refreshVisible, interval);
+  schedule(Date.now());
+  try {
+    if (window.crypto?.subtle && window.BroadcastChannel) {
+      channel = new BroadcastChannel('trackarr-notices');
+      channel.onmessage = async ({ data: update }) => {
+        if (!update?.version || !Number.isFinite(update.checkedAt) || update.checkedAt > Date.now()) return;
+        const local = await fingerprint().catch(() => undefined);
+        if (channel && local === update.version && update.checkedAt > lastRefresh) schedule(update.checkedAt);
+      };
+    }
+  } catch { /* Storage restrictions can disable inter-tab communication. */ }
   document.addEventListener('visibilitychange', refreshIfDue);
 });
 onUnmounted(() => {
-  clearInterval(timer);
+  clearTimeout(timer);
+  channel?.close();
+  channel = undefined;
   document.removeEventListener('visibilitychange', refreshIfDue);
   unread.value = 0;
 });

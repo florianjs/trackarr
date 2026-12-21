@@ -182,6 +182,8 @@ interface Message {
   mine: boolean;
 }
 interface Thread {
+  cursor?: string;
+  delta?: boolean;
   id: string;
   other: { id: string; username: string; avatarUrl: string | null } | null;
   iBlocked: boolean;
@@ -222,7 +224,9 @@ async function scrollToBottom() {
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight });
 }
 
+let requestId = 0;
 async function loadThread(scroll = true) {
+  const request = ++requestId;
   if (!activeId.value) {
     thread.value = null;
     return;
@@ -230,9 +234,22 @@ async function loadThread(scroll = true) {
   const atBottom =
     !scroller.value ||
     scroller.value.scrollHeight - scroller.value.scrollTop - scroller.value.clientHeight < 80;
-  const data = await $fetch<Thread>(`/api/messages/${activeId.value}`).catch(() => null);
+  const cursor = thread.value?.cursor;
+  const data = await $fetch<Thread>(`/api/messages/${activeId.value}`, {
+    headers: cursor ? { 'x-trackarr-thread': cursor } : {},
+  }).catch(() => null);
+  if (request !== requestId) return;
   if (!data) {
     router.replace('/messages');
+    return;
+  }
+  if (data.delta && thread.value?.id === data.id) {
+    const current = thread.value;
+    thread.value = { ...data, hasMore: current.hasMore, messages: [...current.messages, ...data.messages] };
+    if (data.messages.length) {
+      refreshUnread();
+      if (scroll || atBottom) scrollToBottom();
+    }
     return;
   }
   // Keep earlier pages already loaded
@@ -247,6 +264,7 @@ async function loadEarlier() {
   if (!thread.value?.messages.length) return;
   const before = thread.value.messages[0]!.createdAt;
   const page = await $fetch<Thread>(`/api/messages/${thread.value.id}`, { query: { before } });
+  if (page.id !== thread.value?.id) return;
   const height = scroller.value?.scrollHeight ?? 0;
   thread.value = { ...thread.value, hasMore: page.hasMore, messages: [...page.messages, ...thread.value.messages] };
   await nextTick();

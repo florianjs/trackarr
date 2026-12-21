@@ -1,3 +1,4 @@
+import { messageWindow } from '../server/utils/messageWindow';
 import { describe, it, expect } from 'vitest';
 import {
   MAX_MESSAGE_LENGTH,
@@ -50,5 +51,27 @@ describe('isConversationVisible', () => {
     expect(isConversationVisible({ hiddenAt: null, lastMessageAt: at })).toBe(true);
     expect(isConversationVisible({ hiddenAt: at, lastMessageAt: at })).toBe(false);
     expect(isConversationVisible({ hiddenAt: new Date('2026-10-08T11:00:00Z'), lastMessageAt: at })).toBe(true);
+  });
+});
+
+describe('private message updates', () => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({ id: String(10 - i), body: 'Hello ' + i }));
+  it('only transfers newly arrived messages in chronological order', () => {
+    const { cursor } = messageWindow(rows, 5, 'alice');
+    expect(messageWindow(rows, 5, 'alice', cursor)).toMatchObject({ delta: true, messages: [] });
+    const first = { id: '11', body: 'first' };
+    const second = { id: '12', body: 'second' };
+    const next = messageWindow([second, first, ...rows], 5, 'alice', cursor);
+    expect(next).toMatchObject({ delta: true, messages: [first, second] });
+    expect(next.cursor).not.toEqual(cursor);
+  });
+
+  it('refreshes the page on body rewrites, viewer changes or missing context', () => {
+    const { cursor } = messageWindow(rows, 5, 'alice');
+    const changed = rows.map(row => ({ ...row, body: '[ENCRYPTED]' }));
+    expect(messageWindow(changed, 5, 'alice', cursor).delta).toBe(false);
+    expect(messageWindow(rows, 5, 'bob', cursor).delta).toBe(false);
+    expect(messageWindow(rows.slice(1), 5, 'alice', cursor).delta).toBe(false);
+    expect(messageWindow(rows, 5, 'alice', 'unknown').messages).toEqual(rows.slice(0, 5).reverse());
   });
 });
