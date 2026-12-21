@@ -349,3 +349,12 @@ Not a limit: the Rust tracker itself (0.15 core per 1,000 announces per second, 
 - The share of open tabs that sit on a page with the shoutbox (40 % here) weighs a lot on the web load and is an assumption.
 - Not covered: image and avatar uploads, the upload assistant, admin pages, the high-availability setup, IPv6, attacks.
 :::
+
+## Peer discovery lab
+
+Run `bash tests/federation/clients/load.sh` separately from Docker tests. Read `e2e-results/federation/v2/load/report.md` together with the per-process logs. This synthetic test uses the release build with the optional peer lab. The script returns a nonzero status if a median p95 rises by more than 5% or a median p99 rises by more than 10%.
+
+- Each fresh process restores 60,000, 120,000 or 300,000 local peers in memory. A fourth profile puts 300,000 on one torrent. A 600-second interval would average 100, 200 or 500 renewals per second respectively.
+- The stress workload reuses a warmed member and 512 active torrents or one concentrated torrent. It targets 128 batches of 1,024 requests per second on one worker. After one second of warm-up, each of three trials lasts four seconds. The medians describe individual announce processing times, excluding waits between batches.
+- The enabled case preloads 64 unexpired samples across eight synthetic links, or one sample on the concentrated torrent. One in eight distributed requests can see an additional IPv4 endpoint. The 96-byte compact list grows to 102 bytes, adding six address bytes and a length digit. A full local list leaves no room for extras.
+- CPU and peak RSS include process setup. The benchmark excludes HTTP, database reads, partner calls, concurrent publication and recovery. These numbers alone cannot predict site capacity or establish that a live rollout is safe. Run the [client exercise](./federation.md#test-two-bittorrent-clients) separately to measure actual discovery delays and message sizes.
