@@ -426,11 +426,13 @@ docker exec trackarr-tracker /trackarr-tracker --healthcheck && echo ok  # Track
 To update your Trackarr installation to the latest version:
 
 ```bash
-cd /opt/trackarr
-git checkout main
-git pull origin main
+cd /opt/trackarr &&
+git checkout main &&
+git pull --ff-only origin main &&
 sudo ./scripts/install.sh
 ```
+
+If Git stops, resolve the error before rebuilding. For help, run `bash scripts/diagnose.sh` from your installation and review the [support report](https://florianjs.github.io/trackarr/guide/troubleshooting.html#support-report) before sharing it.
 
 > **Without SSH**: answer yes to "Allow updates from the admin panel?" in the installer, and admins get an update button in Admin, Security, Version & Updates. The app gets no access to Docker or to the server: a small root service checks every request and only installs a newer official release ([details](https://florianjs.github.io/trackarr/guide/getting-started#updating-from-the-admin-panel)).
 >

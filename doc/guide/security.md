@@ -168,8 +168,9 @@ The server reads the public release list on GitHub at most once every 6 hours, a
 Read those sections in order, then run the update commands shown under the list:
 
 ```bash
-cd /opt/trackarr
-git pull origin main
+cd /opt/trackarr &&
+git checkout main &&
+git pull --ff-only origin main &&
 sudo ./scripts/install.sh
 ```
 

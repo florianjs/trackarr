@@ -1,0 +1,45 @@
+name: 🐛 Bug Report
+description: Report a bug or unexpected behavior
+title: '[BUG] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a suspected security vulnerability, [report it privately](https://github.com/florianjs/trackarr/security/advisories/new).
+
+        For a server issue, please connect to your server over SSH and run these commands from your Trackarr installation. Adjust the directory if needed.
+
+        ```bash
+        cd /opt/trackarr &&
+        bash scripts/diagnose.sh
+        ```
+
+        [Script missing or Docker unavailable?](https://florianjs.github.io/trackarr/guide/troubleshooting.html#support-report) Older installations can run the diagnostic without updating.
+
+        **Issues are public.** Review the report before sharing. Leave out your terminal prompt, raw logs, screenshots with identifying details, .env, URLs, IP addresses, passkeys and tokens.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Explain what you expected and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the last action before the error. Remove private details.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Trackarr diagnostic report
+      description: Paste only the report between the Trackarr diagnostic markers. If you have no SSH access, leave this blank.
+      render: text
+  - type: textarea
+    id: context
+    attributes:
+      label: Environment and additional context
+      description: Include the installation method, OS, browser or local Node version if relevant. Redact screenshots before attaching them.

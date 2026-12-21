@@ -1,0 +1,35 @@
+name: ❓ Question / Help
+description: Ask a question or get help with Trackarr
+title: '[QUESTION] '
+labels: ['question']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For installation, update or runtime problems, please connect to your server over SSH and run these commands from your Trackarr installation. Adjust the directory if needed.
+
+        ```bash
+        cd /opt/trackarr &&
+        bash scripts/diagnose.sh
+        ```
+
+        [Script missing or Docker unavailable?](https://florianjs.github.io/trackarr/guide/troubleshooting.html#support-report) Older installations can run the diagnostic without updating.
+
+        **Issues are public.** Review the report before sharing. Leave out your terminal prompt, raw logs, screenshots with identifying details, .env, URLs, IP addresses, passkeys and tokens.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need help with?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What have you tried?
+      description: Include your installation method and the relevant documentation or issues you checked.
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Trackarr diagnostic report
+      description: Paste only the report between the Trackarr diagnostic markers. Skip this for general questions or if you have no SSH access.
+      render: text
