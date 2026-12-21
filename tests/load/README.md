@@ -257,6 +257,14 @@ For the four-version comparison, build each checkout with its own locked depende
 
 The v1.5 audit commit `547c8ae` and v2.0.0 release `fa896f0` predate this test. In temporary exports, register a test-only module containing just `large_swarm_capacity` from `56aa41e` with its imports. Change the update's `clock: || now` to `now`. Construct one `crate::dedupe::Dedupe::default()` outside the loop, call its `purge(now)` in place of `swarms.purge_duplicates(now)` and assert that `dedupe.claim(&info_hash, &peer_id, Event::Started, now)` succeeds after each insert. The newer tracker performs this check inside the swarm. Keep all totals and role assertions. No production code was backported.
 
+### Expiry sweeps before the first deadline
+
+Run `cargo test --release --locked large_swarm_capacity -- --ignored --nocapture` in `tracker/`. To reproduce the reference, use `02bd0d9` with only the same test change in `src/capacity.rs`. Both versions populate 12,020,656 peers over ten simulated minutes. After computing statistics, the test runs the expiry check once per simulated minute from minute 10 through 19. No peer can expire yet.
+
+On macOS arm64, ten checks took a median **918 ms** on the reference and **34 µs** with a lower bound on the next expiry per shard. The order was A, B, B, A, A, B in fresh release processes. Median peak footprint was 3.12 GB for both. This measures the best case for skipping work. When peers stop, switch roles or reach their deadlines, the affected shards still need scanning. The site statistics pass still visits every peer.
+
+To check the Redis publication path independently, point `REDIS_URL` at a disposable Redis instance with no Sentinel settings. Run `TRACKARR_SCALE_TEST=1 cargo test --locked replace_hash_streams -- --ignored` from `tracker/`. It verifies every field after replacing a hash with 2,001, 1,000, one and zero entries.
+
 ## One million resident peers on a shared VPS, 21 December 2026
 
 This announce-only run used the compact Rust build from [#222](https://github.com/florianjs/trackarr/pull/222), PostgreSQL 16, Redis 7 and one active HTTPS proxy at a time. No web workload or PgBouncer ran in this test. Docker used an internal network on a 5-vCPU Xeon E5-2680 v2 host with 5,931 MiB of RAM. The proxy had CPUs 0–1, k6 had CPUs 2–3 capped at 1.75 cores, and Rust and PostgreSQL shared CPUs 3–4 with a one-core limit each. The generator and database could contend for CPU 3.

@@ -102,6 +102,13 @@ fn large_swarm_capacity() {
     assert_eq!(stats.leechers, u64::from(LEECHERS));
     assert_eq!(stats.unique_peers, u64::from(MEMBERS));
     assert_eq!(stats.users.len(), MEMBERS as usize);
+    drop(stats);
+    let start = Instant::now();
+    for minute in 10..20 {
+        assert_eq!(swarms.expire(minute * 60_000), 0);
+    }
+    eprintln!("Ten pre-expiry sweeps took {:?}", start.elapsed());
+    assert_eq!(swarms.totals().1, u64::from(PEERS - LEECHERS));
 }
 
 #[test]
