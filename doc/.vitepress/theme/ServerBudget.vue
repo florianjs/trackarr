@@ -1,29 +1,29 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { defaults, plan } from './budget'
+import { defaults, maxMembers, plan } from './budget'
 
 const settings = ref({ ...defaults })
-const result = computed(() => plan(settings.value))
+const byMembers = ref(false)
+const target = ref(10000)
+const result = computed(() => plan(settings.value, byMembers.value ? target.value : undefined))
 const selected = computed(() => result.value.selected)
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const euros = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' })
 const price = (cents: number) => euros.format(cents / 100)
 const count = (value: number) => format.format(value)
-const rows = computed(() => {
-  const match = selected.value
-  if (!match) return []
-  return [
-    { label: 'Browsing at peak', value: match.tabs, max: match.tier.tabs },
-    { label: 'Active peers', value: match.active, max: 200000 },
-    { label: 'Announces / second', value: match.rate, max: match.tier.rate },
-  ]
-})
 </script>
 
 <template>
   <section class="planner" aria-label="Monthly server budget">
+    <div class="modes" role="group" aria-label="Estimate by">
+      <button type="button" :aria-pressed="!byMembers" @click="byMembers = false">By budget</button>
+      <button type="button" :aria-pressed="byMembers" @click="byMembers = true">By member count</button>
+    </div>
     <div class="inputs">
-      <label>Monthly budget (€)
+      <label v-if="byMembers">Registered members
+        <input v-model.number="target" type="number" min="1" :max="maxMembers" inputmode="numeric">
+      </label>
+      <label v-else>Monthly budget (€)
         <input v-model.number="settings.budget" type="number" min="0" max="1000000" step="0.01" inputmode="decimal">
       </label>
       <label>Monthly extras (€)
@@ -47,7 +47,7 @@ const rows = computed(() => {
         </label>
         <label>Seed interval
           <select v-model.number="settings.seedInterval">
-            <option v-for="n in [600, 1200, 1800]" :key="n" :value="n">{{ n / 60 }} minutes</option>
+            <option v-for="n in [600, 1200, 1800]" :key="n" :value="n">{{ n / 60 }} min</option>
           </select>
         </label>
         <label>Reserve (%)
@@ -61,20 +61,28 @@ const rows = computed(() => {
       <template v-else-if="selected">
         <div class="headline">
           <div>
-            <div class="hint">Estimated registered members</div>
-            <strong>{{ count(selected.members) }}</strong>
+            <div class="hint">{{ byMembers ? 'Estimated monthly budget' : selected.tier.projected ? 'Projected members · CPU only' : 'Estimated registered members' }}</div>
+            <strong>{{ byMembers ? price(selected.cost) : (selected.tier.projected ? '≈ ' : '') + count(selected.members) }}</strong>
           </div>
           <div class="bill">
-            <b>{{ price(selected.cost) }} / month</b>
+            <b>{{ byMembers ? count(selected.members) + ' members' : price(selected.cost) + ' / month' }}</b>
             <div class="hint">{{ price(selected.cost * 12) }} / year</div>
           </div>
         </div>
         <div class="machine">
-          {{ selected.tier.cores }} vCPUs · {{ selected.tier.ram }} GB RAM · {{ price(selected.tier.price) }} server
+          <template v-if="selected.tier.units > 1">{{ selected.tier.units }} × 16 vCPU price units · {{ selected.tier.cores }} vCPUs equivalent</template>
+          <template v-else>{{ selected.tier.cores }} vCPUs · {{ selected.tier.ram }} GB RAM</template>
+          · {{ price(selected.tier.price) }} hosting
           <span v-if="settings.extras"> + {{ price(selected.cost - selected.tier.price) }} extras</span>
         </div>
-        <div class="meters">
-          <div v-for="row in rows" :key="row.label" class="metric">
+        <div v-if="selected.tier.projected" class="forecast">
+          <div>{{ count(selected.tabs) }} browsing at peak · {{ count(selected.active) }} active peers</div>
+          <div>{{ count(selected.rate) }} announces/s · {{ settings.reserve }}% reserve</div>
+          <div v-if="selected.members === maxMembers" class="notice">The model stops at {{ count(maxMembers) }} members.</div>
+          <div class="notice">Beyond the mixed tests. This estimates CPU spend only. Validate memory, storage, network and database throughput separately.</div>
+        </div>
+        <div v-else class="meters">
+          <div v-for="row in selected.meters" :key="row.label" class="metric">
             <span>{{ row.label }}</span>
             <div class="track" aria-hidden="true">
               <div :style="{ width: (100 * row.value / row.max) + '%' }"></div>
@@ -83,25 +91,24 @@ const rows = computed(() => {
             <span><b>{{ count(row.value) }}</b> / {{ count(row.max) }}</span>
           </div>
         </div>
-        <div class="legend">
-          <b>{{ selected.limiting }} set the limit</b>
+        <div v-if="!selected.tier.projected" class="legend">
+          <b>{{ selected.limiting ? selected.limiting + ' set the limit' : 'Within the test profile' }}</b>
           <span>{{ settings.reserve }}% held in reserve</span>
         </div>
         <div class="hint">
           {{ settings.peers }} peers per account, {{ settings.browsing }}% browsing, {{ settings.seedInterval / 60 }} min between seed announces.
-          Bars compare projected traffic with a short mixed test.
+          <span v-if="!selected.tier.projected">Bars compare projected traffic with a short mixed test.</span>
         </div>
-        <div v-if="selected.members > 10000" class="notice">This projects beyond the 10,000 accounts in the test database.</div>
-        <div v-if="result.available >= 1248" class="notice">The €12.48 plan also fits. Four service vCPUs are the largest mixed test available, so extra budget earns no assumed capacity.</div>
+        <div v-if="!selected.tier.projected && selected.members > 10000" class="notice">This projects beyond the 10,000 accounts in the test database.</div>
       </template>
-      <div v-else-if="result.options">
-        The smallest listed server needs {{ price(result.options[0].cost) }} per month including extras.
-        Increase your budget by {{ price(result.options[0].cost - Math.round(settings.budget * 100)) }} to model it.
+      <div v-else-if="result.minimum">
+        The first matching option costs {{ price(result.minimum) }} per month including extras.
+        Increase your budget by {{ price(result.minimum - Math.round(settings.budget * 100)) }} to model it.
       </div>
     </div>
     <div class="foot">
       <span>Planning estimate only. The advertised plans were not tested.</span>
-      <button type="button" @click="settings = { ...defaults }">Reset</button>
+      <button type="button" @click="settings = { ...defaults }; target = 10000; byMembers = false">Reset</button>
     </div>
   </section>
 </template>
@@ -119,6 +126,9 @@ const rows = computed(() => {
   font-variant-numeric: tabular-nums;
 }
 .dark .planner { --ink: #85decf; --wash: #102723; --rule: #365853; }
+.modes { display: flex; gap: 18px; border-bottom: 1px solid var(--vp-c-divider); margin-bottom: 14px; }
+.modes button { padding: 4px 0 10px; color: var(--vp-c-text-2); border-bottom: 2px solid transparent; }
+.modes button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
 .inputs, .profiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 label, summary, button { font-weight: 600; }
 input, select, .profiles button {
@@ -146,9 +156,10 @@ details[open] summary { margin-bottom: 6px; }
 .planner :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .receipt { background: var(--wash); border-block: 1px solid var(--rule); margin: 16px -20px 0; padding: 18px 20px; }
 .headline, .legend, .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.headline strong { display: block; color: var(--ink); font-size: 40px; line-height: 1.2; letter-spacing: -.035em; }
+.headline strong { display: block; color: var(--ink); font-size: clamp(26px, 7vw, 40px); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .bill { text-align: right; font-size: 17px; }
 .machine { margin-top: 6px; }
+.forecast { margin: 14px 0; }
 .meters { display: grid; gap: 10px; margin: 18px 0 12px; }
 .metric { display: grid; grid-template-columns: 145px 1fr 132px; align-items: center; gap: 10px; font-size: 13px; }
 .metric span:last-child { text-align: right; }
