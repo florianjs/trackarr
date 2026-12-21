@@ -1,23 +1,26 @@
 /**
  * Announce URLs written into downloaded .torrent files.
  *
- * Replicated deployments list the other nodes in TRACKER_BACKUP_HTTP_URLS
- * (comma separated). They go into later tiers of announce-list (BEP 12):
- * clients try them in order only when the primary tracker does not answer,
- * so tracker failover needs no DNS change.
+ * TRACKER_BACKUP_HTTP_URLS is the operator's explicit list of HA replicas.
+ * Each gets the same passkey. Never derive it from links or imported metadata.
+ * The client decides when to retry each tier (BEP 12 and BEP 27).
  */
 
-/** Valid backup URLs; a typo is skipped (and logged) rather than breaking every download */
+/** Ignore malformed entries without logging a URL that might contain credentials. */
 export function trackerBackupUrls(value = process.env.TRACKER_BACKUP_HTTP_URLS): string[] {
-  return (value || '')
-    .split(',')
-    .map((url) => url.trim())
-    .filter((url) => {
-      if (!url) return false;
-      if (URL.canParse(url) && /^https?:$/.test(new URL(url).protocol)) return true;
-      console.warn(`[Tracker] Ignoring invalid TRACKER_BACKUP_HTTP_URLS entry: ${url}`);
-      return false;
-    });
+  const replicas = new Set<string>();
+  for (const entry of (value || '').split(',')) {
+    const raw = entry.trim();
+    if (!raw) continue;
+    const url = URL.canParse(raw) ? new URL(raw) : null;
+    if (!url || !/^https?:\/\/[^/]/i.test(raw) || /[\s\\#]/.test(raw) ||
+        url.username || url.password || [...url.searchParams.keys()].some(k => k.toLowerCase() === 'passkey')) {
+      console.warn('[Tracker] Ignoring invalid TRACKER_BACKUP_HTTP_URLS entry');
+      continue;
+    }
+    replicas.add(url.href);
+  }
+  return [...replicas];
 }
 
 function withPasskey(url: string, passkey: string): Buffer {
@@ -36,11 +39,13 @@ export function personalizeAnnounce(
   const primary = withPasskey(primaryUrl, passkey);
   decoded.announce = primary;
 
-  // Only our trackers: drop whatever list the uploader's client wrote
-  if (backupUrls.length > 0 || decoded['announce-list']) {
-    decoded['announce-list'] = [
-      [primary],
-      ...backupUrls.map((url) => [withPasskey(url, passkey)]),
-    ];
+  const secure = new URL(primaryUrl).protocol === 'https:';
+  const tiers = [[primary]];
+  for (const url of backupUrls) {
+    if (secure && new URL(url).protocol !== 'https:') continue;
+    const backup = withPasskey(url, passkey);
+    if (!primary.equals(backup)) tiers.push([backup]);
   }
+  // An old torrent may already have a list. Never retain any of its tiers.
+  if (tiers.length > 1 || 'announce-list' in decoded) decoded['announce-list'] = tiers;
 }
