@@ -35,9 +35,21 @@ export async function rankCatalog(
   candidates: { infoHash: string }[], q: Query,
   load: (hashes: string[], options?: { scanSize: number }) => Promise<Map<string, Stats>>,
   loadSwarms?: (hashes: string[]) => Promise<Map<string, Swarm>>,
+  loadCompleted?: (hashes: string[]) => Promise<number[]>,
 ): Promise<Ranking> {
   const key = counters.find(k => k === q.sortBy);
   const needCompleted = !loadSwarms || key === 'completed' || q.minCompleted != null || q.maxCompleted != null;
+  // Keep the normal stats cache for catalogues that fit. On oversized scans,
+  // defer swarm reads until we know the page if no filter or sort needs them.
+  const deferSwarms = candidates.length > 100_000 && needCompleted && loadSwarms && loadCompleted &&
+    key !== 'seeders' && key !== 'leechers' && q.minSeeders == null && q.maxSeeders == null &&
+    q.minLeechers == null && q.maxLeechers == null;
+  if (deferSwarms) {
+    load = async hashes => {
+      const completed = await loadCompleted(hashes);
+      return new Map(hashes.map((hash, i) => [hash, { seeders: 0, leechers: 0, completed: completed[i]! }]));
+    };
+  }
   const offset = (q.page - 1) * q.limit;
   const end = offset + q.limit;
   const matches: { hash: string; stats: Stats }[] = [];
@@ -71,7 +83,14 @@ export async function rankCatalog(
   trim();
   const page = key ? matches.slice(offset) : matches;
   const stats = new Map(page.map(row => [row.hash, row.stats]));
-  if (!needCompleted && page.length) {
+  if (deferSwarms && page.length) {
+    const swarms = await loadSwarms([...stats.keys()]);
+    for (const [hash, entry] of stats) {
+      const swarm = swarms.get(hash)!;
+      entry.seeders = swarm.seeders;
+      entry.leechers = swarm.leechers;
+    }
+  } else if (!needCompleted && page.length) {
     const full = await load([...stats.keys()]);
     // Preserve the swarm counts used for sorting even if a publish intervened.
     for (const [hash, entry] of stats) entry.completed = full.get(hash)!.completed;

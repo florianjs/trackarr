@@ -18,6 +18,14 @@ During that final minute, the services used about 2.65 vCPUs, including 1.14 for
 
 The [load-test notes](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md) include a two-process web experiment and PostgreSQL layout benchmarks. They leave the default deployment unchanged.
 
+## Large catalogue searches, 21 December 2026
+
+Sorting by completed downloads can require reading a counter for every matching torrent, even for a 25-row page. For more than 100,000 candidates, Trackarr can defer seeder and leecher counts until the page is known. This applies when the sort or filters need completions and neither uses swarm counts. Smaller searches keep the normal cache. Searches combining completion and swarm criteria still need both sets of counts.
+
+On a synthetic cold scan of 347,871 torrents, this reduced Node peak RSS from **560 to 303 MiB** and CPU time from **2.01 to 0.80 seconds** relative to the optimized web cache. Each scan still holds all candidate hashes in memory. Allow for several distinct searches running concurrently and check Redis latency under load.
+
+Redis 7 can run the read-only batch in groups of up to 512 keys. If `EVAL_RO` is unavailable or denied, Trackarr uses pipelined reads and waits one minute before trying the command again. Existing keys and permissions can stay as they are. See the [benchmark details](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#large-catalogue-completion-reads-21-december-2026).
+
 ## Large installations, 20 December 2026
 
 Size the website by concurrent journeys, the tracker by active peers and their renewal intervals, and the database by live reads and writes. Registered accounts alone do not measure throughput. The historical table below predates the grouped reads, web changes and streaming snapshot support.
