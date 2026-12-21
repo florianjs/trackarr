@@ -16,12 +16,12 @@ const latency = [
     takeaway: 'Sign-ins were the slowest step. Their p95 reached 11.6 seconds as the server worked through the queue.' },
 ]
 const releases = [
-  { name: 'Memory', unit: 'GB', values: [3.55, 3.68, 2.94],
-    takeaway: 'Compact counters cut peak memory by 17% compared with the v2.0.0 release, saving 610 MB in this test.' },
-  { name: 'Load peers', unit: 's', values: [13.43, 10.55, 10.26],
-    takeaway: 'Loading all 12 million peers took 24% less time than in v2.0.0.' },
-  { name: 'Statistics', unit: 's', values: [2.15, 1.07, 1.05],
-    takeaway: 'Computing site statistics took 51% less time than in v2.0.0. Most of the gain came from the first round of changes.' },
+  { name: 'Statistics', unit: 's', values: [2.24, 1.07],
+    takeaway: 'Computing site statistics took 52% less time in v2.1.0 than in v1.5.0.' },
+  { name: 'Load peers', unit: 's', values: [13.79, 10.41],
+    takeaway: 'Populating the tracker with 12 million peers took 25% less time in v2.1.0.' },
+  { name: 'Memory', unit: 'GB', values: [3.55, 2.87],
+    takeaway: 'The macOS peak footprint fell by 19%. Peak resident memory (RSS) rose from 3.52 to 3.63 GB. Check both on your server before reducing RAM.' },
 ]
 </script>
 
@@ -99,18 +99,20 @@ After correcting a Redis timeout, two more runs at 333/s delivered 29,926 and 29
 See the [proxy comparison](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#one-million-resident-peers-on-a-shared-vps-21-december-2026).
 :::
 
-## Memory and speed {#version-comparison}
+## v1.5 vs v2.1 {#version-comparison}
 
-We replayed **12,020,656 peers** on the same Mac for every build. These measurements cover the Rust tracker’s in-memory data. The website, HTTPS, databases, lookup caches and sustained renewals need separate testing.
+The same Mac ran each version three times with **12,020,656 synthetic peers**. The chart compares median results for the Rust tracker alone. Shorter bars are better.
 
 <BenchmarkChart
-  title="Same 12 million peers · median of three runs"
-  :labels="['v2.0.0 release', 'First v2 optimizations', 'v2 with compact counters']"
+  title="In-memory tracker · 21 December 2026"
+  :labels="['v1.5.0', 'v2.1.0']"
   :metrics="releases"
 />
 
-::: details Exact measurements, v1.5 baseline and build links
-We replayed **12,020,656 peers**, including 60,747 leechers, over 347,871 torrents and 453,111 owners on the same Mac. Each row gives the median of three release runs. Memory is the macOS peak footprint in decimal GB.
+These tests cover 347,871 torrents and 453,111 owners. They exclude website traffic, TLS, databases, lookup caches and sustained renewals. [See the six runs and test method](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#v150-vs-v210-21-december-2026).
+
+::: details Earlier audit and intermediate builds
+The earlier audit used a commit after v1.5.0. The table preserves those measurements separately from the release comparison above. Each row gives the median of three runs. Memory is the macOS peak footprint in decimal GB.
 
 | Tracker build | Peak footprint | Load all peers | Compute site statistics |
 | --- | ---: | ---: | ---: |

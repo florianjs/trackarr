@@ -79,11 +79,11 @@ Explore the catalogue, compare editions and see how members personalize their pr
 
 Size the website by concurrent browsing and sign-ins. For the tracker, start with **active peers ÷ announce interval in seconds**. For example, 200,000 peers renewing every 600 seconds average 333 announces/s before starts, stops and retries. One member can have hundreds of active peers.
 
-| Test | What we measured |
+| Test | Result |
 | --- | --- |
 | Mixed HTTPS traffic on a shared VPS (5 vCPUs, 5.8 GiB RAM) | In a five-minute run, 1,000 tabs signed in while 200,000 peers were resident and the generator sent 134 fresh HTTPS announces/s. Navigation p95 was 2.36 s overall and 308 ms in the final minute. |
 | Signed-in homepage on a local production build | Reusing the page request during server rendering reduced Node CPU time per page from 11.04 to 9.24 ms (16%). |
-| In-memory tracker with 12,020,656 peers | Compact counters reduced median peak memory footprint from 3.68 to 2.94 GB on macOS (20%). This isolates swarm storage and excludes the rest of the service. |
+| [v1.5.0 vs v2.1.0](https://florianjs.github.io/trackarr/guide/server-sizing.html#version-comparison) with 12,020,656 synthetic peers | In three runs per version on the same Mac, median time to compute statistics fell from 2.24 to 1.07 s (52% less). Loading peers took 25% less time. Peak footprint fell from 3.55 to 2.87 GB, while peak RSS rose from 3.52 to 3.63 GB. |
 | Tracker maintenance with one million resident peers | In two 90-second trials per build, the [peak health probe latency during maintenance](https://florianjs.github.io/trackarr/guide/server-sizing.html#maintenance-and-client-limits) fell from 925–980 ms to 16–23 ms. The HTTPS generator still missed starts. |
 | Cold sort of 347,871 torrents by completed downloads | With the [web cache optimization](https://github.com/florianjs/trackarr/pull/219) in both runs, [batching Redis reads and deferring swarm counts](https://github.com/florianjs/trackarr/pull/221) reduced ranking time from 2.39 to 1.77 s and peak Node RSS from 560 to 303 MiB. |
 
