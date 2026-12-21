@@ -11,6 +11,7 @@
       </NuxtLink>
     </div>
 
+    <ReseedCalls />
     <div class="categories" role="group" :aria-label="t('sidebar.categories')">
       <button v-for="cat in [{ id: '', name: t('sidebar.allTorrents') }, ...topCategories]" :key="cat.id"
         type="button" :aria-pressed="activeTop === cat.id" @click="setFilters({ categoryId: cat.id || undefined })">
