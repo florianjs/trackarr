@@ -77,6 +77,14 @@ At 333 fresh HTTPS announces/s, six 20-second runs delivered 39,907 successful r
 
 Two longer Nginx runs targeting 333/s delivered 317 and 319/s over 90 seconds. Both missed scheduled starts even when the generator had separate CPUs. Use these as stress results. They cannot establish a reliable operating point.
 
+### Follow-up on maintenance and client limits {#maintenance-and-client-limits}
+
+In two more 90-second runs, a probe of the tracker's private health endpoint paused for 925–980 ms during maintenance. [Skipping unnecessary expiry scans and batching Redis publication](https://github.com/florianjs/trackarr/pull/227) reduced that peak to 16–23 ms in the same window on two trials. The website was idle throughout.
+
+The client still missed starts. With the same tracker build, widening the port range **only inside the generator** reduced connection p95 from 214–233 ms to 2.4 ms. Check the generator's CPU, connection times and local ports before attributing missed starts to the server.
+
+After correcting a Redis timeout, two more runs at 333/s delivered 29,926 and 29,959 valid responses with HTTPS p95 of 36.9 and 33.9 ms. Raising the PostgreSQL memory limit from 950 to 1,650 MiB coincided with fewer missed starts (44 then 12). The second run also had a warmer cache and less competition for CPU. Repeat the [same test](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#maintenance-and-generator-limits-21-december-2026) on your own database before paying for extra RAM.
+
 **Resident peers and renewal capacity are different measurements.** At the default 600-second interval, a million peers average 1,667 announces/s. Even with a 1,800-second seed interval and 600 seconds for leechers, this mix needs about 667/s. Neither rate has been validated on this host. See the [test conditions and proxy comparison](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#one-million-resident-peers-on-a-shared-vps-21-december-2026).
 
 ## Database space versus write speed, 21 December 2026
