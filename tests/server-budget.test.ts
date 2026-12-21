@@ -5,12 +5,13 @@ import { defaults, plan, targetCost } from '../doc/.vitepress/theme/budget';
 describe('server budget guide', () => {
   it('keeps every community price in the published v2 guide in sync', () => {
     const guide = readFileSync('doc/guide/server-costs.md', 'utf8').replaceAll('**', '');
-    const rows = [...guide.matchAll(/^\| ([\d,]+) \| [^|]+ \| [^|]+ \| €([\d.]+) \| €([\d.]+) \|$/gm)];
+    const rows = [...guide.matchAll(/^\| ([\d,]+) \| [^|]+ \| [^|]+ \| €([\d.]+) \| €([\d.]+) \| €([\d.]+) \|$/gm)];
     expect(rows.length).toBe(12);
-    for (const [, size, standard, extended] of rows) {
+    for (const [, size, standard, extended, hourly] of rows) {
       const members = Number(size.replaceAll(',', ''));
       expect(targetCost(members, defaults) / 100).toBe(Number(standard));
       expect(targetCost(members, { ...defaults, seedInterval: 1800 }) / 100).toBe(Number(extended));
+      expect(targetCost(members, { ...defaults, seedInterval: 3600 }) / 100).toBe(Number(hourly));
     }
   });
 
@@ -49,6 +50,16 @@ describe('server budget guide', () => {
     expect(plan(long, 500000).selected).toMatchObject({ cost: 46977, tier: { units: 7 } });
     expect(plan(long).selected?.members).toBe(500000);
     expect(plan({ ...long, budget: 469.76 }).selected!.members).toBeLessThan(500000);
+  });
+
+  it('prices hourly seeds with 10-minute downloads in both directions', () => {
+    const settings = { ...defaults, seedInterval: 3600, budget: 402.66 };
+    const hourly = plan(settings, 500000).selected;
+    expect(hourly).toMatchObject({ cost: 40266, tier: { units: 6, cores: 96 }, tabs: 25000 });
+    expect(hourly?.rate).toBeCloseTo(9000000 / 3600 + 1000000 / 600);
+    expect(plan(settings).selected?.members).toBe(500000);
+    expect(plan({ ...settings, budget: 402.65 }).selected!.members).toBeLessThan(500000);
+    expect(plan({ ...settings, seedInterval: 3601 }).error).toBeTruthy();
   });
 
   it('never prices a member count beyond the budget or skips a higher affordable count', () => {

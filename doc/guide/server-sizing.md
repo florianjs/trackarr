@@ -76,9 +76,9 @@ The [mixed HTTPS tests](https://github.com/florianjs/trackarr/blob/main/tests/lo
 
 <BenchmarkChart
   title="One million peers · announces per second"
-  :labels="['Required · 10 min for all peers', 'Required · 30 min for seeds, 10 min for downloads', 'Delivered · test targeting 333/s']"
-  :metrics="[{ name: 'Traffic', unit: '/s', values: [1667, 667, 332.9],
-    takeaway: 'Even the longer seed interval needs about twice the tested rate. The test did not establish the maximum throughput of this server.' }]"
+  :labels="['Required · 10 min for all peers', 'Required · 30 min for seeds, 10 min for downloads', 'Required · 60 min for seeds, 10 min for downloads', 'Delivered · test targeting 333/s']"
+  :metrics="[{ name: 'Traffic', unit: '/s', values: [1667, 667, 417, 332.9],
+    takeaway: 'Even hourly seed renewals need about 25% more than the tested rate. The test did not establish the maximum throughput of this server.' }]"
 />
 
 ### What caused the pauses? {#maintenance-and-client-limits}
@@ -128,7 +128,7 @@ Enter peer counts and intervals in seconds. The calculator adds seeders divided 
 
 <AnnounceRate />
 
-For 180,000 seeders and 20,000 leechers, increasing only the seed interval from 600 to 1,800 seconds reduces estimated renewals from 333.33 to 133.33/s. See [the trade-offs](#options-to-test) before changing intervals.
+For 180,000 seeders and 20,000 leechers, increasing only the seed interval from 600 to 1,800 seconds reduces estimated renewals from 333.33 to 133.33/s. At 3,600 seconds it falls to 83.33/s. See [the trade-offs](#options-to-test) before changing intervals.
 
 When testing a server, measure the login surge and steady browsing separately. Record delivered announces, missed starts, p95, CPU by service, peak memory, disk latency and the accounting backlog. Keep the same workload and measurement windows for each version.
 
@@ -136,7 +136,7 @@ When testing a server, measure the login surge and steady browsing separately. R
 
 Keep one active tracker for the whole swarm. Scale web workers separately and check the database write backlog before adding workers.
 
-::: details Example with 12 million peers and three seed intervals
+::: details Example with 12 million peers and four seed intervals
 For 11,959,909 seeders and 60,747 leechers, the expected periodic rate is
 
 ```text
@@ -144,12 +144,15 @@ seeders / seed interval + leechers / download interval
 600 s for both groups             20,034/s
 1,200 s for seeders, 600 s for others 10,068/s
 1,800 s for seeders, 600 s for others  6,746/s
+3,600 s for seeders, 600 s for others  3,423/s
 ```
 
 Starts, stops, completions, retries, scrapes and clients that ignore the interval add traffic. These figures are estimates. In particular, 16,203 members recently online do not necessarily represent 16,203 people continuously browsing.
 :::
 
 ### Options to test
+
+**Hourly seeds** — `TRACKER_SEED_INTERVAL=3600` keeps downloads at their configured interval (10 minutes by default). A seeder expires after 70 minutes. Each renewal credits at most 60 minutes of seed time. Choose a shorter interval if clients need room for delays.
 
 ::: details Intervals, memory limits, web workers and PostgreSQL
 1. Keep the 600-second default for downloads. Try `TRACKER_SEED_INTERVAL=1200` first, then 1800 if slower credit updates are acceptable. A seeder on 1800 seconds expires after 40 minutes instead of 30. After a restart without a snapshot, the first announce establishes a new baseline. Credit resumes at the next renewal, about 30 minutes later at this interval. Warm-up only delays publication of statistics. Switching back to a shorter interval can expire old peers before they renew.

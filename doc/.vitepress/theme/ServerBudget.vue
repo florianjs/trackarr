@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { defaults, maxMembers, plan } from './budget'
+import { defaults, maxMembers, plan, seedIntervals } from './budget'
 
 const settings = ref({ ...defaults })
 const byMembers = ref(false)
@@ -47,7 +47,7 @@ const count = (value: number) => format.format(value)
         </label>
         <label>Seed interval
           <select v-model.number="settings.seedInterval">
-            <option v-for="n in [600, 1200, 1800]" :key="n" :value="n">{{ n / 60 }} min</option>
+            <option v-for="n in seedIntervals" :key="n" :value="n">{{ n / 60 }} min</option>
           </select>
         </label>
         <label>Reserve (%)
@@ -98,6 +98,9 @@ const count = (value: number) => format.format(value)
         <div class="hint">
           {{ settings.peers }} peers per account, {{ settings.browsing }}% browsing, {{ settings.seedInterval / 60 }} min between seed announces.
           <span v-if="!selected.tier.projected">Bars compare projected traffic with a short mixed test.</span>
+        </div>
+        <div v-if="settings.seedInterval === 3600" class="notice">
+          Downloads still renew every 10 minutes. Seed time credit is capped at 60 minutes per announce, so a late renewal can lose credit.
         </div>
         <div v-if="!selected.tier.projected && selected.members > 10000" class="notice">This projects beyond the 10,000 accounts in the test database.</div>
       </template>
