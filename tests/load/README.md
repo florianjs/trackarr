@@ -93,7 +93,7 @@ The installer does not enable this override. Budget a second app heap, connectio
 
 ## Load model
 
-Per member: 20 peers, 2 torrents, 5 % with a tab open at peak, one announce per peer every `TRACKER_INTERVAL` (600 s). A tab clicks every 20 to 40 seconds and, when it shows the shoutbox, polls it every 4 seconds like the real page. Change the parameters above to match a real tracker.
+Per member: 20 peers, 2 torrents, 5 % with a tab open at peak, one announce per peer every `TRACKER_INTERVAL` (600 s). A tab clicks every 20 to 40 seconds and, when it shows the shoutbox, polls it every 4 seconds, backing off to 8 and 12 seconds after 5 and 10 quiet checks. Change the parameters above to match a real tracker.
 
 ## Reading a run
 
@@ -102,6 +102,61 @@ The targets used by the audit: 95 % of pages under 500 ms, less than 1 % of erro
 Figures taken in the first minutes after a container starts are not reliable (cold caches, code not yet optimized by Node.js): run a short load first, then measure.
 
 Peers expire 30 minutes after their last announce: populate again after a long pause, and after any restart of the tracker.
+
+## Announce bandwidth
+
+Run `python3 tests/load/announce-network.py` from the repository root with k6, OpenSSL and a TLS 1.3 capable Python. It starts temporary loopback HTTP/1.1 servers and generates a one-day local certificate. Each run targets 50 new connections/s for two seconds. A synthetic response with fixed counts contains either 50 compact IPv4 peers or none. It isolates connection costs and excludes the production proxy, tracker and database.
+
+| Protocol | Requested peers | Server receives (B/request) | Server sends (B/request) |
+| --- | ---: | ---: | ---: |
+| HTTP | 50 | 339.1 | 455.0 |
+| HTTP | 0 | 338.1 | 152.0 |
+| HTTPS | 50 | 1,972.1 | 1,731.9 |
+| HTTPS | 0 | 1,970.9 | 1,429.0 |
+
+On macOS arm64 with k6 2.4.0 and Python 3.12 / OpenSSL 3.0.11, TLS added about 1,633 incoming and 1,277 outgoing bytes per request. All four runs had 100–101 successful requests and no dropped iterations. The 303-byte outbound difference includes 300 bytes of IPv4 addresses and ports plus length fields. Only announces that previously returned unnecessary addresses benefit from the zero-peer fix. Real peer counts, certificates, TLS resumption and clients vary.
+
+For a **disposable installation** with active swarms, repeat the same steady run at `NUMWANT=50` and `NUMWANT=0`, then repeat with `REUSE=1` to measure the effect of connection reuse. Compare accepted requests, missed starts and latency alongside bytes. For a before/after comparison of the tracker fix, use `NUMWANT=0` on both builds with the same peer population. After seeding 10,000 accounts and populating the swarms, run these examples from `tests/load`.
+
+```bash
+./run.sh peers50 4 USERS=10000 ANN=100 NUMWANT=50 DURATION=60s
+./run.sh peers0 4 USERS=10000 ANN=100 NUMWANT=0 DURATION=60s
+```
+
+- The `network` lines use k6 counters over the entire run, including warm-up, failed requests and drain. Server input is k6 data sent. Output is k6 data received. Use the steady announce generator's `in_B/req` and `out_B/req` in the server budget calculator. The mixed generator includes a combined line and a breakdown by scenario. Avoid adding the combined line to its parts.
+- `out/<run>.network.csv` records cumulative RX and TX bytes by container on Linux hosts with readable `/proc/<pid>/net/dev`. The summary gives time-weighted averages and the highest sampled interval in Mbit/s over the sampling window, typically at five-second resolution. It skips loopback, host networking, counter resets and restarts. Internal traffic appears at both ends of a connection. Use these samples for diagnosis only. Provider traffic should be measured at the public interface.
+
+### Tracker and Caddy
+
+Run `announce-stack.sh` with a local tracker image. It creates a separate Docker network, a temporary PostgreSQL schema with synthetic accounts, Redis, the Rust tracker and Caddy with a local certificate. Only the HTTPS port is published on loopback. The script stops its own containers on exit. Use a local Docker context, k6, curl, OpenSSL and Python 3.
+
+From the repository root, run the following. On a Linux host with readable container network counters you can omit `TRACKARR_STATS_SOCKET`. For a Docker VM, set it to the active local daemon's Unix socket to read [Docker network statistics](https://docs.docker.com/reference/api/engine/version/v1.47/) from the host. The sampler uses one-shot reads with API v1.47. Keep the socket on the host.
+
+```bash
+docker pull postgres:17-alpine
+docker pull redis:7-alpine
+docker pull caddy:2.11.9-alpine
+git archive 9ffc66e:tracker | docker build -t tracker-net:before -
+docker build -t tracker-net:after tracker
+export TRACKARR_STATS_SOCKET="$(docker context inspect --format '{{.Endpoints.docker.Host}}' | sed 's|^unix://||')"
+for image in tracker-net:before tracker-net:after; do
+  bash tests/load/announce-stack.sh "$image" 1
+  bash tests/load/announce-stack.sh "$image" 3000
+done
+```
+
+On macOS arm64 with Linux containers, k6 2.4.0 populated **3,000 peers**, one per account. The first case puts everyone on one torrent. The second uses the generator's skewed distribution over a catalogue of 3,000 torrents. Each case then ran two 10-second windows at 100 announces/s with fresh HTTP/1.1 connections over TLS. The eight windows completed 8,005 requests with no refusals or dropped iterations.
+
+| Catalogue | Requested peers | Outbound B/request before | Outbound B/request after |
+| --- | ---: | ---: | ---: |
+| 1 torrent | 0 | 3,003.8 | 2,702.3 |
+| 1 torrent | 50 | 3,003.1 | 3,004.2 |
+| 3,000 torrents | 0 | 2,714.7 | 2,695.6 |
+| 3,000 torrents | 50 | 2,713.3 | 2,712.1 |
+
+For `numwant=0`, omitting 50 unnecessary IPv4 peers saved about 10% on the busy torrent. In the distributed case the saving was about 0.7% because many lists were already short or empty. The 50-peer controls differed by under two bytes across builds. Each stack received a new local certificate, so expect minor differences between runs.
+
+The [budget calculator](../../doc/guide/server-costs.md) rounds the busy torrent's 50-peer result to 2,011 bytes in and 3,004 bytes out. At 100/s, k6 received 2.40 Mbit/s from Caddy. Caddy's own container averaged 3.17 Mbit/s outbound and peaked at 3.26 Mbit/s across roughly two-second samples, including internal traffic. The measurements exclude website activity. These short runs establish bytes per request, not server capacity or a monthly bill.
 
 ## Local performance comparison, 20 December 2026
 

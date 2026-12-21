@@ -2,11 +2,13 @@
 // MODE=populate  one "started" announce per peer (fills the swarms)
 // MODE=steady    RATE announces/s for DURATION, cycling through the peers
 // MODE=ramp      RATE -> MAX_RATE in steps, to find the breaking point
+import { networkSummary, numwant } from './network.js';
 import http from 'k6/http';
 import exec from 'k6/execution';
 import crypto from 'k6/crypto';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
+const NUMWANT = numwant(__ENV.NUMWANT);
 const USERS = Number(__ENV.USERS);
 const TORRENTS = Number(__ENV.TORRENTS);
 const PPU = Number(__ENV.PPU || 20);
@@ -107,7 +109,7 @@ export default function () {
   const query =
     `passkey=${peer.passkey}&info_hash=${binary(peer.infoHash)}&peer_id=${peer.peerId}` +
     `&port=${peer.port}&uploaded=${peer.seeder ? moved : 0}&downloaded=${peer.seeder ? 0 : moved}` +
-    `&left=${peer.seeder ? 0 : 500000000}&compact=1&numwant=50` +
+    `&left=${peer.seeder ? 0 : 500000000}&compact=1&numwant=${NUMWANT}` +
     (MODE === 'populate' ? '&event=started' : '');
   const res = http.get(`${BASE}/announce?${query}`, {
     headers: { 'X-Test-Client': peer.ip, 'User-Agent': 'qBittorrent/5.0.2' },
@@ -131,7 +133,11 @@ export default function () {
 export function handleSummary(data) {
   if (MODE === 'populate') {
     const ok = data.metrics.announce_ok.values;
-    return { stdout: `announce_ok ${(ok.rate * 100).toFixed(2)}% of ${ok.passes + ok.fails}, ${data.metrics.http_reqs.values.rate.toFixed(0)}/s\n` };
+    const network = networkSummary(data.metrics, 'populate');
+    return { stdout: [
+      `announce_ok ${(ok.rate * 100).toFixed(2)}% of ${ok.passes + ok.fails}, ${data.metrics.http_reqs.values.rate.toFixed(0)}/s`,
+      ...network,
+    ].join('\n') + '\n' };
   }
   const t = data.metrics.announce_total_ms ? data.metrics.announce_total_ms.values : null;
   const ok = data.metrics.announce_ok ? data.metrics.announce_ok.values : { rate: 0, passes: 0, fails: 0 };
@@ -147,6 +153,7 @@ export function handleSummary(data) {
   const p95 = (name) => data.metrics[name]?.values?.['p(95)']?.toFixed(1) ?? 'n/a';
   return { stdout: [
     line,
+    ...networkSummary(data.metrics, 'announce'),
     `announce_all_p95_ms connect=${p95('http_req_connecting')} tls=${p95('http_req_tls_handshaking')} http=${p95('http_req_duration')}`,
     `announce_ok ok=${(ok.rate * 100).toFixed(2)}% (${ok.fails} failed of ${ok.passes + ok.fails})`,
     `announce_http_reqs ${requests.count} (${requests.rate.toFixed(1)}/s including warm-up and drain)`,

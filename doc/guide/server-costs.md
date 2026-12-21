@@ -13,6 +13,21 @@ Choose a monthly budget or enter **1 to 500,000 registered members**. This guide
 
 <ServerBudget />
 
+## How much bandwidth for tracker renewals?
+
+In a [local HTTPS test with Caddy and the Rust tracker](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#tracker-and-caddy), a fresh connection with 50 compact IPv4 peers used about **2,011 incoming bytes and 3,004 outgoing bytes**. The calculator uses these editable example values. A shorter peer list, a different certificate chain, IPv6 or connection reuse can change the result substantially.
+
+| Active peers | Outbound Mbit/s · 10 min | Outbound per 30 days · 10 min | Outbound per 30 days · 30 min |
+| ---: | ---: | ---: | ---: |
+| 10,000 | 0.40 | 129.77 GB | 51.91 GB |
+| 100,000 | 4.01 | 1.30 TB | 519.09 GB |
+| 1 million | 40.05 | 12.98 TB | 5.19 TB |
+| 10 million | 400.53 | 129.77 TB | 51.91 TB |
+
+These projections hold peer counts and average bytes per renewal constant day and night. With 90% seeders, changing only the seed interval from 10 to 30 minutes cuts scheduled renewals by 60%. [Check the credit and expiry trade-offs](./server-sizing#options-to-test). The tracker honours `numwant=0` for clients requesting counts without addresses. In the same local tests this saved about 10% on a busy torrent and 0.7% across a dispersed catalogue, only for requests asking for zero peers.
+
+Multiply renewals/s by bytes per renewal and by 2,592,000 seconds for a 30-day month. Units are decimal. Check whether your provider bills outbound traffic or both directions. Allow extra capacity for starts, stops, retries, scrapes, transport headers, bursts, website traffic and backups. File contents travel between peers.
+
 ## What budget for my community?
 
 These v2 examples assume 5% of members browsing at peak, 20 active peers per account, 90% seeders and 25% headroom. Compare **10, 30 and 60 minutes between seed announces**. Downloads always renew every ten minutes. Amounts are monthly server costs before extras.
