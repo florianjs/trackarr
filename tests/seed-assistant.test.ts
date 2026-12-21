@@ -1,0 +1,158 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import bencode from 'bencode';
+import { missingCategories } from '../server/db/defaultCategories';
+import { prepareSeed } from '../shared/utils/release/crossSeed';
+import { createSeedDraft, needsReview, pickSeedTitle, suggestSeedTitle } from '../shared/utils/release/seedDraft';
+import { SeedClient } from '../shared/utils/release/seedClient';
+import { connectQbit } from '../tools/upload-cli/qbittorrent';
+
+const categories = missingCategories([]);
+const source = 'new.example';
+const signal = new AbortController().signal;
+const file = (name: string) => bencode.encode({
+  info: { private: 1, name, length: 10, 'piece length': 16384, pieces: Buffer.alloc(20) },
+});
+const preview = (name: string) => prepareSeed(file(name), 'cross-seed', source);
+const draft = (name: string) => createSeedDraft(preview(name), categories, 'fr');
+const film = { id: 21, kind: 'movie' as const, year: 2011, title: 'Échos', originalTitle: null,
+  hasPoster: true, overview: 'Une île [img]test[/img]' };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('batch release metadata', () => {
+  it.each([
+    ['Delta.2025.MULTI.2160p.WEB-DL.x265-GROUP.mkv', 'movies-uhd'],
+    ['Delta.S01E03.VOSTFR.720p.HEVC.mkv', 'tv-hd'],
+    ['Delta.Saison.2.1080p.mkv', 'tv-hd'],
+    ['Piano.flac', 'audio-flac'], ['Console.xci', 'games-switch'], ['Book.epub', 'books-epub'],
+    ['Editor.dmg', 'software-mac'], ['Indie.GOG.2024.iso', 'games-pc'],
+  ])('selects a real category from %s', (name, slug) => {
+    const d = draft(name!);
+    expect(categories.find(c => c.id === d.categoryId)?.slug).toBe(slug);
+    expect(needsReview(d)).toBe(false);
+  });
+
+  it('uses the largest nested file and does not invent an episode for a whole season', () => {
+    const bytes = bencode.encode({ info: { name: 'Voyage.S02', 'piece length': 16384, pieces: Buffer.alloc(20),
+      files: [{ path: ['info.txt'], length: 1 }, { path: ['Voyage.S02E03.VFF.1080p.WEB-DL.x264-TEAM.mkv'], length: 200 }] } });
+    const item = prepareSeed(bytes, 'cross-seed', source);
+    const d = createSeedDraft(item, categories, 'fr');
+    expect(d.release.episode).toBeNull();
+    expect(d.kind).toBe('tv');
+    for (const token of ['Saison 2', '1080p', 'X264', 'VFF', 'TEAM', 'WEB-DL', 'Fichiers (2)']) {
+      expect(d.description).toContain(token);
+    }
+    expect(d.description).not.toContain('info.txt');
+  });
+
+  it('keeps unknown content uncategorized and supports custom root names', () => {
+    expect(needsReview(draft('unknown.bin'))).toBe(true);
+    const [root] = categories.filter(c => c.slug === 'movies');
+    const custom = { ...root!, slug: 'cinema-maison', name: 'Cinéma indépendant' };
+    expect(createSeedDraft(preview('Movie.mkv'), [custom], 'en').categoryId).toBe(custom.id);
+    expect(createSeedDraft(preview('Movie.mkv'), [], 'en').categoryId).toBe('');
+  });
+
+  it('limits suggestions by kind, title and year and never overwrites an edited description', () => {
+    const d = draft('Echos.2011.1080p.mkv');
+    suggestSeedTitle(d, [{ ...film, kind: 'tv' }, { ...film, year: 1990 }, film]);
+    expect(d.title?.id).toBe(21);
+    expect(d.poster).toBe(true);
+    expect(d.description).toContain('Une île (img)test(/img)');
+    suggestSeedTitle(d, [film, { ...film, id: 22 }]);
+    expect(d.title).toBeUndefined();
+    expect(d.description).not.toContain('Une île');
+    expect(needsReview(d)).toBe(true);
+    d.description = 'Custom text';
+    d.edited = true;
+    pickSeedTitle(d, film);
+    expect(d.description).toBe('Custom text');
+    expect(needsReview(d)).toBe(false);
+  });
+
+  it('groups TMDB lookups and sends the reviewed draft with the torrent', async () => {
+    const name = 'Echos.2011.1080p.mkv';
+    const item = preview(name);
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.startsWith('/api/tmdb/')) return Response.json([film]);
+      if (url.endsWith('matches')) return Response.json([]);
+      const data = init.body as FormData;
+      expect(data.get('description')).toBe('Saved review');
+      expect(data.get('name')).toBe('Edited title');
+      expect(data.get('tmdbId')).toBe('21');
+      expect(data.get('tmdbPosterKind')).toBe('movie');
+      expect(data.get('categoryId')).toBe('custom');
+      return Response.json({ data: { infoHash: item.hash, isApproved: false, posterFailed: true } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const client = new SeedClient('cross-seed', source, 10);
+    const [row] = await client.scan([{ name, read: async () => file(name) }], signal);
+    expect(fetch).toHaveBeenCalledOnce();
+    row!.draft = draft(name);
+    await client.enrich(row!.draft, signal);
+    await client.enrich(draft(name), signal);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    Object.assign(row!.draft, { name: 'Edited title', description: 'Saved review', categoryId: 'custom' });
+    await client.publish(row!, '', [], signal, () => {});
+    expect(row).toMatchObject({ status: 'pending', posterFailed: true });
+  });
+});
+
+describe('qBittorrent 5 handoff', () => {
+  const item = preview('demo.bin');
+  function mock(options: { existing?: boolean; incomplete?: boolean; renamed?: boolean } = {}) {
+    const actions: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname.replace('/api/v2/', '');
+      if (path === 'auth/login') {
+        return new Response(null, { status: 204, headers: { 'Set-Cookie': 'QBT_SID_8080=test; HttpOnly' } });
+      }
+      expect(new Headers(init.headers).get('cookie')).toBe('QBT_SID_8080=test');
+      if (path === 'app/version') return new Response('v5.2.0');
+      if (path === 'torrents/info') {
+        const original = { hash: item.original, progress: 1, save_path: '/library', state: 'uploading' };
+        const target = { ...original, hash: item.hash };
+        return Response.json(options.existing || actions.length ? [original, target] : [original]);
+      }
+      if (path === 'torrents/files') return Response.json([{
+        name: options.renamed ? 'renamed.bin' : item.name, size: 10, progress: options.incomplete ? 0.3 : 1,
+      }]);
+      actions.push(path);
+      if (path === 'torrents/add') {
+        const data = init.body as FormData;
+        expect(data.get('savepath')).toBe('/library');
+        expect(data.get('stopped')).toBe('true');
+        expect(data.get('seedMode')).toBe('false');
+        expect(data.get('autoTMM')).toBe('false');
+        expect(data.get('skip_checking')).toBe('false');
+        expect(data.get('torrents')).toBeInstanceOf(Blob);
+      }
+      if (path === 'torrents/recheck') expect((init.body as URLSearchParams).get('hashes')).toBe(item.hash);
+      return new Response('Ok.');
+    });
+    return actions;
+  }
+
+  it('adds stopped at the original location and requests a recheck of only the new hash', async () => {
+    const actions = mock();
+    const qb = await connectQbit('http://127.0.0.1:8080', 'member', 'test');
+    expect(await qb.add(item, item.hash, item.torrent)).toBe('recheck-requested');
+    await qb.close();
+    expect(actions).toEqual(['torrents/add', 'torrents/recheck', 'auth/logout']);
+  });
+
+  it.each([{ incomplete: true }, { renamed: true }])('refuses unsafe layouts %o', async options => {
+    const actions = mock(options);
+    const qb = await connectQbit('https://seedbox.example', 'member', 'test');
+    await expect(qb.add(item, item.hash, item.torrent)).rejects.toThrow();
+    expect(actions).toEqual([]);
+  });
+
+  it('leaves existing targets untouched and never sends credentials over remote plain HTTP', async () => {
+    const actions = mock({ existing: true });
+    await expect(connectQbit('http://remote.example', 'member', 'test')).rejects.toThrow('HTTPS');
+    const qb = await connectQbit('http://localhost:8080', 'member', 'test');
+    expect(await qb.add(item, item.hash, item.torrent)).toBe('already-present');
+    expect(actions).toEqual([]);
+  });
+});

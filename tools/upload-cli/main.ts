@@ -1,3 +1,4 @@
+import type { SeedCategory } from '../../shared/utils/release/seedDraft';
 /**
  * trackarr-upload: the upload assistant from a terminal.
  *   node trackarr-upload.mjs <file-or-folder> --url https://tracker.example --key tk_...
@@ -31,6 +32,9 @@ const HELP = `Usage: node trackarr-upload.mjs <file-or-folder> [options]
 Existing .torrent file or directory (recursive, no media tools needed)
   --cross-seed           Match or create an independent private torrent
   --rescue               Keep the existing private info hash
+  --tmdb-search          Send movie and series titles for TMDB enrichment
+  --qbittorrent          Add approved cross-seeds stopped and request a recheck
+                         (QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD)
   --catalog-only         Publish without downloading personal .torrent files
   --matches-only         Download matches without publishing missing releases
   --dry-run              Compare only. --yes publishes missing releases
@@ -167,6 +171,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      'tmdb-search': { type: 'boolean' }, qbittorrent: { type: 'boolean' },
       'catalog-only': { type: 'boolean' }, 'cross-seed': { type: 'boolean' }, rescue: { type: 'boolean' }, 'matches-only': { type: 'boolean' },
       url: { type: 'string' }, key: { type: 'string' }, save: { type: 'boolean' },
       name: { type: 'string' }, title: { type: 'string' }, category: { type: 'string' },
@@ -201,7 +206,8 @@ async function main() {
     announceUrl: string;
     source: string;
     importPerMinute: number;
-    categories: { id: string; name: string; parentId: string | null }[];
+    categories: SeedCategory[];
+    tmdbEnabled: boolean;
     tags: { id: string; name: string }[];
   }>(base, key, '/api/upload-assistant/config');
   step(`Connected to ${config.siteName}`);
@@ -230,11 +236,18 @@ async function main() {
     .filter(Boolean)
     .map((name) => config.tags.find((t) => t.name.toLowerCase() === name)?.id ?? fail(`Unknown tag "${name}"`));
 
+  if (values.qbittorrent && (!values['cross-seed'] || values['catalog-only'])) {
+    fail('--qbittorrent requires --cross-seed and cannot be used with --catalog-only');
+  }
+  if (values['tmdb-search'] && (!config.tmdbEnabled || !(values.rescue || values['cross-seed']))) {
+    fail('--tmdb-search requires a configured TMDB integration and a torrent import mode');
+  }
   if (values['catalog-only'] && values['matches-only']) fail('Choose either --catalog-only or --matches-only');
   if (values.rescue && values['cross-seed']) fail('Choose either --rescue or --cross-seed');
   if (values.rescue || values['cross-seed']) {
     return runSeeds({
-      base, key, source: config.source, budget: config.importPerMinute ?? 10,
+      base, key, lang, categories: config.categories, tmdb: !!values['tmdb-search'], qbittorrent: !!values.qbittorrent,
+      source: config.source, budget: config.importPerMinute ?? 10,
       mode: values.rescue ? 'rescue' : 'cross-seed', path: positionals[0]!, out: values.out,
       catalogOnly: !!values['catalog-only'], categoryId, tags: tagIds, dryRun: !!values['dry-run'], yes: !!values.yes, onlyMatches: !!values['matches-only'],
     });

@@ -1,3 +1,4 @@
+import { suggestSeedTitle, type SeedDraft, type SeedTitle } from './seedDraft';
 import { findSeedMatch, prepareSeed, type SeedMatch, type SeedMode, type SeedPreview } from './crossSeed';
 
 export class SeedRequestError extends Error {
@@ -12,6 +13,8 @@ export interface SeedInput {
 export interface SeedRow {
   input: SeedInput;
   preview?: SeedPreview;
+  draft?: SeedDraft;
+  posterFailed?: boolean;
   status: 'same' | 'invalid' | 'unsafe' | 'duplicate' | 'missing' | 'matched' | 'pending' | 'published' | 'failed';
   hash?: string;
 }
@@ -20,6 +23,8 @@ export class SeedClient {
   private uploads: number[] = [];
   private lastRequest = 0;
   private lastLookup = 0;
+  private lastSearch = 0;
+  private searches = new Map<string, SeedTitle[]>();
   constructor(
     readonly mode: SeedMode,
     readonly source: string,
@@ -81,6 +86,22 @@ export class SeedClient {
     return rows;
   }
 
+  // Explicit opt-in only. A season pack often has many episodes of one show.
+  async enrich(draft: SeedDraft, signal: AbortSignal) {
+    if (!draft.kind || !draft.query.trim()) return;
+    const query = new URLSearchParams({ q: draft.query.trim(), language: draft.lang }).toString();
+    let results = this.searches.get(query);
+    if (!results) {
+      await waitUntil(this.lastSearch + 700, signal);
+      this.lastSearch = Date.now();
+      const response = await this.request('/api/tmdb/search?' + query, {}, signal);
+      results = await response.json() as SeedTitle[];
+      if (this.searches.size >= 1000) this.searches.clear();
+      this.searches.set(query, results);
+    }
+    suggestSeedTitle(draft, results);
+  }
+
   async publish(row: SeedRow, categoryId: string, tags: string[], signal: AbortSignal, waiting: (seconds: number) => void) {
     if (!row.preview || !['missing', 'failed'].includes(row.status)) throw new Error('Invalid selection');
     for (let attempt = 0; ; attempt++) {
@@ -90,11 +111,22 @@ export class SeedClient {
         await waitUntil(ready, signal);
       }
       waiting(0);
-      const item = prepareSeed(await row.input.read(), this.mode, this.source);
+      const snapshot = await row.input.read();
+      const item = prepareSeed(snapshot, this.mode, this.source);
       if (item.hash !== row.preview.hash) throw new Error('Source changed');
       const body = new FormData();
       body.append('torrent', new Blob([item.torrent as Uint8Array<ArrayBuffer>]), 'release.torrent');
-      if (categoryId) body.append('categoryId', categoryId);
+      const draft = row.draft;
+      const category = categoryId || draft?.categoryId;
+      if (category) body.append('categoryId', category);
+      if (draft) {
+        body.append('name', draft.name.trim());
+        body.append('description', draft.description);
+        if (draft.title) {
+          body.append('tmdbId', String(draft.title.id));
+          if (draft.poster) body.append('tmdbPosterKind', draft.title.kind);
+        }
+      }
       if (tags.length) body.append('tags', JSON.stringify(tags));
       this.uploads.push(Date.now());
       try {
@@ -105,12 +137,13 @@ export class SeedClient {
         if (data.infoHash !== item.hash) throw new Error('Unexpected info hash');
         // An upload by another user may have finished during the preview.
         if (data.isApproved === undefined) {
-          const [current] = await this.scan([row.input], signal);
+          const [current] = await this.scan([{ name: row.input.name, read: async () => snapshot }], signal);
           if (!current?.hash) throw new Error('Unavailable release');
           row.hash = current.hash;
           row.status = current.status;
         } else {
           row.hash = item.hash;
+          row.posterFailed = !!data.posterFailed;
           row.status = data.isApproved ? 'published' : 'pending';
         }
         return;

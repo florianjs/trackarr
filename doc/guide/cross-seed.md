@@ -11,13 +11,23 @@ For a folder torrent, the save location is usually the **parent** of the torrent
 
 ## Review and publish
 
-1. Choose a mode and select files or a directory. Only fingerprints and target info hashes are sent for comparison. The web tool accepts up to 200 torrents of up to 5 MiB each.
-2. Review the results. Matching releases can be downloaded immediately. Review the selected missing releases, pick an optional category and choose **Publish**. Normal upload permissions and moderation apply. Cancel stops the remaining queue. Completed uploads remain in the catalogue.
+1. Choose a mode and select files or a directory. Only fingerprints and target info hashes are sent for comparison. The web tool accepts up to 1,000 torrents of up to 5 MiB each.
+2. Review the results. Matching releases can be downloaded immediately. Check the suggested categories and descriptions for missing releases, then choose **Publish**. The selection applies across pages and filters. Normal upload permissions and moderation apply. Cancel stops the remaining queue. Completed uploads remain in the catalogue.
 3. Download individual torrents or a ZIP (up to 64 MiB of torrent metadata). Each file contains your passkey. Keep the archive private. Other members should download their own copies.
 
 The comparison uses the root name, file paths in order, sizes, file attributes, piece length and piece hashes. Different tracker tags can match. Renamed files, different piece boundaries, symlinks, v2 and hybrid torrents are outside this workflow. Your torrent client verifies the data on disk.
 
 Cross-seeding reuses a compatible private swarm with a different info hash. If none exists, publication creates a private copy tagged with this site's hostname. If the input already has the local hash, use recovery instead. Recovery only accepts a private v1 info dictionary that can be preserved byte for byte with supported fields. Public torrents, unknown extensions and unsafe source tags are refused in this mode. Neither mode copies old announce lists, comments or web seeds into uploads.
+
+## Review a mixed collection
+
+The browser and CLI create drafts for missing releases from the torrent name, largest file name, size and file count. They look for season and episode numbers, release group, resolution, source, language and codec markers. These are filename clues. The tool does not read the media itself. Category suggestions use your tracker’s categories, including subcategories like TV HD and FLAC.
+
+Use **Review** to find missing categories and unresolved TMDB results. Use the pencil to change the display name, category or BBCode description. The category selector at the bottom applies one category to all selected drafts. Existing releases stay unchanged.
+
+If the administrator has set `TMDB_API_KEY`, **Search TMDB** sends the selected movie and series search terms through your tracker to TMDB. This step is optional. Only a unique title match of the expected type and year, when known, is preselected. Use the editor to change the query or pick a different result. Changing a match keeps hand-edited descriptions unless you choose **Regenerate**. The server fetches and stores the poster on publication. A missing image does not cancel the upload.
+
+Keep the tab open during publication. Standard member accounts share a limit of 10 mutations per minute. Allow about ten minutes for 100 new releases, plus any moderation time. Existing matches do not consume the upload allowance.
 
 ## Rebuild a community catalogue
 
@@ -39,6 +49,20 @@ node trackarr-upload.mjs ./export --cross-seed --yes --out ./ready
 ```
 
 The first command only downloads matches. The last also publishes missing torrents. Files are named by target hash to avoid name collisions. Existing files are never overwritten. Choose another directory after resetting a passkey. The client waits for upload limits and processes files sequentially. A large archive may take days.
+
+Use `--lang fr` to generate descriptions in French, `--category` to override suggested categories, and `--tmdb-search` to opt in to movie and series searches. Dry runs include the proposed description in each report record. Review ambiguous titles in the web interface.
+
+## Add matches to qBittorrent 5
+
+Use the CLI on a machine that can reach your [qBittorrent WebUI](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-%28qBittorrent-5.0%29). Set `QBITTORRENT_URL` (defaults to `http://127.0.0.1:8080`), `QBITTORRENT_USERNAME` and `QBITTORRENT_PASSWORD` in your local environment. Use HTTPS for a remote WebUI. These settings are separate from Trackarr credentials.
+
+After publishing in the browser, point this command at the original exported torrents, including the ones that matched immediately.
+
+```bash
+node trackarr-upload.mjs ./export --cross-seed --matches-only --qbittorrent
+```
+
+The CLI contacts qBittorrent directly. It skips pending uploads and existing targets. The original torrent must be present in qBittorrent with complete files and unchanged paths. The CLI adds each new match stopped in the original save folder and requests a recheck. It never starts transfers. Check for 100% in qBittorrent before starting the new torrents. Rerun after moderation to pick up newly approved releases. Use `--dry-run` for catalogue comparison without contacting qBittorrent.
 
 ## Upgrading an existing tracker
 

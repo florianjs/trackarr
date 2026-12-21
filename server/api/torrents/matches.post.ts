@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '../../db';
 import { requireUploader } from '../../utils/uploaderAuth';
@@ -24,11 +24,17 @@ export default defineEventHandler(async event => {
   // Two indexed lookups. Exact rescue works even before backfilling the
   // optional content index on a pre-existing tracker.
   const exact = await db.select(fields).from(t).where(and(visible, inArray(t.infoHash, hashes)));
+  // Two candidates per fingerprint suffice because only the source hash
+  // is excluded. A heavily duplicated release cannot crowd out the others.
   const compatible = fingerprints.length
-    ? await db.select({ ...fields, fingerprint: f.fingerprint }).from(f)
-      .innerJoin(t, eq(t.infoHash, f.infoHash))
-      .where(and(visible, inArray(f.fingerprint, fingerprints)))
-      .orderBy(desc(t.isApproved), t.infoHash).limit(1000)
+    ? await db.execute<{ hash: string; fingerprint: string; approved: boolean }>(sql`
+        SELECT hash, fingerprint, approved FROM (
+          SELECT ${t.infoHash} AS hash, ${f.fingerprint} AS fingerprint, ${t.isApproved} AS approved,
+            row_number() OVER (PARTITION BY ${f.fingerprint} ORDER BY ${t.isApproved} DESC, ${t.infoHash}) AS position
+          FROM ${f} INNER JOIN ${t} ON ${t.infoHash} = ${f.infoHash}
+          WHERE ${visible} AND ${inArray(f.fingerprint, fingerprints)}
+        ) AS matches WHERE position <= 2 ORDER BY position
+      `)
     : [];
   return [...exact.map(row => ({ ...row, fingerprint: null })), ...compatible];
 });

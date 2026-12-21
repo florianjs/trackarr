@@ -1,3 +1,4 @@
+import { tmdbEnabled } from '../../utils/tmdb';
 import { asc } from 'drizzle-orm';
 import { db, schema } from '../../db';
 import { requireUploader } from '../../utils/uploaderAuth';
@@ -17,7 +18,8 @@ export default defineEventHandler(async (event) => {
 
   const [categories, tags, siteName] = await Promise.all([
     db
-      .select({ id: schema.categories.id, name: schema.categories.name, parentId: schema.categories.parentId })
+      .select({ id: schema.categories.id, name: schema.categories.name, parentId: schema.categories.parentId,
+        slug: schema.categories.slug, newznabId: schema.categories.newznabId })
       .from(schema.categories)
       .orderBy(asc(schema.categories.name)),
     db.select({ id: schema.tags.id, name: schema.tags.name }).from(schema.tags).orderBy(asc(schema.tags.name)),
@@ -29,6 +31,7 @@ export default defineEventHandler(async (event) => {
     announceUrl: announce.toString(),
     // info.source: the same files shared elsewhere get another info hash here
     source: getRequestURL(event).hostname,
+    tmdbEnabled: tmdbEnabled(),
     importPerMinute: user.isAdmin ? 240 : 10,
     categories,
     tags,

@@ -1,3 +1,4 @@
+import { batchPoster } from '../../utils/tmdb';
 import { MAX_TORRENT_BYTES, prepareSeed } from '../../../shared/utils/release/crossSeed';
 import { isDemoMode } from '../../utils/demo';
 import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
@@ -6,7 +7,7 @@ import { PANIC_LOCK_ID } from '../../utils/panic';
 import { MAX_MULTIPART_BODY_BYTES } from '../../utils/requestGuards';
 import { memberImage } from '../../utils/memberImage';
 import { db, schema } from '../../db';
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import parseTorrent from 'parse-torrent';
 import { z } from 'zod';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
@@ -221,6 +222,22 @@ export default defineEventHandler(async (event) => {
 
   const canBypassModeration = user.isAdmin || user.isModerator || !!role?.skip;
 
+  // Fetch artwork only for a new release, before taking any database locks.
+  // A transient TMDB failure must not discard the user's edited description.
+  const posterKind = importing && field('tmdbPosterKind');
+  let poster: { name: string; data: Buffer; contentType: string } | undefined;
+  if (posterKind) {
+    if (!media.ids.tmdbId || (posterKind !== 'movie' && posterKind !== 'tv')) {
+      throw createError({ statusCode: 400, message: 'Invalid TMDB poster selection' });
+    }
+    try {
+      const data = await batchPoster(media.ids.tmdbId, posterKind);
+      if (data) {
+        poster = { name: 'poster-' + randomBytes(8).toString('hex') + '.webp', data, contentType: 'image/webp' };
+      }
+    } catch { /* report the missing poster separately below */ }
+  }
+
   const pictures = [];
   for (const capture of captures) {
     const data = await memberImage(capture.data, 'shot');
@@ -252,6 +269,7 @@ export default defineEventHandler(async (event) => {
       )) throw createError({statusCode:400,message:'Conflicting media identifiers'});
       versionGroup = original.versionGroup ?? original.id;
     }
+    if (poster) await tx.insert(schema.uploads).values(poster);
     const [created] = await tx.insert(schema.torrents).values({
       versionGroup,
       id,
@@ -260,6 +278,7 @@ export default defineEventHandler(async (event) => {
       size: totalSize,
       description: body || null,
       torrentData: normalized.data,
+      poster: poster?.name ?? null,
       ...media.ids,
       uploaderId: user.id, // Set uploader from authenticated user
       categoryId: categoryId || null,
@@ -328,7 +347,7 @@ export default defineEventHandler(async (event) => {
       (canBypassModeration
         ? 'Torrent created successfully.'
         : 'Torrent uploaded and pending moderation approval.') + seedHint,
-    data: { ...torrent, madePrivate: normalized.madePrivate },
+    data: { ...torrent, madePrivate: normalized.madePrivate, posterFailed: !!posterKind && !poster },
   };
 });
 

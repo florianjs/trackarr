@@ -40,7 +40,7 @@
 | Private messages between members, with blocks | Light & dark themes, ⌘K command palette             |
 | Paid sign-up in Bitcoin, Monero or Solana     | On-chain payment checks, no processor, no spend key |
 | Upload assistant: .torrent, MediaInfo, screens, BBCode | Web or CLI, one file or folder in, published torrent out |
-| [Cross-seeding and recovery](doc/guide/cross-seed.md) | Match existing torrents or rebuild a catalogue from private .torrent files |
+| [Cross-seeding and recovery](doc/guide/cross-seed.md) | Batch matching, editable release drafts, optional TMDB artwork and qBittorrent 5 import |
 
 | **Security**                     | **Emergency**                                |
 | -------------------------------- | -------------------------------------------- |

@@ -88,6 +88,8 @@ function layout(info: Dict) {
   check(info.pieces instanceof Uint8Array);
   const fields: Dict = { name: info.name, 'piece length': length, pieces: info.pieces };
   let size = 0;
+  let largestFile = name;
+  let largestSize = 0;
   function fileFields(file: Dict) {
     check(Number.isSafeInteger(file.length) && file.length >= 0);
     check(!('symlink path' in file));
@@ -107,6 +109,10 @@ function layout(info: Dict) {
       const path = file.path.map(component).join('/');
       check(!paths.has(path));
       paths.add(path);
+      if (file.length > largestSize) {
+        largestSize = file.length;
+        largestFile = component(file.path.at(-1));
+      }
       if ('path.utf-8' in file) {
         check(Array.isArray(file['path.utf-8']) && file['path.utf-8'].map(component).join('/') === path);
       }
@@ -114,7 +120,7 @@ function layout(info: Dict) {
     });
   } else Object.assign(fields, fileFields(info));
   check(size > 0 && Number.isSafeInteger(size) && info.pieces.length === Math.ceil(size / length) * 20);
-  return { fields, name, size, fingerprint: toHex(sha256(bencode.encode(fields))) };
+  return { fields, name, size, largestFile, fileCount: Array.isArray(info.files) ? info.files.length : 1, fingerprint: toHex(sha256(bencode.encode(fields))) };
 }
 
 // Regular uploads can include formats this tool cannot safely cross-seed.
@@ -125,7 +131,7 @@ export function seedFingerprint(info: Dict): string | null {
 export function prepareSeed(bytes: Uint8Array, mode: SeedMode, source: string) {
   const raw = rawInfo(bytes);
   const info: Dict = bencode.decode(raw);
-  const { fields, name, size, fingerprint } = layout(info);
+  const { fields, name, size, largestFile, fileCount, fingerprint } = layout(info);
   const original = toHex(sha1(raw));
   let target: Dict;
   if (mode === 'rescue') {
@@ -156,7 +162,7 @@ export function prepareSeed(bytes: Uint8Array, mode: SeedMode, source: string) {
   // leave the client. The download endpoint adds only our own announce URLs.
   const torrent = bencode.encode({ info: target });
   check(torrent.length <= MAX_TORRENT_BYTES);
-  return { name, size, original, fingerprint, hash: toHex(sha1(bencode.encode(target))), torrent };
+  return { name, size, largestFile, fileCount, original, fingerprint, hash: toHex(sha1(bencode.encode(target))), torrent };
 }
 
 export type SeedPreview = Omit<ReturnType<typeof prepareSeed>, 'torrent'>;

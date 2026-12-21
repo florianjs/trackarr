@@ -1,3 +1,6 @@
+import { connectQbit } from './qbittorrent';
+import { createSeedDraft, type SeedCategory } from '../../shared/utils/release/seedDraft';
+import type { DescriptionLanguage } from '../../shared/utils/release/labels';
 import { lstat, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { MAX_TORRENT_BYTES, type SeedMode } from '../../shared/utils/release/crossSeed';
@@ -25,6 +28,7 @@ async function* files(path: string, out: string): AsyncGenerator<SeedInput> {
 export async function runSeeds(options: {
   base: string; key: string; source: string; budget: number; mode: SeedMode;
   path: string; out?: string; categoryId?: string; tags: string[];
+  categories: SeedCategory[]; lang: DescriptionLanguage; tmdb: boolean; qbittorrent: boolean;
   catalogOnly: boolean; dryRun: boolean; onlyMatches: boolean; yes: boolean;
 }) {
   const root = resolve(options.path);
@@ -35,19 +39,31 @@ export async function runSeeds(options: {
   }
   const client = new SeedClient(options.mode, options.source, options.budget, options.base, options.key);
   const signal = new AbortController().signal;
+  const qb = options.qbittorrent && !options.dryRun
+    ? await connectQbit(process.env.QBITTORRENT_URL || 'http://127.0.0.1:8080',
+      process.env.QBITTORRENT_USERNAME ?? '', process.env.QBITTORRENT_PASSWORD ?? '')
+    : undefined;
   const counts: Record<string, number> = {};
   const batch: SeedInput[] = [];
   async function processBatch() {
     const rows = await client.scan(batch.splice(0), signal);
     for (const row of rows) {
       let reason = '';
+      let injection: string | undefined;
       try {
+        if (row.preview && row.status === 'missing' && !options.onlyMatches) {
+          row.draft = createSeedDraft(row.preview, options.categories, options.lang);
+          if (options.tmdb) await client.enrich(row.draft, signal);
+        }
         if (!options.dryRun) {
           if (row.status === 'missing' && !options.onlyMatches) {
             await client.publish(row, options.categoryId ?? '', options.tags, signal,
               seconds => { if (seconds) console.error(`Rate limit, waiting ${seconds}s`); });
           }
-          if (row.hash && !options.catalogOnly) {
+          if (row.hash && qb) {
+            injection = row.status === 'pending' ? 'pending-approval'
+              : await qb.add(row.preview!, row.hash, await client.download(row, signal));
+          } else if (row.hash && !options.catalogOnly) {
             const bytes = await client.download(row, signal);
             await mkdir(out, { recursive: true, mode: 0o700 });
             // Never overwrite an original, and never follow a pre-existing symlink.
@@ -69,14 +85,20 @@ export async function runSeeds(options: {
       }
       counts[row.status] = (counts[row.status] ?? 0) + 1;
       console.log(JSON.stringify({ file: relative(root, row.input.name) || basename(root),
-        status: row.status, original: row.preview?.original, target: row.hash ?? row.preview?.hash, reason }));
+        status: row.status, injection, posterFailed: row.posterFailed,
+        categoryId: options.categoryId || row.draft?.categoryId, tmdbId: row.draft?.title?.id,
+        description: options.dryRun ? row.draft?.description : undefined, original: row.preview?.original, target: row.hash ?? row.preview?.hash, reason }));
     }
   }
-  for await (const input of files(root, out)) {
-    batch.push(input);
-    if (batch.length === 200) await processBatch();
+  try {
+    for await (const input of files(root, out)) {
+      batch.push(input);
+      if (batch.length === 200) await processBatch();
+    }
+    if (batch.length) await processBatch();
+  } finally {
+    await qb?.close().catch(() => {});
   }
-  if (batch.length) await processBatch();
   if (!Object.keys(counts).length) throw new Error('No .torrent files found');
   console.error(JSON.stringify(counts));
   if (counts.failed || counts.invalid || counts.unsafe) process.exitCode = 1;
