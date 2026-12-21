@@ -111,10 +111,13 @@ impl RedisStore {
                 Source::Sentinel(client) => client.lock().await.get_async_connection().await,
             }
         };
-        let conn = tokio::time::timeout(self.timeout, connect)
+        let mut conn = tokio::time::timeout(self.timeout, connect)
             .await
             .map_err(|_| "Redis connection timed out".to_owned())?
             .map_err(|e| format!("Redis connection failed: {e}"))?;
+        // The multiplexer's own 500 ms default would otherwise cut short
+        // REDIS_COMMAND_TIMEOUT_MS, e.g. when replacing a large swarm hash.
+        conn.set_response_timeout(self.timeout);
         *cached = Some(conn.clone());
         Ok(conn)
     }
@@ -153,6 +156,25 @@ impl RedisStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires a disposable Redis instance"]
+    async fn command_timeout_applies_to_the_multiplexer() {
+        assert_eq!(std::env::var("TRACKARR_SCALE_TEST").as_deref(), Ok("1"));
+        let mut store = RedisStore::from_env().unwrap();
+        store.timeout = Duration::from_secs(3);
+        // An empty test list keeps this one connection waiting past 500 ms.
+        let (reply,): (Option<(String, String)>,) = store
+            .query(
+                redis::pipe()
+                    .cmd("BLPOP")
+                    .arg(store.key("test:timeout"))
+                    .arg(1),
+            )
+            .await
+            .unwrap();
+        assert!(reply.is_none());
+    }
 
     #[test]
     fn parses_sentinels() {

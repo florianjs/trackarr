@@ -263,7 +263,12 @@ Run `cargo test --release --locked large_swarm_capacity -- --ignored --nocapture
 
 On macOS arm64, ten checks took a median **918 ms** on the reference and **34 µs** with a lower bound on the next expiry per shard. The order was A, B, B, A, A, B in fresh release processes. Median peak footprint was 3.12 GB for both. This measures the best case for skipping work. When peers stop, switch roles or reach their deadlines, the affected shards still need scanning. The site statistics pass still visits every peer.
 
-To check the Redis publication path independently, point `REDIS_URL` at a disposable Redis instance with no Sentinel settings. Run `TRACKARR_SCALE_TEST=1 cargo test --locked replace_hash_streams -- --ignored` from `tracker/`. It verifies every field after replacing a hash with 2,001, 1,000, one and zero entries.
+To check the Redis publication path independently, point `REDIS_URL` at a disposable Redis instance with no Sentinel settings. From `tracker/`, run both checks below. The first verifies every field after replacing a hash with 2,001, 1,000, one and zero entries. The second waits one second on an empty test list to check that the configured command timeout applies beyond the client's 500 ms default.
+
+```bash
+TRACKARR_SCALE_TEST=1 cargo test --locked replace_hash_streams -- --ignored
+TRACKARR_SCALE_TEST=1 cargo test --locked command_timeout_applies -- --ignored
+```
 
 ## One million resident peers on a shared VPS, 21 December 2026
 
