@@ -83,16 +83,21 @@ impl RedisStore {
     pub async fn replace_hash(
         &self,
         key: &str,
-        entries: &[(String, String)],
+        entries: &mut (dyn Iterator<Item = (String, String)> + Send),
     ) -> Result<(), String> {
         let target = self.key(key);
-        if entries.is_empty() {
+        let mut entries = entries.peekable();
+        if entries.peek().is_none() {
             return self.query(redis::pipe().del(&target).ignore()).await;
         }
         let temp = self.key(&format!("{key}:next"));
         self.query::<()>(redis::pipe().del(&temp).ignore()).await?;
-        for chunk in entries.chunks(BATCH) {
-            self.query::<()>(redis::pipe().hset_multiple(&temp, chunk).ignore())
+        // Format just one batch at a time, yielding between Redis writes.
+        let mut chunk = Vec::with_capacity(BATCH);
+        while entries.peek().is_some() {
+            chunk.clear();
+            chunk.extend(entries.by_ref().take(BATCH));
+            self.query::<()>(redis::pipe().hset_multiple(&temp, &chunk).ignore())
                 .await?;
         }
         self.query(redis::pipe().rename(&temp, &target).ignore())
@@ -242,6 +247,26 @@ impl Completed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires a disposable Redis instance"]
+    async fn replace_hash_streams_complete_batches_and_removes_stale_fields() {
+        assert_eq!(std::env::var("TRACKARR_SCALE_TEST").as_deref(), Ok("1"));
+        let store = RedisStore::from_env().unwrap();
+        let key = "test:replace_hash";
+        for size in [2 * BATCH + 1, BATCH, 1, 0] {
+            let mut entries = (0..size).map(|i| (i.to_string(), format!("{size}:{i}")));
+            store.replace_hash(key, &mut entries).await.unwrap();
+            let (fields,): (HashMap<String, String>,) = store
+                .query(redis::pipe().hgetall(store.key(key)))
+                .await
+                .unwrap();
+            assert_eq!(fields.len(), size);
+            for i in 0..size {
+                assert_eq!(fields[&i.to_string()], format!("{size}:{i}"));
+            }
+        }
+    }
 
     #[test]
     fn diffs_user_activity() {

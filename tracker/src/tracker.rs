@@ -570,9 +570,17 @@ impl Tracker {
 
     /// Swarms whose counts changed, between two stats passes
     pub async fn publish_dirty(&self) {
-        let dirty = self.swarms.take_dirty();
+        // A patch made while staging a full snapshot would be lost on RENAME.
+        // Leave it queued for the next flush without holding up accounting.
+        let Ok(_guard) = self.publish_state.try_lock() else {
+            return;
+        };
         // Before the first full resync, partial counts would overwrite good ones
-        if dirty.is_empty() || !self.synced.load(Ordering::Relaxed) {
+        if !self.is_synced() {
+            return;
+        }
+        let dirty = self.swarms.take_dirty();
+        if dirty.is_empty() {
             return;
         }
         let (set, delete) = publish::swarm_entries(&dirty);
@@ -618,16 +626,26 @@ impl Tracker {
         };
         let resync = state.passes % publish::RESYNC_EVERY == 0;
         let result = if resync {
-            let users: Vec<_> = stats
+            let mut users = stats
                 .users
                 .iter()
-                .filter_map(|(owner, counts)| user_entry(*owner, *counts))
-                .collect();
-            // Changes after this snapshot are flagged again and patched later
-            self.swarms.take_dirty();
-            let (swarms, _) = publish::swarm_entries(&self.swarms.all_counts());
-            match self.redis.replace_hash(publish::USERS_KEY, &users).await {
-                Ok(()) => self.redis.replace_hash(publish::SWARMS_KEY, &swarms).await,
+                .filter_map(|(owner, counts)| user_entry(*owner, *counts));
+            match self
+                .redis
+                .replace_hash(publish::USERS_KEY, &mut users)
+                .await
+            {
+                Ok(()) => {
+                    let counts = tokio::task::block_in_place(|| {
+                        self.swarms.resync_counts(!self.is_synced())
+                    });
+                    let mut swarms = counts
+                        .into_iter()
+                        .map(|(hash, counts)| (to_hex(&hash), publish::counts_value(counts)));
+                    self.redis
+                        .replace_hash(publish::SWARMS_KEY, &mut swarms)
+                        .await
+                }
                 Err(err) => Err(err),
             }
         } else {
@@ -699,7 +717,8 @@ pub fn spawn_jobs(tracker: Arc<Tracker>) {
         let mut tick = tokio::time::interval(Duration::from_secs(60));
         loop {
             tick.tick().await;
-            t.sweep();
+            // A due sweep can still visit every peer.
+            tokio::task::block_in_place(|| t.sweep());
         }
     });
 

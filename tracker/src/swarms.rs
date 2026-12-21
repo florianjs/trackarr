@@ -156,12 +156,25 @@ fn take_window(peers: &Peers, numwant: usize, exclude: &Hash, out: &mut Vec<Resp
     }
 }
 
-#[derive(Default)]
 struct Shard {
     swarms: HashMap<Hash, Swarm>,
     dedupe: Dedupe,
     /// Swarms whose counts changed since the last `take_dirty`
     dirty: HashSet<Hash>,
+    // Lower bound on the next expiry. Renewals can leave an earlier bound,
+    // but only a full sweep may move it forward. Zero also requests compaction.
+    next_sweep_ms: u64,
+}
+
+impl Default for Shard {
+    fn default() -> Self {
+        Self {
+            swarms: HashMap::new(),
+            dedupe: Dedupe::default(),
+            dirty: HashSet::new(),
+            next_sweep_ms: u64::MAX,
+        }
+    }
 }
 
 pub struct PeerUpdate<C> {
@@ -329,6 +342,7 @@ impl Swarms {
             Applied::NotOwner
         } else if update.event == Event::Stopped {
             if swarm.remove(&update.peer_id).is_some() {
+                shard.next_sweep_ms = 0;
                 shard.dirty.insert(update.info_hash);
             }
             Applied::Removed
@@ -346,6 +360,7 @@ impl Swarms {
             let counts = swarm.counts();
             if present {
                 swarm.remove(&update.peer_id);
+                shard.next_sweep_ms = 0;
             }
             let full = is_new
                 && swarm.owners.get(&update.owner).is_some_and(|o| {
@@ -362,6 +377,11 @@ impl Swarms {
             }
             applied
         };
+
+        if applied == Applied::Updated {
+            let deadline = now.saturating_add(self.intervals.ttl_ms(seeder));
+            shard.next_sweep_ms = shard.next_sweep_ms.min(deadline);
+        }
 
         // Claim in the same critical section as the peer update. A stop
         // still earns up to now, even when it removed the last peer.
@@ -432,14 +452,20 @@ impl Swarms {
         let mut expired = 0;
         for mut guard in self.shards.iter() {
             let shard = &mut *guard;
+            if now < shard.next_sweep_ms {
+                continue;
+            }
+            let mut next = u64::MAX;
             shard.swarms.retain(|info_hash, swarm| {
                 let before = swarm.counts();
                 let owners = &mut swarm.owners;
                 for (peers, seeder) in [(&mut swarm.seeders, true), (&mut swarm.leechers, false)] {
+                    let ttl = self.intervals.ttl_ms(seeder);
                     peers.retain(|peer| {
-                        let live =
-                            now.saturating_sub(peer.updated_at) < self.intervals.ttl_ms(seeder);
-                        if !live {
+                        let live = now.saturating_sub(peer.updated_at) < ttl;
+                        if live {
+                            next = next.min(peer.updated_at.saturating_add(ttl));
+                        } else {
                             tally(owners, peer.owner, seeder, false);
                             expired += 1;
                         }
@@ -451,6 +477,7 @@ impl Swarms {
                 }
                 !swarm.is_empty()
             });
+            shard.next_sweep_ms = next;
         }
         expired
     }
@@ -506,7 +533,13 @@ impl Swarms {
         let mut guard = self.shard(&info_hash);
         let shard = &mut *guard;
         let swarm = shard.swarms.entry(info_hash).or_default();
-        swarm.remove(&peer_id);
+        if swarm.remove(&peer_id).is_some() {
+            shard.next_sweep_ms = 0;
+        }
+        let deadline = peer
+            .updated_at
+            .saturating_add(self.intervals.ttl_ms(seeder));
+        shard.next_sweep_ms = shard.next_sweep_ms.min(deadline);
         swarm.insert(peer_id, peer, seeder);
         shard.dirty.insert(info_hash);
     }
@@ -519,9 +552,14 @@ impl Swarms {
     }
 
     /// Counts of every swarm (full resync of the published counters)
-    pub fn all_counts(&self) -> Vec<(Hash, (u32, u32))> {
+    pub fn resync_counts(&self, initial: bool) -> Vec<(Hash, (u32, u32))> {
         let mut out = Vec::new();
-        for shard in self.shards.iter() {
+        for mut shard in self.shards.iter() {
+            // Until the first successful snapshot, only full syncs can publish.
+            // Later, keep pending patches in case the full sync fails.
+            if initial {
+                shard.dirty.clear();
+            }
             out.extend(shard.swarms.iter().map(|(h, s)| (*h, s.counts())));
         }
         out
@@ -880,6 +918,40 @@ mod tests {
     }
 
     #[test]
+    fn renewal_keeps_the_old_bound_until_a_sweep() {
+        let swarms = Swarms::default();
+        swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
+        swarms.announce(&update(1, 1, Some(0), Event::Update, 5000));
+        assert_eq!(swarms.shard(&HASH).next_sweep_ms, PEER_TTL_MS);
+        assert_eq!(swarms.expire(PEER_TTL_MS), 0);
+        assert_eq!(swarms.shard(&HASH).next_sweep_ms, PEER_TTL_MS + 5000);
+        assert_eq!(swarms.expire(PEER_TTL_MS + 4999), 0);
+        assert_eq!(swarms.expire(PEER_TTL_MS + 5000), 1);
+        assert_eq!(swarms.shard(&HASH).next_sweep_ms, u64::MAX);
+    }
+
+    #[test]
+    fn earlier_deadlines_from_downloads_and_restores_are_honored() {
+        let swarms = Swarms::with_intervals(3, Intervals::new(600, 1800).unwrap());
+        swarms.announce(&update(1, 1, Some(0), Event::Started, 5000));
+        swarms.announce(&update(2, 2, Some(1), Event::Started, 6000));
+        assert_eq!(swarms.shard(&HASH).next_sweep_ms, 1_806_000);
+        let peer = Peer {
+            owner: 3,
+            ip: "10.0.0.3".parse().unwrap(),
+            port: 6881,
+            uploaded: 0,
+            downloaded: 0,
+            left_le: Some(1u64.to_le_bytes()),
+            updated_at: 1000,
+        };
+        swarms.restore(HASH, [3; 20], peer, false);
+        assert_eq!(swarms.expire(1_801_000), 1);
+        assert_eq!(swarms.expire(1_806_000), 1);
+        assert_eq!(swarms.expire(2_405_000), 1);
+    }
+
+    #[test]
     fn expire_drops_old_peers() {
         let swarms = Swarms::default();
         swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
@@ -911,7 +983,7 @@ mod tests {
         assert_eq!(stats.users[&1], (2, 0));
         assert_eq!(stats.users[&2], (0, 1));
 
-        let mut all = swarms.all_counts();
+        let mut all = swarms.resync_counts(false);
         all.sort();
         assert_eq!(all, vec![(HASH, (1, 1)), ([2; 20], (1, 0))]);
     }
@@ -972,6 +1044,23 @@ mod tests {
         assert_eq!(swarms.totals(), (1, 1, 1));
         swarms.remove_swarm(&HASH);
         assert_eq!(swarms.totals(), (0, 0, 0));
+    }
+
+    #[test]
+    fn initial_snapshot_clears_only_changes_already_captured() {
+        let swarms = Swarms::default();
+        swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
+        assert_eq!(swarms.resync_counts(true), vec![(HASH, (1, 0))]);
+        assert!(swarms.take_dirty().is_empty());
+
+        swarms.announce(&update(2, 2, Some(1), Event::Started, 1000));
+        assert_eq!(swarms.resync_counts(false), vec![(HASH, (1, 1))]);
+        assert_eq!(swarms.take_dirty(), vec![(HASH, (1, 1))]);
+
+        swarms.announce(&update(1, 1, Some(0), Event::Stopped, 5000));
+        swarms.announce(&update(2, 2, Some(1), Event::Stopped, 5000));
+        assert!(swarms.resync_counts(false).is_empty());
+        assert_eq!(swarms.take_dirty(), vec![(HASH, (0, 0))]);
     }
 
     #[test]
