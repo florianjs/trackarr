@@ -12,8 +12,9 @@ export function readTorrentFields(bytes: Uint8Array, mode: 'seed' | 'stored') {
   const strict = mode === 'seed';
   check(bytes[0] === 100 && (!strict || bytes.length <= MAX_TORRENT_BYTES));
   const fields = new Map<string, Uint8Array>();
-  let pos = 0;
-  let values = 0;
+  // The root dictionary is already open and counts as the first value.
+  let pos = 1;
+  let values = 1;
 
   function number(end: number, skipValue = false) {
     const start = pos;
@@ -39,39 +40,53 @@ export function readTorrentFields(bytes: Uint8Array, mode: 'seed' | 'stored') {
     return start;
   }
 
-  function read(depth: number) {
-    if (strict) check(depth < 32 && ++values <= 200_000);
-    else check(depth < 512);
-    const type = bytes[pos];
-    if (type === 100 || type === 108) { // dictionary or list
-      pos++;
-      const keys = type === 100 && (strict || !depth) ? new Set<string>() : null;
-      while (bytes[pos] !== 101) {
-        let key = '';
-        if (type === 100) {
-          const start = skipString();
-          if (keys) {
-            key = utf8.decode(bytes.subarray(start, pos));
-            check(key !== '__proto__' && !keys.has(key));
-            keys.add(key);
-          }
-        }
-        const start = pos;
-        read(depth + 1);
-        if (!depth && (!strict || key === 'info')) {
-          fields.set(key, bytes.subarray(start, pos));
-        }
-      }
-      pos++;
-    } else if (type === 105) {
-      pos++;
-      if (bytes[pos] === 45) pos++;
-      // Stored extension fields may have integers wider than a JS number.
-      number(101, !strict);
-    } else skipString();
+  function readKey(keys: Set<string>) {
+    const start = skipString();
+    const key = utf8.decode(bytes.subarray(start, pos));
+    check(key !== '__proto__' && !keys.has(key));
+    keys.add(key);
+    return key;
   }
 
-  read(0);
-  check(fields.get('info')?.[0] === 100 && pos === bytes.length);
+  // Stored extensions can nest deeper than the seed import limit. Track open
+  // containers explicitly and only allocate nested key sets for seed validation.
+  const containers = [0]; // Index zero marks the start of a root field.
+  const nestedKeys: Set<string>[] = [];
+  function skipValue() {
+    let depth = 0;
+    do {
+      if (depth && bytes[pos] === 101) { // end of a list or dictionary
+        pos++;
+        depth--;
+        continue;
+      }
+      if (containers[depth] === 100) {
+        if (strict) readKey(nestedKeys[depth]!);
+        else skipString();
+      }
+
+      if (strict) check(depth + 1 < 32 && ++values <= 200_000);
+      const type = bytes[pos];
+      if (type === 100 || type === 108) {
+        pos++;
+        containers[++depth] = type;
+        if (strict && type === 100) nestedKeys[depth] = new Set();
+      } else if (type === 105) {
+        pos++;
+        if (bytes[pos] === 45) pos++;
+        // Stored extension fields may have integers wider than a JS number.
+        number(101, !strict);
+      } else skipString();
+    } while (depth);
+  }
+
+  const keys = new Set<string>();
+  while (bytes[pos] !== 101) {
+    const key = readKey(keys);
+    const start = pos;
+    skipValue();
+    if (!strict || key === 'info') fields.set(key, bytes.subarray(start, pos));
+  }
+  check(fields.get('info')?.[0] === 100 && pos + 1 === bytes.length);
   return fields;
 }

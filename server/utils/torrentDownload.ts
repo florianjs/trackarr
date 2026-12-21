@@ -28,10 +28,12 @@ export function personalizeTorrent(
     fields.set(key, bencode.encode(value));
   }
 
-  // Bencode dictionaries require sorted keys. Values are already encoded.
+  // Sort the raw UTF-8 bytes, excluding the bencoded length prefix.
+  const entries = Array.from(fields, ([key, value]) => ({ key: Buffer.from(key), value }));
+  entries.sort((a, b) => Buffer.compare(a.key, b.key));
   const chunks: Uint8Array[] = [start];
-  for (const key of [...fields.keys()].sort()) {
-    chunks.push(bencode.encode(key), fields.get(key)!);
+  for (const { key, value } of entries) {
+    chunks.push(bencode.encode(key), value);
   }
   chunks.push(end);
   return Buffer.concat(chunks);
