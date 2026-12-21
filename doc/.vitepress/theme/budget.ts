@@ -93,3 +93,17 @@ export function plan(settings: Settings, target?: number) {
     .map(row => row.label).join(' & ')
   return { selected: { ...load, tier, meters, limiting, cost: tier.price + cents(extras) } }
 }
+
+// Rounded k6 results with Caddy and the Rust tracker. Replace with server-side bytes per renewal
+// from the deployment being sized. Hosting tiers and CPU reserve stay separate.
+export const exampleBytes = { inbound: 2011, outbound: 3004 }
+
+export function bandwidth(rate: number, bytes: typeof exampleBytes) {
+  const valid = (value: number) => Number.isFinite(value) && value >= 0 && value <= 1e9
+  if (!valid(bytes.inbound) || !valid(bytes.outbound)) return null
+  const direction = (size: number) => ({
+    mbps: rate * size * 8 / 1e6,
+    gb: rate * size * 30 * 86400 / 1e9,
+  })
+  return { inbound: direction(bytes.inbound), outbound: direction(bytes.outbound) }
+}

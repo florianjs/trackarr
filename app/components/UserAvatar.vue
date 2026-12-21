@@ -4,7 +4,7 @@
     :class="size === 'sm' ? 'w-7 h-7 text-xs' : size === 'lg' ? 'w-12 h-12 text-base' : 'w-9 h-9 text-sm'"
     aria-hidden="true"
   >
-    <img v-if="url" :src="url" alt="" class="w-full h-full object-cover" />
+    <img v-if="url" loading="lazy" :src="url" alt="" class="w-full h-full object-cover" />
     <template v-else>{{ initial }}</template>
   </span>
 </template>

@@ -15,7 +15,7 @@ ann=0; users=0; dur=60s; only_ann=1
 for kv in "$@"; do case $kv in ANN=*) ann=${kv#ANN=};; USERS=*) users=${kv#USERS=};; DURATION=*) dur=${kv#DURATION=};; WEB_VUS=*|WEB_STAGES=*|LOGIN_*|TORZNAB_*) only_ann=0;; esac; done
 if [ "$ann" != 0 ]; then
   announce_options=()
-  for kv in "$@"; do case $kv in PREALLOCATED_VUS=*|MAX_VUS=*|SPREAD=*|PPU=*) announce_options+=("$kv");; esac; done
+  for kv in "$@"; do case $kv in PREALLOCATED_VUS=*|MAX_VUS=*|SPREAD=*|PPU=*|NUMWANT=*|REUSE=*) announce_options+=("$kv");; esac; done
   K6_NAME=k6-ann TAIL=10 "$D/k6.sh" announce.js "$name-ann" MODE=steady RATE="$ann" USERS="$users" TORRENTS=$((users * 2)) DURATION="$dur" WARMUP="$warmup" "${announce_options[@]}" > "$D/out/$name-ann.txt" & annpid=$!
 fi
 if [ "$only_ann" = 0 ]; then TAIL=60 "$D/k6.sh" load.js "$name" "$@" > "$D/out/$name.txt"; else : > "$D/out/$name.txt"; fi
@@ -24,7 +24,8 @@ touch /tmp/sample.stop; wait $sampler 2>/dev/null
 "$D/snapshot.sh" > "$D/out/$name.snap" 2>&1
 echo "== $name ($cores cores for the stack, k6 on $K6_CPUS)"
 grep -E "^(web_page_ms |web_req_ms |page_|poll_|ssr_|announce_total|login_total|announce_ms|torznab_ms|http_req_duration)" "$D/out/$name.txt" | sed -E "s/ +/ /g; s/ n= /n=/; s/med= /med=/; s/p95= /p95=/; s/p99= /p99=/; s/max= /max=/" | sort
-grep -E "^web_tabs_opened|^announce_all_p95_ms|_ok |http_reqs|dropped|errors|^step" "$D/out/$name.txt"
+grep -E "^network |^web_tabs_opened|^announce_all_p95_ms|_ok |http_reqs|dropped|errors|^step" "$D/out/$name.txt"
+python3 "$D/network.py" "$D/out/$name.network.csv"
 python3 - "$D/out/$name.csv" "$warmup" <<'PY'
 import csv, sys, collections
 rows = list(csv.DictReader(open(sys.argv[1])))

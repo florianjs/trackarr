@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { defaults, maxMembers, plan, seedIntervals } from './budget'
+import { bandwidth, exampleBytes, defaults, maxMembers, plan, seedIntervals } from './budget'
 
 const settings = ref({ ...defaults })
+const bytes = ref({ ...exampleBytes })
 const byMembers = ref(false)
 const target = ref(10000)
 const result = computed(() => plan(settings.value, byMembers.value ? target.value : undefined))
 const selected = computed(() => result.value.selected)
+const network = computed(() => selected.value && bandwidth(selected.value.rate, bytes.value))
+const volume = (gb: number) => gb >= 1000 ? count(gb / 1000) + ' TB' : count(gb) + ' GB'
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const euros = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' })
 const price = (cents: number) => euros.format(cents / 100)
@@ -55,6 +58,18 @@ const count = (value: number) => format.format(value)
         </label>
       </div>
     </details>
+    <details>
+      <summary>Adjust bytes per HTTPS announce</summary>
+      <div class="inputs">
+        <label>Server receives (bytes)
+          <input v-model.number="bytes.inbound" type="number" min="0" max="1000000000" step="any" inputmode="decimal">
+        </label>
+        <label>Server sends (bytes)
+          <input v-model.number="bytes.outbound" type="number" min="0" max="1000000000" step="any" inputmode="decimal">
+        </label>
+      </div>
+      <div class="hint">Use the in_B/req and out_B/req values from your announce test.</div>
+    </details>
 
     <div class="receipt" aria-live="polite" aria-atomic="true">
       <div v-if="result.error" role="alert">{{ result.error }}</div>
@@ -99,6 +114,15 @@ const count = (value: number) => format.format(value)
           {{ settings.peers }} peers per account, {{ settings.browsing }}% browsing, {{ settings.seedInterval / 60 }} min between seed announces.
           <span v-if="!selected.tier.projected">Bars compare projected traffic with a short mixed test.</span>
         </div>
+        <div class="network">
+          <b>Tracker renewals · 30 days</b>
+          <template v-if="network">
+            <div class="direction"><span>Outbound</span><strong>{{ volume(network.outbound.gb) }}</strong><span>{{ count(network.outbound.mbps) }} Mbit/s</span></div>
+            <div class="direction"><span>Inbound</span><strong>{{ volume(network.inbound.gb) }}</strong><span>{{ count(network.inbound.mbps) }} Mbit/s</span></div>
+            <div class="hint">Average at constant activity. Defaults use Caddy and 50 compact IPv4 peers per reply. Website traffic and transfer fees excluded.</div>
+          </template>
+          <div v-else role="alert">Enter 0 to 1,000,000,000 bytes for each direction.</div>
+        </div>
         <div v-if="settings.seedInterval === 3600" class="notice">
           Downloads still renew every 10 minutes. Seed time credit is capped at 60 minutes per announce, so a late renewal can lose credit.
         </div>
@@ -111,7 +135,7 @@ const count = (value: number) => format.format(value)
     </div>
     <div class="foot">
       <span>Planning estimate only. The advertised plans were not tested.</span>
-      <button type="button" @click="settings = { ...defaults }; target = 10000; byMembers = false">Reset</button>
+      <button type="button" @click="settings = { ...defaults }; bytes = { ...exampleBytes }; target = 10000; byMembers = false">Reset</button>
     </div>
   </section>
 </template>
@@ -172,6 +196,10 @@ details[open] summary { margin-bottom: 6px; }
 .track i { position: absolute; right: 0; top: 0; height: 100%; }
 .legend { color: var(--ink); font-size: 13px; margin-bottom: 8px; }
 .legend span::before { content: ''; display: inline-block; width: 17px; height: 10px; margin-right: 5px; border: 1px solid var(--rule); }
+.network { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.network b, .direction strong { color: var(--ink); }
+.direction { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 6px 0; overflow-wrap: anywhere; }
+.direction span:last-child { text-align: right; }
 .notice { padding-top: 10px; font-weight: 500; }
 .foot { padding-top: 12px; flex-wrap: nowrap; }
 .foot button { color: var(--ink); padding: 5px; text-decoration: underline; }

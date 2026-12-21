@@ -58,9 +58,9 @@ test_proxy() {
   [[ -n $addr ]]
   before=$(awk '$1=="usage_usec" {print $2}' "$cg/cpu.stat")
   result=$("${run[@]}" --rm --cpuset-cpus "$client_cpus" --cpus=1.75 \
-    -v "$PWD/../k6/announce.js:/announce.js:ro" grafana/k6:1.4.2 run -q \
+    -v "$PWD/../k6:/scripts:ro" grafana/k6:1.4.2 run -q \
     -e CADDY_IP="$addr" -e USERS=10000 -e TORRENTS=20000 -e RATE="$rate" \
-    -e DURATION="${seconds}s" -e PREALLOCATED_VUS=100 -e MAX_VUS=200 /announce.js)
+    -e DURATION="${seconds}s" -e PREALLOCATED_VUS=100 -e MAX_VUS=200 /scripts/announce.js)
   after=$(awk '$1=="usage_usec" {print $2}' "$cg/cpu.stat")
   printf '%s %ss %s/s cpu_us=%d peak_bytes=%s\n%s\n' "$name" "$seconds" "$rate" \
     "$((after-before))" "$(cat "$cg/memory.peak")" "$result"

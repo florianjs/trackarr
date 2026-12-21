@@ -166,6 +166,8 @@
 </template>
 
 <script setup lang="ts">
+import { createPollSchedule } from '~/utils/polling';
+
 interface ConversationRow {
   id: string;
   lastMessageAt: string;
@@ -182,6 +184,8 @@ interface Message {
   mine: boolean;
 }
 interface Thread {
+  cursor?: string;
+  delta?: boolean;
   id: string;
   other: { id: string; username: string; avatarUrl: string | null } | null;
   iBlocked: boolean;
@@ -222,17 +226,33 @@ async function scrollToBottom() {
   scroller.value?.scrollTo({ top: scroller.value.scrollHeight });
 }
 
+const threadPoll = createPollSchedule();
 async function loadThread(scroll = true) {
   if (!activeId.value) {
+    threadPoll.reset();
     thread.value = null;
     return;
   }
+  const request = threadPoll.start();
   const atBottom =
     !scroller.value ||
     scroller.value.scrollHeight - scroller.value.scrollTop - scroller.value.clientHeight < 80;
-  const data = await $fetch<Thread>(`/api/messages/${activeId.value}`).catch(() => null);
+  const cursor = thread.value?.cursor;
+  const data = await $fetch<Thread>(`/api/messages/${activeId.value}`, {
+    headers: cursor ? { 'x-trackarr-thread': cursor } : {},
+  }).catch(() => null);
+  if (!threadPoll.finish(request)) return;
   if (!data) {
     router.replace('/messages');
+    return;
+  }
+  if (data.delta && thread.value?.id === data.id) {
+    const current = thread.value;
+    thread.value = { ...data, hasMore: current.hasMore, messages: [...current.messages, ...data.messages] };
+    if (data.messages.length) {
+      refreshUnread();
+      if (scroll || atBottom) scrollToBottom();
+    }
     return;
   }
   // Keep earlier pages already loaded
@@ -247,6 +267,7 @@ async function loadEarlier() {
   if (!thread.value?.messages.length) return;
   const before = thread.value.messages[0]!.createdAt;
   const page = await $fetch<Thread>(`/api/messages/${thread.value.id}`, { query: { before } });
+  if (page.id !== thread.value?.id) return;
   const height = scroller.value?.scrollHeight ?? 0;
   thread.value = { ...thread.value, hasMore: page.hasMore, messages: [...page.messages, ...thread.value.messages] };
   await nextTick();
@@ -343,10 +364,13 @@ onMounted(() => {
   poll = setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     refreshList();
-    if (activeId.value) loadThread(false);
+    if (activeId.value && threadPoll.due()) loadThread(false);
   }, 15_000);
 });
-onUnmounted(() => clearInterval(poll));
+onUnmounted(() => {
+  clearInterval(poll);
+  threadPoll.reset();
+});
 </script>
 
 <style scoped>

@@ -2,6 +2,7 @@ import { and, desc, eq, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '../../db';
 import { getBlockState, requireConversation } from '../../utils/messages';
+import { messageWindow } from '../../utils/messageWindow';
 import { validateQuery } from '../../utils/schemas';
 
 const querySchema = z.object({
@@ -18,6 +19,7 @@ export default defineEventHandler(async (event) => {
   const { user, conversationId, otherUserId } = await requireConversation(event);
   const query = validateQuery(event, querySchema);
   const pm = schema.privateMessages;
+  const previous = query.before ? undefined : getHeader(event, 'x-trackarr-thread');
 
   const conditions = [eq(pm.conversationId, conversationId)];
   if (query.before) conditions.push(lt(pm.createdAt, new Date(query.before)));
@@ -27,8 +29,9 @@ export default defineEventHandler(async (event) => {
       .select({ id: pm.id, senderId: pm.senderId, body: pm.body, createdAt: pm.createdAt })
       .from(pm)
       .where(and(...conditions))
-      .orderBy(desc(pm.createdAt))
-      .limit(query.limit + 1),
+      .orderBy(desc(pm.createdAt), desc(pm.id))
+      // Include a few extra rows to verify the previous window after a burst.
+      .limit(query.limit + (previous ? 5 : 1)),
     otherUserId
       ? db.query.users.findFirst({
           where: eq(schema.users.id, otherUserId),
@@ -53,13 +56,16 @@ export default defineEventHandler(async (event) => {
   }
 
   const hasMore = rows.length > query.limit;
+  const page = messageWindow(rows, query.limit, user.id, previous);
   return {
     id: conversationId,
     other: other ?? null,
     iBlocked: block.iBlocked,
     blockedMe: block.blockedMe,
     hasMore,
-    messages: rows.slice(0, query.limit).reverse().map((m) => ({
+    cursor: query.before ? undefined : page.cursor,
+    delta: page.delta,
+    messages: page.messages.map((m) => ({
       ...m,
       mine: m.senderId === user.id,
     })),

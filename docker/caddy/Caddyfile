@@ -33,6 +33,7 @@
 			request>headers>Cf-Connecting-Ip delete
 			request>headers>Cf-Connecting-Ipv6 delete
 			request>headers>True-Client-Ip delete
+			request>headers>X-Trackarr-Thread delete
 			request>uri query {
 				delete passkey
 				delete apikey

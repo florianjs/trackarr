@@ -407,11 +407,12 @@ impl Swarms {
             }
         }
 
-        let peers = if matches!(applied, Applied::Removed | Applied::TooManyPeers) {
-            Vec::new()
-        } else {
-            swarm.select(update.numwant, &update.peer_id, seeder)
-        };
+        let peers =
+            if update.numwant == 0 || matches!(applied, Applied::Removed | Applied::TooManyPeers) {
+                Vec::new()
+            } else {
+                swarm.select(update.numwant, &update.peer_id, seeder)
+            };
         let (seeders, leechers) = swarm.counts();
 
         if swarm.is_empty() {
@@ -834,6 +835,22 @@ mod tests {
                 .unwrap();
             ids.sort_unstable();
             assert_eq!(ids, (1..=10).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn zero_numwant_keeps_counts_and_credit_without_returning_addresses() {
+        let swarms = Swarms::default();
+        swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
+        swarms.announce(&update(2, 2, Some(1), Event::Started, 0));
+        for (peer, left) in [(1, 0), (2, 1)] {
+            let mut req = update(peer, u32::from(peer), Some(left), Event::Update, 600_000);
+            req.numwant = 0;
+            let out = swarms.announce(&req);
+            assert!(out.peers.is_empty());
+            assert!(out.account);
+            assert_eq!(out.seed_seconds, if left == 0 { 600 } else { 0 });
+            assert_eq!((out.seeders, out.leechers), (1, 1));
         }
     }
 

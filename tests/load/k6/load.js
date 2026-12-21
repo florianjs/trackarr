@@ -1,6 +1,7 @@
 // Mixed load for one tier: announces, open browser tabs, logins, Torznab.
 // Every scenario is optional (rate or VUs at 0 = off). Web traffic replays what
 // a real browser sends (recorded with record-traffic.mjs, see recorded-traffic.txt).
+import { networkSummary, numwant } from './network.js';
 import http from 'k6/http';
 import exec from 'k6/execution';
 import crypto from 'k6/crypto';
@@ -8,6 +9,7 @@ import { sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
 const E = __ENV;
+const NUMWANT = numwant(__ENV.NUMWANT);
 const USERS = Number(E.USERS);
 const TORRENTS = Number(E.TORRENTS || USERS * 2);
 const PPU = Number(E.PPU || 20);
@@ -81,6 +83,11 @@ if (TORZNAB_PER_MIN > 0) {
 // EP_STATS=1: latency of every endpoint, to find the expensive ones
 const ENDPOINTS = ['ssr_home', 'api_session', 'api_auth_status', 'api_shout_channels', 'api_shout_messages', 'api_branding', 'api_dashboard', 'api_stats_public', 'api_categories', 'api_description_policy', 'api_bonus_me', 'api_torrents_list', 'api_torrents_list_deep', 'api_torrent_detail', 'api_torrent_download', 'api_torrents_search', 'api_forum_categories', 'api_forum_category', 'api_forum_topic', 'api_messages', 'api_bounties', 'api_user', 'api_user_uploads', 'poll_shoutbox', 'poll_notices', 'auth_challenge', 'auth_login'];
 const thresholds = {};
+for (const scenario of Object.keys(scenarios)) {
+  for (const name of ['http_reqs', 'data_sent', 'data_received']) {
+    thresholds[`${name}{scenario:${scenario}}`] = ['count>=0'];
+  }
+}
 if (E.EP_STATS) for (const name of ENDPOINTS) thresholds[`http_req_duration{name:${name}}`] = ['max>=0'];
 const stepTrends = ['web_req_ms', 'web_page_ms', 'ssr_home_document', 'announce_ms', 'login_total', 'torznab_ms'];
 const stepRates = ['web_ok', 'announce_ok', 'login_ok', 'torznab_ok'];
@@ -151,7 +158,7 @@ export function announce() {
   const res = http.get(
     `${TRACKER}/announce?passkey=${md5(`pk${user}`)}&info_hash=${binary(infoHash(torrent))}` +
       `&peer_id=-LT0001-${String(index).padStart(12, '0')}&port=${20000 + (index % 40000)}` +
-      `&uploaded=${seeder ? moved : 0}&downloaded=${seeder ? 0 : moved}&left=${seeder ? 0 : 500000000}&compact=1&numwant=50`,
+      `&uploaded=${seeder ? moved : 0}&downloaded=${seeder ? 0 : moved}&left=${seeder ? 0 : 500000000}&compact=1&numwant=${NUMWANT}`,
     { headers: { 'X-Test-Client': ipOf(user), 'User-Agent': 'qBittorrent/5.0.2' }, tags: { name: 'announce' } }
   );
   const ok = res.status === 200 && !(res.body && res.body.indexOf('failure reason') !== -1);
@@ -364,21 +371,27 @@ function pick() {
   return MIX[0][0];
 }
 
-// The tab stays on the page: shoutbox poll every 4 s where it is shown, member notices (including unread) every 30 s
+// Model the visible shoutbox and member notices while a tab stays on the page.
 function think(h, shoutboxVisible) {
   const until = Date.now() + (THINK_MIN + Math.random() * (THINK_MAX - THINK_MIN)) * 1000;
   // SHOUT_POLL=0: what the load would be without the shoutbox polling
   const polling = E.SHOUT_POLL !== '0' && Boolean(channel) && shoutboxVisible;
+  let quiet = 0;
+  let lastFullFeed = Date.now();
   while (Date.now() < until) {
-    sleep(polling ? 4 : Math.min(10, Math.max(0.5, (until - Date.now()) / 1000)));
-    if (polling) {
-      const v = channelVersion === null || channelVersion === undefined ? '' : `?v=${channelVersion}`;
+    const delay = 4 * (1 + Math.min(2, Math.floor(quiet / 5)));
+    sleep(Math.min(polling ? delay : 10, Math.max(0.5, (until - Date.now()) / 1000)));
+    if (polling && Date.now() < until) {
+      const v = !channelVersion || Date.now() - lastFullFeed > 60000 ? '' : `?v=${channelVersion}`;
       const res = http.get(`${WEB}/api/shoutbox/channels/${channel}/messages${v}`, { headers: h, tags: { name: 'poll_shoutbox' } });
       if (measuring()) pollMs.add(res.timings.duration);
       record(res, 'poll_shoutbox');
       if (res.status === 200) {
         try {
-          channelVersion = res.json('version');
+          const next = res.json('version');
+          quiet = next && next === channelVersion ? quiet + 1 : 0;
+          channelVersion = next;
+          if (!res.json('unchanged')) lastFullFeed = Date.now();
         } catch (_) {
           /* ignore */
         }
@@ -450,7 +463,7 @@ export function torznab() {
 export function handleSummary(data) {
   const out = {};
   for (const [name, metric] of Object.entries(data.metrics)) {
-    if (/^(page_|poll_|ssr_|login_|announce_|torznab_|web_|errors_|http_reqs$|http_req_duration$|http_req_failed$|iterations$|vus_max$|dropped_iterations$|data_received$)/.test(name)) {
+    if (/^(page_|poll_|ssr_|login_|announce_|torznab_|web_|errors_|http_reqs|http_req_duration$|http_req_failed$|iterations$|vus_max$|dropped_iterations$|data_received|data_sent)/.test(name)) {
       out[name] = metric.values;
     }
   }
@@ -486,7 +499,11 @@ export function handleSummary(data) {
   }
   const endpointLines = endpoints.map(([name, v]) => `EP ${name.padEnd(24)} n=${String(v.count).padStart(6)} avg=${v.avg.toFixed(1).padStart(8)} med=${v.med.toFixed(1).padStart(7)} p95=${v['p(95)'].toFixed(1).padStart(8)} share=${(v.count * v.avg / 1000).toFixed(0)}s`);
   const extra = [`web_tabs_opened ${out.web_tabs_opened?.count || 0}`, `http_reqs ${out.http_reqs ? out.http_reqs.count : 0} (${out.http_reqs ? out.http_reqs.rate.toFixed(1) : 0}/s)`, `dropped_iterations ${out.dropped_iterations ? out.dropped_iterations.count : 0}`, `errors ${out.errors_by_status ? out.errors_by_status.count : 0}`];
-  const result = { stdout: `${[...lines, ...rates, ...extra, ...steps, ...endpointLines].join('\n')}\n` };
+  extra.push(...networkSummary(data.metrics, 'mixed'));
+  for (const scenario of Object.keys(scenarios)) {
+    extra.push(...networkSummary(data.metrics, scenario, scenario));
+  }
+  const result = { stdout: `${[...lines, ...rates, ...steps, ...endpointLines, ...extra].join('\n')}\n` };
   if (E.OUT) result[E.OUT] = JSON.stringify(out, null, 1);
   return result;
 }

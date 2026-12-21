@@ -160,8 +160,7 @@ pub fn parse_announce(params: &Params<'_>) -> Result<AnnounceRequest, &'static s
     };
     let numwant = params
         .get_u64("numwant")
-        .filter(|&n| n > 0)
-        .map_or(DEFAULT_NUMWANT, |n| (n as usize).min(MAX_NUMWANT));
+        .map_or(DEFAULT_NUMWANT, |n| n.min(MAX_NUMWANT as u64) as usize);
 
     Ok(AnnounceRequest {
         info_hash,
@@ -272,8 +271,9 @@ mod tests {
         assert_eq!(req.numwant, MAX_NUMWANT);
         assert!(!req.compact);
         assert_eq!(req.passkey, None);
+        assert_eq!(announce(&format!("{base}&numwant=0")).unwrap().numwant, 0);
         assert_eq!(
-            announce(&format!("{base}&numwant=0")).unwrap().numwant,
+            announce(&format!("{base}&numwant=-1")).unwrap().numwant,
             DEFAULT_NUMWANT
         );
         assert_eq!(announce(&format!("{base}&numwant=10")).unwrap().numwant, 10);
