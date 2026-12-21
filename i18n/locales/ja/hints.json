@@ -1,0 +1,17 @@
+{
+  "hints": {
+    "rarity": "「{action}」でメンバーの協力が必要なトレントを確認できます。",
+    "reseed": "ファイルをお持ちの場合は「{action}」から協力できます。",
+    "migrate": "「{action}」を選ぶと、ファイルを公開せずに検索できます。",
+    "peerScopes": "「{action}」で参加を強制せずに選択肢を表示できます。",
+    "peerChoice": "「{action}」でアドレスを誰が見られるか確認できます。",
+    "coverage": "「{action}」を押すと、不足しているコピーと対処方法を確認できます。",
+    "capacity": "「{action}」でこのサイトのすべてのレプリカに制限を適用します。",
+    "protection": "公開前に「{action}」で両方のコピーを確認してください。",
+    "succession": "「{action}」で新しい2サイトへの引き継ぎを準備または試行できます。",
+    "new": "新機能",
+    "dismiss": "ヒントを閉じる",
+    "federation": "「{action}」を開いて、提携するトラッカーと共有するカテゴリーを選べます。",
+    "importedDownload": "「{action}」で当サイトのアカウント用の .torrent ファイルを作成します。"
+  }
+}
