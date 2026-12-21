@@ -1,50 +1,64 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { getStatsMany, type TorrentStats } from '../redis/cache';
 import { getUserActivity } from '../redis/userActivity';
-import { getUserHnrCount } from '../utils/hnr';
 import { sanitizeRichText } from '../utils/sanitize';
-import { getBonusSettings, getWelcomeMessage } from '../utils/settings';
+import { homePosters } from '../utils/homePosters';
+import { getAppearance, getBonusSettings, getWelcomeMessage } from '../utils/settings';
 
-/**
- * GET /api/dashboard
- * Everything the member home page shows, in one request
- */
+// Only the statement templates are shared. Bind the member on every call
+// and read the current catalogue and moderation state on every render.
+const { users, hnrTracking } = schema;
+const accountQuery = db.select({
+  bonusPoints: users.bonusPoints,
+  uploaded: users.uploaded,
+  downloaded: users.downloaded,
+  createdAt: users.createdAt,
+  hnr: sql<number>`(select count(*)::int from ${hnrTracking}
+    where ${hnrTracking.userId} = ${sql.placeholder('userId')} and ${hnrTracking.isHnr})`,
+}).from(users).where(eq(users.id, sql.placeholder('userId'))).limit(1).prepare('dashboard_account');
+
+const latestQuery = db.query.torrents.findMany({
+  where: and(eq(schema.torrents.isActive, true), eq(schema.torrents.isApproved, true)),
+  columns: { infoHash: true, name: true, size: true, createdAt: true },
+  with: { category: { columns: { name: true } } },
+  orderBy: [desc(schema.torrents.createdAt)],
+  limit: 8,
+}).prepare('dashboard_latest');
+
+const bountiesQuery = db.query.bounties.findMany({
+  where: eq(schema.bounties.status, 'open'),
+  columns: { id: true, title: true, totalPoints: true },
+  orderBy: [desc(schema.bounties.totalPoints)],
+  limit: 5,
+}).prepare('dashboard_bounties');
+
+const topicsQuery = db.query.forumTopics.findMany({
+  columns: { id: true, title: true, updatedAt: true },
+  with: {
+    author: { columns: { username: true } },
+    category: { columns: { name: true } },
+  },
+  orderBy: [desc(schema.forumTopics.updatedAt)],
+  limit: 5,
+}).prepare('dashboard_topics');
+
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
 
-  const [account, activity, hnr, bonus, welcome, latest, bounties, topics] =
+  const [[account], activity, bonus, welcome, latest, bounties, topics, posters] =
     await Promise.all([
-      db.query.users.findFirst({
-        where: eq(schema.users.id, user.id),
-        columns: { bonusPoints: true, uploaded: true, downloaded: true, createdAt: true },
-      }),
+      accountQuery.execute({ userId: user.id }),
       getUserActivity(user.id).catch(() => ({ seeding: 0, leeching: 0 })),
-      getUserHnrCount(user.id),
       getBonusSettings(),
       getWelcomeMessage(),
-      db.query.torrents.findMany({
-        where: and(eq(schema.torrents.isActive, true), eq(schema.torrents.isApproved, true)),
-        columns: { infoHash: true, name: true, size: true, createdAt: true },
-        with: { category: { columns: { name: true } } },
-        orderBy: [desc(schema.torrents.createdAt)],
-        limit: 8,
-      }),
-      db.query.bounties.findMany({
-        where: eq(schema.bounties.status, 'open'),
-        columns: { id: true, title: true, totalPoints: true },
-        orderBy: [desc(schema.bounties.totalPoints)],
-        limit: 5,
-      }),
-      db.query.forumTopics.findMany({
-        columns: { id: true, title: true, updatedAt: true },
-        with: {
-          author: { columns: { username: true } },
-          category: { columns: { name: true } },
-        },
-        orderBy: [desc(schema.forumTopics.updatedAt)],
-        limit: 5,
-      }),
+      latestQuery.execute(),
+      bountiesQuery.execute(),
+      topicsQuery.execute(),
+      // A poster outage must not replace real balances and HnR with zeros.
+      getQuery(event).home === '1'
+        ? getAppearance().then(({ home }) => homePosters(home)).catch(() => undefined)
+        : undefined,
     ]);
 
   // Without Redis the page still renders, with empty swarm counts
@@ -53,6 +67,7 @@ export default defineEventHandler(async (event) => {
   );
 
   return {
+    posters,
     account: {
       uploaded: account?.uploaded ?? 0,
       downloaded: account?.downloaded ?? 0,
@@ -60,7 +75,7 @@ export default defineEventHandler(async (event) => {
       points: bonus.enabled ? (account?.bonusPoints ?? 0) : null,
       seeding: activity.seeding,
       leeching: activity.leeching,
-      hnr,
+      hnr: account?.hnr ?? 0,
     },
     // Admin-written note (Admin > Branding), rendered as rich text
     welcomeMessage: welcome.trim() ? sanitizeRichText(welcome) : null,

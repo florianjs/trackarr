@@ -4,18 +4,21 @@
 
 <script setup lang="ts">
 import { previewLanguageKey, homeSlides, posterFilms } from '~/utils/home';
+import type { HomePosters } from '~/utils/home';
 import type { HomeSettings } from '~~/shared/utils/appearance';
 
-const props = defineProps<{ greeting: string; home: HomeSettings; preview?: boolean }>();
+const props = defineProps<{ greeting: string; home: HomeSettings; preview?: boolean; featured?: HomePosters['featured'] }>();
 const { locale } = useI18n();
 const previewLanguage = inject(previewLanguageKey, ref(''));
 const appearance = useAppearance();
 const selection = props.preview ? useHomeSelection(() => props.home) : null;
-const live = props.preview ? null : useFetch('/api/posters/featured');
-await Promise.all([selection, live]);
+// An open tab may still show the hero after the saved layout hid it.
+const fallback = props.preview || props.featured ? null : useFetch('/api/posters/featured');
+await Promise.all([selection, fallback]);
 const slides = computed(() => {
-  const rows = selection?.data.value ?? live?.data.value?.rows ?? [];
-  const home = props.preview ? props.home : { ...props.home, ...live?.data.value?.settings };
+  const featured = props.featured ?? fallback?.data.value;
+  const rows = selection?.data.value ?? featured?.rows ?? [];
+  const home = props.preview ? props.home : { ...props.home, ...featured?.settings };
   return homeSlides(home, posterFilms(rows), appearance.value.images.homeBanner, props.greeting, props.preview ? previewLanguage.value : locale.value);
 });
 </script>

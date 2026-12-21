@@ -46,18 +46,23 @@ export async function requireShoutViewer(event: H3Event): Promise<ShoutViewer> {
   };
 }
 
-/** Only the built-in announcements channel, even if an admin renamed it. */
-export async function homeAnnouncements(viewer: ShoutViewer) {
-  if (!(await isShoutboxEnabled())) return [];
+const announcementsQuery = (() => {
   const { shoutChannels: c, shoutMessages: m, users } = schema;
-  const rows = await db
+  return db
     .select({ channel: c, id: m.id, body: m.body, createdAt: m.createdAt, author: users.username })
     .from(c)
     .innerJoin(m, eq(m.channelId, c.id))
     .innerJoin(users, eq(users.id, m.userId))
     .where(and(eq(c.slug, 'announcements'), eq(users.isAdmin, true), isNull(m.deletedAt)))
     .orderBy(desc(m.createdAt))
-    .limit(3);
+    .limit(3)
+    .prepare('home_announcements');
+})();
+
+/** Only the built-in announcements channel, even if an admin renamed it. */
+export async function homeAnnouncements(viewer: ShoutViewer) {
+  if (!(await isShoutboxEnabled())) return [];
+  const rows = await announcementsQuery.execute();
 
   return rows.flatMap(({ channel, ...message }) =>
     canReadChannel(channel, viewer) ? [{ ...message, channelName: channel.name }] : []

@@ -32,7 +32,14 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     Date.now() - lastStatus.value.at > 60_000;
 
   let status = lastStatus.value;
-  if (import.meta.server || stale) {
+  // The server session plugin already loaded this signed-in member for
+  // this render. A member exists, so setup is complete. A bare $fetch on
+  // the server would check setup anonymously and then fetch the same session
+  // a second time. Client navigation still refreshes roles and transfer totals.
+  if (import.meta.server && loggedIn.value && user.value) {
+    status = { needsSetup: false, at: Date.now(), transfer: null };
+    lastStatus.value = status;
+  } else if (import.meta.server || stale) {
     const fresh = await $fetch('/api/auth/status');
     status = {
       needsSetup: Boolean(fresh?.needsSetup),

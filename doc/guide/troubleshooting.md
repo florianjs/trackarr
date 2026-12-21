@@ -251,6 +251,11 @@ Re-running `scripts/install.sh` does not change database passwords: it keeps the
    docker compose -f docker-compose.prod.yml logs -f tracker
    ```
 
+   Caddy omits accepted announces from `tracker.log` to limit disk writes.
+   Refused announces still appear, including those returning HTTP 200 with
+   a BitTorrent failure reason. Use the tracker status counters to measure
+   activity. Counting lines in the access log will understate traffic.
+
 ---
 
 ### Announce URL Not Working

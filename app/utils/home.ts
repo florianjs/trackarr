@@ -47,6 +47,15 @@ export interface HomePoster {
   category: string | null;
 }
 
+export interface HomePosters {
+  latest?: HomePoster[];
+  featured?: { rows: HomePoster[]; settings: Partial<HomeSettings> };
+  rankings?: {
+    downloads: (HomePoster & { downloads: number; comments: number })[];
+    comments: (HomePoster & { downloads: number; comments: number })[];
+  };
+}
+
 // Keep release names on the torrent page. Use only facts in the local listing.
 export function posterFilms(rows: HomePoster[]): HomeFilm[] {
   return rows.flatMap(({ infoHash, name, poster, banner, size, category, description }) => {

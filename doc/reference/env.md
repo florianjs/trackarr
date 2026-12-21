@@ -102,10 +102,13 @@ The tracker is a separate service (`tracker/`, container `trackarr-tracker`). It
 | `TRACKER_INTERNAL_TOKEN` | Bearer token for `/internal/*`, same value on the app (`_FILE` supported)   | —               |
 | `TRACKER_TRUST_PROXY`    | Proxies setting `X-Forwarded-For`: `false`, `true` (one, e.g. Caddy) or a count. Never on a directly exposed port | `false`         |
 | `TRACKER_INTERVAL`       | Announce interval (seconds)                                                 | `600`           |
+| `TRACKER_SEED_INTERVAL` | Announce interval for peers reporting zero bytes left. Longer intervals delay credit and removal of disconnected peers | `TRACKER_INTERVAL` |
+| `TRACKER_MEMORY_LIMIT` | Production Compose memory ceiling for the Rust tracker, including caches and accounting | `1G` |
+| `CADDY_MEMORY_LIMIT` | Production Compose memory ceiling for Caddy | `1G` |
 | `TRACKER_MAX_RATE_MIBPS` | Credit ceiling per peer (MiB/s)                                             | `100`           |
 | `TRACKER_FLUSH_INTERVAL` | Seconds between credit writes to PostgreSQL                                 | `5`             |
 | `TRACKER_STATS_INTERVAL` | Seconds between counter publications to Redis                               | `60`            |
-| `TRACKER_WARMUP`         | Seconds after start before publishing counters                              | interval + 60   |
+| `TRACKER_WARMUP`         | Seconds after start before publishing counters                              | longest interval + 60 |
 | `TRACKER_CACHE_CAPACITY` | Entries per lookup cache (users, torrents)                                  | `500000`        |
 | `TRACKER_SNAPSHOT_PATH`  | Swarm snapshot written on graceful stop, loaded on start (unset: disabled)  | `/data/swarms.bin` in the image |
 | `TRACKER_MAX_PEERS_PER_USER` | Peers one user may have in one swarm | `3` |

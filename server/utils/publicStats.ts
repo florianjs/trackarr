@@ -1,4 +1,5 @@
 import { and, eq, gt, lte, sql } from 'drizzle-orm';
+import { TtlCache } from './ttlCache';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { getGlobalStats, type GlobalStats } from '../redis/cache';
@@ -39,6 +40,10 @@ export function hourlySeries(rows: { age: number; count: number }[]) {
   }
   return hours;
 }
+
+// Share the refresh when many tabs encounter the same Redis expiry. Also
+// bound the frequency of full table aggregates during a Redis outage.
+const catalogueCache = new TtlCache<string, CatalogueStats>(5_000, 1);
 
 async function catalogueStats(): Promise<CatalogueStats> {
   const cached = await redis.get(CACHE_KEY).catch(() => null);
@@ -83,7 +88,7 @@ async function catalogueStats(): Promise<CatalogueStats> {
 // neither force a full recount on every request nor delay recovery.
 export async function getPublicStats(): Promise<PublicStats> {
   const [catalogue, swarms] = await Promise.all([
-    catalogueStats(),
+    catalogueCache.getOrLoad(CACHE_KEY, catalogueStats),
     getGlobalStats()
       .then(stats => swarmNumbers(stats, Date.now()))
       .catch((err) => {

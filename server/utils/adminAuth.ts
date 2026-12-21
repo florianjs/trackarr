@@ -18,6 +18,16 @@ export const authUserColumns = {
   totpEnabled: users.totpEnabled,
 };
 
+// Compile this hot query once. Its result is never cached between requests:
+// revocations and changes to roles must take effect on the next request.
+const authUserQuery = db.select(authUserColumns).from(users)
+  .where(eq(users.id, sql.placeholder('userId'))).limit(1).prepare('auth_user');
+
+export async function readAuthUser(userId: string) {
+  const [user] = await authUserQuery.execute({ userId });
+  return user;
+}
+
 export interface AuthUserState {
   isBanned: boolean;
   paymentPending: boolean;
@@ -65,13 +75,7 @@ export async function requireAuthSession(
   // old sealed cookie with isAdmin=true. Reuse the middleware lookup if done.
   let dbUser = event.context.authUser as AuthUserState | undefined;
 
-  if (!dbUser) {
-    [dbUser] = await db
-      .select(authUserColumns)
-      .from(users)
-      .where(eq(users.id, session.user.id))
-      .limit(1);
-  }
+  if (!dbUser) dbUser = await readAuthUser(session.user.id);
 
   // Banned, or revoked by a session_version bump (ban, sign out everywhere)
   const check = checkSession(session.sessionVersion, dbUser);

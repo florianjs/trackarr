@@ -1,5 +1,6 @@
 //! Bencoded tracker responses (BEP 3, BEP 23 compact peers, BEP 7 IPv6, BEP 48 scrape).
 
+use std::io::Write;
 use std::net::IpAddr;
 
 use crate::bencode::Value;
@@ -30,45 +31,55 @@ pub fn announce(
     peers: &[ResponsePeer],
     compact: bool,
 ) -> Vec<u8> {
-    let mut entries = vec![
-        ("interval", Value::Int(interval.into())),
-        ("complete", Value::Int(complete.into())),
-        ("incomplete", Value::Int(incomplete.into())),
-    ];
-
     if compact {
-        let mut v4 = Vec::new();
-        let mut v6 = Vec::new();
+        // The keys have a fixed byte order. Write directly into the HTTP
+        // body instead of allocating a dictionary and two binary strings.
+        let v4 = peers.iter().filter(|p| p.ip.is_ipv4()).count();
+        let v6 = peers.len() - v4;
+        let mut out = Vec::with_capacity(112 + 6 * v4 + 18 * v6);
+        write!(
+            out,
+            "d8:completei{complete}e10:incompletei{incomplete}e8:intervali{interval}e5:peers{}:",
+            6 * v4
+        )
+        .unwrap();
         for peer in peers {
-            match peer.ip {
-                IpAddr::V4(ip) => {
-                    v4.extend_from_slice(&ip.octets());
-                    v4.extend_from_slice(&peer.port.to_be_bytes());
-                }
-                IpAddr::V6(ip) => {
-                    v6.extend_from_slice(&ip.octets());
-                    v6.extend_from_slice(&peer.port.to_be_bytes());
+            if let IpAddr::V4(ip) = peer.ip {
+                out.extend_from_slice(&ip.octets());
+                out.extend_from_slice(&peer.port.to_be_bytes());
+            }
+        }
+        write!(out, "6:peers6{}:", 18 * v6).unwrap();
+        if v6 > 0 {
+            for peer in peers {
+                if let IpAddr::V6(ip) = peer.ip {
+                    out.extend_from_slice(&ip.octets());
+                    out.extend_from_slice(&peer.port.to_be_bytes());
                 }
             }
         }
-        entries.push(("peers", Value::Bytes(v4)));
-        entries.push(("peers6", Value::Bytes(v6)));
-    } else {
-        // Non-compact responses mix IPv4 and IPv6 in one list
-        let list = peers
-            .iter()
-            .map(|peer| {
-                Value::dict([
-                    ("peer id", Value::Bytes(peer.peer_id.to_vec())),
-                    ("ip", Value::str(&peer.ip.to_string())),
-                    ("port", Value::Int(peer.port.into())),
-                ])
-            })
-            .collect();
-        entries.push(("peers", Value::List(list)));
+        out.push(b'e');
+        return out;
     }
 
-    Value::dict(entries).encode()
+    // Non-compact responses mix IPv4 and IPv6 in one list
+    let list = peers
+        .iter()
+        .map(|peer| {
+            Value::dict([
+                ("peer id", Value::Bytes(peer.peer_id.to_vec())),
+                ("ip", Value::str(&peer.ip.to_string())),
+                ("port", Value::Int(peer.port.into())),
+            ])
+        })
+        .collect();
+    Value::dict([
+        ("interval", Value::Int(interval.into())),
+        ("complete", Value::Int(complete.into())),
+        ("incomplete", Value::Int(incomplete.into())),
+        ("peers", Value::List(list)),
+    ])
+    .encode()
 }
 
 pub fn scrape(entries: &[ScrapeEntry]) -> Vec<u8> {
@@ -114,6 +125,22 @@ mod tests {
         expected.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 80]);
         expected.push(b'e');
         assert_eq!(body, expected);
+    }
+
+    #[test]
+    fn compact_matches_reference_for_empty_and_large_responses() {
+        for n in [0, 1, 50, 82] {
+            let peers = vec![peer("127.0.0.1", 65535); n];
+            let expected = Value::dict([
+                ("interval", Value::Int(1800)),
+                ("complete", Value::Int(u32::MAX.into())),
+                ("incomplete", Value::Int(0)),
+                ("peers", Value::Bytes([127, 0, 0, 1, 255, 255].repeat(n))),
+                ("peers6", Value::Bytes(vec![])),
+            ])
+            .encode();
+            assert_eq!(announce(1800, u32::MAX, 0, &peers, true), expected);
+        }
     }
 
     #[test]

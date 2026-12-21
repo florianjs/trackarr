@@ -159,8 +159,10 @@ const signOutOthersLabel = computed(() =>
 // Passkey and balance are not in the client session: load them on demand.
 // The balance changes while seeding, so it is refreshed on every opening.
 async function loadAccount() {
-  const me = await $fetch<{ enabled: boolean; points: number; avatarUrl: string | null; inventory:{type:string;variant:number;equipped:boolean}[] }>('/api/bonus/me').catch(() => null);
-  if (me) {
+  const memberId = user.value?.id;
+  if (!memberId) return;
+  const me = await $fetch<{ enabled: boolean; points: number; avatarUrl: string | null; inventory:{type:string;variant:number;equipped:boolean}[] }>('/api/bonus/me?summary=1').catch(() => null);
+  if (me && user.value?.id === memberId) {
     points.value = me.enabled ? me.points : null;
     avatarUrl.value = me.avatarUrl;
     frame.value = me.inventory?.find(i=>i.type==='avatar_frame' && i.equipped)?.variant;

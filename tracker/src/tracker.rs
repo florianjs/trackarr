@@ -11,9 +11,8 @@ use time::OffsetDateTime;
 
 use crate::abuse::{self, FailureLimiter};
 use crate::config::Config;
-use crate::credit::{self, SeedClock, SeedingSets};
+use crate::credit::{self, SeedingSets};
 use crate::crypto::hash_ip;
-use crate::dedupe::Dedupe;
 use crate::events::{AbuseEvent, AbuseEvents};
 use crate::invalidate::Invalidation;
 use crate::ledger::{self, Ledger, UserDelta};
@@ -45,11 +44,9 @@ pub struct Tracker {
     pub redis: RedisStore,
     pub completed: Completed,
     owners: Arc<Owners>,
-    dedupe: Dedupe,
     pub limiter: FailureLimiter,
     pub events: AbuseEvents,
     seeding: SeedingSets,
-    seed_clock: SeedClock,
     ip_secret: String,
     settings: RwLock<Arc<Settings>>,
     /// Successful announces since start
@@ -60,15 +57,47 @@ pub struct Tracker {
     announce_rate: AtomicU64,
     started_at: u64,
     /// No publishing until swarms refilled; zero after restoring a fresh snapshot
-    warmup_ms: AtomicU64,
+    warmup_ms: u64,
     publish_state: tokio::sync::Mutex<PublishState>,
     /// A full resync has been published: dirty patches are now meaningful
     synced: AtomicBool,
 }
 
 impl Tracker {
-    pub fn new(config: Config, pool: Pool, redis: RedisStore, ip_secret: String) -> Self {
-        let owners = Arc::new(Owners::default());
+    pub fn new(
+        config: Config,
+        pool: Pool,
+        redis: RedisStore,
+        ip_secret: String,
+        settings: Settings,
+    ) -> Self {
+        let now = now_ms();
+        let recovered = config.snapshot_path.as_deref().and_then(|path| {
+            match snapshot::load(path, config.max_peers_per_user, config.intervals, now) {
+                Ok(snapshot) => snapshot,
+                Err(err) => {
+                    tracing::warn!("snapshot {} ignored: {err}", path.display());
+                    None
+                }
+            }
+        });
+        let mut warmup = config.warmup;
+        let (swarms, owners) = match recovered {
+            Some(snapshot) => {
+                tracing::info!("restored {} peers", snapshot.count);
+                if now.saturating_sub(snapshot.saved_at)
+                    < u64::from(config.intervals.longest()) * 1000
+                {
+                    warmup = 0;
+                }
+                (snapshot.swarms, snapshot.owners)
+            }
+            None => (
+                Swarms::with_intervals(config.max_peers_per_user, config.intervals),
+                Owners::default(),
+            ),
+        };
+        let owners = Arc::new(owners);
         Tracker {
             lookups: Lookups::new(pool.clone(), owners.clone(), config.cache_capacity),
             owners,
@@ -78,20 +107,18 @@ impl Tracker {
             rate_sample: std::sync::Mutex::new((0, now_ms())),
             announce_rate: AtomicU64::new(0),
             started_at: now_ms(),
-            warmup_ms: AtomicU64::new(config.warmup * 1000),
+            warmup_ms: warmup.saturating_mul(1000),
             publish_state: tokio::sync::Mutex::default(),
             synced: AtomicBool::new(false),
-            swarms: Swarms::new(config.max_peers_per_user),
+            swarms,
             limiter: FailureLimiter::new(config.max_failures_per_minute),
             events: AbuseEvents::default(),
             config,
             pool,
             ledger: Ledger::default(),
-            dedupe: Dedupe::default(),
             seeding: SeedingSets::default(),
-            seed_clock: SeedClock::default(),
             ip_secret,
-            settings: RwLock::new(Arc::new(Settings::default())),
+            settings: RwLock::new(Arc::new(settings)),
         }
     }
 
@@ -113,20 +140,24 @@ impl Tracker {
         Ok(())
     }
 
-    /// Bencoded response body (success or failure reason)
-    pub async fn announce(&self, request: &AnnounceRequest, ip: IpAddr) -> Vec<u8> {
-        match self.try_announce(request, ip).await {
-            Ok(body) => body,
-            Err(reason) => response::failure(&reason),
-        }
-    }
-
-    async fn try_announce(&self, request: &AnnounceRequest, ip: IpAddr) -> Result<Vec<u8>, String> {
+    pub async fn announce(
+        &self,
+        request: &AnnounceRequest,
+        ip: IpAddr,
+    ) -> Result<(Vec<u8>, Applied), String> {
         let Some(passkey) = request.passkey.as_deref() else {
             return Err("Passkey required".into());
         };
         let started = now_ms();
         let user = self.lookup_user(passkey, ip, started).await?;
+        // A refused account cannot use any torrent. Avoid a second database
+        // lookup (and a negative cache entry) for these requests.
+        let Some(user) = user else {
+            return Err("Invalid passkey".into());
+        };
+        if let Some(reason) = rules::account_denial(&user) {
+            return Err(reason.into());
+        }
         let torrent = self
             .lookups
             .torrent(&request.info_hash)
@@ -140,10 +171,11 @@ impl Tracker {
             self.record_failure(ip, started);
         }
         let settings = self.settings();
-        let freeleech = settings.freeleech_active(OffsetDateTime::now_utc());
+        let freeleech =
+            settings.freeleech_enabled && settings.freeleech_active(OffsetDateTime::now_utc());
 
         // Credit not flushed yet still counts towards the ratio
-        let user = user.map(|user| {
+        let adjusted = (settings.min_ratio > 0.0 && !freeleech).then(|| {
             let pending = self.ledger.pending_user(&user.id);
             TrackerUser {
                 uploaded: user.uploaded + pending.uploaded,
@@ -153,7 +185,7 @@ impl Tracker {
         });
 
         match rules::check(
-            user.as_ref(),
+            Some(adjusted.as_ref().unwrap_or(&user)),
             torrent.as_deref(),
             settings.min_ratio,
             freeleech,
@@ -161,8 +193,8 @@ impl Tracker {
             Access::Allowed => {}
             Access::Denied(reason) => return Err(reason),
             Access::NeedsSnatch(reason) => {
-                let snatched = match (&user, &torrent) {
-                    (Some(user), Some(torrent)) if request.is_seeder() => self
+                let snatched = match &torrent {
+                    Some(torrent) if request.is_seeder() => self
                         .lookups
                         .has_snatched(&user.id, &torrent.id)
                         .await
@@ -175,11 +207,10 @@ impl Tracker {
             }
         }
         // Both exist once access is granted
-        let (Some(user), Some(torrent)) = (user, torrent) else {
+        let Some(torrent) = torrent else {
             return Err(INTERNAL_ERROR.into());
         };
 
-        let now = now_ms();
         let outcome = self.swarms.announce(&PeerUpdate {
             info_hash: request.info_hash,
             peer_id: request.peer_id,
@@ -191,7 +222,7 @@ impl Tracker {
             left: request.left,
             event: request.event,
             numwant: request.numwant,
-            now,
+            clock: now_ms,
         });
 
         if self.config.debug {
@@ -213,24 +244,21 @@ impl Tracker {
             return Err("Too many peers for this torrent".into());
         }
 
-        if outcome.applied != Applied::NotOwner
-            && self
-                .dedupe
-                .claim(&request.info_hash, &request.peer_id, request.event, now)
-        {
-            self.account(
-                request, &user, &torrent, &settings, freeleech, &outcome, now, ip,
-            )
-            .await;
+        if outcome.account && outcome.previous.is_some() {
+            self.account(request, &user, &torrent, &settings, freeleech, &outcome, ip)
+                .await;
         }
 
         self.announces.fetch_add(1, Ordering::Relaxed);
-        Ok(response::announce(
-            self.config.interval,
-            outcome.seeders,
-            outcome.leechers,
-            &outcome.peers,
-            request.compact,
+        Ok((
+            response::announce(
+                self.config.intervals.seconds(request.is_seeder()),
+                outcome.seeders,
+                outcome.leechers,
+                &outcome.peers,
+                request.compact,
+            ),
+            outcome.applied,
         ))
     }
 
@@ -243,9 +271,9 @@ impl Tracker {
         settings: &Settings,
         freeleech: bool,
         outcome: &Outcome,
-        now: u64,
         ip: IpAddr,
     ) {
+        let now = outcome.now;
         if let Some(claimed) = credit::impossible_upload(
             outcome.previous.as_ref(),
             request.uploaded,
@@ -280,18 +308,10 @@ impl Tracker {
             });
         }
         let seeding = request.is_seeder();
-        // Seed time and bonus accrue once per user and torrent, however many
-        // peers the user has on it
-        let elapsed_seconds = match &outcome.previous {
-            Some(previous) if seeding => {
-                self.seed_clock
-                    .claim(user.owner, &request.info_hash, previous.updated_at, now)
-            }
-            _ => 0,
-        };
+        let elapsed_seconds = outcome.seed_seconds;
 
         // Bonus points for seeding; never block the announce on it
-        let bonus = if seeding && outcome.previous.is_some() {
+        let bonus = if elapsed_seconds > 0 {
             self.seeding_bonus(
                 user,
                 torrent,
@@ -346,7 +366,7 @@ impl Tracker {
         }
 
         // Seed time for HnR (seeders only, max 1 hour per announce)
-        if seeding && elapsed_seconds > 0 && elapsed_seconds < 3600 {
+        if seeding && elapsed_seconds > 0 {
             self.ledger
                 .add_seed_time(&user.id, &torrent.id, elapsed_seconds as i64);
         }
@@ -488,9 +508,8 @@ impl Tracker {
         }
         let expired = self.swarms.expire(now);
         self.seeding.purge(now);
-        self.seed_clock.purge(now);
-        if !expired.is_empty() {
-            tracing::debug!("expired {} peers", expired.len());
+        if expired > 0 {
+            tracing::debug!("expired {expired} peers");
         }
     }
 
@@ -533,52 +552,7 @@ impl Tracker {
 
     /// Save every peer (graceful shutdown). Returns the number saved.
     pub fn save_snapshot(&self, path: &std::path::Path) -> std::io::Result<usize> {
-        let entries: Vec<snapshot::Entry> = self
-            .swarms
-            .snapshot()
-            .into_iter()
-            .filter_map(|(info_hash, peer_id, peer, seeder)| {
-                let user_id = self.owners.user_id(peer.owner)?;
-                Some(snapshot::Entry {
-                    info_hash,
-                    peer_id,
-                    user_id: user_id.to_string(),
-                    peer,
-                    seeder,
-                })
-            })
-            .collect();
-        snapshot::save(path, &snapshot::encode(now_ms(), &entries))?;
-        Ok(entries.len())
-    }
-
-    /// Load peers saved by the previous run, then delete the file so an old
-    /// snapshot is never loaded twice. Returns the number restored.
-    pub fn load_snapshot(&self, path: &std::path::Path) -> Result<usize, String> {
-        let data = match std::fs::read(path) {
-            Ok(data) => data,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(0),
-            Err(err) => return Err(err.to_string()),
-        };
-        let _ = std::fs::remove_file(path);
-        let saved = snapshot::decode(&data)?;
-        let now = now_ms();
-        let entries = snapshot::live(saved.entries, now);
-        let count = entries.len();
-        for entry in entries {
-            let user_id: Arc<str> = Arc::from(entry.user_id);
-            let peer = crate::swarms::Peer {
-                owner: self.owners.intern(&user_id),
-                ..entry.peer
-            };
-            self.swarms
-                .restore(entry.info_hash, entry.peer_id, peer, entry.seeder);
-        }
-        // Saved moments ago: swarms are complete, publish right away
-        if now.saturating_sub(saved.saved_at) < u64::from(self.config.interval) * 1000 {
-            self.warmup_ms.store(0, Ordering::Relaxed);
-        }
-        Ok(count)
+        snapshot::save(path, now_ms(), &self.swarms, &self.owners)
     }
 
     pub fn uptime_ms(&self) -> u64 {
@@ -621,7 +595,7 @@ impl Tracker {
         let mut state = self.publish_state.lock().await;
         let since_last = announces - state.last_announces;
         state.last_announces = announces;
-        let warmup_ms = self.warmup_ms.load(Ordering::Relaxed);
+        let warmup_ms = self.warmup_ms;
         if !publish::may_publish(now, self.started_at, warmup_ms, since_last) {
             return;
         }
@@ -703,7 +677,7 @@ pub fn spawn_jobs(tracker: Arc<Tracker>) {
         loop {
             tick.tick().await;
             // Entries live 2 s: purged often, or a busy tracker holds millions
-            t.dedupe.purge(now_ms());
+            t.swarms.purge_duplicates(now_ms());
             t.limiter.purge(now_ms());
             t.flush().await;
             t.publish_dirty().await;

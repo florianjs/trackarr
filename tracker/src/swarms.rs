@@ -1,22 +1,22 @@
 //! In-memory swarms.
 //!
-//! Each swarm keeps seeders and leechers in two index maps: counts are their
+//! Each swarm keeps seeders and leechers in two dense lists: counts are their
 //! lengths, and a random window of peers is picked in O(numwant) even in
 //! swarms of thousands. Swarms are sharded by info hash so announces on
 //! different torrents do not contend on one lock.
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
-use std::sync::Mutex;
 
-use indexmap::IndexMap;
-
+use crate::config::Intervals;
+use crate::dedupe::Dedupe;
+use crate::peers::Peers;
 use crate::query::{Event, Hash};
 use crate::response::ResponsePeer;
+use crate::shards::Shards;
 
-/// Peers not refreshed within this window are gone (same as `PEER_TTL` in Node)
-pub const PEER_TTL_MS: u64 = 1800 * 1000;
-const SHARDS: usize = 64;
+#[cfg(test)]
+const PEER_TTL_MS: u64 = 1800 * 1000;
 
 /// Interned id of the user owning a peer
 pub type Owner = u32;
@@ -34,30 +34,41 @@ pub struct Peer {
 
 #[derive(Default)]
 struct Swarm {
-    seeders: IndexMap<Hash, Peer>,
-    leechers: IndexMap<Hash, Peer>,
-    /// Owner → (seeders, leechers): caps peers per user, and keeps a user's
-    /// own leechers out of the upload credit check
-    owners: HashMap<Owner, (u16, u16)>,
+    seeders: Peers,
+    leechers: Peers,
+    owners: HashMap<Owner, OwnerState>,
 }
 
-/// Count a peer in or out of its owner's tally
-fn tally(owners: &mut HashMap<Owner, (u16, u16)>, owner: Owner, seeder: bool, added: bool) {
+/// All peers of a member on this torrent share a credit clock. When the
+/// last one leaves there is no baseline left to credit, so the clock can
+/// go away with the tally instead of living in a separate expiring table.
+#[derive(Clone, Copy, Default)]
+struct OwnerState {
+    seeders: u16,
+    leechers: u16,
+    claimed_at: u64,
+}
+
+fn tally(owners: &mut HashMap<Owner, OwnerState>, owner: Owner, seeder: bool, added: bool) {
     let entry = owners.entry(owner).or_default();
-    let slot = if seeder { &mut entry.0 } else { &mut entry.1 };
+    let slot = if seeder {
+        &mut entry.seeders
+    } else {
+        &mut entry.leechers
+    };
     *slot = if added {
         slot.saturating_add(1)
     } else {
         slot.saturating_sub(1)
     };
-    if *entry == (0, 0) {
+    if entry.seeders == 0 && entry.leechers == 0 {
         owners.remove(&owner);
     }
 }
 
 impl Swarm {
     fn is_empty(&self) -> bool {
-        self.seeders.is_empty() && self.leechers.is_empty()
+        self.seeders.len() == 0 && self.leechers.len() == 0
     }
 
     fn get(&self, peer_id: &Hash) -> Option<(&Peer, bool)> {
@@ -82,15 +93,10 @@ impl Swarm {
     fn insert(&mut self, peer_id: Hash, peer: Peer, seeder: bool) {
         tally(&mut self.owners, peer.owner, seeder, true);
         if seeder {
-            self.seeders.insert(peer_id, peer);
+            self.seeders.insert_new(peer_id, peer);
         } else {
-            self.leechers.insert(peer_id, peer);
+            self.leechers.insert_new(peer_id, peer);
         }
-    }
-
-    /// (seeders, leechers) owned by one user
-    fn owned(&self, owner: Owner) -> (u16, u16) {
-        self.owners.get(&owner).copied().unwrap_or_default()
     }
 
     fn counts(&self) -> (u32, u32) {
@@ -99,7 +105,13 @@ impl Swarm {
 
     /// Up to `numwant` peers other than `exclude`: leechers for a seeder, anyone for a leecher.
     fn select(&self, numwant: usize, exclude: &Hash, seeder: bool) -> Vec<ResponsePeer> {
-        let mut out = Vec::with_capacity(numwant.min(self.seeders.len() + self.leechers.len()));
+        let available = self.leechers.len().min(numwant)
+            + if seeder {
+                0
+            } else {
+                self.seeders.len().min(numwant)
+            };
+        let mut out = Vec::with_capacity(available);
         if !seeder {
             take_window(&self.seeders, numwant, exclude, &mut out);
         }
@@ -114,12 +126,7 @@ impl Swarm {
 }
 
 /// A contiguous window starting at a random offset, wrapping around.
-fn take_window(
-    peers: &IndexMap<Hash, Peer>,
-    numwant: usize,
-    exclude: &Hash,
-    out: &mut Vec<ResponsePeer>,
-) {
+fn take_window(peers: &Peers, numwant: usize, exclude: &Hash, out: &mut Vec<ResponsePeer>) {
     let len = peers.len();
     if len == 0 {
         return;
@@ -148,11 +155,12 @@ fn take_window(
 #[derive(Default)]
 struct Shard {
     swarms: HashMap<Hash, Swarm>,
+    dedupe: Dedupe,
     /// Swarms whose counts changed since the last `take_dirty`
     dirty: HashSet<Hash>,
 }
 
-pub struct PeerUpdate {
+pub struct PeerUpdate<C> {
     pub info_hash: Hash,
     pub peer_id: Hash,
     pub owner: Owner,
@@ -163,10 +171,10 @@ pub struct PeerUpdate {
     pub left: Option<u64>,
     pub event: Event,
     pub numwant: usize,
-    pub now: u64,
+    pub clock: C,
 }
 
-impl PeerUpdate {
+impl<C> PeerUpdate<C> {
     fn is_seeder(&self) -> bool {
         self.left == Some(0)
     }
@@ -195,22 +203,18 @@ pub enum Applied {
 
 #[derive(Debug)]
 pub struct Outcome {
+    pub now: u64,
     pub previous: Option<Previous>,
     pub applied: Applied,
+    /// Only accepted, non-duplicate announces can earn credit.
+    pub account: bool,
+    pub seed_seconds: u64,
     /// Leechers of other users, before the update: a user's own leechers
     /// cannot justify upload credit
     pub other_leechers: u32,
     pub seeders: u32,
     pub leechers: u32,
     pub peers: Vec<ResponsePeer>,
-}
-
-/// A peer dropped by `expire` without a `stopped` announce
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Expired {
-    pub info_hash: Hash,
-    pub owner: Owner,
-    pub seeder: bool,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -232,10 +236,12 @@ pub struct SwarmStats {
 pub const DEFAULT_MAX_PEERS_PER_USER: u16 = 3;
 
 pub struct Swarms {
-    shards: Vec<Mutex<Shard>>,
+    shards: Shards<Shard>,
     max_peers_per_user: u16,
+    intervals: Intervals,
 }
 
+#[cfg(test)]
 impl Default for Swarms {
     fn default() -> Self {
         Swarms::new(DEFAULT_MAX_PEERS_PER_USER)
@@ -243,29 +249,44 @@ impl Default for Swarms {
 }
 
 impl Swarms {
+    #[cfg(test)]
     pub fn new(max_peers_per_user: u16) -> Self {
+        Self::with_intervals(max_peers_per_user, Intervals::new(600, 600).unwrap())
+    }
+
+    pub fn with_intervals(max_peers_per_user: u16, intervals: Intervals) -> Self {
         Swarms {
-            shards: (0..SHARDS).map(|_| Mutex::default()).collect(),
+            intervals,
+            shards: Shards::default(),
             max_peers_per_user: max_peers_per_user.max(1),
         }
     }
 
     fn shard(&self, info_hash: &Hash) -> std::sync::MutexGuard<'_, Shard> {
         // Info hashes are SHA-1 output: the first byte is uniform enough
-        let shard = &self.shards[info_hash[0] as usize % SHARDS];
-        shard
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.shards.lock(info_hash[0] as usize)
     }
 
-    pub fn announce(&self, update: &PeerUpdate) -> Outcome {
+    pub fn purge_duplicates(&self, now: u64) {
+        for mut shard in self.shards.iter() {
+            shard.dedupe.purge(now);
+        }
+    }
+
+    pub fn announce(&self, update: &PeerUpdate<impl Fn() -> u64>) -> Outcome {
         let mut guard = self.shard(&update.info_hash);
+        // A stop can remove the last peer and its owner's credit boundary.
+        // Sample time in lock order so a waiting restart cannot backdate it.
+        let now = (update.clock)();
         let shard = &mut *guard;
         let swarm = shard.swarms.entry(update.info_hash).or_default();
 
-        let existing = swarm
-            .get(&update.peer_id)
-            .filter(|(peer, _)| update.now.saturating_sub(peer.updated_at) < PEER_TTL_MS)
+        let entry = swarm.get(&update.peer_id);
+        let present = entry.is_some();
+        let existing = entry
+            .filter(|(peer, seeder)| {
+                now.saturating_sub(peer.updated_at) < self.intervals.ttl_ms(*seeder)
+            })
             .map(|(peer, seeder)| {
                 (
                     peer.owner,
@@ -279,9 +300,9 @@ impl Swarms {
                 )
             });
 
-        let own_leechers = u32::from(swarm.owned(update.owner).1);
+        let owner = swarm.owners.get(&update.owner).copied().unwrap_or_default();
         let other_leechers = match &existing {
-            Some(_) => (swarm.leechers.len() as u32).saturating_sub(own_leechers),
+            Some(_) => (swarm.leechers.len() as u32).saturating_sub(u32::from(owner.leechers)),
             None => 0,
         };
 
@@ -291,28 +312,45 @@ impl Swarms {
         let previous = existing.map(|(_, previous)| previous);
         let seeder = update.is_seeder();
 
+        let make_peer = || Peer {
+            owner: update.owner,
+            ip: update.ip,
+            port: update.port,
+            uploaded: update.uploaded,
+            downloaded: update.downloaded,
+            left: update.left,
+            updated_at: now,
+        };
         let applied = if not_owner {
             Applied::NotOwner
         } else if update.event == Event::Stopped {
-            swarm.remove(&update.peer_id);
+            if swarm.remove(&update.peer_id).is_some() {
+                shard.dirty.insert(update.info_hash);
+            }
             Applied::Removed
+        } else if previous.as_ref().is_some_and(|p| p.seeder == seeder) {
+            // Same live owner and role: replace in place without moving the
+            // peer or deleting and rebuilding the owner's tally.
+            let peers = if seeder {
+                &mut swarm.seeders
+            } else {
+                &mut swarm.leechers
+            };
+            peers.replace(&update.peer_id, make_peer());
+            Applied::Updated
         } else {
             let counts = swarm.counts();
-            swarm.remove(&update.peer_id);
-            let (own_seeders, own_leechers) = swarm.owned(update.owner);
-            let applied = if is_new && own_seeders + own_leechers >= self.max_peers_per_user {
+            if present {
+                swarm.remove(&update.peer_id);
+            }
+            let full = is_new
+                && swarm.owners.get(&update.owner).is_some_and(|o| {
+                    o.seeders.saturating_add(o.leechers) >= self.max_peers_per_user
+                });
+            let applied = if full {
                 Applied::TooManyPeers
             } else {
-                let peer = Peer {
-                    owner: update.owner,
-                    ip: update.ip,
-                    port: update.port,
-                    uploaded: update.uploaded,
-                    downloaded: update.downloaded,
-                    left: update.left,
-                    updated_at: update.now,
-                };
-                swarm.insert(update.peer_id, peer, seeder);
+                swarm.insert(update.peer_id, make_peer(), seeder);
                 Applied::Updated
             };
             if swarm.counts() != counts {
@@ -321,6 +359,30 @@ impl Swarms {
             applied
         };
 
+        // Claim in the same critical section as the peer update. A stop
+        // still earns up to now, even when it removed the last peer.
+        let account = matches!(applied, Applied::Updated | Applied::Removed)
+            && shard
+                .dedupe
+                .claim(&update.info_hash, &update.peer_id, update.event, now);
+        let mut seed_seconds = 0;
+        if let Some(previous) = &previous
+            && !not_owner
+        {
+            let mut claimed = owner.claimed_at;
+            if account && seeder {
+                let elapsed = now.saturating_sub(previous.updated_at.max(claimed)) / 1000;
+                // Long intervals can keep a peer alive for over an hour.
+                // Cap credit but advance the clock through the entire window.
+                seed_seconds = elapsed.min(crate::credit::MAX_ACCRUAL_SECONDS);
+                claimed = claimed.max(now);
+            }
+            // A role change can remove and recreate the tally.
+            if let Some(current) = swarm.owners.get_mut(&update.owner) {
+                current.claimed_at = claimed;
+            }
+        }
+
         let peers = if matches!(applied, Applied::Removed | Applied::TooManyPeers) {
             Vec::new()
         } else {
@@ -328,16 +390,16 @@ impl Swarms {
         };
         let (seeders, leechers) = swarm.counts();
 
-        if applied == Applied::Removed && previous.is_some() {
-            shard.dirty.insert(update.info_hash);
-        }
         if swarm.is_empty() {
             shard.swarms.remove(&update.info_hash);
         }
 
         Outcome {
+            now,
             previous,
             applied,
+            account,
+            seed_seconds,
             other_leechers,
             seeders,
             leechers,
@@ -362,26 +424,20 @@ impl Swarms {
     }
 
     /// Remove peers older than the TTL and empty swarms.
-    pub fn expire(&self, now: u64) -> Vec<Expired> {
-        let mut expired = Vec::new();
-        for shard in &self.shards {
-            let mut guard = shard
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+    pub fn expire(&self, now: u64) -> usize {
+        let mut expired = 0;
+        for mut guard in self.shards.iter() {
             let shard = &mut *guard;
             shard.swarms.retain(|info_hash, swarm| {
                 let before = swarm.counts();
                 let owners = &mut swarm.owners;
                 for (peers, seeder) in [(&mut swarm.seeders, true), (&mut swarm.leechers, false)] {
-                    peers.retain(|_, peer| {
-                        let live = now.saturating_sub(peer.updated_at) < PEER_TTL_MS;
+                    peers.retain(|peer| {
+                        let live =
+                            now.saturating_sub(peer.updated_at) < self.intervals.ttl_ms(seeder);
                         if !live {
                             tally(owners, peer.owner, seeder, false);
-                            expired.push(Expired {
-                                info_hash: *info_hash,
-                                owner: peer.owner,
-                                seeder,
-                            });
+                            expired += 1;
                         }
                         live
                     });
@@ -412,8 +468,7 @@ impl Swarms {
     /// (swarms, seeders, leechers): cheap, no peer walk
     pub fn totals(&self) -> (u64, u64, u64) {
         let mut totals = (0, 0, 0);
-        for shard in &self.shards {
-            let shard = shard.lock().unwrap_or_else(|p| p.into_inner());
+        for shard in self.shards.iter() {
             totals.0 += shard.swarms.len() as u64;
             for swarm in shard.swarms.values() {
                 let (seeders, leechers) = swarm.counts();
@@ -424,22 +479,22 @@ impl Swarms {
         totals
     }
 
-    /// Every peer as (info hash, peer id, peer, seeder), for the shutdown snapshot
-    pub fn snapshot(&self) -> Vec<(Hash, Hash, Peer, bool)> {
-        let mut out = Vec::new();
-        for shard in &self.shards {
-            let shard = shard.lock().unwrap_or_else(|p| p.into_inner());
+    /// At shutdown the listener is drained. Visit in place instead of
+    /// duplicating the whole peer table to write the snapshot.
+    pub fn visit_peers(
+        &self,
+        mut visit: impl FnMut(&Hash, &Hash, &Peer, bool) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        for shard in self.shards.iter() {
             for (info_hash, swarm) in &shard.swarms {
                 for (peers, seeder) in [(&swarm.seeders, true), (&swarm.leechers, false)] {
-                    out.extend(
-                        peers
-                            .iter()
-                            .map(|(id, p)| (*info_hash, *id, p.clone(), seeder)),
-                    );
+                    for (id, peer) in peers.iter() {
+                        visit(info_hash, id, peer, seeder)?;
+                    }
                 }
             }
         }
-        out
+        Ok(())
     }
 
     /// Put back a peer from a snapshot
@@ -462,8 +517,7 @@ impl Swarms {
     /// Counts of every swarm (full resync of the published counters)
     pub fn all_counts(&self) -> Vec<(Hash, (u32, u32))> {
         let mut out = Vec::new();
-        for shard in &self.shards {
-            let shard = shard.lock().unwrap_or_else(|p| p.into_inner());
+        for shard in self.shards.iter() {
             out.extend(shard.swarms.iter().map(|(h, s)| (*h, s.counts())));
         }
         out
@@ -472,10 +526,9 @@ impl Swarms {
     /// Site-wide numbers and per-user activity, one shard lock at a time
     pub fn stats(&self) -> SwarmStats {
         let mut stats = SwarmStats::default();
-        let mut unique: HashSet<(IpAddr, u16)> = HashSet::new();
-        let mut unique_seeders: HashSet<(IpAddr, u16)> = HashSet::new();
-        for shard in &self.shards {
-            let shard = shard.lock().unwrap_or_else(|p| p.into_inner());
+        // One entry per endpoint. The flag is true if it seeds any torrent.
+        let mut unique: HashMap<(IpAddr, u16), bool> = HashMap::new();
+        for shard in self.shards.iter() {
             for swarm in shard.swarms.values() {
                 let (seeders, leechers) = swarm.counts();
                 stats.torrents += 1;
@@ -485,28 +538,25 @@ impl Swarms {
                     stats.seeded_torrents += 1;
                 }
                 for peer in swarm.seeders.values() {
-                    unique.insert((peer.ip, peer.port));
-                    unique_seeders.insert((peer.ip, peer.port));
+                    if unique.insert((peer.ip, peer.port), true) != Some(true) {
+                        stats.unique_seeders += 1;
+                    }
                     stats.users.entry(peer.owner).or_default().0 += 1;
                 }
                 for peer in swarm.leechers.values() {
-                    unique.insert((peer.ip, peer.port));
+                    unique.entry((peer.ip, peer.port)).or_insert(false);
                     stats.users.entry(peer.owner).or_default().1 += 1;
                 }
             }
         }
         stats.unique_peers = unique.len() as u64;
-        stats.unique_seeders = unique_seeders.len() as u64;
         stats
     }
 
     /// Swarms whose counts changed since the last call, with their current counts
     pub fn take_dirty(&self) -> Vec<(Hash, (u32, u32))> {
         let mut out = Vec::new();
-        for shard in &self.shards {
-            let mut guard = shard
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        for mut guard in self.shards.iter() {
             let shard = &mut *guard;
             for info_hash in shard.dirty.drain() {
                 let counts = shard.swarms.get(&info_hash).map_or((0, 0), Swarm::counts);
@@ -523,7 +573,23 @@ mod tests {
 
     const HASH: Hash = [1; 20];
 
-    fn update(peer: u8, owner: Owner, left: Option<u64>, event: Event, now: u64) -> PeerUpdate {
+    fn update(
+        peer: u8,
+        owner: Owner,
+        left: Option<u64>,
+        event: Event,
+        now: u64,
+    ) -> PeerUpdate<impl Fn() -> u64> {
+        timed_update(peer, owner, left, event, move || now)
+    }
+
+    fn timed_update<C>(
+        peer: u8,
+        owner: Owner,
+        left: Option<u64>,
+        event: Event,
+        clock: C,
+    ) -> PeerUpdate<C> {
         PeerUpdate {
             info_hash: HASH,
             peer_id: [peer; 20],
@@ -535,8 +601,94 @@ mod tests {
             left,
             event,
             numwant: 50,
-            now,
+            clock,
         }
+    }
+
+    #[test]
+    fn seed_time_accrues_once_per_user_and_torrent() {
+        let swarms = Swarms::default();
+        for (peer, owner) in [(1, 1), (2, 1), (3, 2)] {
+            swarms.announce(&update(peer, owner, Some(0), Event::Started, 0));
+        }
+        let announce =
+            |peer, owner, event, now| swarms.announce(&update(peer, owner, Some(0), event, now));
+        assert_eq!(announce(1, 1, Event::Update, 600_000).seed_seconds, 600);
+        assert!(!announce(1, 1, Event::Update, 601_000).account);
+        assert_eq!(announce(2, 1, Event::Update, 630_000).seed_seconds, 30);
+        assert_eq!(announce(3, 2, Event::Update, 630_000).seed_seconds, 630);
+        assert_eq!(announce(2, 1, Event::Stopped, 660_000).seed_seconds, 30);
+        assert_eq!(announce(1, 1, Event::Stopped, 690_000).seed_seconds, 30);
+        assert_eq!(announce(1, 1, Event::Started, 700_000).seed_seconds, 0);
+        assert_eq!(announce(1, 1, Event::Update, 710_000).seed_seconds, 10);
+    }
+
+    #[test]
+    fn restart_after_last_stop_uses_the_locked_clock() {
+        let swarms = Swarms::default();
+        swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
+        let clock = std::cell::Cell::new(599_000);
+        let restart = timed_update(2, 1, Some(0), Event::Started, || {
+            assert!(swarms.shards.is_locked(HASH[0] as usize));
+            clock.get()
+        });
+        let stopped = swarms.announce(&update(1, 1, Some(0), Event::Stopped, 600_000));
+        assert_eq!(stopped.seed_seconds, 600);
+        clock.set(600_000);
+        assert_eq!(swarms.announce(&restart).now, 600_000);
+        let renewal = swarms.announce(&update(2, 1, Some(0), Event::Update, 1_199_000));
+        assert_eq!(renewal.seed_seconds, 599);
+    }
+
+    #[test]
+    fn concurrent_announces_do_not_double_credit() {
+        let swarms = Swarms::default();
+        for peer in 1..=3 {
+            swarms.announce(&update(peer, 1, Some(0), Event::Started, 0));
+        }
+        let seconds = std::thread::scope(|scope| {
+            let handles: Vec<_> = (1..=3)
+                .map(|peer| {
+                    let swarms = &swarms;
+                    scope.spawn(move || {
+                        swarms
+                            .announce(&update(peer, 1, Some(0), Event::Update, 600_000))
+                            .seed_seconds
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).sum::<u64>()
+        });
+        assert_eq!(seconds, 600);
+        assert_eq!(swarms.counts(&HASH), (3, 0));
+    }
+
+    #[test]
+    fn owner_clock_is_local_to_a_torrent_and_survives_role_changes() {
+        let swarms = Swarms::default();
+        let other = |at, event| {
+            let mut req = update(1, 7, Some(0), event, at);
+            req.info_hash = [65; 20]; // Same lock, different torrent
+            swarms.announce(&req)
+        };
+        other(0, Event::Started);
+        swarms.announce(&update(1, 7, Some(0), Event::Started, 0));
+        swarms.announce(&update(2, 7, Some(1), Event::Started, 0));
+        swarms.announce(&update(1, 7, Some(0), Event::Update, 600_000));
+        let finished = swarms.announce(&update(2, 7, Some(0), Event::Completed, 610_000));
+        assert_eq!(finished.seed_seconds, 10);
+        assert_eq!(other(610_000, Event::Update).seed_seconds, 610);
+        assert!(
+            !swarms
+                .announce(&update(1, 8, Some(0), Event::Update, 620_000))
+                .account
+        );
+        assert_eq!(
+            swarms
+                .announce(&update(1, 7, Some(0), Event::Update, 620_000))
+                .seed_seconds,
+            10
+        );
     }
 
     #[test]
@@ -585,6 +737,48 @@ mod tests {
     }
 
     #[test]
+    fn large_swarm_survives_expiry_compaction_and_regrowth() {
+        let swarms = Swarms::default();
+        for cycle in 0..2 {
+            let start = cycle * PEER_TTL_MS;
+            for id in 1..=100 {
+                swarms.announce(&update(id, id.into(), Some(0), Event::Started, start));
+            }
+            assert_eq!(swarms.counts(&HASH), (100, 0));
+            let out = swarms.announce(&update(100, 100, Some(1), Event::Update, start + 1));
+            assert_eq!((out.seeders, out.leechers), (99, 1));
+            assert_eq!(out.peers.len(), 50);
+            for id in 1..=10 {
+                let renewed =
+                    swarms.announce(&update(id, id.into(), Some(0), Event::Update, start + 5000));
+                assert_eq!(renewed.seed_seconds, 5);
+            }
+            assert_eq!(swarms.expire(start + PEER_TTL_MS), 89);
+            assert_eq!(swarms.counts(&HASH), (10, 1));
+            let out = swarms.announce(&update(
+                100,
+                100,
+                Some(1),
+                Event::Stopped,
+                start + PEER_TTL_MS,
+            ));
+            assert_eq!(out.applied, Applied::Removed);
+            assert_eq!(swarms.stats().users.len(), 10);
+            let mut ids = Vec::new();
+            swarms
+                .visit_peers(|_, id, peer, seeder| {
+                    assert!(seeder);
+                    assert_eq!(peer.owner, u32::from(id[0]));
+                    ids.push(id[0]);
+                    Ok(())
+                })
+                .unwrap();
+            ids.sort_unstable();
+            assert_eq!(ids, (1..=10).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
     fn numwant_limits_and_mixes() {
         let swarms = Swarms::default();
         for peer in 1..=40 {
@@ -626,6 +820,35 @@ mod tests {
     }
 
     #[test]
+    fn long_live_renewals_keep_up_to_one_hour_of_seed_credit() {
+        for (elapsed, expected) in [(3600, 3600), (3900, 3600), (4200, 0)] {
+            let swarms = Swarms::with_intervals(3, Intervals::new(600, 3600).unwrap());
+            swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
+            let renewed = swarms.announce(&update(1, 1, Some(0), Event::Update, elapsed * 1000));
+            assert_eq!(renewed.seed_seconds, expected);
+            let next = swarms.announce(&update(1, 1, Some(0), Event::Update, (elapsed + 5) * 1000));
+            assert_eq!(next.seed_seconds, 5);
+        }
+    }
+
+    #[test]
+    fn longer_seed_interval_preserves_credit_without_extending_downloads() {
+        let intervals = Intervals::new(600, 1800).unwrap();
+        assert_eq!(intervals.seconds(true), 1800);
+        assert_eq!(intervals.seconds(false), 600);
+        assert_eq!(intervals.longest(), 1800);
+        assert!(Intervals::new(0, 600).is_err());
+        assert!(Intervals::new(600, 0).is_err());
+        let swarms = Swarms::with_intervals(3, intervals);
+        swarms.announce(&update(1, 1, Some(0), Event::Started, 0));
+        swarms.announce(&update(2, 2, Some(1), Event::Started, 0));
+        assert_eq!(swarms.expire(1_801_000), 1);
+        let fresh = swarms.announce(&update(1, 1, Some(0), Event::Update, 1_805_000));
+        assert_eq!(fresh.seed_seconds, 1805);
+        assert_eq!(swarms.expire(1_805_000 + 2_400_000), 1);
+    }
+
+    #[test]
     fn stale_peer_counts_as_new_and_can_be_taken_over() {
         let swarms = Swarms::default();
         swarms.announce(&update(1, 1, Some(10), Event::Started, 0));
@@ -642,14 +865,7 @@ mod tests {
         swarms.announce(&update(2, 2, Some(10), Event::Started, PEER_TTL_MS));
         swarms.take_dirty();
         let expired = swarms.expire(PEER_TTL_MS + 1);
-        assert_eq!(
-            expired,
-            vec![Expired {
-                info_hash: HASH,
-                owner: 1,
-                seeder: true
-            }]
-        );
+        assert_eq!(expired, 1);
         assert_eq!(swarms.counts(&HASH), (0, 1));
         assert_eq!(swarms.take_dirty(), vec![(HASH, (0, 1))]);
         swarms.expire(PEER_TTL_MS * 3);

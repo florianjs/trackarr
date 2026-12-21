@@ -37,15 +37,15 @@
 </template>
 
 <script setup lang="ts">
-import { posterFilms, type HomePoster } from '~/utils/home';
+import { posterFilms, type HomePosters } from '~/utils/home';
 import type { HomeSettings } from '~~/shared/utils/appearance';
 
-const props = defineProps<{ kind: 'downloads'|'comments'; panorama?: boolean; design: HomeSettings['design'] }>();
+type Rankings = NonNullable<HomePosters['rankings']>;
+const props = defineProps<{ rankings?: Rankings; kind: 'downloads'|'comments'; panorama?: boolean; design: HomeSettings['design'] }>();
 const { t, locale } = useI18n();
-type Row = HomePoster & { downloads: number; comments: number };
-defineExpose({ refresh: () => refresh() });
-const { data, refresh } = await useFetch<{ downloads: Row[]; comments: Row[] }>('/api/posters/rankings', { key: 'home:rankings' });
+const preview = props.rankings ? null : await useFetch<Rankings>('/api/posters/rankings', { key: 'home:rankings' });
 
+const data = computed(() => props.rankings ?? preview?.data.value);
 const symbol = computed(() => props.kind === 'downloads' ? 'ph:download-simple-bold' : 'ph:chat-circle-dots-fill');
 const entries = computed(() => data.value?.[props.kind].flatMap(row =>
   posterFilms([row]).map(film => ({ film, count: row[props.kind] }))) ?? []);

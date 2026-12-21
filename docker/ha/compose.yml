@@ -263,6 +263,8 @@ services:
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
       # Behind Caddy, which sets X-Forwarded-For: trust that one proxy
       TRACKER_TRUST_PROXY: "true"
+      TRACKER_INTERVAL: ${TRACKER_INTERVAL:-}
+      TRACKER_SEED_INTERVAL: ${TRACKER_SEED_INTERVAL:-}
       # Optional client allowlist (comma-separated prefixes; empty allows all)
       TRACKER_ALLOWED_CLIENTS: ${TRACKER_ALLOWED_CLIENTS:-}
       TRACKER_ALLOWED_USER_AGENTS: ${TRACKER_ALLOWED_USER_AGENTS:-}

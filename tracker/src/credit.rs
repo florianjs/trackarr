@@ -6,10 +6,10 @@
 //! elapsed time and by whether anyone in the swarm could have received it.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 
 use crate::query::Hash;
-use crate::swarms::{Owner, PEER_TTL_MS, Previous};
+use crate::shards::Shards;
+use crate::swarms::{Owner, Previous};
 
 /// Default ceiling: 100 MiB/s sustained, far above residential links.
 pub const DEFAULT_MAX_RATE_BYTES: u64 = 100 * 1024 * 1024;
@@ -92,58 +92,43 @@ pub fn compute_seed_points(elapsed_seconds: u64, points_per_day: f64) -> f64 {
     points_per_day * elapsed_seconds.min(MAX_ACCRUAL_SECONDS) as f64 / 86400.0
 }
 
-/// When each user last earned seed time on each torrent. Several peers of one
-/// user on one torrent (other machines, or made-up peer ids) share this
-/// clock: seed time and bonus points accrue once, not once per peer.
-#[derive(Default)]
-pub struct SeedClock {
-    last: Mutex<HashMap<(Owner, Hash), u64>>,
-}
-
-impl SeedClock {
-    /// Seconds to account for a seeder last heard at `previous_at`: the time
-    /// since then that no other peer of the user has claimed already.
-    pub fn claim(&self, owner: Owner, info_hash: &Hash, previous_at: u64, now: u64) -> u64 {
-        let mut last = self.last.lock().unwrap_or_else(|p| p.into_inner());
-        let since = last
-            .insert((owner, *info_hash), now)
-            .map_or(previous_at, |claimed| claimed.max(previous_at));
-        now.saturating_sub(since) / 1000
-    }
-
-    /// A peer silent for the TTL is gone: its next announce has no baseline
-    pub fn purge(&self, now: u64) {
-        let mut last = self.last.lock().unwrap_or_else(|p| p.into_inner());
-        last.retain(|_, claimed| now.saturating_sub(*claimed) < PEER_TTL_MS);
-    }
-}
-
 /// Torrents each user recently earned seeding points on, to cap how many
 /// earn at once (was a Redis sorted set per user).
 #[derive(Default)]
 pub struct SeedingSets {
-    users: Mutex<HashMap<Owner, HashMap<Hash, u64>>>,
+    users: Shards<HashMap<Owner, HashMap<Hash, u64>>>,
 }
 
 impl SeedingSets {
     /// Record the torrent and say whether it may earn: already earning, or under the cap.
     pub fn admit(&self, owner: Owner, info_hash: &Hash, max: usize, now: u64) -> bool {
-        let mut users = self.users.lock().unwrap_or_else(|p| p.into_inner());
+        let mut users = self.users.lock(owner as usize);
         let set = users.entry(owner).or_default();
-        set.retain(|_, seen| now.saturating_sub(*seen) < SEEDING_WINDOW_MS);
-        if !set.contains_key(info_hash) && set.len() >= max {
-            return false;
+        // A live renewal never needs a scan. Only reclaim expired slots
+        // synchronously when the cap would otherwise refuse a new entry.
+        if let Some(seen) = set.get_mut(info_hash)
+            && now.saturating_sub(*seen) < SEEDING_WINDOW_MS
+        {
+            *seen = now.max(*seen);
+            return true;
+        }
+        if set.len() >= max {
+            set.retain(|_, seen| now.saturating_sub(*seen) < SEEDING_WINDOW_MS);
+            if set.len() >= max {
+                return false;
+            }
         }
         set.insert(*info_hash, now);
         true
     }
 
     pub fn purge(&self, now: u64) {
-        let mut users = self.users.lock().unwrap_or_else(|p| p.into_inner());
-        users.retain(|_, set| {
-            set.retain(|_, seen| now.saturating_sub(*seen) < SEEDING_WINDOW_MS);
-            !set.is_empty()
-        });
+        for mut users in self.users.iter() {
+            users.retain(|_, set| {
+                set.retain(|_, seen| now.saturating_sub(*seen) < SEEDING_WINDOW_MS);
+                !set.is_empty()
+            });
+        }
     }
 }
 
@@ -275,23 +260,6 @@ mod tests {
     }
 
     #[test]
-    fn seed_time_accrues_once_per_user_and_torrent() {
-        let clock = SeedClock::default();
-        let (a, b) = ([1; 20], [2; 20]);
-        // Three peers of one user, all last heard at 0
-        assert_eq!(clock.claim(1, &a, 0, 600_000), 600);
-        assert_eq!(clock.claim(1, &a, 0, 600_000), 0, "already claimed");
-        assert_eq!(clock.claim(1, &a, 0, 630_000), 30, "only what is new");
-        assert_eq!(clock.claim(2, &a, 0, 630_000), 630, "per user");
-        assert_eq!(clock.claim(1, &b, 0, 630_000), 630, "per torrent");
-        // A single peer earns exactly as before
-        assert_eq!(clock.claim(1, &a, 630_000, 1_230_500), 600);
-
-        clock.purge(1_230_500 + PEER_TTL_MS);
-        assert!(clock.last.lock().unwrap().is_empty());
-    }
-
-    #[test]
     fn seed_points() {
         assert_eq!(compute_seed_points(0, 10.0), 0.0);
         assert_eq!(compute_seed_points(2160, 40.0), 1.0);
@@ -315,6 +283,6 @@ mod tests {
         // Torrent 2 leaves the window, torrent 1 was refreshed at 10
         assert!(sets.admit(1, &[3; 20], 2, SEEDING_WINDOW_MS + 5));
         sets.purge(SEEDING_WINDOW_MS * 3);
-        assert!(sets.users.lock().unwrap().is_empty());
+        assert!(sets.users.iter().all(|users| users.is_empty()));
     }
 }

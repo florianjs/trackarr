@@ -32,11 +32,15 @@ Docker Compose sets `stop_grace_period: 30s` so the last batch is written on shu
 
 ### Restart and failover
 
-Swarms live in memory. On a graceful stop (deploy, `docker compose restart`), the tracker writes every peer to `TRACKER_SNAPSHOT_PATH` (the `/data` volume in Docker) and loads it back on start, then deletes the file: peer lists and credit baselines survive, and counters are published right away.
+Swarms live in memory. Each torrent stores seeders and leechers separately. A list of up to 48 peers uses a compact array. Larger lists get a hash index for fast lookup and return to an array at 24 or fewer peers during expiry. This avoids switching back and forth when a swarm fluctuates around the threshold. Random selection uses the same window in both layouts.
 
-Without a snapshot (crash, HA failover, first start), swarms refill as clients re-announce, which takes one announce interval (`TRACKER_INTERVAL`, 600 s):
+A graceful stop streams the peers and credit baselines to `TRACKER_SNAPSHOT_PATH`. Startup consumes the snapshot once, builds private tables as it reads and installs them only after a complete decode. A recent snapshot skips warm-up. Leave enough disk space for the file and test that shutdown finishes within the grace period.
 
-- During the warm-up (`TRACKER_WARMUP`, default interval + 60 s) the tracker publishes nothing: the site keeps showing the last counters.
+After a crash, failover or first start, clients repopulate the swarms.
+
+- By default both groups announce every 600 seconds. To reduce TLS handshakes, set `TRACKER_SEED_INTERVAL=1800` for seeders only. Clients reporting bytes left or omitting that field still receive `TRACKER_INTERVAL`. Longer intervals delay credit and the discovery of disconnected peers. Keep intervals below one hour to stay within the seed credit window.
+- Each peer expires after its last role's interval plus ten minutes, with a minimum lifetime of thirty minutes. Restart filtering, periodic expiry and credit checks use the same rule.
+- During warm-up (longest interval plus 60 seconds by default) the tracker publishes nothing. The website hides counters older than thirty minutes, so at long intervals there can be a gap before publishing resumes.
 - The first announce of each peer only sets a baseline. Upload/download transferred between the last announce before and the first one after is **not credited** (up to one interval per peer).
 - A download that finishes before its peer announced again records no snatch (no HnR entry, no completed count): the tracker never saw it leeching.
 - A passive HA node (receiving no announces) publishes nothing.
@@ -53,11 +57,12 @@ The snapshot holds raw peer IPs, like the tracker's memory: keep it on a local v
 | `TRACKER_INTERNAL_PORT` | Private API port | `8090` |
 | `TRACKER_INTERNAL_TOKEN` | Bearer token for `/internal/*` (`_FILE` supported). Unset: `/internal/*` returns 404 | — |
 | `TRACKER_TRUST_PROXY` | Reverse proxies in front that append to `X-Forwarded-For`: `false`, `true` (one, e.g. Caddy) or a count. The client is taken that many entries from the right. Never enable on a port clients reach directly | `false` |
-| `TRACKER_INTERVAL` | Announce interval sent to clients (seconds) | `600` |
+| `TRACKER_INTERVAL` | Base announce interval in seconds | `600` |
+| `TRACKER_SEED_INTERVAL` | Interval for peers reporting zero bytes left | `TRACKER_INTERVAL` |
 | `TRACKER_MAX_RATE_MIBPS` | Credit ceiling per peer (MiB/s) | `100` |
 | `TRACKER_FLUSH_INTERVAL` | Seconds between credit writes to PostgreSQL | `5` |
 | `TRACKER_STATS_INTERVAL` | Seconds between counter publications to Redis | `60` |
-| `TRACKER_WARMUP` | Seconds after start before publishing | interval + 60 |
+| `TRACKER_WARMUP` | Seconds after start before publishing | longest interval + 60 |
 | `TRACKER_CACHE_CAPACITY` | Entries per lookup cache (users, torrents) | `500000` |
 | `TRACKER_SNAPSHOT_PATH` | Swarm snapshot written on stop, loaded on start. Unset: disabled | `/data/swarms.bin` in the image |
 | `TRACKER_MAX_PEERS_PER_USER` | Peers one user may have in one swarm (several clients or machines); more are refused | `3` |
@@ -100,6 +105,14 @@ The web app needs `TRACKER_INTERNAL_URL` (default `http://localhost:8090`, `http
 | `GET /internal/swarms/{hash}` | `Authorization: Bearer $TRACKER_INTERNAL_TOKEN` | Peers of a swarm (hashed IPs only) |
 
 Abuse counters in `/metrics`: `trackarr_tracker_rejected_total{reason="invalid_passkey|unknown_torrent|too_many_peers|blocked_client"}` and `trackarr_tracker_blocked_clients` (clients currently refused).
+
+### Monitoring database pressure
+
+Cache misses for users, torrents and download history each have their own bounded queue. A worker sends the first read immediately and groups up to 128 waiting keys on the next read. Each queue holds up to 2,048 requests. A read has a five-second deadline. A failed statement fails the whole batch. A slow statement can also exhaust the deadlines of callers waiting behind it. Errors never enter the cache as successful results.
+
+If a batch times out during a query, the tracker discards the connection so later reads can use a fresh one. PostgreSQL may continue executing the abandoned statement until it finishes or detects the disconnect. Check active statements on the database during an incident. The tracker deadline alone does not bound server execution time.
+
+The private `/metrics` endpoint exposes `trackarr_tracker_lookup_` metrics by `kind` (user, torrent or snatch). Divide the increase of `keys_total` by the increase of `batches_total` for the mean batch size. Watch `busy_microseconds_total`, `queued`, `failed_batches_total` and `rejected_total`. A growing queue and a worker busy almost the entire minute indicate read pressure. Check `trackarr_tracker_pending_accounting` separately. If it keeps growing across several flush intervals, inspect the database write times and tracker errors.
 
 ## Redis keys
 

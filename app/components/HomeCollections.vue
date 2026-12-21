@@ -17,10 +17,10 @@
 <script setup lang="ts">
 import { posterFilms, type HomePoster } from '~/utils/home';
 import type { HomeSettings } from '~~/shared/utils/appearance';
-const props = defineProps<{kind:'shelf'|'mosaic'|'uhd'|'discovery'; home:HomeSettings}>();
+const props = defineProps<{posters?:HomePoster[]; kind:'shelf'|'mosaic'|'uhd'|'discovery'; home:HomeSettings}>();
 const { t } = useI18n();
-const { data } = await useFetch<HomePoster[]>('/api/posters/latest', {key:'home:latest'});
-const films = computed(() => posterFilms(data.value?.slice(0,24) ?? []));
+const preview = props.posters ? null : await useFetch<HomePoster[]>('/api/posters/latest', {key:'home:latest'});
+const films = computed(() => posterFilms((props.posters ?? preview?.data.value ?? []).slice(0,24)));
 const day = useState('home-pick-day', () => Math.floor(Date.now()/86400000));
 const picks = computed(() => {
   const rows = films.value;

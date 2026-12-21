@@ -62,7 +62,7 @@ async fn metrics(State(state): State<Arc<InternalState>>) -> Response {
     let tracker = &state.tracker;
     let (swarms, seeders, leechers) = tracker.swarms.totals();
     let counters = &tracker.limiter.counters;
-    let body = format!(
+    let mut body = format!(
         "# TYPE trackarr_tracker_announces_total counter\n\
          trackarr_tracker_announces_total {}\n\
          # TYPE trackarr_tracker_swarms gauge\n\
@@ -93,7 +93,67 @@ async fn metrics(State(state): State<Arc<InternalState>>) -> Response {
         counters.blocked.load(Ordering::Relaxed),
         tracker.limiter.blocked_clients(now_ms()),
     );
+    // Per-worker aggregates only. No account IDs, hashes or passkeys.
+    append_lookup_metrics(&mut body, tracker.lookups.metrics());
     ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body).into_response()
+}
+
+fn append_lookup_metrics(
+    body: &mut String,
+    lookups: [(&str, (&crate::batch::Counters, usize)); 3],
+) {
+    for (name, kind, values) in [
+        (
+            "batches_total",
+            "counter",
+            lookups.map(|(_, (c, _))| c.batches.load(Ordering::Relaxed)),
+        ),
+        (
+            "keys_total",
+            "counter",
+            lookups.map(|(_, (c, _))| c.keys.load(Ordering::Relaxed)),
+        ),
+        (
+            "failed_batches_total",
+            "counter",
+            lookups.map(|(_, (c, _))| c.failed_batches.load(Ordering::Relaxed)),
+        ),
+        (
+            "busy_microseconds_total",
+            "counter",
+            lookups.map(|(_, (c, _))| c.busy_us.load(Ordering::Relaxed)),
+        ),
+        (
+            "rejected_total",
+            "counter",
+            lookups.map(|(_, (c, _))| c.rejected.load(Ordering::Relaxed)),
+        ),
+        ("queued", "gauge", lookups.map(|(_, (_, n))| n as u64)),
+    ] {
+        let metric = format!("trackarr_tracker_lookup_{name}");
+        body.push_str(&format!("# TYPE {metric} {kind}\n"));
+        for ((key, _), value) in lookups.iter().zip(values) {
+            body.push_str(&format!("{metric}{{kind=\"{key}\"}} {value}\n"));
+        }
+    }
+}
+
+#[test]
+fn lookup_metrics_have_valid_prometheus_labels() {
+    let c = crate::batch::Counters::default();
+    let mut body = String::new();
+    append_lookup_metrics(
+        &mut body,
+        [("user", (&c, 5)), ("torrent", (&c, 0)), ("snatch", (&c, 0))],
+    );
+    assert!(
+        body.lines()
+            .any(|line| line == r#"trackarr_tracker_lookup_queued{kind="user"} 5"#)
+    );
+    assert_eq!(
+        body.lines().filter(|line| !line.starts_with('#')).count(),
+        18
+    );
 }
 
 #[derive(Serialize)]
