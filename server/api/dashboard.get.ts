@@ -55,7 +55,10 @@ export default defineEventHandler(async (event) => {
       latestQuery.execute(),
       bountiesQuery.execute(),
       topicsQuery.execute(),
-      getQuery(event).home === '1' ? getAppearance().then(({ home }) => homePosters(home)) : undefined,
+      // A poster outage must not replace real balances and HnR with zeros.
+      getQuery(event).home === '1'
+        ? getAppearance().then(({ home }) => homePosters(home)).catch(() => undefined)
+        : undefined,
     ]);
 
   // Without Redis the page still renders, with empty swarm counts

@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../db';
+import type { ShoutViewer } from '../utils/shoutboxRules';
 import { homeAnnouncements } from '../utils/shoutbox';
 import type { AuthUserState } from '../utils/adminAuth';
 import { unreadCount } from '../utils/unreadCount';
@@ -7,9 +8,24 @@ import { getFreeleechState, getAnnouncementMessage, getAnnouncementType, getSett
 
 export default defineEventHandler(async event => {
   const { user } = await requireAuthSession(event);
-  const [unread, freeleech, messages, enabled, message, type, version] = await Promise.all([
-    unreadCount(user.id), getFreeleechState(),
-    homeAnnouncements({ ...user, roleId: (event.context.authUser as AuthUserState).roleId }),
+  const viewer = { ...user, roleId: (event.context.authUser as AuthUserState).roleId };
+  // No optional notice may suppress a change in charging policy. Null means
+  // unavailable, distinct from a confirmed count of zero or inactive policy.
+  const [unread, freeleech, notices] = await Promise.all([
+    unreadCount(user.id).catch(() => null),
+    getFreeleechState().catch(() => null),
+    memberAnnouncements(viewer).catch(() => ({ site: null, channel: null })),
+  ]);
+  return {
+    unread,
+    freeleech: freeleech && { active: freeleech.active, until: freeleech.active ? freeleech.until : null },
+    ...notices,
+  };
+});
+
+async function memberAnnouncements(user: ShoutViewer) {
+  const [messages, enabled, message, type, version] = await Promise.all([
+    homeAnnouncements(user),
     isAnnouncementEnabled(), getAnnouncementMessage(), getAnnouncementType(),
     getSetting(SETTINGS_KEYS.ANNOUNCEMENT_VERSION),
   ]);
@@ -23,9 +39,7 @@ export default defineEventHandler(async event => {
       })
     : undefined;
   return {
-    unread,
-    freeleech: { active: freeleech.active, until: freeleech.active ? freeleech.until : null },
     site: enabled && message && prefs?.dismissedSite !== id ? { id, message, type } : null,
     channel: latest && (!prefs?.dismissedAt || latest.createdAt > prefs.dismissedAt) ? latest : null,
   };
-});
+}

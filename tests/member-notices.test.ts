@@ -63,4 +63,18 @@ describe('member bar', () => {
       site: { message: 'Maintenance' }, channel: { id: 'latest' }, freeleech: { active: true },
     });
   });
+
+  it('keeps badge and policy independent when a member bar read fails', async () => {
+    mocks.enabled.mockResolvedValue(false);
+    mocks.messages.mockRejectedValueOnce(new Error('channel unavailable')).mockResolvedValue([]);
+    mocks.freeleech.mockResolvedValue({ active: false, until: null });
+    mocks.unread.mockResolvedValue(7);
+    expect(await notices('alice')).toMatchObject({
+      site: null, channel: null, unread: 7, freeleech: { active: false },
+    });
+    mocks.unread.mockRejectedValueOnce(new Error('inbox unavailable'));
+    expect(await notices('alice')).toMatchObject({ unread: null, freeleech: { active: false } });
+    mocks.freeleech.mockRejectedValueOnce(new Error('policy unavailable'));
+    expect(await notices('alice')).toMatchObject({ unread: 7, freeleech: null });
+  });
 });

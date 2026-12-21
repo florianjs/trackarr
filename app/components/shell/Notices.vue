@@ -17,11 +17,11 @@
 </template>
 
 <script setup lang="ts">
-const emit = defineEmits<{ freeleech: [state: { active: boolean; until: string | null }] }>();
+const emit = defineEmits<{ freeleech: [state: { active: boolean; until: string | null } | null] }>();
 const { count: unread } = useUnreadMessages();
 const { t } = useI18n();
 const notifications = useNotificationStore();
-const { data, refresh } = await useFetch('/api/notices', { key: 'member-notices' });
+const { data, error, refresh } = await useFetch('/api/notices', { key: 'member-notices' });
 async function dismiss(kind: 'site' | 'channel', id: string) {
   if (data.value) data.value = { ...data.value, [kind]: null };
   try {
@@ -46,10 +46,10 @@ function refreshIfDue() {
   if (Date.now() - lastRefresh >= interval) refreshVisible();
 }
 onMounted(() => {
-  watch(() => data.value?.freeleech, (state) => {
-    if (!state || !data.value) return;
-    unread.value = data.value.unread;
-    emit('freeleech', state);
+  watch([data, error], ([current, failure]) => {
+    // Never leave an indefinite freeleech banner up after a failed poll.
+    emit('freeleech', failure ? null : current?.freeleech ?? null);
+    if (!failure && current?.unread != null) unread.value = current.unread;
   }, { immediate: true });
   lastRefresh = Date.now();
   timer = setInterval(refreshVisible, interval);
