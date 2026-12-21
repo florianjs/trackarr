@@ -232,6 +232,19 @@ The 175-second announce run measured 17,101 responses after warm-up, with a 34 m
 
 With one navigation every 20–40 seconds per tab, **225 browsing members plus 100 announces/s** met the navigation budget in the second half on both optimized runs. Allow more headroom for synchronized sign-ins and full page reloads. These short tests exclude browser rendering and asset downloads.
 
+## Large catalogue completion reads, 21 December 2026
+
+Compare the optimized web cache (`3ba5734`, A) with the same code plus deferred swarm counts and read-only batches (B). Use Node 26.15.1 on macOS and a dedicated Redis 7 container with one CPU and 512 MiB. Generate 347,871 ascending hashes as 40-digit hexadecimal strings with leading zeroes. For each zero-based index i, store i completions, i modulo 100 seeders and one leecher using the normal prefixed keys.
+
+Run `rankCatalog` with the Redis loaders, sorting by completions descending, page 1, limit 25. Check the total and all 25 hashes and counters. Start a fresh Node process for each scan in order A, B, B, A, B, A. Measure wall time and Node CPU around the ranking call, peak RSS for the process, and deltas of Redis `used_cpu_user` plus `used_cpu_sys` and `total_net_input_bytes` from `INFO`.
+
+| Median of three cold scans | Wall time | Node CPU | Peak Node RSS | Redis CPU | Redis input |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 2.39 s | 2.01 s | 560 MiB | 1.01 s | 48.39 MB |
+| B | 1.77 s | 0.80 s | 303 MiB | 0.91 s | 22.03 MB |
+
+This isolates the ranking step. SQL, HTTP, rendering and concurrent tracker writes are excluded. Redis CPU samples overlapped across variants. The clearest improvements were Node CPU, peak RSS and Redis input bytes. A separate Redis 7 check with `EVAL_RO` disabled verified missing counters, duplicate positions, key prefixes and propagation of type errors.
+
 ## Component benchmarks at 453,111 accounts, 20 December 2026
 
 Use a **disposable** PostgreSQL database with the Trackarr schema, including the unique HnR index. The fixture contains 453,111 accounts, 347,871 torrents and 453,111 history rows. It deliberately omits payloads and most download history. A real catalogue with 38 million completions may have very different I/O costs. The tests below run locally from the repository root.

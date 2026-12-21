@@ -4,7 +4,7 @@ import { versionCounts } from '../../utils/releaseVersions';
 import { categoryBranch } from '../../utils/categoryBranch';
 import { usesLiveStats, rankCatalog, sharedRanking } from '../../utils/catalogRanking';
 import { db, schema } from '../../db';
-import { getStatsMany, getSwarmCountsMany } from '../../redis/cache';
+import { getCompletedMany, getStatsMany, getSwarmCountsMany } from '../../redis/cache';
 import { asc, desc, eq, ilike, gte, lte, inArray, sql, and, or, type SQL } from 'drizzle-orm';
 import { validateQuery, torrentQuerySchema } from '../../utils/schemas';
 import { escapeLike } from '../../utils/validation';
@@ -93,7 +93,7 @@ export default defineEventHandler(async (event) => {
   if (live) {
     await rateLimit(event, RATE_LIMITS.search);
     const rank = async (where: SQL | undefined) =>
-      rankCatalog(await candidates(where), query, getStatsMany, getSwarmCountsMany);
+      rankCatalog(await candidates(where), query, getStatsMany, getSwarmCountsMany, getCompletedMany);
     // Check the uploader index first. Never capture the first viewer's id
     // in the shared SQL. The final page below always rechecks visibility.
     const personal = !canSeeUnapproved &&
