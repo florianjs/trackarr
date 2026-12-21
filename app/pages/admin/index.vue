@@ -26,6 +26,15 @@
     </div>
 
     <p v-if="failed" role="alert" class="text-error">{{ t('admin.layout.failed') }}</p>
+    <NuxtLink v-if="overview?.protection" to="/admin/coverage" role="alert" class="card flex gap-2 items-center p-4">
+      <Icon name="ph:warning-circle-duotone" class="text-xl" />
+      <span class="underline">{{ t('protection.attention') }}</span>
+    </NuxtLink>
+    <FeatureHint v-slot="{ dismiss }" feature="federation">
+      <NuxtLink to="/admin/federation" class="font-semibold text-text-primary underline underline-offset-2" @click="dismiss">
+        {{ t('federation.label') }}
+      </NuxtLink>
+    </FeatureHint>
     <AdminStats :totals="totals" :history="history.data.value ?? []" />
 
     <div class="panels">

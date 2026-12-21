@@ -21,6 +21,7 @@ export function useAdminNavigation() {
       ...(demo.value === false ? [page('shoutbox', 'chats-circle', 'shoutbox.adminNav')] : []),
     ] },
     { label: 'admin.layout.content', items: [
+      ...(demo.value === false ? [page('rarity', 'lighthouse', 'rarity')] : []),
       page('reports', 'flag'), page('hnr', 'lightning'), page('categories', 'folders'), page('tags', 'tag'),
     ] },
     { label: 'admin.layout.economy', items: [
@@ -30,6 +31,7 @@ export function useAdminNavigation() {
     { label: 'admin.layout.site', items: [
       page('settings', 'sliders-horizontal'), page('branding', 'paint-brush'),
       page('appearance', 'palette', 'appearance.nav'), page('torznab', 'plugs'),
+      ...(demo.value === false ? [page('federation', 'share-network', 'federation')] : []),
       page('security', 'shield-check', 'safeguards.adminNav'),
     ] },
   ]);

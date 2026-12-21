@@ -18,6 +18,7 @@
     <div v-else class="card-body space-y-3">
       <p class="text-xs text-text-muted">{{ t('canary.admin.intro') }}</p>
       <p class="text-xs text-text-muted">{{ t('canary.admin.panicNote') }}</p>
+      <p class="text-xs text-text-muted">{{ t('federation.canaryNote') }}</p>
 
       <div
         v-if="message"
