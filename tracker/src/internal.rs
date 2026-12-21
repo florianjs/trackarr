@@ -95,6 +95,27 @@ async fn metrics(State(state): State<Arc<InternalState>>) -> Response {
     );
     // Per-worker aggregates only. No account IDs, hashes or passkeys.
     append_lookup_metrics(&mut body, tracker.lookups.metrics());
+    #[cfg(feature = "peer-lab")]
+    {
+        use std::fmt::Write;
+        tracker.discovery.observations.append_metrics(&mut body);
+        let now = std::time::Instant::now();
+        let wall = now_ms();
+        if let Some((count, latest)) = tracker.discovery.samples_at(now) {
+            let timestamp = latest.map_or(0, |time| {
+                wall.saturating_sub((now - time).as_millis() as u64) / 1000
+            });
+            for (key, value) in [
+                ("remote_samples", count as u64),
+                ("latest_sample_timestamp_seconds", timestamp),
+            ] {
+                let _ = writeln!(
+                    body,
+                    "# TYPE trackarr_tracker_peer_lab_{key} gauge\ntrackarr_tracker_peer_lab_{key} {value}"
+                );
+            }
+        }
+    }
     ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body).into_response()
 }
 

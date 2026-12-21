@@ -2,6 +2,7 @@
 //!
 //! Users by passkey, torrents by info hash and snatches change rarely: they
 //! are kept for 30 s, misses included (absorbs floods of bad passkeys).
+//! Ownerless torrents are evicted after each lookup to enforce withdrawals.
 //! Writes that matter clear the caches through `tracker:invalidate`.
 
 use std::sync::Arc;
@@ -99,6 +100,20 @@ async fn batch_query(
 }
 
 impl Lookups {
+    #[cfg(test)]
+    pub(crate) async fn prime(
+        &self,
+        key: &str,
+        user: TrackerUser,
+        hash: Hash,
+        torrent: TrackerTorrent,
+    ) {
+        self.users
+            .insert(key.to_owned(), Some(Arc::new(user)))
+            .await;
+        self.torrents.insert(hash, Some(Arc::new(torrent))).await;
+    }
+
     pub fn new(pool: Pool, owners: Arc<Owners>, capacity: u64) -> Self {
         let users = pool.clone();
         let torrents = pool.clone();
@@ -173,9 +188,17 @@ impl Lookups {
         &self,
         info_hash: &Hash,
     ) -> Result<Option<Arc<TrackerTorrent>>, LookupError> {
-        self.torrents
+        let row = self
+            .torrents
             .try_get_with(*info_hash, self.torrent_reads.get(*info_hash))
-            .await
+            .await?;
+        // Imported listings have no local uploader. Keep batching concurrent
+        // reads, but never rely on Pub/Sub delivery for their next announce:
+        // the last permitted source may have disappeared in the meantime.
+        if row.as_ref().is_some_and(|t| t.uploader_id.is_none()) {
+            self.torrents.invalidate(info_hash).await;
+        }
+        Ok(row)
     }
 
     async fn load_torrents(

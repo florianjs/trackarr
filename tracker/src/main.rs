@@ -10,6 +10,7 @@ mod credit;
 mod crypto;
 mod db;
 mod dedupe;
+mod discovery;
 mod events;
 mod http;
 mod internal;
@@ -43,6 +44,15 @@ use crate::tracker::Tracker;
 fn exit_with(message: impl std::fmt::Display) -> ! {
     tracing::error!("{message}");
     std::process::exit(1);
+}
+
+// The local integration lab must not expose either listener to the LAN.
+fn listener_addr(port: u16) -> SocketAddr {
+    if std::env::var("TRACKER_LOOPBACK_ONLY").as_deref() == Ok("true") {
+        SocketAddr::from(([127, 0, 0, 1], port))
+    } else {
+        SocketAddr::from(([0u16; 8], port))
+    }
 }
 
 /// `trackarr-tracker --healthcheck`: for Docker, the image has no shell or curl
@@ -108,11 +118,15 @@ async fn main() {
     ));
     tracker::spawn_jobs(tracker.clone());
     invalidate::spawn_subscriber(tracker.clone());
+    #[cfg(feature = "peer-lab")]
+    if let Err(message) = discovery::bridge::start(tracker.clone()).await {
+        exit_with(message);
+    }
 
     if internal_token.is_none() {
         tracing::warn!("TRACKER_INTERNAL_TOKEN not set: /internal API disabled");
     }
-    let internal_addr = SocketAddr::from(([0u16; 8], tracker.config.internal_port));
+    let internal_addr = listener_addr(tracker.config.internal_port);
     let internal_listener = TcpListener::bind(internal_addr)
         .await
         .unwrap_or_else(|err| exit_with(format!("cannot listen on {internal_addr}: {err}")));
@@ -132,7 +146,7 @@ async fn main() {
 
     // Dual-stack listener: IPv4 clients arrive as ::ffff:a.b.c.d
     let port = tracker.config.http_port;
-    let addr = SocketAddr::from(([0u16; 8], port));
+    let addr = listener_addr(port);
     let listener = TcpListener::bind(addr)
         .await
         .unwrap_or_else(|err| exit_with(format!("cannot listen on {addr}: {err}")));

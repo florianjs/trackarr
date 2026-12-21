@@ -39,6 +39,11 @@ impl Owners {
         self.intern(&Arc::from(user_id))
     }
 
+    #[cfg(feature = "peer-lab")]
+    pub fn existing(&self, id: &str) -> Option<Owner> {
+        self.read().by_id.get(id).copied()
+    }
+
     pub fn user_id(&self, owner: Owner) -> Option<Arc<str>> {
         self.read().ids.get(owner as usize).cloned()
     }
