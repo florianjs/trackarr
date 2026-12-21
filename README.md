@@ -87,7 +87,7 @@ Size the website by concurrent browsing and sign-ins. For the tracker, start wit
 
 The VPS test used four vCPUs for the stack, two Nuxt processes and one vCPU for the announce generator. The two local tests measured HTML rendering and catalogue ranking separately. All three used synthetic data. Allow headroom for login bursts, TLS and database growth.
 
-See the [server sizing guide](doc/guide/server-sizing.md) for memory estimates and [load tests](tests/load/README.md) for workloads, results and limitations.
+Compare [server and cost history](https://florianjs.github.io/trackarr/guide/server-sizing.html#historical-sizing-estimates) across versions, [calculate your announce rate](https://florianjs.github.io/trackarr/guide/server-sizing.html#estimate-from-your-own-numbers) and check the [load tests](tests/load/README.md) for workloads, results and limitations.
 
 ## 🔐 Security Architecture
 

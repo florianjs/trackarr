@@ -1,6 +1,85 @@
+<script setup>
+import AnnounceRate from '../.vitepress/theme/AnnounceRate.vue'
+</script>
+
 # Server Sizing
 
-Which server a tracker needs for a given number of members and peers, from a load audit of the production stack.
+Start with two numbers. **Active peers and their intervals** determine how many announcements arrive. **Simultaneous browsing and sign-ins** determine website demand. A member can seed hundreds of torrents while the website is closed.
+
+## Server and cost history {#historical-sizing-estimates}
+
+Each dated entry records the hardware and workload behind the result. The monthly prices are indicative. The VPS tests ran on shared Xeon E5-2680 v2 hosts, separate from the provider offers below. Jump to [v1.5 costs](#v15-costs), the [same workload across versions](#version-comparison) or the [announce calculator](#estimate-from-your-own-numbers).
+
+### v2.0 series · 20–21 December 2026 {#v20-costs}
+
+| Use case | Hardware tested | What the run showed |
+| --- | --- | --- |
+| 150 browsing tabs and 100 fresh HTTPS announces/s | 2 shared vCPUs for services on a 3.8 GiB host | 408 ms navigation p95 over the final 75 seconds. No missed starts or HTTP errors. |
+| 225 tabs at the same rate | Same host and CPU allocation | 372 ms navigation p95 in the second half, 925 ms during sign-ins. Peak sampled service memory was 614 MiB. |
+| 1,000 tabs and 134 fresh HTTPS announces/s | 4 shared vCPUs for services on a 5.8 GiB host, two Nuxt processes | 2.36 s navigation p95 overall, 308 ms in the final minute. Peak sampled service memory was 1,231 MiB. |
+
+These short tests used 10,000 accounts, 20,000 torrents and 200,000 resident peers. Each host reserved another vCPU for the announce generator. The arrival rates were imposed independently of the peer count. At the default 600-second interval, 200,000 peers would average **333 announces/s**. A separate 500-tab trial at that rate missed scheduled starts. Allow extra capacity for the post-login backlog.
+
+**Budget examples** from the [OVHcloud France VPS price list](https://www.ovhcloud.com/fr/vps/), recorded 21 December 2026. Starting prices include French VAT. Check the term, renewal rate, region and storage before ordering.
+
+| Candidate to benchmark | Advertised resources | Starting monthly price |
+| --- | --- | ---: |
+| VPS-1, smaller browsing workload | 2 vCores, 4 GB RAM, 40 GB NVMe | €4.57 |
+| VPS-2, more room for web workers and the database | 4 vCores, 8 GB RAM, 75 GB NVMe | €8.65 |
+| VPS-3, additional headroom for traffic spikes | 6 vCores, 12 GB RAM, 100 GB NVMe | €12.48 |
+
+Use these offers to estimate a budget. Processor speed, shared CPU contention, backups and database growth can change the choice. None of these exact plans has been benchmarked here.
+
+### v1.5 baseline · 1 December 2026 {#v15-costs}
+
+The original budget assumed 20–25 peers per member and 5% of members browsing at peak. These are the original estimates for `547c8ae`, which included changes after the v1.5.0 tag. The larger tiers were projections. They do not establish current capacity.
+
+| Members | Peers | Server | Indicative price (Dec 2026) |
+| --- | --- | --- | --- |
+| up to 1,000 | up to 25,000 | 2 vCPU, 4 GB RAM, 40 GB SSD (entry VPS) | 4 to 8 € / month |
+| up to 10,000 | up to 250,000 | 4 vCPU, 8 GB RAM, 80 GB SSD (mid-range VPS) | 9 to 20 € / month shared vCPU, about 85 € with dedicated vCPU |
+| up to 20,000 | up to 500,000 | 8 dedicated cores, 16 to 32 GB RAM, NVMe | 100 to 190 € / month (dedicated server or dedicated-vCPU cloud) |
+| 30,000 | 750,000 | 12 to 16 dedicated cores, 32 GB RAM, **plus the configuration changes below** | 140 to 280 € / month |
+| 100,000 | 2,500,000 | Not reachable with the default configuration. Estimated 24 to 32 cores and 64 GB RAM on this version | 260 to 600 € / month |
+
+**How to compare releases.** On the historical M1 Pro VM, two cores handled 500 tabs and 333 announces/s. The v2 shared VPS tests used different processors, traffic mixes and reporting windows. Comparing the two price tables directly would combine hosting price changes with software changes. Use the same host, load and latency budget to claim a saving. See the [original audit](#historical-baseline) and [load-test records](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md).
+
+### Same workload across versions · 21 December 2026 {#version-comparison}
+
+We replayed **12,020,656 peers**, including 60,747 leechers, over 347,871 torrents and 453,111 owners on the same Mac. Each row gives the median of three release runs. Memory is the macOS peak footprint in decimal GB. The last row is a separately tested change.
+
+| Tracker build | Peak footprint | Load all peers | Compute site statistics |
+| --- | ---: | ---: | ---: |
+| v1.5 audit · [547c8ae](https://github.com/florianjs/trackarr/commit/547c8ae) | 3.44 GB | 13.42 s | 2.11 s |
+| v2.0.0 release · [fa896f0](https://github.com/florianjs/trackarr/commit/fa896f0) | 3.55 GB | 13.43 s | 2.15 s |
+| v2 after the first optimizations · [56aa41e](https://github.com/florianjs/trackarr/commit/56aa41e) | 3.68 GB | 10.55 s | 1.07 s |
+| v2 with compact counters · [5d88fe3](https://github.com/florianjs/trackarr/commit/5d88fe3) | 2.94 GB | 10.26 s | 1.05 s |
+
+The first two builds used the same swarm code. Their small difference illustrates run-to-run variation. Later builds also keep a per-owner credit clock in the swarm. Compared with the v1.5 audit, the compact build used about 15% less peak footprint and took about half the time to compute statistics. These measurements exclude the web app, TLS, databases, lookup caches and sustained renewals. They do not predict the monthly bill.
+
+## Estimate from your own numbers
+
+Enter peer counts and intervals in seconds. The calculator adds seeders divided by their interval to leechers divided by theirs. The result is an average before starts, stops, completions, scrapes and retries.
+
+<AnnounceRate />
+
+For 180,000 seeders and 20,000 leechers, increasing only the seed interval from 600 to 1,800 seconds reduces estimated renewals from 333.33 to 133.33/s. See [the trade-offs](#options-to-test) before changing intervals.
+
+When testing a server, measure the login surge and steady browsing separately. Record delivered announces, missed starts, p95, CPU by service, peak memory, disk latency and the accounting backlog. Keep the same workload and measurement windows for each version.
+
+## One million resident peers, 21 December 2026
+
+On the 5-vCPU shared VPS, a [compact tracker build](https://github.com/florianjs/trackarr/pull/222) restored 899,859 seeders and 100,141 leechers across 50,000 active accounts. PostgreSQL held 500,000 registered accounts and 347,871 torrents. This test ran the tracker, PostgreSQL, Redis and an HTTPS proxy. It excluded website traffic and sign-ins.
+
+At 333 fresh HTTPS announces/s, six 20-second runs delivered 39,907 successful requests and missed 58 starts. The tracker used about 237–239 MiB of anonymous memory at the end of those runs. A separate 75-second HAProxy run at 500/s delivered 37,137 successful requests and missed 364 starts. Mean CPU usage over the target duration was 1.08 cores for HAProxy, 0.79 for PostgreSQL and 0.27 for Rust. The load generator shared a CPU with the database.
+
+Two longer Nginx runs targeting 333/s delivered 317 and 319/s over 90 seconds. Both missed scheduled starts even when the generator had separate CPUs. Use these as stress results. They cannot establish a reliable operating point.
+
+**Resident peers and renewal capacity are different measurements.** At the default 600-second interval, a million peers average 1,667 announces/s. Even with a 1,800-second seed interval and 600 seconds for leechers, this mix needs about 667/s. Neither rate has been validated on this host. See the [test conditions and proxy comparison](https://github.com/florianjs/trackarr/blob/main/tests/load/README.md#one-million-resident-peers-on-a-shared-vps-21-december-2026).
+
+## Database space versus write speed, 21 December 2026
+
+On two fresh copies of 50,000 accounts, reducing the PostgreSQL `users` fillfactor from 100 to 75 increased initial heap size from 10 to 14 MiB. The median time for a batch of 2,500 credit updates fell from 174 to 77 ms, but the slowest batch rose from 255 to 406 ms. Before changing an existing table, compare sustained write latency, disk usage and the share of updates that already fit on the same page. This experiment left production settings unchanged.
 
 ## Website CPU, 21 December 2026
 
@@ -28,7 +107,7 @@ Redis 7 can run the read-only batch in groups of up to 512 keys. If `EVAL_RO` is
 
 ## Large installations, 20 December 2026
 
-Size the website by concurrent journeys, the tracker by active peers and their renewal intervals, and the database by live reads and writes. Registered accounts alone do not measure throughput. The historical table below predates the grouped reads, web changes and streaming snapshot support.
+Size the website by concurrent journeys, the tracker by active peers and their renewal intervals, and the database by live reads and writes. Registered accounts alone do not measure throughput. The historical table above predates the grouped reads, web changes and streaming snapshot support.
 
 For 11,959,909 seeders and 60,747 leechers, the expected periodic rate is
 
@@ -54,26 +133,13 @@ The [reproduction notes](https://github.com/florianjs/trackarr/blob/main/tests/l
 
 ## Historical baseline
 
-> [!NOTE]
-> **Baseline: measured on 1 December 2026**, Trackarr 1.5.0 plus the unreleased changes on `main` (commit `547c8ae`: Node 26, postgres.js 4.2, nuxt-auth-utils 0.6). The figures describe this version. They are kept as the reference to compare later versions against: when an optimization lands, the same tests are run again and this page is updated with a new date.
+::: warning Archived measurements from 1 December 2026
+The rest of this page describes the v1.5 audit at [547c8ae](https://github.com/florianjs/trackarr/tree/547c8ae). Its bottlenecks, container limits, workload assumptions and prices describe that build. Several issues have since been fixed. Use the [version history](#historical-sizing-estimates) for newer measurements.
+:::
 
-### Historical sizing estimates
+### Load model
 
-| Members | Peers | Server | Indicative price (Dec 2026) |
-| --- | --- | --- | --- |
-| up to 1,000 | up to 25,000 | 2 vCPU, 4 GB RAM, 40 GB SSD (entry VPS) | 4 to 8 € / month |
-| up to 10,000 | up to 250,000 | 4 vCPU, 8 GB RAM, 80 GB SSD (mid-range VPS) | 9 to 20 € / month shared vCPU, about 85 € with dedicated vCPU |
-| up to 20,000 | up to 500,000 | 8 dedicated cores, 16 to 32 GB RAM, NVMe | 100 to 190 € / month (dedicated server or dedicated-vCPU cloud) |
-| 30,000 | 750,000 | 12 to 16 dedicated cores, 32 GB RAM, **plus the configuration changes below** | 140 to 280 € / month |
-| 100,000 | 2,500,000 | Not reachable with the default configuration. Estimated 24 to 32 cores and 64 GB RAM on this version | 260 to 600 € / month |
-
-The first three rows work with a plain `install.sh` install. Between 10,000 and 20,000 members the default configuration reaches its limits (see [What limits a large tracker](#what-limits-a-large-tracker)).
-
-A tracker is sized by its **activity**, not by its member count alone. The table assumes the ratios below; with your own numbers, use the [formulas](#estimate-from-your-own-numbers).
-
-## Load model
-
-One "member" in the table stands for this activity, taken from a large private tracker (430,000 members, 11 million peers, 13,000 members online, 310,000 torrents):
+One "member" in the v1.5 table stands for this activity, taken from a large private tracker (430,000 members, 11 million peers, 13,000 members online, 310,000 torrents):
 
 | Per member | Value used | Real tracker |
 | --- | --- | --- |
@@ -88,7 +154,7 @@ What the server actually receives:
 - **Open tabs**: when measured, a visible home tab sent 17 requests per minute without any clicks. The 15 shoutbox polls per minute now run only on the dedicated Shoutbox page. A member browsing adds a page every 20 to 40 seconds, which is 5 to 10 requests.
 - **Logins**: negligible in normal use. After an update that signs everyone out, 5 % of the members sign in again within minutes (17 logins per second for 100,000 members).
 
-## What was measured
+### What was measured
 
 The stack was installed with `install.sh` (Caddy with HTTPS, PgBouncer, PostgreSQL, Redis, the Rust tracker, the app) in a virtual machine, pinned to a fixed number of CPU cores to stand for a server of that size. A load generator on the other cores played the announces (one new HTTPS connection per announce, as BitTorrent clients do), the open tabs (requests recorded from a real browser), logins and Torznab requests. Each simulated member had its own IP address.
 
@@ -107,7 +173,7 @@ RAM is what the containers use. Add the operating system, the disk cache Postgre
 
 The rows up to 10,000 members ran on the default configuration. The 30,000 row needed four changes to run at all: a larger PgBouncer pool, more file descriptors and memory for Caddy and the tracker, four indexes on the forum tables, and four instances of the app behind Caddy.
 
-### Reference CPU
+#### Reference CPU
 
 "Core" above means one core of the test machine (Apple M1 Pro, 2021). A shared vCPU on an entry VPS is often 1.5 to 3 times slower, and several tenants share it. To compare your server, run this on it:
 
@@ -118,9 +184,9 @@ while(Date.now()-t<4000){c.scryptSync('x','s'+n,32,{N:16384,r:8,p:1});n++}
 console.log((n/4).toFixed(1)+' logins/s per core')"
 ```
 
-The test machine scores **33**. A server scoring 16 needs twice the cores of the tables on this page. The "Quick answer" table already doubles the measured need, for slower vCPUs and for peaks.
+The test machine scores **33**. A server scoring 16 needs twice the cores of the tables on this page. The v1.5 table already doubles the measured need, for slower vCPUs and for peaks.
 
-## Estimate from your own numbers
+### Historical cost model
 
 Costs measured per unit of load, in reference cores:
 
@@ -141,7 +207,7 @@ disk   ≈ 40 KB per torrent (typical .torrent file) + 0.45 KB per completed dow
 
 Memory per component:
 
-| Component | Measured | Default limit |
+| Component | Measured | Default limit in the original audit |
 | --- | --- | --- |
 | Tracker | 300 bytes per peer: 600 MB for 2 million peers | 1 GB (about 3.3 million peers) |
 | Caddy | about 100 KB per open connection | 256 MB (about 2,500 connections) |
@@ -153,7 +219,7 @@ Database on disk: 110 MB at 10,000 members and 1 GB at 100,000 in the test data,
 
 **Example.** 50,000 members, 1.2 million peers, 1,500 members online, interval of 1,800 seconds: 667 announces per second (0.7 core) plus 1,500 tabs on a large database (3 to 6 cores) gives 4 to 7 cores busy, so 8 to 14 cores with the margin, 32 GB of RAM, and the configuration changes below.
 
-## VPS or dedicated server
+### VPS or dedicated server
 
 | | Shared-vCPU VPS | Dedicated-vCPU cloud | Dedicated server |
 | --- | --- | --- | --- |
@@ -168,7 +234,7 @@ Prices are orders of magnitude read in December 2026 from public price lists and
 
 The announce path is the part that grows fastest and it is pure CPU. A dedicated server gives more of it per euro once the shared VPS sizes are outgrown. Below 10,000 members a VPS is enough and far cheaper.
 
-## What limits a large tracker
+### What limits a large tracker
 
 Found during the audit, in the order they are hit. They are the starting list for the next optimizations.
 
@@ -183,7 +249,7 @@ Found during the audit, in the order they are hit. They are the starting list fo
 
 Not a limit: the Rust tracker itself (0.15 core per 1,000 announces per second, 300 bytes per peer) and Redis.
 
-## Limits of this audit
+### Limits of this audit
 
 - One machine ran both the stack and the load generator (10 cores). Results are solid up to 10,000 members. The 30,000 run saturated the 6 cores given to the stack. The 100,000 figures are extrapolated from the per-unit costs, not measured end to end.
 - The reference core is faster than most VPS processors: use the score above to convert.
