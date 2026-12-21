@@ -50,7 +50,7 @@ Select **Confirmed alerts** to find torrents with at most one seeder in three co
 
 Use **Pause monitoring** before maintenance. Restarting monitoring requires fresh observations. Tracker warm-up, a restart or stale statistics interrupt confirmation. The tracker needs recent announces to publish statistics. A quiet site can remain in the waiting state. For an imported listing, the source link also needs a valid canary and successful synchronization in the last five minutes.
 
-The pilot reads local aggregate counters only. A complete announce, an archived torrent and a catalogue receipt each leave the **Verified copies** count at zero. File recovery requires a separate restore test.
+The tracker reads local aggregate counters. A complete announce, an archived torrent and a catalogue receipt each leave the **Verified copies** count at zero. The optional [preservation agent](./preservation.md) can report independent copies after checking every piece and reading the complete files back from storage.
 
 ## Try the peer consent controls
 

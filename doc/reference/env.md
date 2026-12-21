@@ -27,6 +27,7 @@ These must be set for the application to run:
 | `TRACKARR_DEMO`            | Set to `true` on a dedicated demo to disable the shoutbox and torrent downloads, including Torznab. New accounts receive 5,000 bonus points. Run `npm run seed:demo` separately to preview the sample data. | `false` |
 | `FEDERATION_PEERS` | Optional manual [catalogue pairings](../guide/federation.md), comma-separated `hostname@publicIPv4@pairKey` entries. Server secret. UI invitations work independently of this setting. | Empty |
 | `FEDERATION_DISABLED` | Set to `true` on all app replicas before starting a restored database to block catalogue traffic, pairing and activation. Existing policies remain stored until revoked. | Empty (local policy applies) |
+| `TRACKARR_PRESERVATION_REPORT` | Path inside the app container to the [local agent report](../guide/preservation.md) on a dedicated read-only mount. No storage access or agent credentials needed. | Empty (disabled) |
 
 ## Database
 
