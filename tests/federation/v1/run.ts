@@ -9,7 +9,7 @@ import { restore } from './restore';
 import { testMembers } from './members';
 
 // Keep the signed-off V1 rehearsal artifacts when checking a tracker change.
-const suite=process.env.LAB_RUST_ISOLATION==='1'?'rust':'v1';
+const suite=process.env.LAB_RELEASE==='1'?'release':process.env.LAB_RUST_ISOLATION==='1'?'rust':'v1';
 const out='e2e-results/federation/'+suite+'/'+(remote?'vps':'local');
 const path=dirname(process.argv[2]!)+'/anchor.json';
 const start=performance.now();

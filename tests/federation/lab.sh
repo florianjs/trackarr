@@ -3,8 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 password=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
+image=postgres:17-alpine
+if [[ ${1:-} == --release && ${LAB_POSTGRES_MAJOR:-17} == 16 ]]; then image=postgres:16-alpine; fi
 container=$(docker run --rm -d --pull=never -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=lab_a \
-  -p 127.0.0.1::5432 postgres:17-alpine)
+  -p 127.0.0.1::5432 "$image")
 trap 'docker stop "$container" >/dev/null' EXIT
 port=$(docker port "$container" 5432/tcp | cut -d: -f2)
 export DATABASE_URL="postgres://postgres:$password@127.0.0.1:$port/lab_a"
@@ -13,10 +15,38 @@ for i in {1..45}; do
   sleep 1
 done
 docker exec -i "$container" psql -v ON_ERROR_STOP=1 -U postgres -d lab_a < docker/postgres/init.sql
+if [[ ${1:-} == --release ]]; then
+  # Only the bootstrap role installs extensions. Migrations, app and pause
+  # run as a schema writer with no cluster-level privileges.
+  docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d lab_a <<'SQL'
+\getenv lab_password POSTGRES_PASSWORD
+CREATE ROLE lab_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'lab_password';
+GRANT CREATE ON SCHEMA public TO lab_app;
+SQL
+  export DATABASE_URL="postgres://lab_app:$password@127.0.0.1:$port/lab_a"
+  # Apply the exact schema of v2.1.0, before the federation tables existed.
+  mkdir -p e2e-results/federation/release
+  baseline=$(mktemp -d e2e-results/federation/release/schema.XXXXXXXX)
+  git show c22d953e3df88a220df82fa6b17f2c72ee6618ec:server/db/schema.ts > "$baseline/schema.ts"
+  printf 'export default {dialect:"postgresql",schema:"./%s/schema.ts",dbCredentials:{url:process.env.DATABASE_URL}}\n' \
+    "$baseline" > "$baseline/drizzle.config.ts"
+  ./node_modules/.bin/drizzle-kit push --config="$baseline/drizzle.config.ts" </dev/null
+  ./node_modules/.bin/tsx tests/federation/release.ts --seed
+fi
 sh scripts/db-push.sh </dev/null
 # Fresh databases must already have the hooks, before any upgrade is run.
 docker exec "$container" psql -At -U postgres -d lab_a -c "select count(*) from pg_trigger where tgname = 'federation_torrent_change'" | grep -qx 1
 sh scripts/db-push.sh </dev/null
+if [[ ${1:-} == --release ]]; then
+  docker exec "$container" createdb -U postgres -T lab_a lab_b
+  if [[ -n ${LAB_PREVIOUS:-} ]]; then
+    cache=$(docker run --rm -d --pull=never -p 127.0.0.1::6379 redis:7-alpine redis-server --requirepass "$password")
+    trap 'docker stop "$container" "$cache" >/dev/null' EXIT
+    export REDIS_PASSWORD="$password" REDIS_URL="redis://127.0.0.1:$(docker port "$cache" 6379/tcp | cut -d: -f2)"
+  fi
+  ./node_modules/.bin/tsx tests/federation/release.ts
+  exit
+fi
 if [[ ${1:-} == --rarity ]]; then
   ./node_modules/.bin/tsx tests/federation/rarity.ts
   exit
