@@ -156,11 +156,13 @@ Open `https://your-domain.com` to access your tracker.
 To update your Trackarr installation to the latest version:
 
 ```bash
-cd /opt/trackarr
-git checkout main
-git pull origin main
+cd /opt/trackarr &&
+git checkout main &&
+git pull --ff-only origin main &&
 sudo ./scripts/install.sh
 ```
+
+The commands stop if Git cannot update the checkout. Running the installer separately at that point would rebuild the old copy. Use the [support report](./troubleshooting#support-report) to check for overlapping edits and version mismatches.
 
 The installer keeps your settings, secrets and data, rebuilds the app and the tracker, and checks that both answer. It first keeps the version running now and a dump of the database.
 

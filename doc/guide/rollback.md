@@ -62,9 +62,9 @@ The script compares the database structure of the two versions. It cannot know a
 After a rollback the code stays on the release you chose, and nothing updates by itself. Once a fixed release is out:
 
 ```bash
-cd /opt/trackarr
-git checkout main
-git pull origin main
+cd /opt/trackarr &&
+git checkout main &&
+git pull --ff-only origin main &&
 sudo ./scripts/install.sh
 ```
 

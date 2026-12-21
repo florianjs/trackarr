@@ -1,6 +1,42 @@
 # Troubleshooting
 
-Common issues and how to resolve them.
+## Run a support report {#support-report}
+
+Connect over SSH and run the diagnostic as the owner of your trusted Trackarr checkout. Change the directory if you installed elsewhere.
+
+```bash
+cd /opt/trackarr &&
+bash scripts/diagnose.sh
+```
+
+The script prints a report to your terminal. It does not upload data, run an update, read `.env` contents or collect logs. It checks the local Git state, app versions, standard Docker containers, resource availability, systemd units and recent database dumps in the default backup directory.
+
+**Review before posting.** The report includes software versions, hardware capacity, service states and backup availability. Remove anything you prefer to keep private. Copy only the text between the diagnostic markers. Keep shell prompts, domains, IPs, credentials, environment files, raw logs and Git diffs out of public issues.
+
+### Older installation without the script
+
+Download a separate copy without changing your checkout. Run these commands in the same SSH session from the Trackarr directory.
+
+```bash
+report=$(mktemp) &&
+curl -q -fsS https://raw.githubusercontent.com/florianjs/trackarr/main/scripts/diagnose.sh -o "$report" &&
+less "$report"
+```
+
+Review the script, press `q` to leave the viewer, then run it if you trust it.
+
+```bash
+bash "$report"
+```
+
+### Reading the results
+
+- **Behind or overlapping edits** — Git compares against the last locally cached `origin/main`. Use `git status --short` and `git diff` privately. Preserve any changes you want before [updating](./getting-started#updating). A failed pull leaves the installer building the same files.
+- **Unsure whether the cache is current?** Add `--check-main` to the command. This requests the public package version from GitHub over HTTPS, revealing the usual connection metadata to GitHub. It sends no report. Different commits can share a version.
+- **Versions differ** — Check that the installer ran in the correct checkout and recreated the app container. Matching versions alone do not prove that the build is current.
+- **Docker unavailable** — The diagnostic checks the standard local Docker socket and production container names. Use an account with access to that socket. Rootless Docker, custom names, other hosts or restricted permissions can leave checks unavailable.
+- **Unhealthy or restarting** — Inspect that service privately. Check the memory limit for an out-of-memory kill. A missing health check is normal for some services.
+- **No recent dump** — Check the [backup schedule and destination](./backup-restore). A custom backup directory is outside this check. A detected file still needs a restore test.
 
 ## Installation Issues
 
@@ -498,7 +534,7 @@ If you're still experiencing issues:
 1. Check the [GitHub Issues](https://github.com/florianjs/trackarr/issues) for similar problems
 2. Open a new issue with:
    - Description of the problem
-   - Relevant log output
+   - A reviewed [support report](#support-report) for server issues
    - Your environment (OS, Docker version)
    - Steps to reproduce
 3. [Get professional support](/support/professional) if you need hands-on help

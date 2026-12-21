@@ -412,7 +412,8 @@ let mounted = true;
 
 function applyUpdateInfo(data: UpdateInfo) {
   updateDirectory.value = data.directory;
-  updateScript.value = data.commands.join('\n');
+  // A failed checkout or pull must not rebuild the previous version.
+  updateScript.value = data.commands.join(' &&\n');
   web.value = data.web;
 }
 
