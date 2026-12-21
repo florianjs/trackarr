@@ -1,6 +1,8 @@
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
 import bencode from 'bencode';
+import { trackerBackupUrls } from '../../../utils/announce';
+import { personalizeTorrent } from '../../../utils/torrentDownload';
 
 /**
  * Debug endpoint to inspect torrent file content
@@ -53,25 +55,20 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const originalAnnounce = decoded.announce?.toString?.() || null;
+  const originalAnnounce = decoded.announce ? Buffer.from(decoded.announce).toString() : null;
   const originalAnnounceList = decoded['announce-list']?.map((tier: any[]) =>
-    tier.map((url: Buffer) => url.toString())
+    tier.map((url: Buffer) => Buffer.from(url).toString())
   );
   const originalPrivate = decoded.info?.private;
 
-  // Generate personalized URL
-  const trackerUrl = new URL(config.public.trackerHttpUrl as string);
-  trackerUrl.searchParams.set('passkey', passkey);
-  const personalizedUrl = trackerUrl.toString();
-
-  // Simulate what download does
-  decoded.announce = Buffer.from(personalizedUrl);
-  if (decoded['announce-list']) {
-    decoded['announce-list'] = [[Buffer.from(personalizedUrl)]];
-  }
-
-  const personalizedData = bencode.encode(decoded);
+  const personalizedData = personalizeTorrent(
+    torrent.torrentData,
+    config.public.trackerHttpUrl as string,
+    trackerBackupUrls(),
+    passkey
+  );
   const reDecoded = bencode.decode(personalizedData);
+  const personalizedUrl = Buffer.from(reDecoded.announce).toString();
 
   return {
     debug: {
@@ -86,15 +83,15 @@ export default defineEventHandler(async (event) => {
       private: originalPrivate,
     },
     personalized: {
-      announce: reDecoded.announce?.toString?.() || null,
+      announce: personalizedUrl,
       announceList: reDecoded['announce-list']?.map((tier: any[]) =>
-        tier.map((url: Buffer) => url.toString())
+        tier.map((url: Buffer) => Buffer.from(url).toString())
       ),
       private: reDecoded.info?.private,
     },
     passkeysPresent: {
       inAnnounce: personalizedUrl.includes('passkey='),
-      inEncodedAnnounce: reDecoded.announce?.toString?.().includes('passkey='),
+      inEncodedAnnounce: personalizedData.includes('passkey='),
     },
   };
 });
