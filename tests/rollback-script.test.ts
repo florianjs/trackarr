@@ -115,11 +115,21 @@ describe('schema_changed', () => {
     release('v1.0.0', 'server/db/schema.ts');
     release('v1.1.0', 'server/db/migrations/0040_x.sql');
     release('v1.1.1', 'app/app.vue');
+    release('v1.2.0', 'server/db/migrations/0041_federation.sql');
+    release('v1.2.1', 'app/app.vue');
+    git('checkout','-q','v1.1.1');
   });
   afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
   it('is false when only the code moved', () => {
     expect(bash('schema_changed v1.1.0 v1.1.1', { cwd: repo }).status).toBe(1);
+  });
+
+  it('checks for missing federation migrations on disk and in the running tag', () => {
+    expect(bash('loses_federation_schema v1.1.1 v1.2.0', {cwd:repo}).status).toBe(0);
+    expect(bash('loses_federation_schema v1.2.0 v1.2.1', {cwd:repo}).status).toBe(1);
+    expect(bash('git checkout -q v1.2.1 && loses_federation_schema v1.1.1 v1.1.1', {cwd:repo}).status).toBe(0);
+    execFileSync('git',['checkout','-q','v1.1.1'],{cwd:repo});
   });
 
   it('is true when a migration was added', () => {

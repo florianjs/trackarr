@@ -24,8 +24,8 @@
 #   --backup FILE      restore this backup, made while VERSION was running.
 #                      Everything written since is lost
 #   --identity FILE    age private key, for an encrypted (.age) backup
-#   --keep-database    keep the current data. The older version removes the
-#                      tables and columns it does not know, or refuses to start
+#   --keep-database    keep the current data. An older version may delete
+#                      unknown columns. Missing federation migrations block it.
 #
 # Other options:
 #   --rebuild          build the images again even if they were kept
@@ -109,6 +109,21 @@ schema_changed() {
     ! git diff --quiet "$1" HEAD -- "${SCHEMA_PATHS[@]}" && return 0
     git rev-parse -q --verify "refs/tags/$2" > /dev/null || return 1
     ! git diff --quiet "$1" "$2" -- "${SCHEMA_PATHS[@]}"
+}
+
+# Old schema pushes may drop the journal, moderation decisions and consent
+# records. Check the actual target tree, including staging builds that share
+# a package version with the previous release.
+loses_federation_schema() {
+    local ref
+    for ref in HEAD "refs/tags/$2"; do
+        git rev-parse -q --verify "$ref^{commit}" >/dev/null || continue
+        git diff --quiet --no-renames --diff-filter=D "$ref" "$1" -- \
+            'server/db/migrations/*_federation*.sql' \
+            'server/db/migrations/*_source_watch.sql' \
+            server/db/migrations/federation-hooks.sql || return 0
+    done
+    return 1
 }
 
 # =============================================================================
@@ -293,6 +308,9 @@ rollback() {
     fi
 
     if schema_changed "$TARGET" "$current"; then
+        if [[ -z $BACKUP ]] && loses_federation_schema "refs/tags/$TARGET" "$current"; then
+            die "The target lacks installed federation migrations. Pause links and select a schema-compatible build. See doc/guide/federation-release.md."
+        fi
         if [[ -z $BACKUP && $KEEP_DATABASE != true ]]; then
             log_error "The database changed between $TARGET and $current. Choose one:"
             log_error "  --backup FILE     restore a backup made while $TARGET was running;"
