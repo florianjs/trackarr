@@ -4,6 +4,7 @@ import type { db } from '../db';
 import { settings, sourceWatch as w, torrents as t, panicState } from '../db/schema';
 import { classify, HOUR, observe, watchSorts, type WatchPage } from '../../shared/utils/sourceWatch';
 import { PANIC_LOCK_ID } from './panic';
+import { readPreservation } from './preservation';
 
 type Database = typeof db;
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -145,6 +146,7 @@ export async function changeWatch(database:Database, cmd:Exclude<Command,{action
 }
 
 export async function watchPage(database:Database, cmd:Extract<Command,{action:'list'}>, now = Date.now()):Promise<WatchPage|null> {
+  const preservation=await readPreservation(now);
   return database.transaction(async tx => {
     const state = await stateOf(tx,false);
     if (!state) return null;
@@ -152,9 +154,11 @@ export async function watchPage(database:Database, cmd:Extract<Command,{action:'
     const alert = sql<boolean>`(${valid} and ${w.alert})`;
     const priority = sql`case when ${alert} and right(${w.history},1)='0' then 0
       when ${alert} then 1 when ${valid} then 2 else 3 end`;
-    // A catalogue custody receipt never proves possession of the actual files.
-    // No controlled data copies are registered until restore checks exist.
-    const copies = sql<number>`0::int`;
+    // A metadata receipt never counts. Bind proofs to the actual listing
+    // before sorting and pagination, including the import's current clearance.
+    const proof=sql`(${JSON.stringify(preservation?.entries ?? {})}::jsonb -> ${t.infoHash})`;
+    const match=sql`((${proof}->>'size')::bigint=${t.size} and ${synchronized(now)})`;
+    const copies = preservation ? sql<number>`case when ${match} then (${proof}->>'count')::int else 0 end` : sql<number>`0::int`;
     const sort = cmd.sort === 'size' ? desc(t.size) : cmd.sort === 'lastSeen'
       ? sql`${w.lastSeen} asc nulls first` : cmd.sort === 'copies' ? asc(copies) : priority;
     const rows = await tx.select({hash:t.infoHash,name:t.name,size:t.size,valid,alert,copies,
@@ -162,10 +166,11 @@ export async function watchPage(database:Database, cmd:Extract<Command,{action:'
       .from(t).leftJoin(w,eq(w.torrentId,t.id)).where(and(visible,cmd.alerts ? alert : undefined,
         cmd.search ? sql`(strpos(lower(${t.name}),lower(${cmd.search}))>0 or strpos(${t.infoHash},lower(${cmd.search}))=1)` : undefined))
       .orderBy(sort,t.infoHash).offset((cmd.page-1)*25).limit(26);
-    return {enabled:!!state.epoch,fresh:fresh(state,now),more:rows.length>25,
+    return {enabled:!!state.epoch,fresh:fresh(state,now),more:rows.length>25,volumes:preservation?.volumes,
       rows:rows.slice(0,25).map(({valid,until,history,...row}) => ({
         ...row, history:history ?? '.'.repeat(24),calling:!!(row.alert && until && until>now),
-        signal:classify(valid && history ? Number(history.at(-1)) : null),
+        verifiedAt:row.copies ? preservation?.entries[row.hash]?.checked ?? null : null,
+        signal:classify(valid && history ? Number(history.at(-1)) : null,0,row.copies),
       }))};
   });
 }

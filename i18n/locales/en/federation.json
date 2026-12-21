@@ -1,5 +1,13 @@
 {
   "rarity": {
+    "volumes": "Preservation volumes",
+    "ready": "Ready",
+    "offline": "Offline",
+    "closed": "Outside window or lease expired",
+    "draining": "Draining",
+    "stale": "Preservation report unavailable or stale. Copies need confirmation.",
+    "local": "Reserved space and maximum rate per host. Change quotas on the local agent.",
+    "checked": "Checked",
     "label": "Fragile swarms",
     "description": "Find torrents at risk of losing their last complete source.",
     "live": "Local monitoring active",

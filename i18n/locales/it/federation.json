@@ -1,5 +1,13 @@
 {
   "rarity": {
+    "volumes": "Volumi di conservazione",
+    "ready": "Pronto",
+    "offline": "Offline",
+    "closed": "Fuori orario o accordo scaduto",
+    "draining": "Trasferimento in corso",
+    "stale": "Rapporto assente o scaduto. Le copie richiedono conferma.",
+    "local": "Spazio riservato e velocità massima per host. Imposta le quote tramite l’agente locale.",
+    "checked": "Verificato il",
     "label": "Fonti a rischio",
     "description": "Individua i torrent che rischiano di perdere l’ultima fonte completa.",
     "live": "Monitoraggio locale attivo",

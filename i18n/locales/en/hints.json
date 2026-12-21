@@ -1,5 +1,6 @@
 {
   "hints": {
+    "preservation": "Open {action} to see reserved space and hosts needing replacement.",
     "rarity": "Use {action} to find torrents that need help from members.",
     "reseed": "Open {action} to help if you already have the files.",
     "migrate": "Choose “{action}” to find your torrents without publishing files.",

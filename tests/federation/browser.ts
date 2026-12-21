@@ -47,6 +47,7 @@ async function exercise(receiving: boolean) {
       NITRO_SSL_KEY:readFileSync(process.env.LAB_KEY!, 'utf8'),
       DATABASE_URL:database.replace('lab_a',receiving ? 'lab_receiver' : 'lab_web'), DB_SSL:'false',
       REDIS_KEY_PREFIX:receiving ? 'receiver:' : 'sender:',
+      TRACKARR_PRESERVATION_REPORT:process.env.LAB_RARITY_UI === '1' ? 'e2e-results/federation/preservation/test-report.json' : '',
       NUXT_PUBLIC_TRACKER_HTTP_URL:receiving ? 'https://receiver.example/announce' : 'https://sender.example/announce',
       TRACKER_BACKUP_HTTP_URLS:receiving
         ? 'https://standby.example/announce,https://STANDBY.example:443/announce,http://plain.example/announce'

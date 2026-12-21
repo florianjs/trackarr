@@ -10,6 +10,7 @@ export const featureHints = {
   importedDownload: { version: 1, admin: false },
   migrate: { version: 1, admin: false },
   rarity: { version: 1, admin: true },
+  preservation: { version: 1, admin: true },
   reseed: { version: 1, admin: false },
 } as const;
 

@@ -15,6 +15,32 @@
     </header>
     <p v-if="error" role="alert">{{ t('monitor.refused') }}</p>
     <template v-if="report">
+      <template v-if="report.volumes !== undefined">
+        <p v-if="!report.volumes" role="status" class="card p-4">{{ t('rarity.stale') }}</p>
+        <template v-else>
+          <FeatureHint v-slot="{ dismiss }" feature="preservation">
+            <button class="underline font-semibold" @click="expanded = true; dismiss()">{{ t('rarity.volumes') }}</button>
+          </FeatureHint>
+          <section class="card p-4 text-sm">
+            <button class="actions font-semibold" :aria-expanded="expanded" @click="expanded = !expanded">
+              <Icon name="ph:hard-drives" class="text-xl" />{{ t('rarity.volumes') }} ({{ report.volumes.length }})
+              <Icon :name="expanded ? 'ph:caret-up' : 'ph:caret-down'" />
+            </button>
+            <template v-if="expanded">
+              <p class="note mt-2">{{ t('rarity.local') }}</p>
+              <div v-for="volume in report.volumes" :key="volume.id" class="volume">
+                <strong><bdi>{{ volume.id }}</bdi></strong>
+                <span>{{ t('rarity.' + volume.status) }}</span>
+                <div>
+                  <progress :max="volume.quota" :value="volume.used" :aria-label="volume.id" />
+                  <bdi>{{ formatSize(volume.used) }} / {{ formatSize(volume.quota) }}</bdi>
+                </div>
+                <bdi>{{ formatSize(volume.rate) }}/s</bdi>
+              </div>
+            </template>
+          </section>
+        </template>
+      </template>
       <FeatureHint v-if="report.enabled" v-slot="{ dismiss }" feature="rarity">
         <button class="underline font-semibold" @click="alerts = true; dismiss(); reset()">{{ t('rarity.alerts') }}</button>
       </FeatureHint>
@@ -40,6 +66,7 @@
           <div class="identity">
             <NuxtLink :to="'/torrents/' + row.hash">{{ row.name }}</NuxtLink>
             <small>{{ formatSize(row.size) }} · {{ t('rarity.copies') }} {{ row.copies }}</small>
+            <small v-if="row.verifiedAt">{{ t('rarity.checked') }} {{ date(row.verifiedAt) }}</small>
           </div>
           <div>
             <strong class="status">
@@ -77,6 +104,7 @@ import { HOUR, watchSorts, type WatchSort, type WatchPage, type WatchRow } from 
 
 const { t, locale } = useI18n();
 const report = ref<WatchPage|null>(null);
+const expanded = ref(false);
 const sort = ref<WatchSort>('urgency');
 const search = ref(''), query = ref(''), page = ref(1);
 const alerts = ref(false), busy = ref(false), error = ref(false);
@@ -115,7 +143,7 @@ async function load(command?: {action:'toggle'|'call';enable:boolean;hash?:strin
 let timer: ReturnType<typeof setInterval>;
 onMounted(() => {
   void load();
-  timer = setInterval(() => { if (!document.hidden && report.value?.enabled) void load(); }, 60_000);
+  timer = setInterval(() => { if (!document.hidden && (report.value?.enabled || report.value?.volumes !== undefined)) void load(); }, 60_000);
 });
 onUnmounted(() => clearInterval(timer));
 </script>
@@ -132,6 +160,11 @@ header p { max-width:min(65%,64ch); line-height:1.55; margin:9px 0 16px; font-si
 header .switch { background:#f5f7fb; color:#051224 }
 header .refresh { border:1px solid #ffffff70; color:white; background:#05122499 }
 .tools { gap:16px }
+.volume { display:grid; grid-template-columns:1fr 1fr 2fr 1fr; gap:12px; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid rgb(var(--line)) }
+.volume progress { display:block; appearance:none; width:100%; height:7px; border:0; border-radius:5px; overflow:hidden; background:rgb(var(--line)); margin-bottom:6px; accent-color:rgb(var(--free)) }
+.volume progress::-webkit-progress-bar { background:rgb(var(--line)) }
+.volume progress::-webkit-progress-value { background:rgb(var(--free)); border-radius:5px }
+.volume progress::-moz-progress-bar { background:rgb(var(--free)) }
 .search { position:relative; flex:1 1 190px }
 .search input { padding-inline-end:46px; width:100% }
 .search button { position:absolute; inset-inline-end:0; width:42px; height:100%; display:grid; place-items:center }
@@ -161,6 +194,8 @@ dl div+div { margin-top:6px }
   header p { max-width:80% }
 }
 @container (max-width:530px) {
+  .volume { grid-template-columns:1fr 1fr; gap:6px }
+  .volume div { grid-column:1 / -1 }
   article { grid-template-columns:100%; padding:16px }
   dl { display:grid; grid-template-columns:1fr 1fr; gap:6px }
   dl div+div { margin-top:0 }

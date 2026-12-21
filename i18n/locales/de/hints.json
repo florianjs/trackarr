@@ -1,5 +1,6 @@
 {
   "hints": {
+    "preservation": "Unter „{action}“ siehst du reservierten Speicher und zu ersetzende Hosts.",
     "rarity": "Mit „{action}“ siehst du, wo Mitglieder helfen können.",
     "reseed": "Öffne „{action}“, um mit vorhandenen Dateien zu helfen.",
     "migrate": "Mit „{action}“ findest du Torrents ohne Veröffentlichung.",

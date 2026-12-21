@@ -1,5 +1,13 @@
 {
   "rarity": {
+    "volumes": "Volúmenes de conservación",
+    "ready": "Listo",
+    "offline": "Sin conexión",
+    "closed": "Fuera de horario o plazo vencido",
+    "draining": "En traslado",
+    "stale": "Informe de conservación ausente o caducado. Las copias requieren confirmación.",
+    "local": "Espacio reservado y velocidad máxima por proveedor. Ajusta las cuotas en el agente local.",
+    "checked": "Verificado el",
     "label": "Fuentes en riesgo",
     "description": "Detecta torrents que podrían perder su última fuente completa.",
     "live": "Seguimiento local activo",

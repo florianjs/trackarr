@@ -52,9 +52,11 @@ export interface WatchRow {
   measured: number | null;
   signal: Signal;
   copies: number;
+  verifiedAt: number | null;
   calling: boolean;
 }
 export interface WatchPage {
+  volumes?: {id:string;quota:number;used:number;rate:number;status:'ready'|'closed'|'offline'|'draining'}[] | null;
   enabled: boolean;
   fresh: boolean;
   rows: WatchRow[];

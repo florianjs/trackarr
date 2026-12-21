@@ -1,5 +1,6 @@
 {
   "hints": {
+    "preservation": "打开“{action}”查看预留空间和需要更换的主机。",
     "rarity": "选择“{action}”查看哪些种子需要会员帮助。",
     "reseed": "如果已有文件，请打开“{action}”查看如何帮忙。",
     "migrate": "点击“{action}”，无需发布文件即可查找种子。",

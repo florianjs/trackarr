@@ -1,5 +1,13 @@
 {
   "rarity": {
+    "volumes": "Speicher für Sicherungskopien",
+    "ready": "Bereit",
+    "offline": "Offline",
+    "closed": "Zeitfenster oder Laufzeit abgelaufen",
+    "draining": "Umzug läuft",
+    "stale": "Bericht fehlt oder ist veraltet. Kopien müssen bestätigt werden.",
+    "local": "Reservierter Speicher und maximale Datenrate pro Anbieter. Kontingente am lokalen Agenten ändern.",
+    "checked": "Geprüft am",
     "label": "Gefährdete Quellen",
     "description": "Finde Torrents, die ihre letzte vollständige Quelle verlieren könnten.",
     "live": "Lokale Überwachung aktiv",

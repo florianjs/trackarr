@@ -1,5 +1,6 @@
 {
   "hints": {
+    "preservation": "Apri «{action}» per vedere lo spazio riservato e gli host da sostituire.",
     "rarity": "Usa «{action}» per vedere dove chiedere aiuto agli utenti.",
     "reseed": "Apri «{action}» per aiutare se hai già i file.",
     "migrate": "Scegli «{action}» per ritrovare i torrent senza pubblicare file.",

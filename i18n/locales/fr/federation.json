@@ -1,5 +1,13 @@
 {
   "rarity": {
+    "volumes": "Volumes de conservation",
+    "ready": "Prêt",
+    "offline": "Hors ligne",
+    "closed": "Hors plage ou bail expiré",
+    "draining": "Relève en cours",
+    "stale": "Rapport de conservation indisponible ou périmé. Les copies restent à confirmer.",
+    "local": "Espace réservé et débit maximal déclarés par chaque hébergeur. Les quotas se règlent sur l’agent local.",
+    "checked": "Contrôle le",
     "label": "Sources fragiles",
     "description": "Repérez les torrents qui risquent de perdre leur dernière source complète.",
     "live": "Suivi local actif",
