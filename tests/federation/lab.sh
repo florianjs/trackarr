@@ -78,6 +78,7 @@ if [[ ${1:-} == --tracker ]]; then
   export LAB_TRACKER=1
 fi
 if [[ ${1:-} == --rarity-ui ]]; then export LAB_RARITY_UI=1; set -- --browser; fi
+if [[ ${1:-} == --panic ]]; then export LAB_PANIC=1; set -- --browser; fi
 if [[ ${1:-} == --browser || ${1:-} == --tracker ]]; then
   docker exec "$container" createdb -U postgres -T lab_a lab_web
   docker exec "$container" createdb -U postgres -T lab_a lab_receiver
@@ -90,7 +91,7 @@ if [[ ${1:-} == --browser || ${1:-} == --tracker ]]; then
     -subj '/CN=partner.example' -addext 'subjectAltName=DNS:partner.example,IP:127.0.0.1' \
     -keyout "$certs/key.pem" -out "$certs/cert.pem"
   LAB_REDIS_CONTAINER="$cache" NODE_EXTRA_CA_CERTS="$certs/cert.pem" LAB_KEY="$certs/key.pem" ./node_modules/.bin/tsx tests/federation/browser.ts
-  if [[ ${LAB_RARITY_UI:-} == 1 ]]; then exit; fi
+  if [[ ${LAB_RARITY_UI:-} == 1 || ${LAB_PANIC:-} == 1 ]]; then exit; fi
 fi
 ./node_modules/.bin/tsx tests/federation/lab.ts
 ./node_modules/.bin/tsx tests/federation/sync.ts

@@ -1,7 +1,9 @@
 // Optional smoke test using only disposable services from lab.sh and a local build.
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
@@ -39,9 +41,13 @@ async function exercise(receiving: boolean) {
   await once(socket, 'close');
   const appSecret = receiving ? receiverSecret : secret();
   const ipSecret = secret();
+  const panic = process.env.LAB_PANIC === '1' ? await import('./panic') : null;
+  const scratch = panic ? mkdtempSync(join(tmpdir(), 'trackarr-panic-')) : null;
+  const logs: Buffer[] = [];
   const launch = (demo = false, port = address.port) => spawn(process.execPath, ['.output/server/index.mjs'], {
-    stdio: 'inherit',
+    stdio: panic ? 'pipe' : 'inherit',
     env: {
+      ...(scratch ? { TMPDIR:scratch, TMP:scratch, TEMP:scratch } : {}),
       PATH: process.env.PATH, NODE_ENV:'production', HOST:'127.0.0.1', PORT:String(port),
       NITRO_SSL_CERT:readFileSync(process.env.NODE_EXTRA_CA_CERTS!, 'utf8'),
       NITRO_SSL_KEY:readFileSync(process.env.LAB_KEY!, 'utf8'),
@@ -58,9 +64,11 @@ async function exercise(receiving: boolean) {
     },
   });
   let app = launch();
+  app.stdout?.on('data', chunk => logs.push(chunk));
+  app.stderr?.on('data', chunk => logs.push(chunk));
   const stop = async (target = app) => {
     if (target.exitCode === null && target.signalCode === null) {
-      const exited = once(target, 'exit');
+      const exited = once(target, 'close');
       target.kill();
       await exited;
     }
@@ -92,6 +100,7 @@ async function exercise(receiving: boolean) {
       })) await page.getByRole('textbox',{name,exact:true}).fill(value);
       await page.getByRole('button',{name:'Create Admin Account'}).click();
       await expect(page.getByRole('link',{name:'Administration'})).toBeVisible({timeout:40000});
+      if (panic) return await panic.exercisePanic(page,baseURL,database,appSecret);
       if (process.env.LAB_RARITY_UI === '1') {
         const { rarityUI } = await import('./rarity-browser');
         return await rarityUI(page,baseURL,database.replace('lab_a','lab_web'));
@@ -571,8 +580,16 @@ async function exercise(receiving: boolean) {
         console.log('OK moderator, ordinary member and revoked session denied on all federation admin endpoints');
       } finally { await roles.end(); }
     } finally { await browser.close(); }
-  } finally { await stop(); }
+  } finally {
+    await stop();
+    if (panic && scratch) {
+      panic.checkRedaction(Buffer.concat(logs).toString(), 'Nuxt output');
+      assert.equal(readdirSync(scratch).length,0,'Unexpected temporary files');
+      rmdirSync(scratch);
+      console.log('OK application logs and isolated temporary directory');
+    }
+  }
 }
 
 await exercise(false);
-if (process.env.LAB_RARITY_UI !== '1') await exercise(true);
+if (process.env.LAB_RARITY_UI !== '1' && process.env.LAB_PANIC !== '1') await exercise(true);
