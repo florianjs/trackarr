@@ -37,5 +37,14 @@ doc/.vitepress/cache
 doc/.vitepress/dist
 .dev-test
 e2e-results/
+e2e/.state/
+**/test-results/
+**/playwright-report/
+**/blob-report/
+**/playwright/.auth/
+**/playwright/.cache/
+**/coverage/
+**/.vitest/
+tests/load/out/
 e2e/node_modules/
 tests/load/creds.json
