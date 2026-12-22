@@ -442,6 +442,18 @@ async function exercise(receiving: boolean) {
         const join={action:'join',scope:offer.scope,notice:pilotNotice,confirm:true};
         const [enrolled]=await (await command(join)).json();
         assert(enrolled.choice);
+        // Staff access waiting for two-factor: the choice stays withdrawable,
+        // without a way to join. Settings are cached, so restart around it.
+        const restart=async()=>{ await stop(); app=launch(); await healthy(); };
+        await pilotDb`insert into settings(key,value) values('staff_two_factor_required','true')
+          on conflict (key) do update set value=excluded.value`;
+        await restart();
+        assert.equal((await command(join)).status(),403);
+        await page.reload();
+        await expect(choices.getByRole('button',{name:'سحب الموافقة'})).toBeVisible();
+        await expect(choices.getByRole('button',{name:'عرض الشروط'})).toHaveCount(0);
+        await pilotDb`delete from settings where key='staff_two_factor_required'`;
+        await restart();
         for(const moderator of [true,false]) {
           await pilotDb`update users set is_admin=false, is_moderator=${moderator} where id=${account}`;
           const own=await (await command({action:'list'})).json();

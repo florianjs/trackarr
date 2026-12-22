@@ -43,7 +43,9 @@
 import type { PeerChoice } from '~~/server/federation/peerConsent';
 import { participationDays, peerLifetimeSeconds, pilotNotice } from '~~/shared/utils/peerConsent';
 
-// A former administrator only sees, and can withdraw, choices already made.
+// A former administrator, or one whose staff access waits for two-factor, only
+// sees and can withdraw choices already made. Any other member sees nothing,
+// not even a loading error about a trial they cannot join.
 defineProps<{admin:boolean}>();
 const {t,locale}=useI18n();
 const guide=ref<{dismiss:()=>void}|null>(null);
