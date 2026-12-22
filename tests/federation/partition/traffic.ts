@@ -2,38 +2,74 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { checkHandlers } from './handler';
+import { readSummary } from './reads';
+import { checkLocalSamples, phases, type Layout } from './local';
 import { stop } from '../v1/cluster';
 import { checkTraffic, type Traffic, type Timing } from './workload';
 import type { Name, Site } from './services';
 import type { Recovery } from './rebuild';
 
-export async function driver(sites:Site[],trackers:Map<Name,string>,timing:Timing) {
+function worker(sites:Site[],trackers:Map<Name,string>,timing:Timing,trace:boolean) {
   const child=spawn(process.execPath,['--import','tsx','tests/federation/partition/driver.ts'],{
     stdio:['pipe','pipe','inherit'],env:{PATH:process.env.PATH},
   });
   const done=once(child,'exit');
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+  child.stdin.on('error',()=>{}); // Early exit is checked below.
+  child.stdin.write(JSON.stringify({timing,trace,sites:sites.map(s=>({
+    name:s.name,announce:trackers.get(s.name),owner:s.owner,reader:s.passkey,
+  }))})+'\n');
+  if(!trace) child.stdin.end();
+  return {
+    ready:async()=> (await lines.next()).value,
+    go:(start:number)=>child.stdin.end(start+'\n'),
+    async read(start:number) {
+      const line=await lines.next();
+      assert.equal((await done)[0],0,'HTTP driver failed');
+      assert(!line.done);
+      const traffic:Traffic=JSON.parse(line.value);
+      assert.equal(traffic.start,start);
+      assert.deepEqual(traffic.sites.map(s=>s.name),sites.map(s=>s.name));
+      return traffic;
+    },
+    close:()=>stop(child),
+  };
+}
+
+export async function driver(sites:Site[],trackers:Map<Name,string>,timing:Timing,
+  layout?:Layout,journals?:Map<Name,()=>Promise<unknown>>) {
+  const groups=layout==='isolated'?sites.map(site=>[site]):[sites];
+  const workers=groups.map(group=>worker(group,trackers,timing,!!layout));
+  const close=async()=>{await Promise.all(workers.map(w=>w.close()));};
   try {
-    child.stdin.end(JSON.stringify({timing,sites:sites.map(s=>({
-      name:s.name,announce:trackers.get(s.name),owner:s.owner,reader:s.passkey,
-    }))})+'\n');
-    const start=Number((await lines.next()).value);
+    const ready=await Promise.all(workers.map(w=>w.ready()));
+    const start=layout ? Date.now()+250 : Number(ready[0]);
     assert(Number.isSafeInteger(start) && start>0);
+    if(layout) {
+      assert(ready.every(line=>line==='READY'));
+      for(const w of workers) w.go(start);
+      while(Date.now()<start) await sleep(start-Date.now());
+    }
     return {
-      start,
+      start,close,
       async read() {
-        const line=await lines.next();
-        assert.equal((await done)[0],0,'HTTP driver failed');
-        assert(!line.done);
-        const traffic:Traffic=JSON.parse(line.value);
-        assert.equal(traffic.start,start);
+        const results=await Promise.all(workers.map(w=>w.read(start)));
+        const traffic:Traffic={start,end:Math.max(...results.map(t=>t.end)),sites:results.flatMap(t=>t.sites)};
         const stats=checkTraffic(traffic,timing);
-        return {traffic,stats};
+        if(!layout) return {traffic,stats};
+        assert(journals);
+        const samples=traffic.sites;
+        checkLocalSamples(samples);
+        const range=checkHandlers({...traffic,sites:samples});
+        const reads=await Promise.all(samples.map(async sample=>
+          readSummary(sample,await journals.get(sample.name)!())));
+        return {traffic:{...traffic,layout,range,reads,phases:samples.map(phases)},stats};
       },
-      close:()=>stop(child),
     };
   } catch(error) {
-    await stop(child);
+    await close();
     throw error;
   }
 }

@@ -5,6 +5,7 @@ import { readSummary } from './federation/partition/reads';
 import { batchPlan, leadMs, peakKeys, warmupOffsets, warmupPlan, warmupStats } from './federation/partition/warmup';
 import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
 import { assignment } from './federation/partition/asymmetric';
+import { checkLocalSamples, localComparisons, localPlan, phases, type LocalSamples } from './federation/partition/local';
 
 describe('federation partition measurements',()=>{
   it('pins the exact inputs of the short and full exercises outside the databases',()=>{
@@ -53,6 +54,54 @@ describe('concurrent HTTP and recovery workload',()=>{
       })},
     }));
   }
+
+  it('pairs local generators by site, route and recovery without mixing handler and HTTP times',()=>{
+    const windows=localPlan.map(({layout},i)=>{
+      const step=localPlan.slice(0,i).filter(w=>w.layout===layout).length;
+      const w=fixture()[step]!;
+      const sites=w.traffic.sites.map(s=>{
+        const n=s.latency.length;
+        const delayed=w.rebuilding && s.name==='b';
+        return {...s,latency:Array<number>(n).fill(delayed && layout==='shared'?1.5:1),
+          handlerUs:Array<number>(n).fill(delayed && layout==='isolated'?200:100)};
+      });
+      return {...w,traffic:{...w.traffic,layout,sites}};
+    });
+    for (const blocked of [false,true]) {
+      for (const rebuilding of [false,true]) {
+        const order=localPlan.filter((w,i)=>Boolean(i%2)===blocked && (w.timing.recoveryAt!==null)===rebuilding);
+        expect(order).toHaveLength(4);
+        expect(order[0]!.layout).not.toEqual(order[1]!.layout);
+        expect(order[2]!.layout).toEqual(order[1]!.layout);
+        expect(order[3]!.layout).toEqual(order[0]!.layout);
+      }
+    }
+    for (const layout of ['shared','isolated']) {
+      expect(localPlan.filter(w=>w.layout===layout).map(w=>w.timing.recoveryAt!==null)).toEqual(plan);
+    }
+    const [shared,isolated]=localComparisons(windows);
+    expect(shared!.client.filter(r=>r.over).map(r=>r.name)).toEqual(['b','b']);
+    expect(shared!.handler.some(r=>r.over)).toBe(false);
+    expect(isolated!.client.some(r=>r.over)).toBe(false);
+    expect(isolated!.handler.filter(r=>r.over).map(r=>r.name)).toEqual(['b','b']);
+    expect(()=>localComparisons(windows.slice(1))).toThrow();
+    windows[0]!.traffic.sites[0]!.handlerUs.pop();
+    expect(()=>localComparisons(windows)).toThrow();
+  });
+
+  it('computes the remainder per request, including the slowest requests',()=>{
+    const s:LocalSamples={name:'b',latency:[5,8,7],handlerUs:[4000,1000,5000],
+      headersMs:[4.5,6,6],lag:[1,2,3],arrivalUs:[1,2,3],reads:[],bytes:213};
+    checkLocalSamples([s]);
+    const {headersMs,...missing}=s;
+    expect(()=>checkLocalSamples([missing])).toThrow();
+    expect(()=>phases({...s,headersMs:headersMs.slice(1)})).toThrow();
+    expect(phases(s)).toMatchObject({outsideMs:{p99:7},beforeHeadersOutsideMs:{p99:5},
+      afterHeadersMs:{p99:2},slowest:{count:1,handlerShare:0.125}});
+    expect(()=>phases({...s,headersMs:[3,6,6]})).toThrow();
+    expect(()=>phases({...s,headersMs:[4.5,9,6]})).toThrow();
+    expect(()=>phases({...s,handlerUs:[4000,0,5000]})).toThrow();
+  });
 
   it('schedules a double first second followed by seven steady seconds per site',()=>{
     for (const rate of Object.values(rates)) {

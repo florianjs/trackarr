@@ -77,7 +77,7 @@ if [[ ${1:-} == --partition && ${2:-} == --load ]]; then
   for name in lab_d lab_e; do
     docker exec "$container" createdb -U postgres -T lab_a "$name"
   done
-  if [[ ${3:-} == --generators ]]; then
+  if [[ ${3:-} == --generators || ${3:-} == --local-trace ]]; then
     cargo build --manifest-path tracker/Cargo.toml --release --locked --offline \
       --features announce-timing --target-dir tracker/target/announce-lab
   else

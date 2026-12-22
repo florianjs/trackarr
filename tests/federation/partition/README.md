@@ -17,6 +17,14 @@ The short run exercises one healthy window and one outage. The full run alternat
 - A TCP relay carries A's requests to B. During an outage it accepts the connection and discards the TLS handshake. Other routes still use their original local ports. A must retrieve a new listing from C, and B must retrieve one from A, before A's check of B times out. The driver checks the bytes, source link, category and pending moderation status of every import. C only exports.
 - The healthy runs schedule A's two bulk downloads in sequence because each can reserve the full shared input budget. The outage happens during a canary check, before that reservation. This experiment does not simulate a stalled object download or a withdrawn warrant canary. A brief loss of connectivity with an unexpired canary permits catch-up. A quarantine requires manual clearance.
 
+## Compare the local HTTP generators
+
+Run `bash tests/federation/lab.sh --partition --load --local-trace` on an idle host with the same prerequisites as the full load test. This uses the loopback-only `announce-timing` tracker. No SSH hosts are needed. It alternates one Node process serving all three sites with one process per site. The coordinator waits for all generators to warm their connections and sets a common start time. Each configuration runs the same eight windows, including four outages and four recoveries. The driver order reverses between repetitions of a given network and recovery condition. Across both configurations the test checks 115,200 announcements and 64 pending listings on each successor.
+
+Look in `e2e-results/federation/http-local/run-*/`. Compare the two `layout` values separately for each site and route. The client and Rust comparisons both enforce the existing p95 and p99 limits, including control spread. The ordinary `--load` run still uses the production tracker and remains the release check.
+
+In each `http-*.json`, `traffic.phases` splits each elapsed request into Rust handler time, the remaining time until the client sees the headers, and body consumption and validation. The remainder includes client scheduling, transport, queueing and work outside the timed handler. It cannot identify any one of these causes by itself. `slowest.handlerShare` divides the total handler time by the total client time for the slowest 1% of requests in that window. Pair timestamps by request index before computing distributions. Scheduling lag before dispatch is reported separately. `traffic.reads` checks the database journal and lookup counts for the same window.
+
 ## Interpreting the report
 
 Every run creates a unique directory under `e2e-results/federation/partition/`. Compare the SHA-256 of `manifest.json` before comparing measurements. Tests pin both corpus versions. The independent inputs are small synthetic private torrents. This workload measures catalogue isolation, not succession or file replication.
