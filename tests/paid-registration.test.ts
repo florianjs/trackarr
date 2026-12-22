@@ -440,6 +440,52 @@ describe('nano', () => {
     }
   });
 
+  it('does not count a pending transfer the account has received since', () => {
+    const amount = 2n * 10n ** 30n;
+    const receipt = sumNanoReceivable(
+      {
+        STILL: { amount: amount.toString(), local_timestamp: '1700000500', confirmed: 'true', receivable: '1' },
+        RECEIVED: { amount: amount.toString(), local_timestamp: '1700000500', confirmed: 'true', receivable: '0' },
+        OLD_NODE: { amount: amount.toString(), local_timestamp: '1700000500', confirmed: 'true', pending: '0' },
+      },
+      amount,
+      1_700_000_000
+    );
+    expect(receipt).toEqual({ confirmed: amount, unconfirmed: 0n, txids: ['STILL'] });
+  });
+
+  it('fails the check of an unpaid invoice when the account was not read in full', async () => {
+    const amount = 10n ** 30n + XNO_TAG_UNIT;
+    const stub = (opts: { history: 'endless' | 'short'; receivable: number }) =>
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        const body = JSON.parse(init.body);
+        const reply =
+          body.action === 'account_history'
+            ? opts.history === 'endless'
+              ? // Always newer blocks than the invoice, and always an older page
+                { history: [{ type: 'send', amount: '1', height: '5000', hash: 'X', confirmed: 'true' }], previous: 'P' }
+              : { history: [{ type: 'receive', amount: '1', height: '10', hash: 'Y', confirmed: 'true' }] }
+            : body.action === 'receivable'
+              ? { blocks: Object.fromEntries(Array.from({ length: opts.receivable }, (_, i) => [`H${i}`, '5'])) }
+              : { blocks: {} };
+        return new Response(JSON.stringify(reply));
+      });
+    try {
+      stub({ history: 'endless', receivable: 0 });
+      await expect(checkXnoInvoice('https://rpc.invalid/a', GENESIS, amount, 50, 0)).rejects.toThrow(/history incomplete/);
+      stub({ history: 'short', receivable: 1000 });
+      await expect(checkXnoInvoice('https://rpc.invalid/b', GENESIS, amount, 50, 0)).rejects.toThrow(/list incomplete/);
+      stub({ history: 'short', receivable: 999 });
+      await expect(checkXnoInvoice('https://rpc.invalid/c', GENESIS, amount, 50, 0)).resolves.toEqual({
+        confirmed: 0n,
+        unconfirmed: 0n,
+        txids: [],
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('counts pending transfers seen after the invoice', () => {
     const amount = 2n * 10n ** 30n;
     const receipt = sumNanoReceivable(

@@ -99,6 +99,19 @@ const XNO_NEXT_TAG_KEY = 'payments_xno_next_tag';
 // A Nano amount is not handed out again while an invoice with it may still be
 // paid: open invoices, and any invoice from the last 30 days
 const XNO_AMOUNT_REUSE_MS = 30 * 86_400_000;
+// Amounts handed out in the last 30 days ("raw:ms,raw:ms"), kept apart from the
+// invoices: purging an unpaid account deletes its invoice, but its amount must
+// stay reserved in case the payment still arrives
+const XNO_RESERVED_KEY = 'payments_xno_reserved';
+
+function parseXnoReserved(value: string | undefined, since: number): Map<string, number> {
+  const reserved = new Map<string, number>();
+  for (const item of (value ?? '').split(',')) {
+    const [raw, at] = item.split(':');
+    if (raw && /^\d+$/.test(raw) && Number(at) >= since) reserved.set(raw, Number(at));
+  }
+  return reserved;
+}
 
 /**
  * Nano invoice: the price plus the first free tag. Call under
@@ -109,6 +122,12 @@ async function takeXnoAmount(tx: Tx, price: bigint): Promise<bigint> {
     .select({ value: settings.value })
     .from(settings)
     .where(eq(settings.key, XNO_NEXT_TAG_KEY));
+  const now = Date.now();
+  const [reservedRow] = await tx
+    .select({ value: settings.value })
+    .from(settings)
+    .where(eq(settings.key, XNO_RESERVED_KEY));
+  const reserved = parseXnoReserved(reservedRow?.value, now - XNO_AMOUNT_REUSE_MS);
   const recent = await tx
     .select({ amount: registrationPayments.amount })
     .from(registrationPayments)
@@ -117,19 +136,25 @@ async function takeXnoAmount(tx: Tx, price: bigint): Promise<bigint> {
         eq(registrationPayments.currency, 'xno'),
         or(
           inArray(registrationPayments.status, [...OPEN_STATUSES]),
-          gt(registrationPayments.createdAt, new Date(Date.now() - XNO_AMOUNT_REUSE_MS))
+          gt(registrationPayments.createdAt, new Date(now - XNO_AMOUNT_REUSE_MS))
         )
       )
     );
 
   const start = /^\d+$/.test(stored?.value ?? '') ? Number(stored!.value) : 1;
-  const picked = pickXnoAmount(price, start, new Set(recent.map((r) => r.amount)));
+  const taken = new Set([...recent.map((r) => r.amount), ...reserved.keys()]);
+  const picked = pickXnoAmount(price, start, taken);
   if (!picked) throw new Error('Every Nano amount tag is in use, try again later');
-  const value = String(picked.tag + 1);
-  await tx
-    .insert(settings)
-    .values({ key: XNO_NEXT_TAG_KEY, value })
-    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+  reserved.set(picked.amount.toString(), now);
+  for (const [key, value] of [
+    [XNO_NEXT_TAG_KEY, String(picked.tag + 1)],
+    [XNO_RESERVED_KEY, [...reserved].map(([raw, at]) => `${raw}:${at}`).join(',')],
+  ] as const) {
+    await tx
+      .insert(settings)
+      .values({ key, value })
+      .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+  }
   return picked.amount;
 }
 

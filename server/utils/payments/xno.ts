@@ -135,6 +135,9 @@ export interface NanoBlockInfo {
   amount: string;
   local_timestamp: string;
   confirmed: string | boolean;
+  /** "0" once the send has been received (blocks_info with receivable/pending) */
+  receivable?: string;
+  pending?: string;
 }
 
 /**
@@ -153,6 +156,9 @@ export function sumNanoReceivable(
   for (const [hash, block] of Object.entries(blocks)) {
     if (block.amount !== amount.toString()) continue;
     if (Number(block.local_timestamp) < notBefore) continue;
+    // Received since the receivable list was read: the receive is counted
+    // from the history instead (or on the next check), never twice
+    if (block.receivable === '0' || block.pending === '0') continue;
     txids.push(hash);
     if (String(block.confirmed) === 'true') confirmed += amount;
     else unconfirmed += amount;
@@ -211,12 +217,17 @@ export async function checkXnoInvoice(
   // History, newest first, down to the height the invoice started at
   const entries: NanoHistoryEntry[] = [];
   let head: string | undefined;
+  // False when the page budget ran out before the invoice's start height
+  let historyComplete = false;
   for (let page = 0; page < HISTORY_PAGES; page++) {
     const result = await historyPage(rpcUrl, address, head);
     const history = Array.isArray(result.history) ? result.history : [];
     entries.push(...history);
     const last = history.at(-1);
-    if (!result.previous || !last || Number(last.height) <= startHeight + 1) break;
+    if (!result.previous || !last || Number(last.height) <= startHeight + 1) {
+      historyComplete = true;
+      break;
+    }
     head = result.previous;
   }
   const received = sumNanoReceives(entries, amount, startHeight);
@@ -231,21 +242,34 @@ export async function checkXnoInvoice(
       threshold: XNO_TAG_UNIT.toString(),
     })
   );
-  const hashes = Object.entries(receivable.blocks || {})
-    .filter(([, raw]) => raw === amount.toString())
-    .map(([hash]) => hash);
+  const receivableBlocks = Object.entries(receivable.blocks || {});
+  const hashes = receivableBlocks.filter(([, raw]) => raw === amount.toString()).map(([hash]) => hash);
   let pending: ChainReceipt = { confirmed: 0n, unconfirmed: 0n, txids: [] };
   if (hashes.length > 0) {
     const info = await nanoRpc<{ blocks: Record<string, NanoBlockInfo> }>(rpcUrl, {
       action: 'blocks_info',
       hashes,
+      // Whether each send is still unreceived ("pending" before node V24)
+      receivable: 'true',
+      pending: 'true',
     });
     pending = sumNanoReceivable(info.blocks ?? {}, amount, notBefore);
   }
 
-  return {
+  const total: ChainReceipt = {
     confirmed: received.confirmed + pending.confirmed,
     unconfirmed: received.unconfirmed + pending.unconfirmed,
     txids: [...received.txids, ...pending.txids],
   };
+  // A partial read is not proof that nothing arrived: report a failed check
+  // (the watcher then keeps the account) unless the invoice is already paid
+  const receivableComplete = receivableBlocks.length < RECEIVABLE_COUNT;
+  if (total.confirmed < amount && (!historyComplete || !receivableComplete)) {
+    throw new Error(
+      historyComplete
+        ? `receivable: ${RECEIVABLE_COUNT}+ pending transfers, list incomplete`
+        : `account_history: more than ${HISTORY_PAGES * HISTORY_PAGE} blocks since the invoice, history incomplete`
+    );
+  }
+  return total;
 }
