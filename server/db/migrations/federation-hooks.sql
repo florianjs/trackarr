@@ -143,8 +143,44 @@ BEGIN
   RETURN NULL;
 END $$;
 
--- Tags and artwork are local today. Track their edits for a future illustrated
--- profile without changing the epoch of an unchanged private v1 info dictionary.
+-- Local image edits invalidate the cached illustrated receipt immediately.
+-- Leave torrent-only cases and the publication epoch of the info dict alone.
+CREATE OR REPLACE FUNCTION federation_artwork_change() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  affected text[];
+BEGIN
+  IF current_setting('trackarr.panic_rewrite', true) = 'on' THEN RETURN NULL; END IF;
+  IF TG_TABLE_NAME = 'torrent_screenshots' THEN
+    affected := ARRAY[OLD.torrent_id, NEW.torrent_id];
+  ELSIF TG_TABLE_NAME = 'uploads' THEN
+    IF OLD.name !~ '^(poster|banner)-' THEN RETURN NULL; END IF;
+    affected := ARRAY(SELECT id FROM torrents WHERE poster=OLD.name OR banner=OLD.name);
+  ELSE
+    affected := ARRAY[OLD.id];
+  END IF;
+  UPDATE federation_coverage c SET valid_until=NULL, diagnosis='changed', copies=0
+    FROM torrents t, federation_vault v
+    WHERE t.id=ANY(affected) AND c.hash=t.info_hash AND c.case_id=v.id AND NOT c.closed
+      AND c.diagnosis <> 'withdrawn' AND v.mandate::jsonb->'body'->>'kind'='illustrated-v1';
+  RETURN NULL;
+END $$;
+
+CREATE OR REPLACE TRIGGER federation_gallery_change
+AFTER INSERT OR UPDATE OR DELETE ON torrent_screenshots
+FOR EACH ROW EXECUTE FUNCTION federation_artwork_change();
+
+CREATE OR REPLACE TRIGGER federation_artwork_file
+AFTER UPDATE OF name,data OR DELETE ON uploads
+FOR EACH ROW EXECUTE FUNCTION federation_artwork_change();
+
+CREATE OR REPLACE TRIGGER federation_artwork_reference
+AFTER UPDATE OF description,poster,banner ON torrents
+FOR EACH ROW WHEN (OLD.description IS DISTINCT FROM NEW.description OR OLD.poster IS DISTINCT FROM NEW.poster
+  OR OLD.banner IS DISTINCT FROM NEW.banner)
+EXECUTE FUNCTION federation_artwork_change();
+
+-- Ordinary catalogue peers still only receive private v1 metadata.
 CREATE OR REPLACE FUNCTION federation_record_attachment() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

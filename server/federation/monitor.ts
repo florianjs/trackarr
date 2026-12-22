@@ -16,7 +16,7 @@ import { hash, MAX_BYTES } from './successionProof';
 const position=z.object({hash,id:z.union([z.uuid(),z.literal('')])}).strict();
 const rowSchema=position.extend({
   state:z.enum(reasons),name:z.string().nullable(),scope:z.enum(['mandate','storage','none']),
-  visible:z.boolean(),copies:z.number().int().min(0).max(2),confirmed:z.number().nullable(),
+  illustrated:z.boolean(),visible:z.boolean(),copies:z.number().int().min(0).max(2),confirmed:z.number().nullable(),
 });
 export const monitorSchema=z.discriminatedUnion('action',[
   z.object({action:z.literal('list'),after:position.nullable(),search:z.string().trim().max(120),
@@ -65,6 +65,7 @@ export async function monitorPage(database:Database,cmd:Extract<Command,{action:
         select c.hash,c.case_id as id,t.name,
           coalesce(t.is_active and t.is_approved,false) as visible,
           case when v.id is not null then 'storage' else 'mandate' end as scope,
+          coalesce(v.mandate::jsonb->'body'->>'kind'='illustrated-v1',false) as illustrated,
           c.copies,extract(epoch from c.confirmed)*1000 as confirmed,
           case
             when c.closed then 'closed'
@@ -84,7 +85,7 @@ export async function monitorPage(database:Database,cmd:Extract<Command,{action:
           left join channels a on a.case_id=c.case_id
           left join succession_cases s on s.id=c.case_id left join federation_vault v on v.id=c.case_id
         union all
-        select t.info_hash,'',t.name,true,'none',0,null,
+        select t.info_hash,'',t.name,true,'none',false,0,null,
           case when p.n is null then 'local'
             when t.torrent_data is null or octet_length(t.torrent_data)=0 then 'invalid'
             when octet_length(t.torrent_data)>${MAX_BYTES} then 'large'
@@ -96,7 +97,7 @@ export async function monitorPage(database:Database,cmd:Extract<Command,{action:
       ), found as materialized (
         select * from diagnostics where ${match}
       ), page as (
-        select hash,id,name,visible,scope,state,confirmed,
+        select hash,id,name,visible,scope,illustrated,state,confirmed,
           case when state in ('verified','waiting','lost') then copies else 0 end as copies
         from found where ${filter} and ${after} order by hash,id limit ${monitorPageSize+1}
       )

@@ -13,6 +13,7 @@ import { fence, ownedLink, type Lease } from './lease';
 import { catalogCopy, federationDisabled, type Partner, type Query } from './protocol';
 import { FRESH, independent, verifyReceipt, type Receipt, type Scope, type Tx, type Watch } from './receipts';
 import { custody } from './succession';
+import { checkIllustrations, localImages, sourceDigest } from './artwork';
 import {
   HOUR, MAX_BYTES, attest, checksum, fingerprint, grantSchema, insist, noticeSchema,
   openShipment, openSite, shipmentSchema, verifyGrant, verifyNotice, type Grant, type Site,
@@ -47,13 +48,14 @@ export function storageDecision(grant:Grant) {
 
 // Decrypt the actual committed packet and reconstruct the canonical metadata.
 // A valid envelope or a database row alone does not count as a readable copy.
-export function readDeposit(site:Site,grant:Grant,shipment:ReturnType<typeof shipmentSchema.parse>) {
+export async function readDeposit(site:Site,grant:Grant,shipment:ReturnType<typeof shipmentSchema.parse>) {
   const {objects}=openShipment(site,storageDecision(grant),shipment,[grant.body.origin]);
   const item=grant.body.items[0]!;
   insist(objects.length===1 && grant.body.items.length===1);
   const object=objects[0]!;
-  insist(object.hash===item.hash && object.bytes.length<=MAX_BYTES && checksum(object.bytes)===item.digest);
-  insist(Buffer.from(catalogCopy(object.bytes,item.hash).torrent).equals(object.bytes));
+  insist(object.hash===item.hash && object.bytes.length<=MAX_BYTES);
+  const torrent=item.artwork ? await checkIllustrations(object.bytes,item.artwork) : object.bytes;
+  insist(checksum(torrent)===item.digest && Buffer.from(catalogCopy(torrent,item.hash).torrent).equals(torrent));
   return {hash:item.hash,bytes:object.bytes.length};
 }
 
@@ -80,7 +82,7 @@ export async function answerChallenge(database:Database,secret:string,linkId:str
         const {report}=await custody(tx,grant,linkId,site.publicKey);
         hashes=report.filter(r=>r.reason==='eligible').map(r=>r.hash);
       } else if (packet) {
-        try { hashes=[readDeposit(site,grant,shipmentSchema.parse(JSON.parse(packet))).hash]; }
+        try { hashes=[(await readDeposit(site,grant,shipmentSchema.parse(JSON.parse(packet)))).hash]; }
         catch { /* A damaged deposit must supersede the last positive report. */ }
       }
     }
@@ -101,7 +103,7 @@ function proof(w:Watch,link:Link|undefined,grant:Grant,scope:Scope,now:number) {
   } catch { return null; }
 }
 
-export async function progress(tx:Tx,id:string,record=false) {
+export async function progress(tx:Tx,id:string,record=false,publishing=false) {
   const {grant,scope,withdrawal,released,torrentId}=await dossier(tx,id);
   const pair=await tx.select().from(watches).where(eq(watches.caseId,id)).orderBy(watches.slot);
   insist(pair.length===2 && pair[0]!.slot===0 && pair[1]!.slot===1);
@@ -113,7 +115,10 @@ export async function progress(tx:Tx,id:string,record=false) {
   const revoked=!!withdrawal || acknowledgements>0;
   const allowed=!federationDisabled() && !!await localCanary(tx);
   const distinct=independent(pair);
-  const rows=await tx.select().from(coverage).where(eq(coverage.caseId,id));
+  // Serialize the cached diagnosis with attachment invalidation. An edit
+  // committed during a recheck must not be overwritten by a stale success.
+  const records=tx.select().from(coverage).where(eq(coverage.caseId,id));
+  const rows=await (record ? records.for('update') : records);
   const results=[];
   for (const item of grant.body.items) {
     const entry=rows.find(r=>r.hash===item.hash);
@@ -126,7 +131,15 @@ export async function progress(tx:Tx,id:string,record=false) {
     const epochs=pair.map(w=>offers.find(o=>o.linkId===w.linkId)?.epoch);
     let digest:string|undefined;
     try { if (row?.bytes) digest=checksum(catalogCopy(row.bytes,item.hash).torrent); } catch { /* invalid copy */ }
-    const current=!!row && !!row.category && channels.every(l=>l?.exports.includes(row.category!)) &&
+    let intact=true;
+    if (item.artwork && row) {
+      const [listing]=await tx.select({id:torrents.id,poster:torrents.poster,banner:torrents.banner,description:torrents.description})
+        .from(torrents).where(eq(torrents.id,row.id));
+      try {
+        intact=!!listing && sourceDigest(await localImages(tx,listing,publishing))===item.artwork.source;
+      } catch { intact=false; }
+    }
+    const current=intact && !!row && !!row.category && channels.every(l=>l?.exports.includes(row.category!)) &&
       digest===item.digest && (scope==='storage' ? (row.id===torrentId && (released ? row.approved : !row.approved && row.hold===id))
       : row.approved && item.epochs.every((epoch,i)=>epochs[i]===epoch));
     const revision=scope==='mandate' && digest && epochs.every(Boolean)
@@ -146,6 +159,7 @@ export async function progress(tx:Tx,id:string,record=false) {
       .orderBy(desc(coverage.confirmed)).limit(1);
     results.push({hash:item.hash,state,revision,expected:entry.revision,
       copies:current && allowed && !revoked && now<grant.body.until ? copies : 0,
+      images:item.artwork?.images.length ?? 0,
       confirmed:last?.confirmed?.getTime() ?? null,previous:last?.revision ?? null});
   }
   return {id,scope,released:!!released,acknowledgements,results,

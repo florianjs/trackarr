@@ -14,11 +14,26 @@ export const selection = z.array(hash).min(1).max(8).refine(a=>new Set(a).size==
 const pair = z.tuple([identity,identity]);
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
 const time = z.number().int().positive();
+export const MAX_ILLUSTRATED_BYTES = 384 * 1024;
+const artwork = z.object({
+  source:digest,
+  images:z.array(z.object({
+    slot:z.string().regex(/^(poster|banner|shot-([1-9]|1[0-2]))$/),
+    bytes:z.number().int().positive().max(MAX_ILLUSTRATED_BYTES),digest,
+  }).strict()).min(1).max(14),
+}).strict().refine(({images})=>{
+  const slots=images.map(image=>image.slot);
+  const expected=['poster','banner'].filter(slot=>slots.includes(slot));
+  let shot=0;
+  while (expected.length<slots.length) expected.push('shot-'+(++shot));
+  return slots.every((s,i)=>s===expected[i]) && images.reduce((sum,image)=>sum+image.bytes,0)<MAX_ILLUSTRATED_BYTES;
+});
+export type Artwork = z.infer<typeof artwork>;
 const item = z.object({
-  hash, digest, epochs:z.tuple([z.uuid(),z.uuid()]),
+  hash, digest, epochs:z.tuple([z.uuid(),z.uuid()]), artwork:artwork.optional(),
 }).strict();
 const mandate = z.object({
-  kind:z.literal('private-v1-local-only'), id:z.uuid(), origin:identity, keepers:pair,
+  kind:z.enum(['private-v1-local-only','illustrated-v1']), id:z.uuid(), origin:identity, keepers:pair,
   created:time, until:time, waitHours:z.number().int().min(1).max(720),
   items:z.array(item).min(1).max(8),
 }).strict();
@@ -107,6 +122,8 @@ export function authenticate(key:string,kind:Kind,doc:{body:unknown;signature:st
 }
 export function verifyGrant(grant:Grant, pin:string, kind:'mandate'|'storage'='mandate') {
   const g=grant.body;
+  if (g.kind==='illustrated-v1') insist(kind==='storage' && g.items.length===1 && g.items[0]?.artwork);
+  else insist(g.items.every(i=>!i.artwork));
   insist(g.origin===pin && g.until>g.created && g.until-g.created<=366*24*HOUR);
   distinct([pin,...g.keepers]);
   selection.parse(g.items.map(i=>i.hash));
