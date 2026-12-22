@@ -8,6 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # Read-only token: nothing here publishes, comments or pushes
 permissions:
@@ -27,6 +28,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The rollback exercise starts from the immutable v2.1.0 schema.
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -40,6 +43,16 @@ jobs:
       - name: Test
         run: npx vitest run
 
+      - name: Check federation certificate renewal and expiry on loopback
+        run: bash tests/federation/tls.sh
+
+      - name: Rehearse an opt-in upgrade and a lossless federation pause
+        run: |
+          docker pull postgres:16-alpine
+          LAB_POSTGRES_MAJOR=16 bash tests/federation/lab.sh --release
+          docker pull postgres:17-alpine
+          bash tests/federation/lab.sh --release
+
       # Production dependencies only: what runs on a tracker. A new advisory
       # turns this red on a commit that did not change: update the dependency
       - name: Audit production dependencies
@@ -47,3 +60,24 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Longer exercises use disposable local services, never operator hosts.
+      - name: Set up the tracker toolchain for the longer rehearsal
+        if: github.event_name == 'workflow_dispatch'
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: '1.95'
+
+      - name: Rehearse succession, budgets and recovery on five sites
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          docker pull redis:7-alpine
+          cargo fetch --manifest-path tracker/Cargo.toml --locked
+          bash tests/federation/lab.sh --partition --quick
+          bash tests/federation/lab.sh --partition --load --quick
+          bash tests/federation/lab.sh --partition --load --quick --asymmetric
+          bash tests/federation/lab.sh --capacity
+          bash tests/federation/lab.sh --succession
+          bash tests/federation/lab.sh --rarity
+          bash tests/federation/v1/run.sh --handover
+          bash tests/federation/preservation/run.sh
