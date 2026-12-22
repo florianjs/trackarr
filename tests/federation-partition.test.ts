@@ -4,6 +4,7 @@ import { batchComparisons, checkHandlers, remoteComparisons, remotePlan, serverP
 import { readSummary } from './federation/partition/reads';
 import { batchPlan, leadMs, peakKeys, warmupOffsets, warmupPlan, warmupStats } from './federation/partition/warmup';
 import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
+import { assignment } from './federation/partition/asymmetric';
 
 describe('federation partition measurements',()=>{
   it('pins the exact inputs of the short and full exercises outside the databases',()=>{
@@ -25,6 +26,19 @@ describe('federation partition measurements',()=>{
 });
 
 describe('concurrent HTTP and recovery workload',()=>{
+  it('splits capacity equally between successors without raising B when C slows',()=>{
+    for (const recipient of [0,1]) {
+      const plan=Array.from({length:recoveryBatches},(_,index)=>assignment(index,recipient));
+      expect(plan.slice(0,4).filter(t=>t.slot===0)).toEqual([{slot:0,perSecond:1}]);
+      expect(plan.slice(0,4).filter(t=>t.slot===1)).toEqual(Array(3).fill({slot:1,perSecond:3}));
+      for (const slot of [0,1]) {
+        expect(plan.slice(4).filter(t=>t.slot===slot)).toEqual(Array(2).fill({slot,perSecond:1}));
+      }
+    }
+    expect(()=>assignment(8,0)).toThrow();
+    expect(()=>assignment(0,2)).toThrow();
+  });
+
   it('pins the catalogue publications for all load sequences',()=>{
     expect(sha256(JSON.stringify(corpus(4))+'\n')).toBe('850accd3230aff0c7994cebcc4c310d80a03bb24f9ae222cff72527fcf7ac6ce');
     expect(sha256(JSON.stringify(corpus(8))+'\n')).toBe('70852eecc3c925fbdf3d9c9242b1f326301d94fae28727bcc53d45f75ae57b64');

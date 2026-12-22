@@ -15,6 +15,7 @@ import { checkPartner, pull } from '../manual';
 import { secret } from '../v1/cluster';
 import { databaseFor, type Site } from './services';
 import { recoveryBatches } from './workload';
+import { assignment, pacer } from './asymmetric';
 
 type Store=ReturnType<typeof databaseFor>;
 const category='recovery';
@@ -140,17 +141,29 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
     }));
   }
   let next=0;
-  async function rebuild(pressure=false) {
+  async function rebuild(pressure=false,asymmetric=false) {
     const started=Date.now();
     const {id,hashes}=cases[next++]!;
     const approvals=await Promise.all(keepers.map(async keeper=>
       (await keeper.run({action:'approve',targets,id,hashes,confirm:true})).artifact));
     const approved=Date.now();
     const batches=[];
+    const transfer=pacer();
+    async function setRate(slot:number,restore:number) {
+      const {db}=keepers[slot]!;
+      const before=await capacityReport(db);
+      assert(before);
+      const policy={...before.policy,restore};
+      const after=await capacityReport(db,{policy,revision:before.revision});
+      assert.deepEqual(after?.policy,policy);
+    }
+    if(asymmetric) await Promise.all([setRate(0,64),setRate(1,192)]);
     for(const [index,hash] of hashes.entries()) {
-      await sleep(Math.max(0,started+index*1000-Date.now()));
+      if(asymmetric) {
+        if(index===4) await setRate(1,64);
+      } else await sleep(Math.max(0,started+index*1000-Date.now()));
       const sent=await Promise.all(recipients.map(async (target,j)=>{
-        const slot=(j+index)%2;
+        const {slot,perSecond}=asymmetric ? assignment(index,j) : {slot:(j+index)%2,perSecond:1};
         const keeper=keepers[slot]!;
         const issue=()=>keeper.run({action:'deliver',id,approvals,hashes:[hash],to:targets[j],confirm:true});
         const attempt=pressure && index===3 ? await congestedDelivery(keeper,issue) : null;
@@ -159,12 +172,19 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
           await sleep(Number(error.retryAfter)*1000);
           return issue();
         });
-        const packet=packetSchema.parse(delivery.artifact);
+        const body=Buffer.from(JSON.stringify(delivery.artifact));
+        const wire=asymmetric ? await transfer(slot,perSecond,body) : null;
+        const packet=packetSchema.parse(wire ? JSON.parse(wire.received.toString()) : delivery.artifact);
         const result=await target.run({action:'receive',destination:category,pin,packet,confirm:true});
         assert.equal(result.accepted,1);
-        return {slot,bytes:Buffer.byteLength(JSON.stringify(packet)),pressure:attempt?.pressure};
+        return {slot,bytes:body.length,pressure:attempt?.pressure,
+          wire:wire ? {atMs:wire.atMs,limitKiB:perSecond*64} : undefined};
       }));
       batches.push({at:Date.now(),sent});
+    }
+    if(asymmetric) {
+      const limits=await Promise.all(keepers.map(async k=>(await capacityReport(k.db))?.policy.restore));
+      assert.deepEqual(limits,[64,64]);
     }
     return {started,approved,batches};
   }

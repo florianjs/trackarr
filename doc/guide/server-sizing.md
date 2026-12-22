@@ -352,6 +352,10 @@ Not a limit: the Rust tracker itself (0.15 core per 1,000 announces per second, 
 
 ## HTTP announces during recovery
 
+For a short functional check of unequal contributions, run `bash tests/federation/lab.sh --partition --load --quick --asymmetric`. Each recovery sends eight encrypted catalogue envelopes to each of D and E over loopback TCP. B starts with 64 KiB/s of recovery capacity and C with 192 KiB/s. After four entries per recipient, C drops to 64 KiB/s. B keeps its original limit. The lab operator assigns the batches and spaces the sends. There is no automatic production failover.
+
+Open `http-1.json` and `http-2.json` under the printed results directory. Each `recovery.batches[].sent` lists D then E. Slot 0 is B and slot 1 is C. Check the byte totals, monotonic delivery times and recovery limits against the site ledgers. Each recipient should receive one envelope from B and three from C, followed by two from each. The small exercise checks transfer integrity and accounting. It cannot certify sustained throughput or latency on separate machines.
+
 Run `bash tests/federation/lab.sh --partition --load` separately from other tests. It starts three release trackers and schedules 500, 100 and 200 local HTTP announces per second, doubling the rates for the first second of every eight-second window. Each tracker uses two synthetic accounts and 32 warmed torrents. No real member addresses are exchanged.
 
 The driver alternates healthy links and a one-way outage. B and C also reconstruct two catalogues in half the windows. Inspect `comparison` in the newest `e2e-results/federation/http-load/run-*/report.json`. Compare each site with and without recovery under the same network condition. The full run flags increases or variation between controls above 5% at p95 or 10% at p99. Check the generator's scheduling delay alongside the latency. All processes share a machine and database server. Use dedicated hardware to validate a capacity decision.

@@ -24,13 +24,14 @@ import { comparisons, plan, rates, recoveryBatches, standard, swarms, timingPlan
 const load = process.argv[2]==='--load';
 const quick = process.argv[load?3:2]==='--quick';
 const pressure=load && quick && process.argv[4]==='--pressure';
+const asymmetric=load && quick && process.argv[4]==='--asymmetric';
 const timed = load && process.argv[3]==='--timing';
 const remote = load && process.argv[3]==='--generators';
 const shifted=remote && process.argv[6]==='--shift';
 const batched=remote && process.argv[6]==='--batches';
 const warmup=batched || (remote && process.argv[6]==='--warmup');
 const prefill=batched ? batchPlan : warmup ? warmupPlan : undefined;
-assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(pressure)+Number(timed)+3*Number(remote)+Number(shifted||warmup));
+assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(pressure||asymmetric)+Number(timed)+3*Number(remote)+Number(shifted||warmup));
 const schedule:Timing[]=batched ? batchSchedule : warmup ? prefillSchedule : remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
   .map(rebuilding=>({...standard,recoveryAt:rebuilding?0:null}));
 const waves = load ? schedule.length : quick ? 2 : 6;
@@ -184,7 +185,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
           if(timing.recoveryAt===null) return null;
           const due=client.start+timing.recoveryAt*1000;
           while(Date.now()<due) await sleep(due-Date.now());
-          const result=await job.rebuild(pressure);
+          const result=await job.rebuild(pressure,asymmetric);
           assert(result.started>=due && result.started<due+1000,'Recovery missed its scheduled second');
           return result;
         };
@@ -272,7 +273,7 @@ try {
     const pairs=batched ? batchComparisons(windows) : undefined;
     const distributed=pairs?.batched ?? (remote ? remoteComparisons(windows,warmup) : undefined);
     const comparison=distributed ? distributed.client : load ? comparisons(windows,timed) : undefined;
-    const report = {mode:pressure?'pressure':batched?'batches':warmup?'warmup':remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+    const report = {mode:asymmetric?'asymmetric':pressure?'pressure':batched?'batches':warmup?'warmup':remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
       warmupPlan:prefill,staggered:pairs?.staggered,
       handlerComparisonUs:distributed?.handler,
       midpointPauseMs:remote ? (shifted?7000:0) : undefined,
