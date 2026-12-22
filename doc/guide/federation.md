@@ -300,7 +300,7 @@ Run `bash tests/federation/v1/run.sh --clients` with the prerequisites above, a 
 
 Transmission seeds a single private piece to aria2. The harness kills A's tracker and blocks A's partner endpoint. aria2 then seeds another test torrent from B to Transmission on C. A final download stays on B. The harness checks the responding endpoint, local scrape totals and every downloaded byte. It uses three-second announce intervals and disables DHT, peer exchange and local discovery. See the [aria2 options](https://aria2.github.io/manual/en/html/aria2c.html#bittorrent-metalink-options). The timings include starting the receiving container. An existing peer connection can outlive a permission window.
 
-Use `bash tests/federation/clients/load.sh` separately on an idle machine with Node, Cargo and `/usr/bin/time`. The [load methodology](./server-sizing.md#peer-discovery-lab) describes the scope of the comparison. Both exercises use synthetic data. They grant no member access to partner addresses.
+Use `bash tests/federation/clients/load.sh --paired` separately on an idle machine with Node, Cargo and `/usr/bin/time`. Inspect the two runs with discovery disabled before attributing a slowdown to federation. The [load methodology](./server-sizing.md#peer-discovery-lab) describes the controls and limits of the comparison. Both exercises use synthetic data. They grant no member access to partner addresses.
 
 ## Local verification
 
