@@ -93,12 +93,21 @@ async function main() {
   const drivers=await Promise.all(sites.map(site=>prepare(site,timing)));
   phase='clock';
   console.log('READY');
-  const start=Number((await lines.next()).value);
-  const delay=start-Date.now();
+  let command=(await lines.next()).value;
+  while(command==='CLOCK') {
+    console.log(Date.now());
+    command=(await lines.next()).value;
+  }
+  const [start,offset=0]=String(command).split(' ').map(Number);
+  assert(start && Number.isSafeInteger(start) && Number.isSafeInteger(offset));
+  const delay=start+offset-Date.now();
   assert(delay>0 && delay<3000,'Clock mismatch');
   const clock=performance.now()+delay;
   phase='traffic';
   const samples=await Promise.all(drivers.map(run=>run(clock)));
+  // Let the coordinator check the interrupted link before the SSH transfer
+  // of the raw sample arrays and the remote container teardown.
+  if(String(command).includes(' ')) console.log('COMPLETE');
   console.log(JSON.stringify({version:process.version,start,sites:samples}));
 }
 

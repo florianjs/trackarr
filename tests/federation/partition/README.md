@@ -114,6 +114,37 @@ Inspect `e2e-results/federation/http-vps/run-*/report.json` and the matching `ht
 - `traffic.sites` preserves corresponding samples in scheduled order. Handler arrival times are Unix microseconds on the coordinator. `traffic.periods` groups handler durations by actual arrival second on that machine. `outside` counts early and late arrivals included in the full comparison. Compare arrival bins with the scheduled bins to detect changes in pacing.
 - Compare the two durations for the **same request**. Subtracting separate p99 values cannot recover network latency. A high round trip with a short handler still leaves all other stages of the path unresolved. The clients share one SSH connection for A and C. Host or tunnel contention can affect both.
 
+### Run the trackers on a third SSH host
+
+Use three distinct, trusted Linux hosts and the coordinator. Keep the tracker host synchronized to the coordinator. Check that the SSH aliases resolve to separate machines and allow private Unix socket forwarding. Verify available memory and CPU load first. Run this exercise separately from other load tests.
+
+| Machine | Role and prerequisites |
+|---|---|
+| Coordinator | Nuxt, disposable PostgreSQL and Redis, catalogue transfers, SSH forwarding and the local Docker image `rust:1.100-alpine`. Rustup downloads the x86-64 musl target and Cargo builds the locked dependencies. |
+| First alias | Node 26 on Linux for A and C, as in the two-host exercise. |
+| Second alias | Linux with Docker for B, 256 MiB and one CPU available. |
+| Third alias | Linux x86-64 with Docker, logical CPUs 2, 3 and 4 available, 384 MiB per tracker, GNU coreutils and executable bind mounts from `/tmp`. |
+
+Cache the following image on the second and third hosts before the run. The runner uses `--pull=never` on all hosts.
+
+```sh
+docker pull node@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+```
+
+From the coordinator run
+
+```sh
+bash tests/federation/lab.sh --partition --load --generators first-alias second-alias --trackers third-alias
+```
+
+The third host checks the binary digest before launching each tracker. Each container runs one tracker and a Node relay on a single logical CPU with a read-only root filesystem, a private socket directory and no external network interface. Port forwarding goes through the coordinator. The only database credentials sent to the third host belong to the disposable lab. Temporary socket paths and binaries are removed at shutdown. CPU affinity does not reserve a physical core. The operating system, SSH and other workloads can still affect results.
+
+Before each window, the coordinator estimates each generator's clock offset from the fastest of five SSH round trips. It rejects inconsistent readings and a best round trip of 500 ms or more. The adjustment affects only scheduling. It leaves the host clocks, measured durations and tracker timestamps unchanged. Check `traffic.generators[].clock` for the offset and round trip in milliseconds. One-way delay asymmetry limits precision. The actual tracker arrivals must bracket each recovery.
+
+Inspect `e2e-results/federation/http-split/run-*/report.json` and the matching `http-*.json` files. The 12-window comparison and thresholds are the same as for the two generators. The report records the binary digest, pinned image and CPU assignments in `split`. The host CPU and `sshA` through `sshC` memory figures describe the coordinator and its tunnels. Client times include both SSH hops, socket waits and relays. The tracker can also wait for remote database calls. Check the per-request reads and the paired handler time before drawing conclusions about the tracker.
+
+During an outage, both generators acknowledge all responses before transferring the sample arrays. The coordinator waits for those acknowledgements, any reconstruction and the healthy routes. It then verifies that the blocked request is still in flight and its publication is absent. In each interrupted window, compare `traffic.completedAt` and `verifiedAt` with `traffic.start` on the coordinator clock. Report transfer and container shutdown can finish after the outage. Every sample and the final link state are still checked.
+
 ### Separating lookup waits from settings reloads
 
 The two-generator run also records cache and database activity. For a second schedule, run

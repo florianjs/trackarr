@@ -77,7 +77,7 @@ export async function measure(a:Site, port:number, announce:string) {
   return {readings,lag:summary(lag),durationMs:Math.round(performance.now()-start)};
 }
 
-export async function snapshot(a:Site,children:ChildProcess[]) {
+export async function snapshot(a:Site,children:ChildProcess[],split=false) {
   const [catalogue] = await a.sql`select count(*)::int as listings,
     sum(octet_length(torrent_data))::int as bytes,pg_total_relation_size('torrents')::int as storage from torrents`;
   const rss = children.map(child=>{
@@ -86,7 +86,9 @@ export async function snapshot(a:Site,children:ChildProcess[]) {
     assert(Number.isFinite(kb) && kb>0);
     return kb;
   });
-  return {catalogue,rssKiB:children.length===6
+  return {catalogue,rssKiB:split
+    ? {sshA:rss[0],webA:rss[1],sshB:rss[2],webB:rss[3],sshC:rss[4],webC:rss[5]}
+    : children.length===6
     ? {trackerA:rss[0],webA:rss[1],trackerB:rss[2],webB:rss[3],trackerC:rss[4],webC:rss[5]}
     : {tracker:rss[0],webA:rss[1],webB:rss[2],webC:rss[3]}};
 }

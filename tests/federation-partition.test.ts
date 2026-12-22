@@ -5,9 +5,30 @@ import { readSummary } from './federation/partition/reads';
 import { batchPlan, leadMs, peakKeys, warmupOffsets, warmupPlan, warmupStats } from './federation/partition/warmup';
 import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
 import { assignment } from './federation/partition/asymmetric';
+import { checkHosts, estimateClock } from './federation/partition/split';
 import { checkLocalSamples, localComparisons, localPlan, phases, type LocalSamples } from './federation/partition/local';
 
 describe('federation partition measurements',()=>{
+  it('requires three distinct SSH aliases for separate generators and trackers',()=>{
+    checkHosts(['first','second','tracker-01']);
+    for (const hosts of [['one','two'],['one','two','two'],['one','two','-oProxyCommand'],['one','two','host extra']]) {
+      expect(()=>checkHosts(hosts)).toThrow();
+    }
+  });
+
+  it('uses the fastest round trip and rejects unbounded or inconsistent generator clocks',()=>{
+    const probes=[100,110,24,80,40].map((rtt,i)=>({
+      sent:1000+200*i,received:1000+200*i+rtt,remote:1000+200*i+99_000+rtt/2,
+    }));
+    probes[0]!.remote+=10;
+    expect(estimateClock(probes)).toEqual({offsetMs:99_000,rttMs:24});
+    expect(estimateClock(probes.map(p=>({...p,remote:p.remote-100_000}))).offsetMs).toBe(-1000);
+    expect(()=>estimateClock(probes.slice(1))).toThrow();
+    expect(()=>estimateClock(probes.map(p=>({...p,received:p.received+500})))).toThrow();
+    probes[0]!.remote+=2000;
+    expect(()=>estimateClock(probes)).toThrow();
+  });
+
   it('pins the exact inputs of the short and full exercises outside the databases',()=>{
     const full = corpus(6);
     expect(new Set(full.map(row=>row.hash)).size).toBe(18);

@@ -77,7 +77,16 @@ if [[ ${1:-} == --partition && ${2:-} == --load ]]; then
   for name in lab_d lab_e; do
     docker exec "$container" createdb -U postgres -T lab_a "$name"
   done
-  if [[ ${3:-} == --generators || ${3:-} == --local-trace ]]; then
+  if [[ ${3:-} == --generators && ${6:-} == --trackers ]]; then
+    out="$PWD/e2e-results/federation/http-split"
+    mkdir -p "$out/build"
+    docker run --rm --pull=never -v "$PWD/tracker:/work:ro" -v "$out/build:/lab" -w /work \
+      -e CARGO_HOME=/lab/cargo -e CARGO_TARGET_DIR=/lab/target \
+      -e CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld rust:1.100-alpine \
+      sh -ec 'rustup target add x86_64-unknown-linux-musl
+        cargo build --locked --target x86_64-unknown-linux-musl --features announce-timing --release
+        rustc --version' > "$out/rust.txt"
+  elif [[ ${3:-} == --generators || ${3:-} == --local-trace ]]; then
     cargo build --manifest-path tracker/Cargo.toml --release --locked --offline \
       --features announce-timing --target-dir tracker/target/announce-lab
   else

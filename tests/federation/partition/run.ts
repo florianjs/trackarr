@@ -18,6 +18,7 @@ import { prepareRecovery, type Recovery } from './rebuild';
 import { localComparisons, localPlan } from './local';
 import { driver, reconcile } from './traffic';
 import { remoteDriver } from './remote';
+import { checkHosts, splitLab } from './split';
 import { batchComparisons, batchSchedule, prefillSchedule, remoteComparisons, remotePlan } from './handler';
 import { batchPlan, leadMs, warmupPlan } from './warmup';
 import { comparisons, plan, rates, recoveryBatches, standard, swarms, timingPlan, type Timing, type Window } from './workload';
@@ -29,15 +30,18 @@ const asymmetric=load && quick && process.argv[4]==='--asymmetric';
 const timed = load && process.argv[3]==='--timing';
 const local=load && process.argv[3]==='--local-trace';
 const remote = load && process.argv[3]==='--generators';
+const separated=remote && process.argv[6]==='--trackers';
+if(separated) checkHosts([process.argv[4]!,process.argv[5]!,process.argv[7]!]);
 const shifted=remote && process.argv[6]==='--shift';
 const batched=remote && process.argv[6]==='--batches';
 const warmup=batched || (remote && process.argv[6]==='--warmup');
 const prefill=batched ? batchPlan : warmup ? warmupPlan : undefined;
-assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(pressure||asymmetric)+Number(timed||local)+3*Number(remote)+Number(shifted||warmup));
+assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(pressure||asymmetric)+Number(timed||local)+3*Number(remote)+Number(shifted||warmup)+2*Number(separated));
+const split=separated ? splitLab(process.argv[7]!) : undefined;
 const schedule:Timing[]=local ? localPlan.map(p=>p.timing) : batched ? batchSchedule : warmup ? prefillSchedule : remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
   .map(rebuilding=>({...standard,recoveryAt:rebuilding?0:null}));
 const waves = load ? schedule.length : quick ? 2 : 6;
-const root = 'e2e-results/federation/'+(local?'http-local':batched?'http-batches':warmup?'http-warmup':remote?'http-vps':timed?'http-timing':load?'http-load':'partition');
+const root = 'e2e-results/federation/'+(split?'http-split':local?'http-local':batched?'http-batches':warmup?'http-warmup':remote?'http-vps':timed?'http-timing':load?'http-load':'partition');
 mkdirSync(root,{recursive:true});
 const out = mkdtempSync(root+(quick ? '/quick-' : '/run-'));
 const input = JSON.stringify(corpus(waves))+'\n';
@@ -148,7 +152,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     const budgets=await job?.budgets();
     const timing=schedule[wave]!;
     const client=remote ? await remoteDriver(sites,trackers,timing,process.argv.slice(4,6),journals,
-      prefill?.[wave])
+      prefill?.[wave],separated)
       : job ? await driver(sites,trackers,timing,local?localPlan[wave]!.layout:undefined,journals) : null;
     try {
       // Start the first clearance with the first transfer. Checking before
@@ -191,7 +195,16 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
           assert(result.started>=due && result.started<due+1000,'Recovery missed its scheduled second');
           return result;
         };
-        const [{traffic,stats},recovery]=await Promise.all([client.read(),rebuild()]);
+        const reconstruction=rebuild();
+        const checkOverlap=async()=>{
+          if(!blocked || !split) return;
+          assert('finished' in client && client.finished);
+          await Promise.all([client.finished,reconstruction,others]);
+          assert((await toB.current()).leaseToken,'Slow route finished before distributed workload');
+          await verify(wave,true);
+          return Date.now();
+        };
+        const [{traffic,stats},recovery,verifiedAt]=await Promise.all([client.read(),reconstruction,checkOverlap()]);
         if(recovery && (remote || local)) {
           assert(traffic.range);
           assert(traffic.range.first<=recovery.started && traffic.range.last>=recovery.batches.at(-1)!.at);
@@ -202,7 +215,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
         const accounting=await reconcile(job,budgets,traffic,recovery);
         windows.push({blocked,rebuilding,traffic});
         writeFileSync(out+'/http-'+wave+'.json',JSON.stringify({
-          blocked,rebuilding,timing,publishing,traffic,recovery,stats,...accounting,
+          blocked,rebuilding,timing,publishing,traffic,recovery,stats,verifiedAt,...accounting,
         })+'\n');
         return {readings:{announce:traffic.sites[0]!.latency,web:[],sql:[]},
           durationMs:traffic.end-traffic.start,siteStats:stats,rebuilding,timing,...accounting};
@@ -210,7 +223,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
       const observe = async () => {
         await ready;
         const readings=await measureWindow();
-        if (blocked) {
+        if (blocked && !split) {
           await others;
           assert((await toB.current()).leaseToken,'Slow route finished before local workload');
           await verify(wave,true);
@@ -241,7 +254,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
       }
       await verify(wave,blocked);
       const phase = blocked ? 'partition' : 'baseline';
-      const resources = await snapshot(a,children);
+      const resources = await snapshot(a,children,separated);
       const waveResult = {phase,wave,abMs,baMs:otherMs[0],acMs:otherMs[1],...measurement,...resources};
       results.push(waveResult);
       writeFileSync(out+'/wave-'+wave+'.json',JSON.stringify(waveResult)+'\n');
@@ -261,7 +274,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
 
 const started = performance.now();
 try {
-  const {ports,announce,trackers,journals} = await launch(sites,children,load,remote||local);
+  const {ports,announce,trackers,journals} = await launch(sites,children,load,remote||local,split);
   const bridge = await relay(ports.get(b)!);
   try {
     await setup();
@@ -276,7 +289,8 @@ try {
     const distributed=pairs?.batched ?? (remote ? remoteComparisons(windows,warmup) : undefined);
     const layouts=local ? localComparisons(windows) : undefined;
     const comparison=layouts ? layouts.flatMap(l=>l.client.map(row=>({...row,layout:l.layout}))) : distributed ? distributed.client : load ? comparisons(windows,timed) : undefined;
-    const report = {mode:local?'local-trace':asymmetric?'asymmetric':pressure?'pressure':batched?'batches':warmup?'warmup':remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+    const report = {mode:split?'split':local?'local-trace':asymmetric?'asymmetric':pressure?'pressure':batched?'batches':warmup?'warmup':remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+      split:split?.metadata,
       warmupPlan:prefill,staggered:pairs?.staggered,
       handlerComparisonUs:layouts ? layouts.flatMap(l=>l.handler.map(row=>({...row,layout:l.layout}))) : distributed?.handler,
       midpointPauseMs:remote ? (shifted?7000:0) : undefined,
@@ -284,7 +298,7 @@ try {
       elapsedMs:Math.round(performance.now()-started),connections:bridge.counts(),
       environment:{platform:process.platform,arch:process.arch,cpu:cpus()[0]?.model,cores:cpus().length,
         node:process.version,postgres:postgres?.server_version,redis:'7-alpine',
-        rust:execFileSync('rustc',['--version'],{encoding:'utf8'}).trim(),tracker:remote||local?'announce-timing':load?'release':'debug'},
+        rust:split?.metadata.rust??execFileSync('rustc',['--version'],{encoding:'utf8'}).trim(),tracker:remote||local?'announce-timing':load?'release':'debug'},
       waves:results.map(({readings,...rest})=>({...rest,stats:measured.map(operation=>({
         operation,...summary(readings[operation]),
       }))})),
@@ -303,5 +317,6 @@ try {
     } else console.table(percentiles);
   } finally { await bridge.close(); }
 } finally {
-  await Promise.all([shutdown(children,sites),...extra.map(s=>s.sql.end())]);
+  try { await split?.close(); }
+  finally { await Promise.all([shutdown(children,sites),...extra.map(s=>s.sql.end())]); }
 }
