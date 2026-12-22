@@ -177,6 +177,107 @@ fn expires_before_sweep_and_rejects_replayed_or_overlong_decisions() {
 }
 
 #[test]
+#[cfg(feature = "peer-lab")]
+#[ignore = "release microbenchmark, no HTTP or background workers"]
+fn discovery_cost() {
+    use std::hint::black_box;
+
+    fn measure(label: &str, mut operation: impl FnMut()) {
+        const N: u32 = 100_000;
+        let mut samples = Vec::new();
+        for round in 0..=7 {
+            let start = Instant::now();
+            for _ in 0..N {
+                operation();
+            }
+            if round > 0 {
+                samples.push(start.elapsed().as_nanos() / u128::from(N));
+            }
+        }
+        samples.sort_unstable();
+        println!("{label}: {} ns/op, sorted samples {samples:?}", samples[3]);
+    }
+
+    let d = cache();
+    let u = update();
+    let mut miss = update();
+    miss.info_hash[0] = 64;
+    let mut collision = update();
+    collision.info_hash[19] = 1;
+    assert!(d.grant(lease(), u.owner, u.peer_id));
+    assert!(d.observe(&u, Applied::Updated, true));
+    assert!(d.import(lease(), address(1), true));
+    measure("negative prefix", || {
+        assert!(!d.observe(black_box(&miss), Applied::Updated, true));
+    });
+    measure("lock and clock", || {
+        assert!(d.with_segment(black_box(HASH), false, |_, _, now| {
+            black_box(now);
+            true
+        }));
+    });
+    measure("prefix collision", || {
+        assert!(!d.observe(black_box(&collision), Applied::Updated, true));
+    });
+    measure("matching update", || {
+        assert!(d.observe(black_box(&u), Applied::Updated, true));
+    });
+    measure("recheck and select one address", || {
+        assert_eq!(d.select(black_box(&u), &[]).len(), 1);
+    });
+}
+
+#[test]
+fn prefix_hint_never_grants_access_and_sweep_keeps_colliding_sessions() {
+    let d = cache();
+    let mut first = update();
+    first.info_hash[..2].copy_from_slice(&[0xff, 0xff]);
+    let mut other = update();
+    other.info_hash = first.info_hash;
+    other.info_hash[1] = 0x0f;
+    let grant = |hash| Lease { hash, ..lease() };
+    assert_eq!(prefix(first.info_hash), 1 << 63);
+    assert_eq!(prefix(first.info_hash), prefix(other.info_hash));
+    assert!(d.grant(grant(first.info_hash), first.owner, first.peer_id));
+    assert!(d.observe(&first, Applied::Updated, true));
+    assert!(!d.observe(&other, Applied::Updated, true));
+    assert!(d.grant(grant(other.info_hash), other.owner, other.peer_id));
+    assert!(!d.observe(&first, Applied::Removed, true));
+    d.sweep();
+    assert!(d.observe(&other, Applied::Updated, true));
+    assert!(!d.observe(&first, Applied::Updated, true));
+    assert!(!d.observe(&other, Applied::Updated, false));
+    d.sweep();
+    assert_eq!(
+        d.local_prefixes[shard(other.info_hash)].load(Ordering::Acquire),
+        0
+    );
+    assert!(d.grant(grant(other.info_hash), other.owner, other.peer_id));
+    assert!(d.observe(&other, Applied::Updated, true));
+    d.invalidate();
+    assert_eq!(
+        d.local_prefixes[shard(other.info_hash)].load(Ordering::Acquire),
+        0
+    );
+}
+
+#[test]
+fn unrelated_update_skips_a_busy_bucket_without_revoking_a_grant() {
+    let d = cache();
+    let mut u = update();
+    assert!(d.grant(lease(), u.owner, u.peer_id));
+    assert!(d.observe(&u, Applied::Updated, true));
+    let state = d.state.get().unwrap().read().unwrap();
+    let busy = state.as_ref().unwrap().buckets[0].segment.lock().unwrap();
+    u.info_hash[0] = 64;
+    assert_eq!(shard(u.info_hash), shard(HASH));
+    assert!(!d.observe(&u, Applied::Updated, true));
+    drop(busy);
+    drop(state);
+    assert_eq!(d.export(SCOPE, HASH).len(), 1);
+}
+
+#[test]
 fn lock_contention_never_waits_or_loses_a_stop() {
     let d = cache();
     let u = update();

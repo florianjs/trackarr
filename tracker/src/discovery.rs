@@ -3,7 +3,7 @@
 //! one local session and never originates from the public announce query.
 
 use std::net::{IpAddr, SocketAddr};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -86,11 +86,33 @@ struct Cache {
     buckets: Box<[Bucket]>,
 }
 
-#[derive(Default)]
 pub(crate) struct Discovery {
     state: OnceLock<RwLock<Option<Cache>>>,
+    // A negative lookup can skip the discovery locks. A positive bit never
+    // authorizes a session. The exact hash, owner and peer id still have to match.
+    local_prefixes: [AtomicU64; SHARDS],
     #[cfg(feature = "peer-lab")]
     pub observations: observations::Totals,
+}
+
+impl Default for Discovery {
+    fn default() -> Self {
+        Self {
+            state: OnceLock::new(),
+            local_prefixes: std::array::from_fn(|_| AtomicU64::new(0)),
+            #[cfg(feature = "peer-lab")]
+            observations: observations::Totals::default(),
+        }
+    }
+}
+
+fn shard(hash: Hash) -> usize {
+    hash[0] as usize % SHARDS
+}
+
+fn prefix(hash: Hash) -> u64 {
+    // The low six bits already select the bucket. Use the next six.
+    1 << ((hash[0] >> 6) | ((hash[1] & 15) << 2))
 }
 
 // All entries are inline, including the two indexes. No growable maps or strings.
@@ -191,10 +213,11 @@ impl Discovery {
             && let Ok(mut state) = lock.write()
             && let Some(cache) = state.as_mut()
         {
-            for bucket in &mut cache.buckets {
+            for (bucket, mask) in cache.buckets.iter_mut().zip(&self.local_prefixes) {
                 if let Ok(segment) = bucket.segment.get_mut() {
                     segment.local.fill(None);
                     segment.remote.fill(None);
+                    mask.store(0, Ordering::Release);
                 }
             }
             cache.since = Instant::now();
@@ -206,10 +229,17 @@ impl Discovery {
         let Ok(state) = lock.try_read() else { return };
         let Some(cache) = state.as_ref() else { return };
         let now = Instant::now();
-        for bucket in &cache.buckets {
+        for (bucket, mask) in cache.buckets.iter().zip(&self.local_prefixes) {
             if let Ok(mut segment) = bucket.segment.try_lock() {
                 expire(&mut segment.local, now);
                 expire(&mut segment.remote, now);
+                // Rebuild under the same lock as grant admission. A stop or
+                // close may leave a false positive until this sweep.
+                let bits = segment.local[..segment.local_end]
+                    .iter()
+                    .flatten()
+                    .fold(0, |bits, e| bits | prefix(e.lease.hash));
+                mask.store(bits, Ordering::Release);
             }
         }
     }
@@ -232,7 +262,7 @@ impl Discovery {
         let Some(cache) = state.as_ref() else {
             return R::default();
         };
-        let bucket = &cache.buckets[hash[0] as usize % SHARDS];
+        let bucket = &cache.buckets[shard(hash)];
         let Ok(mut segment) = bucket.segment.try_lock() else {
             if observing {
                 bucket.stale.store(true, Ordering::Release);
@@ -279,6 +309,16 @@ impl Discovery {
         before: impl FnOnce(&mut Local),
     ) -> bool {
         if !matches!(applied, Applied::Updated | Applied::Removed) {
+            return false;
+        }
+        // Stay in swarm order. Stops and moderation changes always take the
+        // full invalidation path, including its contention handling.
+        if applied == Applied::Updated
+            && approved
+            && self.local_prefixes[shard(update.info_hash)].load(Ordering::Acquire)
+                & prefix(update.info_hash)
+                == 0
+        {
             return false;
         }
         self.with_segment(update.info_hash, true, |segment, _, now| {
@@ -369,6 +409,9 @@ impl Discovery {
         let lock = self.state.get_or_init(RwLock::default);
         let Ok(mut state) = lock.write() else { return };
         *state = None; // Drop the previous allocation before reserving another.
+        for mask in &self.local_prefixes {
+            mask.store(0, Ordering::Release);
+        }
         *state = enabled.then(|| Cache {
             since: Instant::now(),
             buckets: (0..SHARDS)
@@ -391,7 +434,7 @@ impl Discovery {
                 return false;
             }
             expire(&mut segment.local, now);
-            admit(
+            let admitted = admit(
                 &mut segment.local,
                 &mut segment.local_end,
                 lease,
@@ -405,7 +448,12 @@ impl Discovery {
                     observation: observations::Session::default(),
                 },
                 |e| e.value.owner == owner && e.value.peer_id == peer_id,
-            )
+            );
+            if admitted {
+                self.local_prefixes[shard(lease.hash)]
+                    .fetch_or(prefix(lease.hash), Ordering::Release);
+            }
+            admitted
         })
     }
 
