@@ -3,7 +3,7 @@ import { appendFile, chmod, chown, lstat, mkdir, open, readFile, rename, unlink,
 import { join } from 'node:path';
 import { connectQbit } from '../upload-cli/qbittorrent';
 import { directory, intact, InvalidData, layout, mounted, removeOwned, space, stream, type Layout, type Owned } from './files';
-import { candidates, DAY, largestSet, openWindow, plan, policy, type Item, type Offer, type Policy } from './policy';
+import { candidates, DAY, largestSet, openWindow, plan, policy, publishAllowed, type Item, type Offer, type Policy } from './policy';
 
 type Copy = {
   hash:string; volume:string; root:string; folder:string; size:number; files:Owned[];
@@ -226,8 +226,8 @@ export async function run(root:string, task:Task) {
         const pool=online.filter(o=>available(o) && !held(item,o) && !tried.has(o.id));
         // A second offer on the host being drained would move no risk.
         const retiring=offers.filter(o=>o.draining && held(item,o));
-        const current=counted(item);
-        const dest=plan(candidates(item,data.seed.size,pool,[...current,...retiring],used),item.target-current.length);
+        const current=offers.filter(o=>!o.draining && verified(item,o));
+        const dest=plan(candidates(item,data.seed.size,pool,retiring,used),current,item.target);
         if (!dest) break;
         tried.add(dest.id);
         // Another source gets its turn only if this one just stopped being valid.
@@ -254,13 +254,7 @@ export async function run(root:string, task:Task) {
     const volumes=offers.map(o=>({id:o.id,quota:o.quota,rate:o.rate,used:used(o),
       status:!online.includes(o)?'offline':!available(o)?'closed':o.draining?'draining':'ready'}));
     if (await readFile(config,'utf8')!==raw) throw new Error('Policy changed');
-    await publish(report,{at:Date.now(),volumes,proofs});
-    // A withdrawal blocks the item, then clears the report, without waiting for
-    // this writer. Either its clear comes last, or the block is visible here.
-    const blocked=await Promise.all(proofs.map(p=>exists(ban(p.hash))));
-    if (!blocked.includes(true)) return {events,volumes,proofs};
-    const allowed=proofs.filter((_,i)=>!blocked[i]);
-    await publish(report,{at:Date.now(),volumes,proofs:allowed});
+    const allowed=await publishAllowed(proofs,rows=>publish(report,{at:Date.now(),volumes,proofs:rows}),p=>exists(ban(p.hash)));
     return {events,volumes,proofs:allowed};
   } finally { await handle.close(); await unlink(lock); }
 }

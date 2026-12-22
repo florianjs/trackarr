@@ -147,4 +147,20 @@ describe('ephemeral peer samples',()=>{
     await window.close(false);
     expect(calls).toEqual(['arm','refused','close']);
   });
+
+  it('keeps retrying from the watch loop after an explicit close failed',async()=>{
+    const {window,options,calls}=await setup();
+    const answer=options.control;
+    let down=true;
+    options.control=async(scope,cmd)=>{
+      if (cmd.action==='close' && down) { calls.push('refused'); throw new Error('offline'); }
+      return answer(scope,cmd);
+    };
+    window.watch();
+    await expect(window.close(false)).rejects.toThrow('offline');
+    down=false;
+    await vi.waitFor(()=>expect(calls).toEqual(['arm','refused','close']),{timeout:2000});
+    await window.close(false);
+    expect(calls).toHaveLength(3);
+  });
 });
