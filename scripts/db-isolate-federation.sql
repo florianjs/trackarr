@@ -19,9 +19,14 @@ BEGIN
         EXECUTE format('SELECT EXISTS(SELECT FROM public.%I)', relation) INTO populated;
         hold := hold OR populated;
     END LOOP;
+    IF to_regclass('public.settings') IS NULL THEN
+        IF hold THEN RAISE EXCEPTION 'This backup is too old for an isolated restore'; END IF;
+        RETURN;
+    END IF;
     IF NOT hold AND NOT EXISTS (SELECT FROM settings WHERE key='federation_restore_hold') THEN
         RETURN;
     END IF;
+    PERFORM set_config('trackarr.isolate','isolated',true);
     INSERT INTO settings(key,value) VALUES ('federation_restore_hold',gen_random_uuid()::text)
         ON CONFLICT (key) DO UPDATE SET value=excluded.value;
     DELETE FROM settings WHERE key='warrant_canary';
@@ -56,6 +61,5 @@ BEGIN
     UPDATE succession_cases SET custody_link=NULL;
 END
 $restore$;
-SELECT CASE WHEN EXISTS (SELECT FROM settings WHERE key='federation_restore_hold')
-            THEN 'isolated' ELSE 'standalone' END;
+SELECT CASE current_setting('trackarr.isolate') WHEN 'isolated' THEN 'isolated' ELSE 'standalone' END;
 COMMIT;

@@ -51,6 +51,15 @@ with (clean/'scripts/db-isolate-federation.sql').open('rb') as guard_sql:
     mode = sp.check_output(['runuser','-u','postgres','--','psql','-X','-qAt','-d','rehearsal',
                             '-v','isolate=false'],stdin=guard_sql)
     assert mode.strip() == b'standalone'
+# A backup from before the settings table still restores as a standalone site,
+# but cannot carry the recovery hold that an isolated restore needs.
+sp.run(['runuser','-u','postgres','--','createdb','ancient'],check=True)
+for isolate, expected in (('false',b'standalone'),('true',None)):
+    with (clean/'scripts/db-isolate-federation.sql').open('rb') as guard_sql:
+        done = sp.run(['runuser','-u','postgres','--','psql','-X','-qAt','-d','ancient',
+                       '-v','isolate='+isolate],stdin=guard_sql,stdout=sp.PIPE,stderr=sp.PIPE)
+    if expected: assert done.returncode == 0 and done.stdout.strip() == expected, done.stderr
+    else: assert done.returncode != 0 and b'too old for an isolated restore' in done.stderr
 print('OK clean standalone installation remains independent')
 
 local, data = metadata(1)
