@@ -23,7 +23,7 @@ case "$1" in
         [[ $database =~ ^(postgres|rehearsal|rehearsal_restore_test)$ ]]
         shift 7
         runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d "$database" "$@" ;;
-      'app tar') tar -cf - uploads ;;
+      'app tar') [[ -e /runtime/live ]] && tar -cf - uploads ;;
       *) exit 1 ;;
     esac ;;
   *) exit 1 ;;

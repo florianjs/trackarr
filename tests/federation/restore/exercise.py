@@ -205,12 +205,15 @@ assert f'{tables} tables, 2 users, 3 torrents'.encode() in verified
 print('Verified PostgreSQL scratch restore ms',round((time.monotonic()-start)*1000))
 # A normal invocation must also catch a previously federated backup.
 # The adapter rejects "up", so any attempt to auto-start fails this test.
-sp.run([*cmd,'--yes','--no-safety-backup'],check=True)
+# Status 3 tells the caller that services were left stopped on purpose.
+assert sp.run([*cmd,'--yes','--no-safety-backup']).returncode == 3
 old_marker = sql("SELECT value FROM settings WHERE key='federation_restore_hold'")
 assert old_marker and sql("SELECT state FROM federation_links") == 'revoked'
 print('OK automatic hold on a federated dump without a command-line override')
 start = time.monotonic()
-sp.run([*cmd,'--isolated','--yes','--no-safety-backup'],check=True)
+before = int(sql("SELECT max(session_version) FROM users"))
+sp.run([*cmd,'--isolated','--yes'],check=True,env=dict(os.environ,BACKUP_UPLOADS='true',BACKUP_DIR='/runtime/safety'))
+assert int(sql("SELECT min(session_version) FROM users")) >= before > 1_700_000_000
 print('Database replacement, ownership and isolation ms',round((time.monotonic()-start)*1000))
 assert sql("SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='rehearsal'") == 'restored'
 assert sql("SELECT count(*) FROM settings WHERE key='federation_restore_hold'") == '1'

@@ -151,3 +151,33 @@ describe('schema_changed', () => {
     expect(bash('schema_changed v1.0.0 v1.0.0', { cwd: repo }).status).toBe(1);
   });
 });
+
+describe('rollback --backup', () => {
+  let dir: string;
+  const run = (status: number) => {
+    dir = mkdtempSync(join(tmpdir(), 'trackarr-hold-'));
+    try {
+      writeFileSync(join(dir, 'restore.sh'), `[[ $1 == --verify ]] || exit ${status}\n`);
+      return bash(`
+        for name in fetch_releases git keep_images hold_images prepare_images release_images; do eval "$name() { :; }"; done
+        running_version() { echo v1.2.0; }
+        schema_changed() { return 1; }
+        wait_until_healthy() { echo waited; }
+        SCRIPT_DIR='${dir}' TARGET=v1.1.0 MIN_VERSION=v1.0.0 BACKUP=dump IDENTITY= KEEP_DATABASE=false REBUILD=false ASSUME_YES=true
+        COMPOSE=(false)
+        rollback`);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+  it('starts waiting for the services only after a complete restore', () => {
+    const { status, out } = run(0);
+    expect(status).toBe(0);
+    expect(out).toContain('waited');
+  });
+  it.each([3, 1])('stops with status %i when the services were left stopped', (code) => {
+    const { status, out } = run(code);
+    expect(status).toBe(code);
+    expect(out).not.toContain('waited');
+  });
+});

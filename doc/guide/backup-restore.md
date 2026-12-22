@@ -144,7 +144,7 @@ cd /opt/trackarr
 sudo ./scripts/restore.sh /var/backups/trackarr/trackarr-db-20261201-033000.sql.gz
 ```
 
-The script checks the file, asks you to type `restore`, makes a safety backup, stops the app and tracker, replaces the database and transfers ownership to `DB_USER`. A standalone restore starts the services again. Add `--identity FILE` for an encrypted backup and `--uploads ARCHIVE` for legacy files. Under a recovery hold, the archive is checked only and must be restored separately offline.
+The script checks the file, asks you to type `restore`, makes a safety backup, stops the app and tracker, replaces the database and transfers ownership to `DB_USER`. A standalone restore starts the services again. Add `--identity FILE` for an encrypted backup and `--uploads ARCHIVE` for legacy files. Under a recovery hold, the archive is checked only and must be restored separately offline. A script can tell this case apart: `restore.sh` then exits with status 3 (0 is a complete restore, 1 a failure), and so does `rollback.sh --backup`.
 
 Everything written since the backup was made is lost. If the load fails, the app is left stopped on purpose: on an empty database, the first visitor to register becomes the administrator.
 
