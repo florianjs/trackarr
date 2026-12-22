@@ -86,5 +86,7 @@ export async function snapshot(a:Site,children:ChildProcess[]) {
     assert(Number.isFinite(kb) && kb>0);
     return kb;
   });
-  return {catalogue,rssKiB:{tracker:rss[0],webA:rss[1],webB:rss[2],webC:rss[3]}};
+  return {catalogue,rssKiB:children.length===6
+    ? {trackerA:rss[0],webA:rss[1],trackerB:rss[2],webB:rss[3],trackerC:rss[4],webC:rss[5]}
+    : {tracker:rss[0],webA:rss[1],webB:rss[2],webC:rss[3]}};
 }

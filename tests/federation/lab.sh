@@ -73,7 +73,12 @@ if [[ ${1:-} == --inventory ]]; then
   ./node_modules/.bin/tsx tests/federation/inventory.ts resume
   exit
 fi
-if [[ ${1:-} == --tracker || ${1:-} == --partition ]]; then
+if [[ ${1:-} == --partition && ${2:-} == --load ]]; then
+  for name in lab_d lab_e; do
+    docker exec "$container" createdb -U postgres -T lab_a "$name"
+  done
+  cargo build --manifest-path tracker/Cargo.toml --release --locked --offline
+elif [[ ${1:-} == --tracker || ${1:-} == --partition ]]; then
   cargo build --manifest-path tracker/Cargo.toml --locked --offline
   if [[ ${1:-} == --tracker ]]; then export LAB_TRACKER=1; fi
 fi

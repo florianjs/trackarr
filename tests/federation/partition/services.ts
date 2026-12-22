@@ -19,21 +19,23 @@ assert.match(process.env.REDIS_URL ?? '', /^redis:\/\/127\.0\.0\.1:\d+$/);
 assert(process.env.REDIS_PASSWORD===new URL(url).password);
 
 export type Name = 'a' | 'b' | 'c';
-export function site(name:Name, config:string) {
-  const database = url.replace(/lab_a$/,'lab_'+name);
+export function databaseFor(name:Name|'sync'|'d'|'e') {
+  const database=url.replace(/lab_a$/,'lab_'+name);
   const sql = postgres(database,{max:6,onnotice:()=>{}});
+  return {database,sql,db:drizzle(sql,{schema})};
+}
+export function site(name:Name, config:string) {
   const peers = parsePartners(config);
   const apiKey = generateApiKey();
   const passkey = randomBytes(16).toString('hex');
-  return {name,config,sql,db:drizzle(sql,{schema}),database,peers,apiKey,passkey};
+  return {name,config,...databaseFor(name),peers,apiKey,passkey,owner:secret().slice(0,32)};
 }
 export type Site = ReturnType<typeof site>;
 
-export async function launch(sites:Site[], children:ChildProcess[]) {
-  const http = await port(), internal = await port();
-  const announce = 'http://127.0.0.1:'+http+'/announce';
+export async function launch(sites:Site[], children:ChildProcess[], load=false) {
+  const trackers = new Map<Name,string>();
   const ports = new Map<Site,number>();
-  const token = secret();
+  let internal = 0, announce = '';
   async function ready(child:ChildProcess, address:string) {
     for (let attempt=0; attempt<100; attempt++) {
       const response = await fetch(address,{signal:AbortSignal.timeout(2000)}).catch(()=>null);
@@ -47,13 +49,18 @@ export async function launch(sites:Site[], children:ChildProcess[]) {
     assert.fail('Local service unavailable');
   }
   for (const target of sites) {
+    const token = secret();
     const env = {
       PATH:process.env.PATH,NODE_ENV:'production',DATABASE_URL:target.database,DB_SSL:'false',
       IP_HASH_SECRET:secret(),REDIS_URL:process.env.REDIS_URL,REDIS_PASSWORD:process.env.REDIS_PASSWORD,
-      REDIS_KEY_PREFIX:'partition-'+target.name+':',TRACKER_INTERNAL_TOKEN:target.name==='a' ? token : secret(),
+      REDIS_KEY_PREFIX:'partition-'+target.name+':',TRACKER_INTERNAL_TOKEN:token,
     };
-    if (target.name==='a') {
-      const tracker = spawn('tracker/target/debug/trackarr-tracker',[],{stdio:'ignore',env:{
+    if (target.name==='a' || load) {
+      const http = await port();
+      internal = await port();
+      announce = 'http://127.0.0.1:'+http+'/announce';
+      trackers.set(target.name,announce);
+      const tracker = spawn('tracker/target/'+(load?'release':'debug')+'/trackarr-tracker',[],{stdio:'ignore',env:{
         ...env,TRACKER_HTTP_PORT:String(http),TRACKER_INTERNAL_PORT:String(internal),
         TRACKER_LOOPBACK_ONLY:'true',RUST_LOG:'error',
       }});
@@ -76,7 +83,7 @@ export async function launch(sites:Site[], children:ChildProcess[]) {
     await ready(app,'https://127.0.0.1:'+web+'/api/health');
     ports.set(target,web);
   }
-  return {announce,ports};
+  return {announce:trackers.get('a')!,ports,trackers};
 }
 
 // The TCP forwarder is dedicated to A dialing B. During a partition it

@@ -12,13 +12,17 @@ import { synchronize } from '../../../server/federation/scheduler';
 import { exchange } from '../../../server/federation/transport';
 import { checkPartner, due, pull } from '../manual';
 import { secret } from '../v1/cluster';
-import { launch, relay, shutdown, site, type Site } from './services';
+import { launch, relay, shutdown, site, type Site, type Name, type databaseFor } from './services';
 import { cadence, corpus, measure, operations, sample, sha256, snapshot, summary } from './metrics';
+import { prepareRecovery, type Recovery } from './rebuild';
+import { driver, reconcile } from './traffic';
+import { comparisons, plan, rates, seconds, swarms, type Window } from './workload';
 
-const quick = process.argv[2]==='--quick';
-assert.equal(process.argv.length,quick ? 3 : 2);
-const waves = quick ? 2 : 6;
-const root = 'e2e-results/federation/partition';
+const load = process.argv[2]==='--load';
+const quick = process.argv[load?3:2]==='--quick';
+assert.equal(process.argv.length,2+Number(load)+Number(quick));
+const waves = load ? (quick ? 4 : plan.length) : quick ? 2 : 6;
+const root = 'e2e-results/federation/'+(load?'http-load':'partition');
 mkdirSync(root,{recursive:true});
 const out = mkdtempSync(root+(quick ? '/quick-' : '/run-'));
 const input = JSON.stringify(corpus(waves))+'\n';
@@ -32,6 +36,8 @@ const b = site('b','a.example@192.0.2.1@'+ab);
 const c = site('c','a.example@192.0.2.1@'+ac);
 const sites = [a,b,c];
 const children:ChildProcess[] = [];
+const extra:ReturnType<typeof databaseFor>[]=[];
+const windows:Window[]=[];
 const path = (from:Site,to:Site) => {
   const peer = from.peers.find(p=>p.host===to.name+'.example')!;
   const current = async () => (await from.db.select().from(federationLinks).where(eq(federationLinks.id,peer.id)))[0]!;
@@ -41,22 +47,26 @@ const toB = path(a,b);
 const paths = [toB,path(b,a),path(a,c),path(c,a)];
 type Route = typeof toB;
 
-async function publish(target:Site,wave:number) {
+async function publish(target:Site,wave:number,categoryId:string=target.name) {
   const {hash,info,bytes} = sample(target.name,wave);
   await target.db.insert(torrents).values({id:info.name,name:info.name,uploaderId:'owner',
-    size:info.length,infoHash:hash,torrentData:bytes,isApproved:true,categoryId:target.name});
+    size:info.length,infoHash:hash,torrentData:bytes,isApproved:true,categoryId});
 }
 
 async function setup() {
   for (const target of sites) {
     await target.db.insert(categories).values({id:target.name,name:'Pilot',slug:'pilot'});
     await target.db.insert(users).values([
-      {id:'owner',username:'owner',passkey:secret().slice(0,32),isAdmin:true},
+      {id:'owner',username:'owner',passkey:target.owner,isAdmin:true},
       {id:'reader',username:'reader',passkey:target.passkey,apiKey:target.apiKey},
     ]);
     await target.db.insert(settings).values({key:'warrant_canary',value:JSON.stringify({
       epoch:randomUUID(),statement:'Lab '+target.name,publishedAt:new Date().toISOString(),validDays:1,
     })});
+    if(load) {
+      await target.db.insert(categories).values({id:'local',name:'Local',slug:'local'});
+      for(let i=0;i<swarms;i++) await publish(target,100+i,'local');
+    }
   }
   for (const {from,to,peer} of paths) {
     assert.equal(await changePolicy(from.db,from.peers,{action:'activate',id:peer.id,generation:null,
@@ -68,8 +78,9 @@ async function setup() {
 // Do not let a successful canary or an old row stand in for a new transfer.
 async function verify(wave:number,blocked:boolean) {
   for (const target of sites) {
-    const rows = await target.db.select().from(torrents);
-    const sources = await target.db.select().from(federationSources);
+    const rows = (await target.db.select().from(torrents)).filter(t=>!load || t.categoryId===target.name);
+    const sources = (await target.db.select().from(federationSources))
+      .filter(s=>!load || paths.some(r=>r.from===target && r.peer.id===s.linkId));
     let imported = 0;
     for (const route of paths.filter(r=>r.from===target && target!==c)) {
       for (let i=0;i<=wave;i++) {
@@ -90,7 +101,8 @@ async function verify(wave:number,blocked:boolean) {
   }
 }
 
-async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<ReturnType<typeof relay>>) {
+async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<ReturnType<typeof relay>>,
+  trackers:Map<Name,string>,job:Recovery|null) {
   const send = (route:Route) => (peer:Partner,query:Query) => {
     assert.equal(peer.id,route.peer.id);
     return exchange({...peer,address:'127.0.0.1'},query,route===toB ? bridge.port : ports.get(route.to)!)
@@ -107,75 +119,96 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     // scheduler timer. A short packet loss must not simulate canary withdrawal.
     await sleep(Math.max(0,next-performance.now()));
     const blocked = wave%2===1;
-    await Promise.all(sites.map(s=>publish(s,wave)));
+    if(!job) await Promise.all(sites.map(s=>publish(s,wave)));
     if (!wave) {
       for (const route of paths) {
         assert(await checkPartner(route.from.db,route.peer,await route.current(),send(route)));
       }
     }
     const before = await toB.current();
-    const counts = bridge.counts();
-    bridge.partition(blocked);
-    const start = performance.now();
-    const transfer = async (route:Route) => {
-      if (!wave) {
-        if (route.from!==c) assert(await pull(route.from.db,route.peer,await route.current(),send(route)));
-      } else await sync(route);
-      return Math.round(performance.now()-start);
-    };
-    const waitForCut = async () => {
-      if (blocked) {
-        for (let i=0;bridge.counts().dropped===counts.dropped;i++) {
-          assert(i<200,'Missing TCP connection to partition');
-          await sleep(10);
+    const budgets=await job?.budgets();
+    const client=job ? await driver(sites,trackers) : null;
+    try {
+      const publishing=Date.now();
+      if(job) await Promise.all(sites.map(s=>publish(s,wave)));
+      const counts = bridge.counts();
+      bridge.partition(blocked);
+      const start = performance.now();
+      const transfer = async (route:Route) => {
+        if (!wave) {
+          if (route.from!==c) assert(await pull(route.from.db,route.peer,await route.current(),send(route)));
+        } else await sync(route);
+        return Math.round(performance.now()-start);
+      };
+      const waitForCut = async () => {
+        if (blocked) {
+          for (let i=0;bridge.counts().dropped===counts.dropped;i++) {
+            assert(i<200,'Missing TCP connection to partition');
+            await sleep(10);
+          }
         }
-      }
-    };
-    const ready = waitForCut();
-    const others = ready.then(()=>Promise.all(paths.slice(1).map(transfer)));
-    const observe = async () => {
-      await ready;
-      const measurement = await measure(a,ports.get(a)!,announce);
-      if (blocked) {
+      };
+      const ready = waitForCut();
+      const others = ready.then(()=>Promise.all(paths.slice(1).map(transfer)));
+      // Two concurrent GETs can each request the entire shared input bucket.
+      // Serialize the healthy bulk transfers. A stalled canary has no such
+      // reservation and must overlap the complete control workload.
+      const requestB = blocked ? transfer(toB) : others.then(()=>transfer(toB));
+      const measureWindow = async () => {
+        if(!job || !client || !budgets) return measure(a,ports.get(a)!,announce);
+        const rebuilding=plan[wave]!;
+        const [{traffic,stats},recovery]=await Promise.all([client.read(),rebuilding ? job.rebuild() : null]);
+        assert(publishing>=traffic.start && publishing<traffic.end);
         await others;
-        assert((await toB.current()).leaseToken,'Slow route finished before local workload');
-        await verify(wave,true);
+        if(!blocked) await requestB;
+        const accounting=await reconcile(job,budgets,traffic,recovery);
+        windows.push({blocked,rebuilding,traffic});
+        writeFileSync(out+'/http-'+wave+'.json',JSON.stringify({
+          blocked,rebuilding,publishing,traffic,recovery,stats,...accounting,
+        })+'\n');
+        return {readings:{announce:traffic.sites[0]!.latency,web:[],sql:[]},
+          durationMs:traffic.end-traffic.start,siteStats:stats,rebuilding,...accounting};
+      };
+      const observe = async () => {
+        await ready;
+        const readings=await measureWindow();
+        if (blocked) {
+          await others;
+          assert((await toB.current()).leaseToken,'Slow route finished before local workload');
+          await verify(wave,true);
+        }
+        return readings;
+      };
+      const [abMs,measurement,otherMs] = await Promise.all([requestB,observe(),others]);
+      next = start+INTERVAL/2+500+Math.max(...otherMs,blocked ? 0 : abMs);
+      const after = await toB.current();
+      assert.equal(after.state,'active');
+      assert.equal(after.leaseToken,null);
+      if (blocked) {
+        assert(abMs>=11_500 && abMs>Math.max(...otherMs),'Expected a real transport timeout');
+        assert.deepEqual(bridge.counts(),{forwarded:counts.forwarded,dropped:counts.dropped+1});
+        assert.equal(after.failureKind,'canary');
+        assert.equal(after.failureCount,1);
+        assert.equal(after.appliedPages,before.appliedPages);
+        assert.equal(after.cursor,before.cursor);
+        assert.equal(after.remoteEpoch,before.remoteEpoch);
+      } else {
+        assert.equal(after.failureCount,0);
+        assert.equal(after.appliedPages,before.appliedPages+1);
+        assert(bridge.counts().forwarded>counts.forwarded);
       }
-      return measurement;
-    };
-    // Two concurrent GETs can each request the entire shared input bucket.
-    // Serialize the healthy bulk transfers. A stalled canary has no such
-    // reservation and must overlap the complete control workload.
-    const requestB = blocked ? transfer(toB) : others.then(()=>transfer(toB));
-    const [abMs,measurement,otherMs] = await Promise.all([requestB,observe(),others]);
-    next = start+INTERVAL/2+500+Math.max(...otherMs,blocked ? 0 : abMs);
-    const after = await toB.current();
-    assert.equal(after.state,'active');
-    assert.equal(after.leaseToken,null);
-    if (blocked) {
-      assert(abMs>=11_500 && abMs>Math.max(...otherMs),'Expected a real transport timeout');
-      assert.deepEqual(bridge.counts(),{forwarded:counts.forwarded,dropped:counts.dropped+1});
-      assert.equal(after.failureKind,'canary');
-      assert.equal(after.failureCount,1);
-      assert.equal(after.appliedPages,before.appliedPages);
-      assert.equal(after.cursor,before.cursor);
-      assert.equal(after.remoteEpoch,before.remoteEpoch);
-    } else {
-      assert.equal(after.failureCount,0);
-      assert.equal(after.appliedPages,before.appliedPages+1);
-      assert(bridge.counts().forwarded>counts.forwarded);
-    }
-    for (const route of paths.slice(1)) {
-      const row = await route.current();
-      assert(row.state==='active' && !row.failureCount && !row.leaseToken);
-    }
-    await verify(wave,blocked);
-    const phase = blocked ? 'partition' : 'baseline';
-    const resources = await snapshot(a,children);
-    const waveResult = {phase,wave,abMs,baMs:otherMs[0],acMs:otherMs[1],...measurement,...resources};
-    results.push(waveResult);
-    writeFileSync(out+'/wave-'+wave+'.json',JSON.stringify(waveResult)+'\n');
-    console.log('OK',wave,phase,'A->B',abMs,'B->A',otherMs[0],'A->C',otherMs[1],'ms, verified local samples',measurement.readings.announce.length);
+      for (const route of paths.slice(1)) {
+        const row = await route.current();
+        assert(row.state==='active' && !row.failureCount && !row.leaseToken);
+      }
+      await verify(wave,blocked);
+      const phase = blocked ? 'partition' : 'baseline';
+      const resources = await snapshot(a,children);
+      const waveResult = {phase,wave,abMs,baMs:otherMs[0],acMs:otherMs[1],...measurement,...resources};
+      results.push(waveResult);
+      writeFileSync(out+'/wave-'+wave+'.json',JSON.stringify(waveResult)+'\n');
+      console.log('OK',wave,phase,'A->B',abMs,'B->A',otherMs[0],'A->C',otherMs[1],'ms, verified local samples',measurement.readings.announce.length);
+    } finally { await client?.close(); }
   }
   bridge.partition(false);
   const started = performance.now();
@@ -190,25 +223,33 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
 
 const started = performance.now();
 try {
-  const {ports,announce} = await launch(sites,children);
+  const {ports,announce,trackers} = await launch(sites,children,load);
   const bridge = await relay(ports.get(b)!);
   try {
     await setup();
-    const {results,recoveryMs} = await scenario(ports,announce,bridge);
-    const percentiles = ['baseline','partition'].flatMap(phase=>operations.map(operation=>({
+    const job=load ? await prepareRecovery(a,b,c,waves/2,extra) : null;
+    const {results,recoveryMs} = await scenario(ports,announce,bridge,trackers,job);
+    const measured=load ? ['announce'] as const : operations;
+    const percentiles = ['baseline','partition'].flatMap(phase=>measured.map(operation=>({
       phase,operation,...summary(results.filter(r=>r.phase===phase).flatMap(r=>r.readings[operation])),
     })));
     const [postgres] = await a.sql`show server_version`;
-    const report = {mode:quick?'quick':'full',manifestSHA256:digest,cadence,percentiles,recoveryMs,
+    const comparison=load ? comparisons(windows) : undefined;
+    const report = {mode:quick?'quick':'full',manifestSHA256:digest,cadence:load?{rates,seconds,swarms}:cadence,percentiles,recoveryMs,comparison,
       elapsedMs:Math.round(performance.now()-started),connections:bridge.counts(),
       environment:{platform:process.platform,arch:process.arch,cpu:cpus()[0]?.model,cores:cpus().length,
         node:process.version,postgres:postgres?.server_version,redis:'7-alpine',
-        rust:execFileSync('rustc',['--version'],{encoding:'utf8'}).trim(),tracker:'debug'},
-      waves:results.map(({readings,...rest})=>({...rest,stats:operations.map(operation=>({
+        rust:execFileSync('rustc',['--version'],{encoding:'utf8'}).trim(),tracker:load?'release':'debug'},
+      waves:results.map(({readings,...rest})=>({...rest,stats:measured.map(operation=>({
         operation,...summary(readings[operation]),
       }))})),
     };
     writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
-    console.table(percentiles);
+    if(comparison) {
+      console.table(comparison.map(({name,blocked,delta95,delta99,noisy,over})=>({name,blocked,delta95,delta99,noisy,over})));
+      if(!quick && comparison.some(r=>r.noisy || r.over)) process.exitCode=1;
+    } else console.table(percentiles);
   } finally { await bridge.close(); }
-} finally { await shutdown(children,sites); }
+} finally {
+  await Promise.all([shutdown(children,sites),...extra.map(s=>s.sql.end())]);
+}
