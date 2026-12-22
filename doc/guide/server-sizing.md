@@ -360,6 +360,8 @@ If a slowdown coincides with the first second, run `bash tests/federation/lab.sh
 
 To separate client round trips from Rust handler time, run `bash tests/federation/lab.sh --partition --load --generators first-alias second-alias` with two trusted Linux SSH hosts. Use Node 26 on the first and Docker with a cached `node:26-alpine` image on the second. Enable private Unix socket forwarding and synchronize the clocks. The three trackers still run on the coordinator. This lab uses a dedicated loopback-only build and synthetic accounts. In `e2e-results/federation/http-vps/run-*/report.json`, client latencies are in milliseconds and `handlerComparisonUs` latencies are in microseconds. The SSH path can add substantial variance. Use paired raw samples to investigate outliers.
 
+To investigate periodic spikes, append `--shift` to the two-generator command. A seven-second pause before the second half shifts traffic relative to cache expiry and settings reloads. In each `http-*.json`, inspect `traffic.reads` for batch sizes, database call durations and reload events. Compare them with per-request lookup times in `traffic.sites[].reads` (nanoseconds). Multiple requests can wait for one database read. Check the actual wait for a slow request before attributing it to a concurrent event.
+
 ## Peer discovery lab
 
 Run `bash tests/federation/clients/load.sh --paired` on an idle host, separately from other tests. Use the same hardware and compiler for both versions. Read `matrix.log` and `report.md` under `e2e-results/federation/v2/paired/local/`. Save this directory before repeating the test. The shorter run without the flag still writes to `e2e-results/federation/v2/load/`.

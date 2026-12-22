@@ -96,8 +96,28 @@ This variant builds the release tracker in `tracker/target/announce-lab/` with t
 
 Each route state has two recovery windows, each bracketed by two controls. The 12 ten-second windows offer 105,600 announces. The initial burst is fixed and approvals start two seconds later. Each site must receive requests before and after the entire recovery. Generator wall clocks schedule a common start. Handler durations and client round trips each use their own monotonic clock.
 
+Each generator uses an HTTP keep-alive pool limited to 96 connections per site. A transport stall can queue work inside the client. The offered schedule still runs independently, with no retries. Time from dispatch to socket assignment appears in `traffic.sites[].socketWaitMs` and counts toward the three-second deadline and client latency. Assignment can precede connection establishment. Compare client timings only across runs with the same connection policy.
+
 Inspect `e2e-results/federation/http-vps/run-*/report.json` and the matching `http-*.json` files.
 
 - `comparison` measures client latency in milliseconds through the SSH transport. It includes local scheduling after dispatch, connection waits, transit and response decoding. `handlerComparisonUs` measures time in microseconds from the start of the Rust handler through response construction. It excludes socket reads, framework extraction, queueing before the handler, header instrumentation and writes. The lag field is always client scheduling delay in milliseconds. Both series apply the existing regression and control-spread limits.
 - `traffic.sites` preserves corresponding samples in scheduled order. Handler arrival times are Unix microseconds on the coordinator. `traffic.periods` groups handler durations by actual arrival second on that machine. `outside` counts early and late arrivals included in the full comparison. Compare arrival bins with the scheduled bins to detect changes in pacing.
 - Compare the two durations for the **same request**. Subtracting separate p99 values cannot recover network latency. A high round trip with a short handler still leaves all other stages of the path unresolved. The clients share one SSH connection for A and C. Host or tunnel contention can affect both.
+
+### Separating lookup waits from settings reloads
+
+The two-generator run also records cache and database activity. For a second schedule, run
+
+```sh
+bash tests/federation/lab.sh --partition --load --generators first-alias second-alias --shift
+```
+
+The optional pause adds seven seconds before the seventh window, after the normal wait between windows. This changes when traffic meets the current 30-second cache lifetime and settings timer. The pause leaves both timers and the withdrawal checks unchanged. Use the actual timestamps because warmup, SSH startup and scheduler delays vary. The second half repeats the same six windows.
+
+Each `http-*.json` includes two views of the observations.
+
+- `traffic.sites[].reads[i]` corresponds to `handlerUs[i]` and `latency[i]`. The first three entries are cumulative lookup times in **nanoseconds** for the user, torrent and completed-download history. The last two entries are bit masks for lookups attempted and loaders executed, respectively. Bits 1, 2 and 4 indicate user, torrent and history. An attempted lookup without a loader may be a cache hit or a wait for a concurrent loader. Lookup time includes queueing and waiting for the result.
+- `traffic.reads[]` holds the summaries for each site. Each cache has a count of elected loaders, wait percentiles in microseconds, SQL batch and key counts, and database call percentiles in microseconds. The call includes pool acquisition, statement preparation and query execution. A shared batch contributes once to the database series even if several handlers waited on it. Do not add these times to the handler duration.
+- `traffic.reads[].events` includes all completed batches and settings reloads since the last collection, including warmup and time between windows. Each event contains the kind, Unix start in microseconds, duration in nanoseconds, number of keys and completion flag. Settings events have zero keys. The summary includes events overlapping the measured requests, from the first arrival to the last handler completion. An overlap with a settings reload alone does not establish a dependency.
+
+Only the timing build adds these fields and the authenticated loopback endpoint `POST /internal/lab/reads`. The coordinator drains a bounded journal after the timed requests. It verifies rejection without credentials, rejects dropped or unfinished events and checks the SQL key totals against the loaders by kind. The synthetic workload has no competing lookups during the measured interval. No key values, SQL strings or member identifiers are collected.
