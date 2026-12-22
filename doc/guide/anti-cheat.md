@@ -23,7 +23,7 @@ Implemented in `tracker/src/credit.rs` and enforced on every `/announce`:
 
 ## Partner transfers and ratios
 
-**Pilot decision.** Keep credit local. A partner cannot award uploaded bytes, bonus points, completion records or seed time. The member trial only records choices. Any live exchange would require a new notice and explicit opt-in. Before offering a live trial, choose a local ratio policy that can tolerate the credit gap and tell participants which downloads count.
+**Pilot decision.** Keep credit local. A partner cannot award uploaded bytes, bonus points, completion records or seed time. The administrator-only trial records local choices. Any live exchange would require a new notice and explicit opt-in. Before offering a live trial, choose a local ratio policy that can tolerate the credit gap and tell participants which downloads count.
 
 An announce reports cumulative totals across connections. It gives the tracker no way to assign individual bytes to recipients. The following two transfers used the same private piece size and the same recipient on B. In the second run, a different account on A announced as a downloader and received zero bytes.
 

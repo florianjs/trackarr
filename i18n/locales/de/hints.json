@@ -4,7 +4,7 @@
     "rarity": "Mit „{action}“ siehst du, wo Mitglieder helfen können.",
     "reseed": "Öffne „{action}“, um mit vorhandenen Dateien zu helfen.",
     "migrate": "Mit „{action}“ findest du Torrents ohne Veröffentlichung.",
-    "peerScopes": "Mit „{action}“ zeigst du die Option an, ohne Mitglieder anzumelden.",
+    "peerScopes": "Mit „{action}“ erscheint der Test in den Adminprofilen. Jeder Admin entscheidet selbst über die Teilnahme.",
     "peerChoice": "Klicke auf „{action}“, um zu erfahren, wer deine Adresse sehen könnte.",
     "coverage": "Klicke auf „{action}“, um fehlende Kopien und mögliche Maßnahmen zu sehen.",
     "capacity": "Mit {action} gelten diese Grenzen für alle Replikate dieses Standorts.",

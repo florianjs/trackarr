@@ -4,7 +4,7 @@
     "rarity": "Utilisez « {action} » pour voir où demander de l’aide aux membres.",
     "reseed": "Ouvrez « {action} » pour aider si vous possédez déjà les fichiers.",
     "migrate": "Cliquez sur « {action} » pour retrouver vos torrents sans publier de fichiers.",
-    "peerScopes": "« {action} » rend ce choix visible sans inscrire les membres.",
+    "peerScopes": "« {action} » affiche l’essai dans les profils des administrateurs. Chacun décide ensuite de participer.",
     "peerChoice": "Cliquez sur « {action} » pour savoir qui pourrait voir votre adresse.",
     "coverage": "Cliquez sur « {action} » pour voir quelles copies manquent et comment intervenir.",
     "capacity": "Cliquez sur {action} pour appliquer ces limites à toutes les répliques du site.",

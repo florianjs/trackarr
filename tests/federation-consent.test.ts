@@ -39,7 +39,8 @@ describe('local-only peer consent pilot',()=>{
       expect(choiceCommand.safeParse({...join,...values}).success).toBe(false);
     }
     expect(hintKey('peerScopes',{id:'member'},false)).toBeNull();
-    expect(hintKey('peerChoice',{id:'member'},false)).toBeTruthy();
+    expect(hintKey('peerChoice',{id:'member'},false)).toBeNull();
+    expect(hintKey('peerChoice',{id:'admin',isAdmin:true},false)).toBeTruthy();
   });
 
   it('cannot put choices, peer requests or addresses on the catalogue channel',()=>{

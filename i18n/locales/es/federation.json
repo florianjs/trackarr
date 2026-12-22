@@ -36,9 +36,9 @@
   "peerPilot": {
     "title": "Pares asociados · prueba",
     "preview": "La prueba es local. No se comparten direcciones. Volveremos a pedir tu permiso antes de cualquier intercambio real.",
-    "admin": "Ofrece una categoría para este enlace. Cada miembro decide en su perfil. Modificar o pausar el enlace borra las elecciones asociadas.",
+    "admin": "Solo los administradores pueden elegir esta categoría en su perfil. Cambiar o pausar el enlace borra las elecciones asociadas.",
     "category": "Elegir categoría",
-    "offer": "Ofrecer en perfiles",
+    "offer": "Ofrecer a los administradores",
     "close": "Retirar oferta",
     "closeConfirm": "¿Retirar la oferta y borrar las elecciones asociadas?",
     "error": "No se pudo confirmar la elección. Actualiza para comprobar su estado.",

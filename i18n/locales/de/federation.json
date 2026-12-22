@@ -36,9 +36,9 @@
   "peerPilot": {
     "title": "Partner-Peers · Test",
     "preview": "Dieser Test bleibt lokal. Es werden keine Adressen geteilt. Vor einem echten Austausch fragen wir erneut nach deiner Zustimmung.",
-    "admin": "Biete für diese Verbindung eine Kategorie an. Mitglieder wählen in ihrem Profil. Änderungen oder Pausen der Verbindung löschen die zugehörigen Entscheidungen.",
+    "admin": "Nur Administratoren können diese Kategorie in ihrem Profil auswählen. Änderungen oder Pausen der Verbindung löschen die zugehörigen Entscheidungen.",
     "category": "Kategorie auswählen",
-    "offer": "In Profilen anbieten",
+    "offer": "Administratoren anbieten",
     "close": "Angebot entfernen",
     "closeConfirm": "Angebot und zugehörige Entscheidungen löschen?",
     "error": "Auswahl konnte nicht bestätigt werden. Aktualisiere die Seite, um den Status zu prüfen.",

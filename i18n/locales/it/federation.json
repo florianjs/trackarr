@@ -36,9 +36,9 @@
   "peerPilot": {
     "title": "Peer dei partner · prova",
     "preview": "La prova resta locale. Nessun indirizzo viene condiviso. Ti chiederemo nuovamente il consenso prima dello scambio effettivo.",
-    "admin": "Proponi una categoria per questo collegamento. Ogni membro decide nel profilo. Modificare o sospendere il collegamento cancella le scelte associate.",
+    "admin": "Solo gli amministratori possono scegliere questa categoria nel proprio profilo. Modificare o sospendere il collegamento cancella le scelte associate.",
     "category": "Scegli una categoria",
-    "offer": "Proponi nei profili",
+    "offer": "Proponi agli amministratori",
     "close": "Rimuovi proposta",
     "closeConfirm": "Rimuovere la proposta e cancellare le scelte associate?",
     "error": "Impossibile confermare la scelta. Aggiorna per verificarne lo stato.",

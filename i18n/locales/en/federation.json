@@ -36,9 +36,9 @@
   "peerPilot": {
     "title": "Partner peers · trial",
     "preview": "This trial stays local. No addresses are shared. You will be asked again before live sharing.",
-    "admin": "Offer a category on this link. Each member decides in their profile. Changing or pausing the link clears associated choices.",
+    "admin": "Only administrators can choose this category in their profiles. Changing or pausing the link clears associated choices.",
     "category": "Choose a category",
-    "offer": "Offer in profiles",
+    "offer": "Offer to administrators",
     "close": "Remove offer",
     "closeConfirm": "Remove this offer and clear associated choices?",
     "error": "Could not confirm your choice. Refresh to check its status.",

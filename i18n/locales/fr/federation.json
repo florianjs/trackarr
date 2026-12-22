@@ -36,9 +36,9 @@
   "peerPilot": {
     "title": "Pairs partenaires · essai",
     "preview": "Cet essai reste local. Aucune adresse ne circule. Votre accord sera redemandé avant tout échange réel.",
-    "admin": "Proposez une catégorie sur ce lien. Chaque membre décide dans son profil. Modifier ou suspendre le lien efface les choix associés.",
+    "admin": "Seuls les administrateurs peuvent choisir cette catégorie dans leur profil. Modifier ou suspendre le lien efface les choix associés.",
     "category": "Choisir une catégorie",
-    "offer": "Proposer dans les profils",
+    "offer": "Proposer aux administrateurs",
     "close": "Retirer la proposition",
     "closeConfirm": "Retirer cette proposition et effacer les choix associés ?",
     "error": "Impossible de confirmer le choix. Actualisez pour vérifier son état.",

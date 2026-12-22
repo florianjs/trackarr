@@ -20,6 +20,7 @@ import { checkPartner, pull } from './manual';
 import { serve } from '../../server/federation/catalog';
 import { exchange } from '../../server/federation/transport';
 import { normalizeTorrent } from '../../server/utils/torrentFile';
+import { pilotNotice } from '../../shared/utils/peerConsent';
 
 const secret = () => randomBytes(32).toString('hex');
 const database = process.env.DATABASE_URL || '';
@@ -73,7 +74,8 @@ async function exercise(receiving: boolean) {
       await exited;
     }
   };
-  const out = 'e2e-results/federation/catalog';
+  const out = process.env.LAB_ADMIN_PILOT==='1'
+    ? 'e2e-results/federation/admin-pilot/catalog' : 'e2e-results/federation/catalog';
   mkdirSync(out,{recursive:true});
   try {
     const browser = await chromium.launch();
@@ -389,7 +391,7 @@ async function exercise(receiving: boolean) {
       await pilot.locator('summary').click();
       await expect(pilot.locator('[data-hint=peerScopes]')).toBeVisible();
       await pilot.locator('select').selectOption(categoryId);
-      await pilot.getByRole('button',{name:'Proposer dans les profils'}).click();
+      await pilot.getByRole('button',{name:'Proposer aux administrateurs'}).click();
       await expect(pilot).toContainText('Retirer la proposition');
       await pilot.screenshot({path:out+'/peer-admin-fr.png'});
       const profileDb=postgres(database.replace('lab_a','lab_web'));
@@ -418,11 +420,37 @@ async function exercise(receiving: boolean) {
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
       await choices.getByRole('button',{name:'سحب الموافقة'}).click();
       await expect(choices).toContainText('عرض الشروط');
+      // Check real available offers with the same signed cookie before and
+      // after demotion. A withdrawn choice must never reveal other offers.
+      const pilotDb=postgres(database.replace('lab_a','lab_web'));
+      const account=profile[0]!.id;
+      const choiceApi=baseURL+'/api/users/me/peer-choices';
+      const command=(data:Record<string,unknown>)=>page.request.post(choiceApi,{data});
+      try {
+        const [offer]=await (await command({action:'list'})).json();
+        assert(offer && !offer.choice);
+        const join={action:'join',scope:offer.scope,notice:pilotNotice,confirm:true};
+        const [enrolled]=await (await command(join)).json();
+        assert(enrolled.choice);
+        for(const moderator of [true,false]) {
+          await pilotDb`update users set is_admin=false, is_moderator=${moderator} where id=${account}`;
+          assert.equal((await command({action:'list'})).status(),403);
+          assert.equal((await command(join)).status(),403);
+        }
+        const withdrawal=await command({action:'leave',choice:enrolled.choice});
+        assert.equal(withdrawal.status(),200);
+        assert.deepEqual(await withdrawal.json(),[]);
+        assert.equal((await pilotDb`select id from federation_peer_choices where user_id=${account}`).length,0);
+        console.log('OK admin-only trial, demotion, moderator denial and private withdrawal');
+      } finally {
+        await pilotDb`update users set is_admin=true, is_moderator=false where id=${account}`;
+        await pilotDb.end();
+      }
       await page.context().addCookies([{name:'trackarr_locale',value:'fr',url:baseURL}]);
       await page.setViewportSize({width:1280,height:840});
       await page.goto('/admin/federation');
       await page.waitForLoadState('networkidle');
-      console.log('OK admin opt-in and separate profile choice, disclosure, withdrawal, mobile Arabic');
+      console.log('OK admin opt-in and separate admin profile choice, disclosure, withdrawal, mobile Arabic');
       await page.locator('a[href="/admin/coverage"]').click();
       const diagnosis=page.locator('.coverage article[data-state="single"]');
       await expect(diagnosis).toContainText(normalizeTorrent(buffer).infoHash);
@@ -584,6 +612,7 @@ async function exercise(receiving: boolean) {
         const site = drizzle(roles,{schema});
         const deny = async (status:number) => {
           assert.equal((await page.request.get(api)).status(),status);
+          assert.equal((await command({action:'list'})).status(),status);
           for (const path of ['', '/pairing','/preview','/succession','/protection','/capacity','/monitor','/peer-scopes']) {
             assert.equal((await page.request.post(api+path,{data:{action:'leave'}})).status(),status);
           }

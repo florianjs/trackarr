@@ -22,7 +22,7 @@
     <template v-else-if="user">
       <template v-if="editing && me?.id === user.id">
         <ProfileEditor :profile="user" @cancel="closeEditor" @saved="closeEditor(); refreshProfile()" />
-        <PeerChoices />
+        <PeerChoices v-if="me.isAdmin && !me.twoFactorSetup" />
       </template>
       <section v-else class="card identity mb-6 overflow-hidden" :class="{paused}">
         <ProfileBanner v-if="user.outfit?.profile_banner" class="h-36" :value="user.outfit.profile_banner" />
