@@ -105,6 +105,8 @@ denied(a.rpc, target, key, 'put', b'corrupt', 0)
 save('b', bytesPerSecond=1, burstBytes=a.BLOCK)
 Path('/b/.budget').write_text(json.dumps(dict(at=time.time(), left=0)))
 denied(a.rpc, target, key, 'put', payload[:a.BLOCK], 0)
+# Repeating an accepted index is a transfer too.
+denied(a.rpc, target, key, 'begin', raw)
 Path('/b/.budget').unlink()
 save('b')
 assert a.rpc(target, key, 'put', payload[:a.BLOCK], 0) == b'ok'

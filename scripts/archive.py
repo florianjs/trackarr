@@ -275,6 +275,7 @@ def handle(config, role, request, body):
             if final.exists() or pending.exists():
                 existing = final if final.exists() else pending
                 require((existing / 'index').read_bytes() == body, 'conflicting generation')
+                charge(root, config, len(body), now)
                 if final.exists():
                     check_generation(final, index)
                     return b'complete'
