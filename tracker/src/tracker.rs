@@ -44,6 +44,8 @@ pub struct Tracker {
     pub pool: Pool,
     pub swarms: Swarms,
     pub(crate) discovery: Discovery,
+    #[cfg(feature = "peer-lab")]
+    pub(crate) neutral_hashes: std::sync::OnceLock<[Hash; 2]>,
     pub lookups: Lookups,
     pub ledger: Ledger,
     pub redis: RedisStore,
@@ -117,6 +119,8 @@ impl Tracker {
             synced: AtomicBool::new(false),
             swarms,
             discovery: Discovery::default(),
+            #[cfg(feature = "peer-lab")]
+            neutral_hashes: std::sync::OnceLock::new(),
             limiter: FailureLimiter::new(config.max_failures_per_minute),
             events: AbuseEvents::default(),
             config,
@@ -372,6 +376,19 @@ impl Tracker {
             0.0
         };
 
+        // A lab operator can isolate two entire synthetic swarms. This never
+        // depends on a partner claim, the current peer list or a live lease.
+        // Keep access checks, abuse detection, local seed time and snatches.
+        #[cfg(feature = "peer-lab")]
+        let credit = if self
+            .neutral_hashes
+            .get()
+            .is_some_and(|hashes| hashes.contains(&request.info_hash))
+        {
+            credit::Credit::default()
+        } else {
+            credit
+        };
         self.ledger.add_user(
             &user.id,
             UserDelta {

@@ -279,6 +279,21 @@ pub(crate) async fn start(tracker: Arc<Tracker>) -> Result<(), String> {
     {
         return Err("invalid synthetic lab configuration".into());
     }
+    if let Some(raw) = std::env::var_os("TRACKER_LAB_NEUTRAL_HASHES") {
+        let invalid = "expected two distinct synthetic torrent hashes";
+        let (a, b) = raw
+            .to_str()
+            .and_then(|s| s.split_once(','))
+            .ok_or(invalid)?;
+        let pair = [
+            parse_hex_hash(a).ok_or(invalid)?,
+            parse_hex_hash(b).ok_or(invalid)?,
+        ];
+        if pair[0] == pair[1] {
+            return Err(invalid.into());
+        }
+        tracker.neutral_hashes.set(pair).map_err(|_| invalid)?;
+    }
     let port = port.parse::<u16>().map_err(|_| "invalid lab port")?;
     let socket = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port)))
         .await

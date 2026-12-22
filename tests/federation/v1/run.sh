@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# bash tests/federation/v1/run.sh [--consent|--peers|--clients|--restore|--handover] [--vps origin-ssh west-ssh east-ssh]
+# bash tests/federation/v1/run.sh [--consent|--peers|--neutral|--clients|--restore|--handover] [--vps origin-ssh west-ssh east-ssh]
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 mode=recovery
-unset LAB_HANDOVER
+unset LAB_HANDOVER TRACKARR_LAB_NEUTRAL
 if [[ ${1:-} == --handover ]]; then
   [[ $# == 1 ]] || exit 2
   export LAB_HANDOVER=1
@@ -16,6 +16,12 @@ if [[ ${1:-} == --restore ]]; then
 fi
 if [[ ${1:-} == --consent ]]; then mode=consent; shift; fi
 if [[ ${1:-} == --peers ]]; then mode=peers; shift; fi
+if [[ ${1:-} == --neutral ]]; then
+  [[ $# == 1 ]] || exit 2
+  mode=peers
+  export TRACKARR_LAB_NEUTRAL=1
+  shift
+fi
 if [[ ${1:-} == --clients ]]; then
   mode=peers
   export TRACKARR_LAB_CLIENTS=1

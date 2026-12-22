@@ -46,6 +46,14 @@ Consider two members who each start with 24 GiB uploaded and 24 GiB downloaded. 
 
 The last option would reward availability even if no transfer occurred. It remains a simulation. The pilot grants no extra points and never compensates from a partner's counters. The ordinary ten points per eligible seed day are independent of this comparison. Reproduce the assumptions with the Rust test `one_day_ratio_policy_example`.
 
+### Testing two ratio-neutral swarms
+
+On an isolated development machine, run the [peer exercise](./federation.md#rehearse-a-direct-peer-lookup) with `bash tests/federation/v1/run.sh --peers`, then repeat with `bash tests/federation/v1/run.sh --neutral`. Both runs verify the received bytes, repeat completion messages and check the canary shutdown. Only the second run excludes both upload and download deltas for the two synthetic torrents. The one-day example would end at 1.00 on both sides. A local uploader also gives up credit for genuine local transfers on those torrents.
+
+This experiment uses the loopback-only test bridge in the `peer-lab` build. The coordinator fixes the same two hashes on each site at startup. A partner, a client or a change in discovery status cannot select or revoke this rule. It applies to all participants on the selected torrents even after an endpoint expires. Access checks, abuse detection, completion tracking and ordinary seeding bonuses still apply. The standard build has no switch for this experiment.
+
+Operators considering such a policy would need separate agreement on all participating sites, dedicated torrents, clear advance notice and fresh member consent. Mixing policies leaves a one-sided charge or credit. Do not apply a change to an ongoing transfer or convert observations into retroactive corrections.
+
 ### Observation limits
 
 The optional `peer-lab` build adds four process counters to the internal metrics listener. Each session is a single, temporary permission for a local seeder. The counters have no member, address, torrent or partner labels. Restart resets them.

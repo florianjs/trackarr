@@ -23,6 +23,8 @@ import { blockSize,receivePiece,samples } from './peer-transfer';
 import { transfer,type LabClient } from './clients/run';
 
 const clients=process.env.TRACKARR_LAB_CLIENTS==='1';
+const neutral=process.env.TRACKARR_LAB_NEUTRAL==='1';
+assert(!neutral || !clients);
 
 const cleanup:Array<()=>Promise<void>>=[];
 const key=readFileSync(process.env.LAB_KEY!);
@@ -63,6 +65,7 @@ async function start(name:Name,index:number) {
     TRACKER_WARMUP:'0',TRACKER_STATS_INTERVAL:'5',
     TRACKER_HTTP_PORT:String(http),TRACKER_INTERNAL_PORT:String(internal),TRACKER_LOOPBACK_ONLY:'true',
     TRACKER_LAB_PORT:String(lab),TRACKER_LAB_TOKEN:token,TRACKER_TRUST_PROXY:'1',RUST_LOG:'info',
+    TRACKER_LAB_NEUTRAL_HASHES:neutral ? [samples[0]!.hash,samples[5]!.hash].join(',') : undefined,
   }});
   child.stdout.on('data',verify);
   child.stderr.on('data',verify);
@@ -395,13 +398,14 @@ async function exercise() {
   await first.source.tick();
   assert.equal((await b.announce(0,false)).peers.length,0);
   await complete(b,0,remoteBytes);
-  await settle(a,b,0,remoteBytes,1,initial[0].bonus);
+  const firstCharge=neutral ? 0 : remoteBytes;
+  await settle(a,b,0,firstCharge,1,initial[0].bonus);
   const observed=await a.metrics();
   assert.equal(observed.uncredited_sessions_total,1);
   assert.equal(observed.uncredited_claim_bytes_total,remoteBytes);
   assert.equal(observed.mixed_sessions_total,0);
   console.log('OK signed 1000x counters rejected, verified TCP piece, local seed bonus, duplicate completion and stop');
-  console.log('Remote only',{verified:remoteBytes,creditedA:0,chargedB:remoteBytes,snatchesB:1});
+  console.log('Remote only',{neutral,verified:remoteBytes,creditedA:0,chargedB:firstCharge,snatchesB:1});
   console.log('OK stop and direct revocation, no transit to C');
 
   const idle=await prepare(4);
@@ -466,14 +470,15 @@ async function exercise() {
   const mixedBytes=await receivePiece(5,mixed.peers,a.clientId,b.clientId);
   await a.announce(5,true,'stopped',0,false,mixedBytes);
   await complete(b,5,mixedBytes);
-  await settle(a,b,mixedBytes,remoteBytes+mixedBytes,2);
+  const mixedCredit=neutral ? 0 : mixedBytes;
+  await settle(a,b,mixedCredit,firstCharge+mixedCredit,2);
   const totals=await a.metrics();
   assert.equal(totals.uncredited_sessions_total,1);
   assert.equal(totals.uncredited_claim_bytes_total,remoteBytes);
   assert.equal(totals.mixed_sessions_total,1);
   assert.equal((await b.metrics()).uncredited_sessions_total,0);
   assert.equal((await a.client`select uploaded,downloaded from users where id='second'`)[0]!.downloaded.toString(),'0');
-  console.log('Mixed',{verified:mixedBytes,creditedA:mixedBytes,chargedB:mixedBytes,localBytesReceived:0});
+  console.log('Mixed',{neutral,verified:mixedBytes,creditedA:mixedCredit,chargedB:mixedCredit,localBytesReceived:0});
   console.log('Observation before canary',totals);
   await middle.close();
   await transit.sink.close();
@@ -493,6 +498,9 @@ async function exercise() {
   assert.equal((await b.current(bc.id)).state,'active');
   assert.equal(c.state.calls,0);
   console.log('OK canary isolates A, B/C still active');
+  // Recheck after the asynchronous ledger has had time to flush zero-delta cases.
+  await sleep(1600);
+  await settle(a,b,mixedCredit,firstCharge+mixedCredit,2,initial[0].bonus);
   for (const site of [a,b,c]) await audit(site);
   auditRedis();
   assert(!leaks);

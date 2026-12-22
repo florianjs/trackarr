@@ -355,6 +355,45 @@ async fn local_freeleech_and_rate_limits_remain_authoritative() {
     }
 }
 
+#[cfg(feature = "peer-lab")]
+#[tokio::test]
+async fn neutral_fixture_is_hash_scoped_and_independent_of_discovery() {
+    for selected in [true, false] {
+        let (t, mut req, ip) = fixture(None).await;
+        let pair = [if selected { HASH } else { [3; 20] }, [4; 20]];
+        t.neutral_hashes.set(pair).unwrap();
+        assert!(t.neutral_hashes.set([[5; 20], [6; 20]]).is_err());
+        t.swarms.announce(&PeerUpdate {
+            info_hash: HASH,
+            peer_id: [9; 20],
+            owner: t.owners.intern_str("second"),
+            ip,
+            port: 7000,
+            uploaded: 0,
+            downloaded: 0,
+            left: Some(1),
+            event: Event::Started,
+            numwant: 0,
+            clock: now_ms,
+        });
+        req.event = Event::Started;
+        t.announce(&req, ip).await.unwrap();
+        t.discovery.set_enabled(true);
+        req.event = Event::Update;
+        req.uploaded = 1024;
+        req.downloaded = 512;
+        t.announce(&req, ip).await.unwrap();
+        t.discovery.set_enabled(false);
+        req.event = Event::Stopped;
+        req.uploaded += 1024;
+        req.downloaded += 512;
+        t.announce(&req, ip).await.unwrap();
+        let delta = t.ledger.pending_user(&Arc::from("member"));
+        assert_eq!(delta.uploaded, if selected { 0 } else { 2048 });
+        assert_eq!(delta.downloaded, if selected { 0 } else { 1024 });
+    }
+}
+
 #[tokio::test]
 async fn restored_counters_credit_only_new_bytes_after_a_restart() {
     let (t, mut req, ip) = fixture(None).await;
