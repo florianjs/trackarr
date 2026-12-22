@@ -68,6 +68,6 @@ export function serverPeriods(samples:RemoteSamples[],start:number,duration:numb
       if(bin) bin.push(site.handlerUs[i]!);
       else outside++;
     });
-    return {name:site.name,outside,byArrivalSecondUs:bins.map(bin=>summary(bin))};
+    return {name:site.name,outside,byArrivalSecondUs:bins.map(bin=>bin.length ? summary(bin) : null)};
   });
 }
