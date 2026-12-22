@@ -189,8 +189,8 @@ export class PeerWindow {
     });
   }
   private async finish(notify:boolean) {
-    clearTimeout(this.timer);
     await this.options.control(this.binding,{action:'close'});
+    clearTimeout(this.timer); // Until then, the watch loop retries.
     if (notify && !federationDisabled() && this.served && Date.now()<this.grant.until && await this.options.canNotify()) {
       // No durable retries or payload logs. The original expiry remains final.
       await this.send('revoke',this.served).catch(()=>undefined);
