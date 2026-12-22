@@ -475,6 +475,18 @@ describe('nano', () => {
       await expect(checkXnoInvoice('https://rpc.invalid/a', GENESIS, amount, 50, 0)).rejects.toThrow(/history incomplete/);
       stub({ history: 'short', receivable: 1000 });
       await expect(checkXnoInvoice('https://rpc.invalid/b', GENESIS, amount, 50, 0)).rejects.toThrow(/list incomplete/);
+      // Received between the history read and blocks_info: in neither reading
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        const body = JSON.parse(init.body);
+        const reply =
+          body.action === 'account_history'
+            ? { history: [{ type: 'receive', amount: '1', height: '10', hash: 'Y', confirmed: 'true' }] }
+            : body.action === 'receivable'
+              ? { blocks: { S: amount.toString() } }
+              : { blocks: { S: { amount: amount.toString(), local_timestamp: '100', confirmed: 'true', receivable: '0' } } };
+        return new Response(JSON.stringify(reply));
+      });
+      await expect(checkXnoInvoice('https://rpc.invalid/d', GENESIS, amount, 50, 0)).rejects.toThrow(/received during the check/);
       stub({ history: 'short', receivable: 999 });
       await expect(checkXnoInvoice('https://rpc.invalid/c', GENESIS, amount, 50, 0)).resolves.toEqual({
         confirmed: 0n,

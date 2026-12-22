@@ -245,6 +245,8 @@ export async function checkXnoInvoice(
   const receivableBlocks = Object.entries(receivable.blocks || {});
   const hashes = receivableBlocks.filter(([, raw]) => raw === amount.toString()).map(([hash]) => hash);
   let pending: ChainReceipt = { confirmed: 0n, unconfirmed: 0n, txids: [] };
+  // Matching sends received between the history read and blocks_info
+  let receivedDuringCheck = 0;
   if (hashes.length > 0) {
     const info = await nanoRpc<{ blocks: Record<string, NanoBlockInfo> }>(rpcUrl, {
       action: 'blocks_info',
@@ -254,6 +256,12 @@ export async function checkXnoInvoice(
       pending: 'true',
     });
     pending = sumNanoReceivable(info.blocks ?? {}, amount, notBefore);
+    receivedDuringCheck = Object.values(info.blocks ?? {}).filter(
+      (block) =>
+        block.amount === amount.toString() &&
+        Number(block.local_timestamp) >= notBefore &&
+        (block.receivable === '0' || block.pending === '0')
+    ).length;
   }
 
   const total: ChainReceipt = {
@@ -270,6 +278,11 @@ export async function checkXnoInvoice(
         ? `receivable: ${RECEIVABLE_COUNT}+ pending transfers, list incomplete`
         : `account_history: more than ${HISTORY_PAGES * HISTORY_PAGE} blocks since the invoice, history incomplete`
     );
+  }
+  // A matching send was received after the (possibly cached) history page was
+  // read: it is in neither reading, so retry rather than report nothing
+  if (total.confirmed < amount && receivedDuringCheck > 0) {
+    throw new Error('a matching transfer was received during the check, check again');
   }
   return total;
 }
