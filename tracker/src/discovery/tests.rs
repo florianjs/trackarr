@@ -403,6 +403,28 @@ fn one_interest_per_synthetic_session_and_no_rebinding() {
 
 #[cfg(feature = "peer-lab")]
 #[test]
+fn a_bridge_pair_accepts_one_client_until_it_ends() {
+    let d = cache();
+    let (owner, peer_id) = (update().owner, update().peer_id);
+    let mut other = peer_id;
+    other[0] ^= 1;
+    let arm = |scope: Scope, client: Hash| {
+        d.grant_if(Lease { scope, ..lease() }, owner, client, |e| {
+            e.lease.scope != scope || (e.value.owner == owner && e.value.peer_id == client)
+        })
+    };
+    assert!(arm(SCOPE, peer_id));
+    assert!(!arm(SCOPE, other));
+    assert!(arm(SCOPE, peer_id)); // renewal
+    let mut second = SCOPE;
+    second.link ^= 1;
+    assert!(arm(second, other));
+    // Other callers may still hold several sessions.
+    assert!(d.grant(lease(), owner, other));
+}
+
+#[cfg(feature = "peer-lab")]
+#[test]
 fn lab_only_allows_the_synthetic_subnet() {
     for ip in ["198.51.100.1", "198.51.100.254", "::ffff:198.51.100.29"] {
         assert!(bridge::synthetic(ip.parse().unwrap()));

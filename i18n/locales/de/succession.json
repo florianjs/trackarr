@@ -45,6 +45,8 @@
     "inspect": "Vorgang prüfen",
     "incident": "Endgültige Schließung nach Kontaktversuch bestätigen",
     "approve": "Beide Plätze reservieren und unterschreiben",
+    "align": "Der signierten Wahl des anderen Verwahrers folgen",
+    "alignHelp": "Verwenden, wenn die beiden Zustimmungen abweichen. Die signierte Zustimmung des anderen Verwahrers einfügen. Nur eine der beiden Seiten kann der anderen folgen. Bei Ablehnung auf der anderen Seite ausführen. Wahl prüfen, dann unterschreiben.",
     "deliver": "Verschlüsseltes Paket erstellen",
     "simulate": "Paket ohne Import prüfen",
     "receive": "Zur Moderation einreichen",

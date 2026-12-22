@@ -43,6 +43,31 @@ export function independent(o:Offer, active:Offer[]) {
   return !active.some(a=>a.host===o.host || a.domain===o.domain);
 }
 
+// The most offers that share neither a host nor a domain. Each offer links its
+// host to its domain, so this is a maximum matching between the two sides.
+export function largestSet(offers:Offer[]) {
+  const taken = new Map<string,Offer>();
+  function place(host:string, seen:Set<string>):boolean {
+    for (const o of offers) {
+      if (o.host!==host || seen.has(o.domain)) continue;
+      seen.add(o.domain);
+      const rival = taken.get(o.domain);
+      if (rival && !place(rival.host,seen)) continue;
+      taken.set(o.domain,o);
+      return true;
+    }
+    return false;
+  }
+  for (const host of new Set(offers.map(o=>o.host))) place(host,new Set());
+  return [...taken.values()];
+}
+
+// Keep the ranking, but pass over a choice that would block a larger set.
+export function plan(ranked:Offer[], missing:number) {
+  const reachable = Math.min(missing,largestSet(ranked).length);
+  return ranked.find(o=>1+largestSet(ranked.filter(other=>independent(other,[o]))).length>=reachable);
+}
+
 export function candidates(item:Item, size:number, online:Offer[], held:Offer[], used:(o:Offer)=>number) {
   return online.filter(o=>!o.draining && item.allowed.includes(o.id) && independent(o,held) &&
     used(o)+size<=o.quota).sort((a,b)=>used(a)/a.quota-used(b)/b.quota || b.rate-a.rate || a.id.localeCompare(b.id));

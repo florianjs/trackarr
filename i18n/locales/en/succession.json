@@ -45,6 +45,8 @@
     "inspect": "Inspect a case",
     "incident": "Confirm permanent closure after attempting contact",
     "approve": "Lock both successors and sign",
+    "align": "Follow the other custodian's signed choice",
+    "alignHelp": "Use this if the two approvals differ. Paste the other custodian's signed approval. Only one of the two sites can follow the other. If refused, do it from the other site. Check the choice, then sign.",
     "deliver": "Create an encrypted batch",
     "simulate": "Check a batch without importing",
     "receive": "Submit for moderation",

@@ -27,6 +27,10 @@
 #                         afterwards.
 #   --no-safety-backup    do not dump the current database before replacing it
 #   --yes                 no confirmation question
+#
+# Exit status: 0 done, 1 failed, 3 database restored but kept offline because
+# the backup holds federation state (without --isolated). Services are stopped
+# and an --uploads archive was checked, not restored.
 # =============================================================================
 
 set -euo pipefail
@@ -83,7 +87,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h | --help)
-            sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         -*) die "Unknown option: $1 (see --help)" ;;
@@ -256,7 +260,11 @@ fi
 if [[ $SAFETY_BACKUP == true ]]; then
     log_info "Dumping the current database first, in case this restore is a mistake"
     # Retention off for this run: it must not delete the old backup being restored
-    BACKUP_RETENTION_DAYS=0 bash "$SCRIPT_DIR/backup.sh" > /dev/null \
+    # An isolated restore never touches the uploads, and the app that archives
+    # them may be stopped
+    SAFETY_ENV=(BACKUP_RETENTION_DAYS=0)
+    [[ $ISOLATE != true ]] || SAFETY_ENV+=(BACKUP_UPLOADS=false)
+    env "${SAFETY_ENV[@]}" bash "$SCRIPT_DIR/backup.sh" > /dev/null \
         || die "Could not back up the current database: fix that, or pass --no-safety-backup to go on without"
     log_success "Current database saved (newest file in the backup directory)"
 fi
@@ -288,6 +296,7 @@ if [[ $MODE == isolated ]]; then
     log_warn "Recovery hold applied. Old agreements and sessions are invalid. App and tracker remain stopped."
     log_warn "Reconcile withdrawals and succession decisions before reconnecting. See the private archive recovery guide."
     if [[ -n $UPLOADS ]]; then log_warn "Legacy uploads checked only. Restore them offline before startup."; fi
+    [[ $ISOLATE == true ]] || exit 3
     exit 0
 fi
 [[ $MODE == standalone ]] || die "Unknown recovery status. Leave services stopped."

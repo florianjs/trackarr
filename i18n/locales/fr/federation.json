@@ -13,7 +13,7 @@
     "live": "Suivi local actif",
     "waiting": "En attente de données fraîches",
     "paused": "Suivi local suspendu",
-    "scope": "Une mesure par heure. Alerte après trois relevés à zéro ou une source. Deux relevés à deux sources ou plus lèvent l’alerte.",
+    "scope": "Une mesure par heure. Alerte après trois relevés consécutifs à zéro ou une source. Deux relevés consécutifs à deux sources ou plus lèvent l’alerte.",
     "start": "Démarrer le suivi",
     "pause": "Suspendre le suivi",
     "alerts": "Alertes confirmées",

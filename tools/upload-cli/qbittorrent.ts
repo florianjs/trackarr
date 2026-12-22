@@ -99,15 +99,15 @@ export async function connectQbit(address: string, username: string, password: s
       return { action: rotate ? 'rotate' : target ? 'replace' : 'add', previous, savePath: task.save_path } as const;
     },
     async replace(hash: string, previous: string, announce: string) {
+      // Ask for the check first. If this run stops after the edit, the next
+      // preview reports the task as done and would never request it.
+      await request('torrents/recheck', new URLSearchParams({ hashes: hash }));
       // 5.1.0 requires origUrl, newer WebUI versions use url. One request,
       // no blind retry of a mutation if the response gets lost.
       await request('torrents/editTracker', new URLSearchParams({ hash, origUrl: previous, url: previous, newUrl: announce }));
       // libtorrent can expose the previous tracker briefly after a successful edit.
       for (let attempt = 0; attempt < 10; attempt++) {
-        if (await singleTracker(hash) === announce) {
-          await request('torrents/recheck', new URLSearchParams({ hashes: hash }));
-          return;
-        }
+        if (await singleTracker(hash) === announce) return;
         await sleep(250);
       }
       throw new Error('Unconfirmed edit');

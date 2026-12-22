@@ -50,7 +50,7 @@ impl Totals {
         if delta == 0 {
             return;
         }
-        if outcome.other_leechers == 0 {
+        if outcome.other_leechers + outcome.departed.leechers == 0 {
             if !session.uncredited {
                 self.uncredited.fetch_add(1, Relaxed);
                 session.uncredited = true;
@@ -109,7 +109,7 @@ mod tests {
         let mut check = |at, up, event, expected| {
             let o = announce(1, 1, up, 0, at, event);
             let credit =
-                credit::compute_credit(o.previous.as_ref(), up, 0, o.now, o.other_leechers, 100);
+                credit::compute_credit(o.previous.as_ref(), up, 0, o.now, o.other_leechers, 0, 100);
             assert_eq!(credit.uploaded, expected);
             totals.record(&mut session, &o, up, 100);
         };
@@ -121,7 +121,7 @@ mod tests {
         let mut update = |at, up, event| {
             let o = announce(1, 1, up, 0, at, event);
             totals.record(&mut session, &o, up, 100);
-            credit::compute_credit(o.previous.as_ref(), up, 0, o.now, o.other_leechers, 100)
+            credit::compute_credit(o.previous.as_ref(), up, 0, o.now, o.other_leechers, 0, 100)
                 .uploaded
         };
         announce(1, 2, 0, 100, 4100, Event::Started); // same account

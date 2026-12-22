@@ -59,7 +59,10 @@ import type { ProtectionOutcome } from '~~/server/federation/storage';
 
 defineProps<{blocked:boolean}>();
 const {t,locale}=useI18n();
-const page=ref(0),more=ref(false),busy=ref(false),error=ref(false),message=ref('');
+const page=ref(0),more=ref(false),loading=ref(false),acting=ref(false),error=ref(false),message=ref('');
+// The succession form also refreshes this panel. That must not re-enable the
+// buttons while an action is still running.
+const busy=computed(()=>loading.value || acting.value);
 const requested=useRoute().query.focus;
 const focus=ref(typeof requested==='string' && /^[0-9a-f-]{36}$/.test(requested)?requested:'');
 const reports=ref<ProtectionReport[]>([]);
@@ -69,7 +72,7 @@ let version=0;
 
 async function load(index=page.value) {
   const request=++version;
-  busy.value=true;
+  loading.value=true;
   error.value=false;
   message.value='';
   try {
@@ -80,18 +83,18 @@ async function load(index=page.value) {
     more.value=!!data.more;
   } catch {
     if (version===request) {error.value=true;reports.value=[];}
-  } finally { if (version===request) busy.value=false; }
+  } finally { if (version===request) loading.value=false; }
 }
 async function act(action:'recheck'|'publish'|'cancel',id:string) {
   if (busy.value || (action!=='recheck' && !window.confirm(t('protection.'+action)+'\n'+t('succession.confirm')))) return;
-  busy.value=true;
+  acting.value=true;
   message.value='';
   try {
     await $fetch(url,{method:'POST',body:{action,id,...(action==='recheck'?{}:{confirm:true})}});
     await load();
     if (!error.value && action==='recheck') message.value=t('protection.queued');
   } catch { reports.value=[];error.value=true; }
-  finally { busy.value=false; }
+  finally { acting.value=false; }
 }
 let timer:ReturnType<typeof setInterval>;
 onMounted(()=>{

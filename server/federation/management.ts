@@ -103,6 +103,10 @@ export async function changePolicy(database: typeof db, peers: Partner[], change
     const valid = await tx.select({ id: categories.id }).from(categories)
       .where(inArray(categories.id, [...selected]));
     if (valid.length !== selected.size) return null;
+    // Saving the same policy again must not close peer scopes or drop the
+    // choices members made under this agreement.
+    if (change.action === 'activate' && old?.state === 'active' && old.destination === change.destination &&
+        old.exports.length === new Set(change.exports).size && change.exports.every(id => old.exports.includes(id))) return false;
     const check = change.action === 'resume' ? verified :
       old?.state === 'active' ? {} : { remoteEpoch: null, canaryUntil: new Date(Date.now() + 3 * INTERVAL) };
     // A pause, manual canary recovery or outgoing policy edit need not
