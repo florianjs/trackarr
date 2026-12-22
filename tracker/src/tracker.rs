@@ -345,16 +345,18 @@ impl Tracker {
             request.downloaded,
             now,
             outcome.other_leechers,
+            credit::departed_bytes(outcome.departed, torrent.size),
             self.config.max_rate_bytes,
         );
-        if credit::oversized_upload(credit.uploaded, torrent.size, outcome.other_leechers) {
+        let recipients = outcome.other_leechers + outcome.departed.leechers;
+        if credit::oversized_upload(credit.uploaded, torrent.size, recipients) {
             self.events.report(AbuseEvent::OversizedUpload {
                 ip: self.hash_ip(ip),
                 user_id: user.id.to_string(),
                 info_hash: to_hex(&request.info_hash),
                 credited: credit.uploaded,
                 size: torrent.size,
-                leechers: outcome.other_leechers,
+                leechers: recipients,
                 at: now,
             });
         }
