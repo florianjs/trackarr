@@ -14,12 +14,58 @@ Implemented in `tracker/src/credit.rs` and enforced on every `/announce`:
 | **Counter resets** | Deltas use saturating subtraction: if a client lowers its cumulative counters, credit is `0`. | Built-in |
 | **Elapsed-time ceiling** | Upload and download credit per announce are capped at `TRACKER_MAX_RATE_MIBPS` × elapsed seconds (minimum 1 second). | `TRACKER_MAX_RATE_MIBPS` (default: `100` MiB/s) |
 | **Impossible upload alert** | If the claimed upload delta exceeds that ceiling, the tracker records an `impossible_upload` abuse event (credit remains capped). | `TRACKER_MAX_RATE_MIBPS` |
-| **No leechers in swarm** | Upload claimed when `other_leechers == 0` is credited as `0`. | Built-in |
+| **No other local downloader** | Upload earns zero credit when the local swarm has no leecher belonging to another account. This alone triggers no penalty. | Built-in |
 | **Oversized upload alert** | If credited upload in a single announce exceeds `torrent_size × (other_leechers + 1)`, the tracker records an `oversized_upload` abuse event. Detection only: credit stands. | Built-in |
 | **Proven snatch requirement** | A snatch (completed count and Hit & Run entry) is only recorded when a peer previously seen with `left > 0` later reports `left=0`, once per user and torrent. `event=completed` alone is not enough. | Built-in |
 | **Single seed clock** | Seed time and bonus points accrue once per `(user, torrent)` pair via `SeedClock`, regardless of how many peers or spoofed `peer_id` values the user announces. | Built-in |
 | **Duplicate announce dedupe** | Identical announces within 2 seconds are ignored. | Built-in |
 | **Peers per user per swarm** | Extra peers beyond `TRACKER_MAX_PEERS_PER_USER` are refused. | `TRACKER_MAX_PEERS_PER_USER` (default: `3`) |
+
+## Partner transfers and ratios
+
+**Pilot decision.** Keep credit local. A partner cannot award uploaded bytes, bonus points, completion records or seed time. The administrator-only trial records local choices. Any live exchange would require a new notice and explicit opt-in. Before offering a live trial, choose a local ratio policy that can tolerate the credit gap and tell participants which downloads count.
+
+An announce reports cumulative totals across connections. It gives the tracker no way to assign individual bytes to recipients. The following two transfers used the same private piece size and the same recipient on B. In the second run, a different account on A announced as a downloader and received zero bytes.
+
+| 16 KiB verified by B | Upload credited on A | Download counted on B |
+|---|---:|---:|
+| Only B was downloading | 0 | 16 KiB |
+| A also had a local downloader | 16 KiB | 16 KiB |
+
+The second result illustrates ambiguity. A local downloader makes upload credit possible within the usual rate cap. It does not prove who received the data. Freeleech on B would remove its download charge. A still checks eligibility for local time-based bonuses. Discovery alone cannot create a snatch or an abuse report.
+
+### Comparing the options
+
+Consider two members who each start with 24 GiB uploaded and 24 GiB downloaded. Over a day A sends 24 GiB to B in 24 one-hour sessions. A has another local downloader present during six sessions. Assume all transfers stay under the rate cap and the sender qualifies for the usual seed bonus.
+
+| Policy | Final ratio on A | Final ratio on B | Effect |
+|---|---:|---:|---|
+| Local accounting | 1.25 | 0.50 | Six GiB of upload credited, 24 GiB of download counted |
+| Local accounting with freeleech active on B | 1.25 | 1.00 | No download charge on B, the source still misses 18 GiB of credit |
+| Hypothetical extra point per hour without a local recipient, capped at two per day | 1.25 | 0.50 | Two additional points, no change to byte balances |
+
+The last option would reward availability even if no transfer occurred. It remains a simulation. The pilot grants no extra points and never compensates from a partner's counters. The ordinary ten points per eligible seed day are independent of this comparison. Reproduce the assumptions with the Rust test `one_day_ratio_policy_example`.
+
+### Testing two ratio-neutral swarms
+
+On an isolated development machine, run the [peer exercise](./federation.md#rehearse-a-direct-peer-lookup) with `bash tests/federation/v1/run.sh --peers`, then repeat with `bash tests/federation/v1/run.sh --neutral`. Both runs verify the received bytes, repeat completion messages and check the canary shutdown. Only the second run excludes both upload and download deltas for the two synthetic torrents. The one-day example would end at 1.00 on both sides. A local uploader also gives up credit for genuine local transfers on those torrents.
+
+This experiment uses the loopback-only test bridge in the `peer-lab` build. The coordinator fixes the same two hashes on each site at startup. A partner, a client or a change in discovery status cannot select or revoke this rule. It applies to all participants on the selected torrents even after an endpoint expires. Access checks, abuse detection, completion tracking and ordinary seeding bonuses still apply. The standard build has no switch for this experiment.
+
+Operators considering such a policy would need separate agreement on all participating sites, dedicated torrents, clear advance notice and fresh member consent. Mixing policies leaves a one-sided charge or credit. Do not apply a change to an ongoing transfer or convert observations into retroactive corrections.
+
+### Observation limits
+
+The optional `peer-lab` build adds four process counters to the internal metrics listener. Each session is a single, temporary permission for a local seeder. The counters have no member, address, torrent or partner labels. Restart resets them.
+
+| Counter suffix after `trackarr_tracker_peer_lab_` | Meaning |
+|---|---|
+| `offered_sessions_total` | Local seeder windows sampled by the bridge, including offers that may never reach a client |
+| `uncredited_sessions_total` | Sampled windows with a positive, eligible upload delta and no other local downloader |
+| `uncredited_claim_bytes_total` | Sum of those reported deltas after the ordinary time and rate ceiling |
+| `mixed_sessions_total` | Sampled windows with a positive delta and at least one other local downloader |
+
+A window can enter both categories over time. Late announces after expiry and missed observations under contention can go uncounted. These counters cannot prove a particular transfer, calculate compensation or justify sanctions. No adjustment of member balances is needed when discovery stops.
 
 ## Failed-Lookup Throttling
 

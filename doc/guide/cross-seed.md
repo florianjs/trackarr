@@ -9,6 +9,53 @@ Go to **Upload → Cross-seed & recovery** (`/upload/cross-seed`). Start with Bi
 
 For a folder torrent, the save location is usually the **parent** of the torrent folder. If verification fails, check the path and file names before starting any transfer. The tool never modifies your client, original torrents or data files.
 
+## My old tracker is gone
+
+Sign in on **one** successor you trust. Check its address independently. You need a local account there and the files on disk. Your previous ratio and account history stay with the original community. You can use this workflow even if both sites have federation turned off.
+
+1. Stop the old tasks. Export their private v1 `.torrent` files from the client. Keep a private backup of the client's settings and note your save locations.
+2. Open **Upload → Cross-seed & recovery → My old tracker is gone**. Check the displayed destination before choosing files. Only the original info hashes and content fingerprints go to that site. The assistant never publishes missing titles. It cannot see which files are complete on disk.
+3. Use **Local report** to keep a private inventory of hashes and suggested actions. This file contains no paths, personal URLs or credentials. The hashes still identify releases.
+4. Follow the table below for any client. Keep everything stopped until a full recheck confirms 100%. If any file is missing, renamed or incomplete, check the original storage location first.
+
+| Result | Manual action |
+| --- | --- |
+| Replace announce URL | Confirm the original hash in your client. Copy the new personal announce URL from the chosen site. Edit the old tracker entry on the existing task. Preserve the folder and other trusted trackers. Avoid adding the same hash twice. |
+| Add stopped | Download the matched private torrent from the chosen site. Add it stopped in the original save folder and force a recheck. Keep the old task stopped. Avoid deleting files shared by both tasks. |
+| Missing or unavailable | Check the account and catalogue later. A withdrawn or hidden release can look identical to a missing one. |
+| Pending, duplicate or unsafe | Wait for approval, keep one copy, or inspect the original export. Never send your old personal file to support. |
+
+After a passkey reset, copy the new URL again. If interrupted, inspect the client before continuing. Leave any uncertain task stopped. Remove an incorrect tracker entry manually and keep the data. Never reconnect to the former address without confirming who controls it.
+
+### Preview and apply with qBittorrent 5
+
+Use the [local CLI](./upload-assistant#from-a-terminal) and the [qBittorrent WebUI settings](#add-matches-to-qbittorrent-5) below. Set `TRACKARR_API_KEY` to an API key from the **new** site's Integrations page. Migration ignores saved Trackarr credentials. Provide the origin of the old **announce service** without a path or passkey and the new website origin. If the new announce service uses a separate origin, verify it independently and set `TRACKARR_ANNOUNCE_ORIGIN` to that origin. Use HTTPS for remote destinations.
+
+```bash
+umask 077
+node trackarr-upload.mjs ./exports --migrate --from https://old.example --url https://new.example > preview.jsonl
+```
+
+Inspect the JSON lines locally. The first run reads up to 1,000 exports and checks real client tasks. It prints a confirmation code on the terminal when there are eligible changes. Use a separate export folder to narrow the selection.
+
+| Action | Meaning |
+| --- | --- |
+| `replace` | Change the single old tracker on the original task. |
+| `rotate` | Update a personal URL on the destination's existing announce endpoint. Confirm that this task belongs to the intended account. |
+| `add` | Add a different hash stopped in the existing folder. Only the verified primary announce URL is included. |
+| `already-present`, `duplicate`, `duplicate-target` | No edit. Check the existing task's recheck result before resuming. |
+| `stop-first`, `incomplete`, `check-files`, `no-task` | Stop and verify the source task, folder layout and individual files. |
+| `manual` | Check the old tracker origin or multiple trackers by hand. |
+| `missing`, `pending`, `unavailable`, `unsafe`, `invalid` | No usable authorization or metadata. No changes for this entry. |
+
+After reviewing every change, replace `CODE` with that preview's code.
+
+```bash
+node trackarr-upload.mjs ./exports --migrate --from https://old.example --url https://new.example --confirm CODE > applied.jsonl
+```
+
+The CLI compares the plan again, checks each personal download against its fingerprint and verifies client state before editing. A stale code stops the run. Avoid concurrent client changes. A per-task `recheck-requested` entry confirms a request only. **Inspect qBittorrent and start verified tasks manually.** After a failure or interruption, let pending checks finish and run a fresh preview. Completed edits stay in place. The tool never starts transfers, deletes data, restores an old URL or sends WebUI credentials to Trackarr.
+
 ## Review and publish
 
 1. Choose a mode and select files or a directory. Only fingerprints and target info hashes are sent for comparison. The web tool accepts up to 1,000 torrents of up to 5 MiB each.

@@ -291,6 +291,16 @@ impl Swarms {
     }
 
     pub fn announce(&self, update: &PeerUpdate<impl Fn() -> u64>) -> Outcome {
+        self.announce_observed(update, |_| {})
+    }
+
+    /// Keep a local presence index in the same order as stops and role changes.
+    /// The observer runs under the shard lock and must never wait or do I/O.
+    pub fn announce_observed(
+        &self,
+        update: &PeerUpdate<impl Fn() -> u64>,
+        observe: impl FnOnce(&Outcome),
+    ) -> Outcome {
         let mut guard = self.shard(&update.info_hash);
         // A stop can remove the last peer and its owner's credit boundary.
         // Sample time in lock order so a waiting restart cannot backdate it.
@@ -419,7 +429,7 @@ impl Swarms {
             shard.swarms.remove(&update.info_hash);
         }
 
-        Outcome {
+        let outcome = Outcome {
             now,
             previous,
             applied,
@@ -429,7 +439,9 @@ impl Swarms {
             seeders,
             leechers,
             peers,
-        }
+        };
+        observe(&outcome);
+        outcome
     }
 
     /// (seeders, leechers), zero for unknown swarms

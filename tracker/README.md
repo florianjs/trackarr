@@ -25,10 +25,30 @@ Same rules as the former Node tracker:
 | Swarms (peer lists) | In memory. Nothing is stored per peer in Redis. |
 | Counters for the site | Published to Redis every `TRACKER_STATS_INTERVAL` seconds (see [Redis keys](#redis-keys)) |
 | Credit, bonus points, HnR seed time | Batched writes to PostgreSQL every `TRACKER_FLUSH_INTERVAL` seconds, and on graceful stop |
-| Users, torrents, settings | Read from PostgreSQL, cached 30 s (`TRACKER_CACHE_CAPACITY` entries per cache) |
+| Users, torrents, settings | Read from PostgreSQL, cached 30 s (`TRACKER_CACHE_CAPACITY` entries per cache). Torrents without an uploader are evicted after lookup so withdrawals work even without Redis |
 | Cache invalidation | The app publishes on the Redis channel `<REDIS_KEY_PREFIX>tracker:invalidate`: `users`, `torrents`, `torrent:<hash>`, `settings` |
 
 Docker Compose sets `stop_grace_period: 30s` so the last batch is written on shutdown.
+
+### Peer discovery lab
+
+The tracker starts with discovery off. Only synthetic tests can populate the in-process indexes. The default binary has no address exchange route or production switch. The current consent pilot grants no permission to share addresses.
+
+The local swarm decides access, ownership, counts and accounting. After accounting, an eligible compact response can fill unused slots with endpoints from one direct link, group, pair of canary epochs and exact info hash. [BEP 3](https://www.bittorrent.org/beps/bep_0003.html) dictionaries stay local because the samples have no client ID. [BEP 23](https://www.bittorrent.org/beps/bep_0023.html) compact addresses need only an IP and port.
+
+- Separate tables for local grants and imported endpoints use 64 shards. Each table allows 64 entries per shard, including at most 32 per link, 16 per group within a link and 8 per info hash. The fixed storage budget for both indexes together is 2 MiB. Full shards refuse new entries.
+- Leases expire within 30 seconds. Reads check expiry independently of housekeeping. A stop removes the session grant. If the bucket is busy, the next access discards its local grants. An authority invalidation clears both indexes. Restart requires fresh permission and another accepted announce.
+- No sample enters the swarm, the ledger, the diagnostics or the snapshot. The observer under the swarm lock may only try the cache without waiting. Selection rechecks the grant after accounting.
+
+From the repository root, run `cargo test --manifest-path tracker/Cargo.toml --locked --offline`. To measure warm synthetic announces separately, append `--release warm_announce -- --ignored --nocapture`. The benchmark excludes HTTP and cold lookups.
+
+Use `bash tests/federation/v1/run.sh --peers` for the cross-process exercise. The script builds the optional `peer-lab` feature, creates disposable databases and uses three independent Rust processes. The extra listener requires a dedicated bearer token, test mode, loopback-only listeners and snapshots disabled. It accepts a single synthetic session for each direct agreement and hash. Only endpoints from the test range `198.51.100.1–254` can cross the bridge. The normal diagnostics still return hashed addresses.
+
+A first compact leecher request with no seeder can ask for one early renewal after five seconds. The controller checks interest separately and uses the existing pinned HTTPS client with a dedicated message format and proof domain. A matching source offers one local seeder. The peer does not contribute to local totals. A stop invalidates the grant, a withdrawal can close its counterpart by temporary reference, and a lost notification cannot renew the original lease. The lab maps the exact synthetic endpoint to a test listener on loopback and transfers a single private piece in each of two scenarios. It never dials the supplied endpoint.
+
+The lab exposes two additional gauges on the internal metrics listener. `trackarr_tracker_peer_lab_remote_samples` counts unexpired entries, including possible repeat observations of the same endpoint across different torrents. `trackarr_tracker_peer_lab_latest_sample_timestamp_seconds` estimates the most recent admission time in Unix seconds, or zero when empty. A busy cache can omit both gauges for a scrape. Local seeder and leecher totals and BitTorrent scrape results exclude samples. See the [client test](../doc/guide/federation.md#test-two-bittorrent-clients).
+
+In the lab build, `trackarr_tracker_peer_lab_*` counters measure possible upload credit gaps. Local roles and accounting remain authoritative. See [the decision and the limitations of these counters](../doc/guide/anti-cheat.md#partner-transfers-and-ratios).
 
 ### Restart and failover
 
@@ -53,6 +73,7 @@ The snapshot holds raw peer IPs, like the tracker's memory: keep it on a local v
 
 | Variable | Description | Default |
 | --- | --- | --- |
+| `TRACKER_LOOPBACK_ONLY` | Bind both listeners to 127.0.0.1 for isolated local tests | `false` |
 | `TRACKER_HTTP_PORT` | Announce/scrape port | `8080` |
 | `TRACKER_INTERNAL_PORT` | Private API port | `8090` |
 | `TRACKER_INTERNAL_TOKEN` | Bearer token for `/internal/*` (`_FILE` supported). Unset: `/internal/*` returns 404 | — |

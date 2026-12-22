@@ -117,6 +117,9 @@ services:
       # false: honeypot paths only alert, without blocking the address
       HONEYPOT_BAN: ${HONEYPOT_BAN:-}
       TRACKARR_DEMO: ${TRACKARR_DEMO:-false}
+      FEDERATION_PEERS: ${FEDERATION_PEERS:-}
+      FEDERATION_DISABLED: ${FEDERATION_DISABLED:-}
+      TRACKARR_PRESERVATION_REPORT: ${TRACKARR_PRESERVATION_REPORT:-}
       # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
       STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
       # Panic watchdog: what the app probes to know it still has Internet and

@@ -41,6 +41,9 @@ services:
       NUXT_PUBLIC_TRACKER_HTTP_URL: ${TRACKER_HTTP_URL:-http://localhost:8080/announce}
       IP_HASH_SECRET: ${IP_HASH_SECRET}
       TRACKARR_DEMO: ${TRACKARR_DEMO:-false}
+      FEDERATION_PEERS: ${FEDERATION_PEERS:-}
+      FEDERATION_DISABLED: ${FEDERATION_DISABLED:-}
+      TRACKARR_PRESERVATION_REPORT: ${TRACKARR_PRESERVATION_REPORT:-}
       # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
       STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
       # Registration proof of work, in bits (empty: built-in default)

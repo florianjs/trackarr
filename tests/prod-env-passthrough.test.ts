@@ -7,6 +7,9 @@ import { resolve } from 'node:path';
 // the installer rewrites .env on every run: a setting missing from either
 // place is documented, accepted, and silently ignored or lost.
 const APP_OPTIONAL = [
+  'TRACKARR_PRESERVATION_REPORT',
+  'FEDERATION_PEERS',
+  'FEDERATION_DISABLED',
   'DISCORD_WEBHOOK_URL',
   'SLACK_WEBHOOK_URL',
   'SECURITY_WEBHOOK_URL',

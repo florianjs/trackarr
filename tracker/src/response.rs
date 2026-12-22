@@ -1,7 +1,7 @@
 //! Bencoded tracker responses (BEP 3, BEP 23 compact peers, BEP 7 IPv6, BEP 48 scrape).
 
 use std::io::Write;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 
 use crate::bencode::Value;
 use crate::query::Hash;
@@ -24,6 +24,59 @@ pub fn failure(reason: &str) -> Vec<u8> {
     Value::dict([("failure reason", Value::str(reason))]).encode()
 }
 
+// Compact responses can carry extra endpoints without inventing peer ids.
+// Inline so the normal announce path can eliminate both empty loops.
+#[inline]
+pub fn compact_announce(
+    interval: u32,
+    complete: u32,
+    incomplete: u32,
+    peers: &[ResponsePeer],
+    extra: &[SocketAddr],
+) -> Vec<u8> {
+    // The keys have a fixed byte order. Write directly into the HTTP
+    // body instead of allocating a dictionary and two binary strings.
+    let v4 = peers.iter().filter(|p| p.ip.is_ipv4()).count()
+        + extra.iter().filter(|p| p.is_ipv4()).count();
+    let v6 = peers.len() + extra.len() - v4;
+    let mut out = Vec::with_capacity(112 + 6 * v4 + 18 * v6);
+    write!(
+        out,
+        "d8:completei{complete}e10:incompletei{incomplete}e8:intervali{interval}e5:peers{}:",
+        6 * v4
+    )
+    .unwrap();
+    for peer in peers {
+        if let IpAddr::V4(ip) = peer.ip {
+            out.extend_from_slice(&ip.octets());
+            out.extend_from_slice(&peer.port.to_be_bytes());
+        }
+    }
+    for peer in extra {
+        if let SocketAddr::V4(addr) = peer {
+            out.extend_from_slice(&addr.ip().octets());
+            out.extend_from_slice(&addr.port().to_be_bytes());
+        }
+    }
+    write!(out, "6:peers6{}:", 18 * v6).unwrap();
+    if v6 > 0 {
+        for peer in peers {
+            if let IpAddr::V6(ip) = peer.ip {
+                out.extend_from_slice(&ip.octets());
+                out.extend_from_slice(&peer.port.to_be_bytes());
+            }
+        }
+        for peer in extra {
+            if let SocketAddr::V6(addr) = peer {
+                out.extend_from_slice(&addr.ip().octets());
+                out.extend_from_slice(&addr.port().to_be_bytes());
+            }
+        }
+    }
+    out.push(b'e');
+    out
+}
+
 pub fn announce(
     interval: u32,
     complete: u32,
@@ -32,37 +85,9 @@ pub fn announce(
     compact: bool,
 ) -> Vec<u8> {
     if compact {
-        // The keys have a fixed byte order. Write directly into the HTTP
-        // body instead of allocating a dictionary and two binary strings.
-        let v4 = peers.iter().filter(|p| p.ip.is_ipv4()).count();
-        let v6 = peers.len() - v4;
-        let mut out = Vec::with_capacity(112 + 6 * v4 + 18 * v6);
-        write!(
-            out,
-            "d8:completei{complete}e10:incompletei{incomplete}e8:intervali{interval}e5:peers{}:",
-            6 * v4
-        )
-        .unwrap();
-        for peer in peers {
-            if let IpAddr::V4(ip) = peer.ip {
-                out.extend_from_slice(&ip.octets());
-                out.extend_from_slice(&peer.port.to_be_bytes());
-            }
-        }
-        write!(out, "6:peers6{}:", 18 * v6).unwrap();
-        if v6 > 0 {
-            for peer in peers {
-                if let IpAddr::V6(ip) = peer.ip {
-                    out.extend_from_slice(&ip.octets());
-                    out.extend_from_slice(&peer.port.to_be_bytes());
-                }
-            }
-        }
-        out.push(b'e');
-        return out;
+        return compact_announce(interval, complete, incomplete, peers, &[]);
     }
-
-    // Non-compact responses mix IPv4 and IPv6 in one list
+    // BEP 3 dictionaries need real peer ids. Only local peers have them.
     let list = peers
         .iter()
         .map(|peer| {

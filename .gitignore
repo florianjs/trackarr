@@ -12,6 +12,8 @@ dist
 # Agents
 .github/*.md
 .agent
+.codex/
+.claude/
 
 # Node dependencies
 node_modules
@@ -69,6 +71,12 @@ documentation/
 
 # Test output
 e2e-results/
+e2e/.state/
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/
+playwright/.cache/
 coverage/
 .vitest/
 

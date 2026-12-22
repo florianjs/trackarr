@@ -41,7 +41,7 @@ pub fn compute_credit(
     let mut delta_uploaded = uploaded.saturating_sub(previous.uploaded);
     let delta_downloaded = downloaded.saturating_sub(previous.downloaded);
 
-    // Nobody to upload to: any claimed upload is fake
+    // Without a local recipient we cannot attribute even a genuine remote transfer.
     if other_leechers == 0 {
         delta_uploaded = 0;
     }
@@ -53,7 +53,7 @@ pub fn compute_credit(
 }
 
 /// Most a peer can have transferred since its previous announce
-fn ceiling(previous: &Previous, now: u64, max_rate_bytes: u64) -> u64 {
+pub(crate) fn ceiling(previous: &Previous, now: u64, max_rate_bytes: u64) -> u64 {
     let elapsed_sec = (now.saturating_sub(previous.updated_at) as f64 / 1000.0).max(1.0);
     (elapsed_sec * max_rate_bytes as f64).floor() as u64
 }
@@ -209,6 +209,62 @@ mod tests {
         let p = previous(5 * MIB, 5 * MIB, 0);
         let credit = compute_credit(Some(&p), MIB, MIB, 60_000, 1, DEFAULT_MAX_RATE_BYTES);
         assert_eq!(credit, Credit::default());
+    }
+
+    // Reproduce the guide's one-day example, with six ten-minute
+    // announcements per hour and a single local seed clock.
+    #[test]
+    fn one_day_ratio_policy_example() {
+        let gib = 1024 * MIB;
+        let mut credited = 0;
+        let mut debited = 0;
+        let mut bonus = 0.0;
+        let mut capped_extra_points = 0;
+        // Two independent members start at a ratio of 1, each with
+        // 24 GiB uploaded and downloaded. One new torrent per hour.
+        for hour in 0..24 {
+            let other_leechers = u32::from(hour >= 18);
+            for interval in 0..6 {
+                let sent = gib * interval / 6;
+                let total = gib * (interval + 1) / 6;
+                let source = Previous {
+                    seeder: true,
+                    left: Some(0),
+                    ..previous(sent, 0, 0)
+                };
+                let receiver = previous(0, sent, 0);
+                credited += compute_credit(
+                    Some(&source),
+                    total,
+                    0,
+                    600_000,
+                    other_leechers,
+                    DEFAULT_MAX_RATE_BYTES,
+                )
+                .uploaded;
+                debited += compute_credit(
+                    Some(&receiver),
+                    0,
+                    total,
+                    600_000,
+                    0,
+                    DEFAULT_MAX_RATE_BYTES,
+                )
+                .downloaded;
+                bonus += compute_seed_points(600, 10.0);
+            }
+            // Hypothetical experiment only, never passed to the ledger.
+            if other_leechers == 0 {
+                capped_extra_points = (capped_extra_points + 1).min(2);
+            }
+        }
+        let initial = 24 * gib;
+        assert_eq!(credited, 6 * gib);
+        assert_eq!(debited, 24 * gib);
+        assert_eq!((initial + credited) as f64 / initial as f64, 1.25);
+        assert_eq!(initial as f64 / (initial + debited) as f64, 0.5);
+        assert!((bonus - 10.0).abs() < 1e-8);
+        assert_eq!(capped_extra_points, 2);
     }
 
     #[test]
