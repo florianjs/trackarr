@@ -214,6 +214,16 @@ start = time.monotonic()
 before = int(sql("SELECT max(session_version) FROM users"))
 sp.run([*cmd,'--isolated','--yes'],check=True,env=dict(os.environ,BACKUP_UPLOADS='true',BACKUP_DIR='/runtime/safety'))
 assert int(sql("SELECT min(session_version) FROM users")) >= before > 1_700_000_000
+# A version left above the clock by an earlier restore must still move well past
+# any later sign-out, and never land twice on the same number.
+versions = set()
+for _ in range(2):
+    sql("UPDATE users SET session_version=2000000000")
+    with (clean/'scripts/db-isolate-federation.sql').open('rb') as guard_sql:
+        sp.check_output(['runuser','-u','postgres','--','psql','-X','-qAt','-d','rehearsal',
+                         '-v','isolate=true'],stdin=guard_sql)
+    versions.add(int(sql("SELECT min(session_version) FROM users")))
+assert len(versions) == 2 and min(versions) > 2000100000
 print('Database replacement, ownership and isolation ms',round((time.monotonic()-start)*1000))
 assert sql("SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='rehearsal'") == 'restored'
 assert sql("SELECT count(*) FROM settings WHERE key='federation_restore_hold'") == '1'

@@ -27,8 +27,10 @@ BEGIN
     DELETE FROM settings WHERE key='warrant_canary';
     DELETE FROM settings WHERE key='source_watch';
     -- A later sign-out may have used the next numbers already. Jump past them,
-    -- or a cookie revoked after this backup would be accepted again.
-    UPDATE users SET session_version=greatest(session_version+1, extract(epoch FROM now())::integer);
+    -- or a cookie revoked after this backup would be accepted again. The clock
+    -- alone is not enough: an earlier restore may have run with a fast one.
+    UPDATE users SET session_version=greatest(extract(epoch FROM now())::integer,
+        session_version + 1000000 + floor(random()*1000000)::integer);
     UPDATE torrent_stats SET seeders=0, leechers=0 WHERE seeders<>0 OR leechers<>0;
     IF to_regclass('public.federation_links') IS NULL THEN RETURN; END IF;
 
