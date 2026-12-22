@@ -189,4 +189,19 @@ describe('qBittorrent 5 handoff', () => {
     expect(await qb.add(item, item.hash, item.torrent)).toBe('already-present');
     expect(actions).toEqual([]);
   });
+
+  it('requests the recheck before editing a tracker, so an interrupted run never skips it', async () => {
+    const actions: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname.replace('/api/v2/', '');
+      if (path === 'auth/login') return new Response('Ok.', {headers: {'Set-Cookie':'SID=test'}});
+      if (path === 'app/version') return new Response('v5.1.0');
+      actions.push(path);
+      if (path === 'torrents/editTracker') return new Response('', {status: 500});
+      return new Response('Ok.');
+    });
+    const qb = await connectQbit('http://127.0.0.1:8080', 'member', 'test');
+    await expect(qb.replace(item.original, 'https://old.example/a', 'https://new.example/a')).rejects.toThrow('500');
+    expect(actions).toEqual(['torrents/recheck', 'torrents/editTracker']);
+  });
 });
