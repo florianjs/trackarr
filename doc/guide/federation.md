@@ -4,7 +4,7 @@ Before upgrading an existing pair, follow the [rollout and rollback procedure](.
 
 Trackarr runs independently by default. A site can share selected categories with one or several other sites. Pairing A with B and C gives B and C no access to each other. Each site keeps its database, moderation, accounts, passkeys, ratios, tracker and traffic.
 
-The pilot exchanges **private v1 torrent metadata**. A receiving moderator reviews each new proposal. Members get their own site's announce URL. A copied listing can have zero local seeders even when the source has active peers. Files on disk, peers, comments, artwork and editorial descriptions stay outside this exchange. To start seeding a local copy, see [Cross-seed and recovery](./cross-seed.md).
+The pilot exchanges **private v1 torrent metadata**. A receiving moderator reviews each new proposal. Members get their own site's announce URL. A copied listing can have zero local seeders even when the source has active peers. Media files, peers, comments, artwork and editorial descriptions stay outside the catalogue exchange. Administrators can separately [seal local images for storage](#include-local-images). To start seeding a local copy, see [Cross-seed and recovery](./cross-seed.md).
 
 ## Pair two sites
 
@@ -167,15 +167,27 @@ Members see local swarm counts. A mirrored listing can have zero local seeders e
 - A verifies the response against the expected key and checks the local copy, current permissions and link generation. A suspended channel, changed revision or failed check removes current protection. **Last double confirmation** stays visible for comparison. A first missing copy is marked as waiting. A missing copy after success is marked as lost. Reissuing an offer can change its revision even when the info hash stays the same.
 - Allow approximately six hours between successful checks and five minutes between failed attempts. The worker takes at most one due case per active link per pass, after checking the canary. Busy links and backlogs can delay checks. Receipts expire after 24 hours. **Request a check** puts the case back in the queue. **Refresh** rereads the report without contacting partners.
 - A storage receipt only establishes that the custodian attested to a read at that time. A dishonest operator can make a false statement or delete a copy later. Keep independent backups. Practise a handover on synthetic sites before relying on the procedure.
-- Coverage applies only to the private v1 metadata profile. It excludes artwork, descriptions, media and live seeders. Two verified custody copies still require both custodians to authorize an actual succession. A storage-only case grants no succession rights.
+- By default, coverage applies to private v1 metadata. Strict storage can also cover local images. Neither profile covers editorial descriptions, media files or live seeders. Two verified custody copies still require both custodians to authorize an actual succession. A storage-only case grants no succession rights.
 
 ### Hold one upload until both copies are verified
 
 1. Configure the two direct links and verify the site keys as described above. A must export the category to both sites and each must have a receiving category. Start with a new local submission awaiting moderation. Review it before granting storage rights.
-2. As administrator, choose **Approve for strict storage** from the pending queue. Check the hash, both links, keys, operator codes, zones and validity, then confirm. The listing stays pending. Ordinary and bulk moderation cannot publish it while the hold exists. Other uploads and tracker announces do not wait for these checks.
+2. As administrator, choose **Approve for strict storage** from the pending queue. Check the hash, both links, keys, operator codes, zones and validity. Decide whether to [include local images](#include-local-images), then confirm. The listing stays pending. Ordinary and bulk moderation cannot publish it while the hold exists. Other uploads and tracker announces do not wait for these checks.
 3. Save both encrypted documents and deliver each to its named custodian over a private channel. On each custodian, select **Accept a sealed deposit**, the link to A and the independently verified A key. The deposit stays outside the catalogue. A repeated deposit can repair damaged storage. Before publication, repeating the original approval with identical sites and labels produces new envelopes for the same unexpired case.
 4. On A request a check. When both current copies are confirmed, choose **Publish locally**. Trackarr checks both receipts again and commits moderation, credit and the ordinary offer journal together. Standard category sharing and receiving-site moderation now apply. Issue a separate succession mandate if needed.
 5. To stop retention, choose **Revoke storage** before cutting the links. A stops counting the copies immediately. On receipt of the signed notice each custodian deletes the sealed packet and keeps a record to block replay. Wait for both acknowledgements. A cancelled or expired pending hold stays unpublished. Start a new strict case or reject the submission. Revoking storage after publication leaves the independent listing in place. Use the ordinary listing withdrawal procedure to stop sharing it.
+
+### Include local images
+
+Upgrade A and both custodians first. Apply the current database hooks through `npm run db:push` on each installation. On A, select **Include local images** when approving strict storage for a pending listing. The option starts off. Review the actual pixels for names, watermarks and other private information before confirming. The custodians can decrypt these images.
+
+- Include at least one local image. Trackarr takes every attached poster, banner and native gallery screenshot (up to 12 screenshots). Each screenshot must match a local attachment in the listing's BBCode gallery. Remove remote embeds or repair missing references before retrying. The server never fetches a remote image.
+- Each source must be a static WebP up to 1 MiB and 4 million pixels. All sources together must fit in 4 MiB. Trackarr strips embedded metadata and re-encodes each image to fit within 1440 × 900. The sanitized torrent and all converted images together must fit in **384 KiB**. A failed conversion or oversized package stops the operation.
+- The signed manifest exposes image roles, sizes and checksums, including an aggregate checksum of the source images. Keep it private. The encrypted package contains the sanitized private v1 torrent and converted images. The technical name, size and file count come from the torrent. The package omits gallery URLs, local image filenames, editorial fields and NFO text.
+
+Each custodian verifies and decodes every image at deposit and on each subsequent check. If a copy is damaged, resend the original packet to that custodian and request a fresh check. A local image edit invalidates cached coverage. Repeating approval requires identical sources and identical encoded output. If the profile or bytes must change, revoke the existing case and create a fresh one while the submission is still pending. Losing protection after publication leaves the listing published.
+
+**Recovery limit.** The pilot verifies sealed storage. It has no image export or restore workflow. Catalogue sharing and succession to D and E still transfer only eligible torrent metadata. Keep separate backups of original artwork and editorial content.
 
 ## Transfer limits
 
@@ -296,7 +308,7 @@ From the repository root with dependencies installed and a local Docker image fo
 
 Run `bash tests/federation/lab.sh --capacity` to test competing Node processes against one database. The second part simulates two recipients with the origin offline and one custodian slowing down. It reports synthetic payload sizes and simulated seconds. The optional tracker run also checks local announces and scrapes with all federation slots occupied.
 
-Run `bash tests/federation/lab.sh --succession` for the five-database recovery exercise. It exercises strict storage, publication, damaged copies, rechecks and withdrawal acknowledgements. It then blocks connections to A, advances the test clock, splits deliveries between B and C, checks moderation on D and E, then tests manual recovery and signed withdrawals.
+Run `bash tests/federation/lab.sh --succession` for the five-database recovery exercise. It checks strict storage with and without artwork, rejects a signed partial deposit, simulates a lost image, repairs the copy and tests publication and withdrawal. A separate succession exercise blocks connections to A, advances the test clock, splits metadata deliveries between B and C, checks moderation on D and E, then tests manual recovery and signed withdrawals.
 
 For a larger test, run `bash tests/federation/lab.sh --inventory`. It creates two disposable databases, imports 10,000 synthetic listings, stops after 5,100 and resumes in a new Node process. It simulates local moderation and calls the real catalogue services directly, without Internet traffic or the production timer. It samples PostgreSQL transaction state at the exchange boundary and checks that the receiver converges after concurrent changes.
 

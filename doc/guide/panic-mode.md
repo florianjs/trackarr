@@ -81,6 +81,8 @@ Everything below is encrypted in a single database transaction: a crash midway l
 | Audit log | Summary and details of every staff action (action code, actor and time stay) |
 | Federation | Operator and zone labels on custody checks |
 
+Sealed deposits, including optional images, remain encrypted for their custodians. Signed custody records retain hashes, image roles, lengths and checksums. Panic mode does not recall copies already held by partners.
+
 ### What Gets Deleted
 
 The database transaction removes the warrant canary, outstanding pairing invitations, source measurements and calls for seeders. It switches off source monitoring and invalidates active federation leases and peer sharing permissions. Used invitation identifiers remain for replay protection.
