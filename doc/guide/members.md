@@ -1,0 +1,40 @@
+# Your first download
+
+Trackarr lists the torrents available in your community. A separate BitTorrent app, such as qBittorrent, downloads the files from other members.
+
+![A coastal town and its harbor at night](/art/port.webp)
+
+## Join your community
+
+Use the address the community gave you. Each tracker has its own accounts, even when two sites share listings. The public Trackarr demo disables downloads.
+
+1. Register with a username and password. If prompted, use your [invitation code](./invitations.md). A closed community may be accepting no new members.
+2. Save your login details. Trackarr has no email password reset. Set up [two-factor authentication](./two-factor.md) and save your recovery codes.
+3. Read the community rules, especially how long to keep sharing after you finish.
+
+## Choose a torrent
+
+Open **Torrents** and search by title. Check the category, size and number of **seeders**. A seeder has a complete copy. See the [glossary](./glossary.md) for other terms you’ll see in your client. For a first download, pick something small that you have permission to download and that has at least one seeder.
+
+<Screenshot name="torrents" caption="Compare listings in the catalogue before opening a torrent." />
+
+## Open the file in your client
+
+1. Open the listing and select **Download**. You get a small `.torrent` file with instructions for your app.
+2. Open that file in your BitTorrent app. Choose where to save the contents and start the transfer.
+3. When progress reaches **100%**, leave the torrent running. Your app can now send pieces to others. This is called [seeding](./seeding.md).
+
+::: warning Keep your download personal
+The file contains your private tracker address and passkey, which identify your account. Share the listing page with another member so they can download their own copy. Keep the file and announce URL private.
+:::
+
+## If nothing downloads
+
+| What you see | What to try |
+| --- | --- |
+| Zero seeders | Wait for a complete source or check the community's reseed requests. |
+| A passkey error | Sign in to the correct tracker and download a fresh copy. [Rotate the key](./anti-cheat.md#one-click-passkey-rotation) if it leaked. |
+| A low ratio warning | Keep sharing existing downloads. Check [how credit works](./seeding.md). |
+| An account hold | Explain any shared connection on the appeal page. Staff [review the appeal](./moderation.md#review-a-shared-address). |
+
+Already have the files? [Check the local copy and resume seeding](./cross-seed.md). To publish a new release, use the [upload assistant](./upload-assistant.md).

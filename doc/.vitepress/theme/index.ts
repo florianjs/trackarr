@@ -1,14 +1,11 @@
-import { h } from 'vue'
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
+import Screenshot from './Screenshot.vue'
 import './style.css'
 
 export default {
   extends: DefaultTheme,
-  Layout: () => {
-    return h(DefaultTheme.Layout, null, {})
+  enhanceApp({ app }) {
+    app.component('Screenshot', Screenshot)
   },
-  enhanceApp({ app, router, siteData }) {
-    // Custom app enhancements can go here
-  }
 } satisfies Theme

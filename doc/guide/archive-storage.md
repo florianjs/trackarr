@@ -125,7 +125,7 @@ Cleanup removes expired partial uploads. Pruning requires elapsed retention and 
 
 ## Restore one origin
 
-Use this procedure for the original owner's private database. Catalogue successors have a separate [handover procedure](./federation.md#rehearse-a-complete-handover). Never give them the database, SSH recovery key or age identity.
+Use this procedure for the original owner's private database. Catalogue successors have a separate [handover procedure](./federation-lab.md#rehearse-a-complete-handover). Never give them the database, SSH recovery key or age identity.
 
 ### Prepare an isolated replacement
 

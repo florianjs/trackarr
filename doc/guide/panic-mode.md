@@ -1,37 +1,18 @@
-# Panic Mode
+# Panic mode
 
-The **Panic Button** allows administrators to **instantly encrypt all sensitive data** in an emergency. Once activated, all torrent files become unusable and user data is unreadable.
+Panic mode encrypts selected data on a running tracker. It interrupts sign-ins and tracker updates. Use it only when the consequences are understood.
 
-## How It Works
+::: danger Restoring access
+You need the original **panic password**. If your admin session has ended, open `/emergency` on your site and choose **Restore the database**. [Check what to do after restoration](#restoration).
+:::
 
-```
-┌───────────────────────────────────────────────────────────────────┐
-│                       NORMAL STATE                                │
-│  • Torrents downloadable                                          │
-│  • User data readable                                             │
-│  • Posts & comments visible                                       │
-└───────────────────────────────────────────────────────────────────┘
-                              │
-                    PANIC ACTIVATED
-                              │
-                              ▼
-┌───────────────────────────────────────────────────────────────────┐
-│                      ENCRYPTED STATE                              │
-│  • .torrent files → AES-256-GCM encrypted (unusable)              │
-│  • Torrent names  → [ENCRYPTED]                                   │
-│  • Torrent sizes  → 0                                             │
-│  • User credentials → Encrypted                                   │
-│  • Posts, messages, IPs → Encrypted                               │
-└───────────────────────────────────────────────────────────────────┘
-                              │
-                    RESTORE (with password)
-                              │
-                              ▼
-┌───────────────────────────────────────────────────────────────────┐
-│                       RESTORED STATE                              │
-│  Protected data restored, sharing still suspended                 │
-└───────────────────────────────────────────────────────────────────┘
-```
+## How it works
+
+| Stage | What members and staff can expect |
+| --- | --- |
+| Before activation | Members can sign in, post and download normally. |
+| While encrypted | Sign-ins and tracker announces fail. The canary disappears and federation stops. Some data, including usernames and ratios, [stays visible](#what-stays-in-clear). |
+| After restoration | Protected data becomes readable again. Check the [warrant canary](./warrant-canary.md) and review any suspended partnerships separately. |
 
 ## Setup
 
@@ -142,16 +123,12 @@ Nobody can sign in while the data is encrypted. If no admin session is left open
 
 A run started by the [remote trigger](/guide/remote-panic) uses a random key instead of one derived from the panic password, sealed for a key pair that only the panic password opens: see its [encryption details](/guide/remote-panic#encryption-details).
 
-## Use Cases
+## Use cases
 
-Panic Mode is designed for scenarios where data protection is paramount:
+This feature changes data on the running site. It cannot change copies already made, including exported backups and listings held by partners. Read the [threat model](./threat-model.md) when planning your response to an incident.
 
-- **Server compromise** — Render stolen data useless
-- **Shutdown** — Secure cleanup when closing the tracker
-- etc.
+## Best practices
 
-## Best Practices
-
-1. **Test restoration** — Practice the restore process BEFORE you need it
-2. **Multiple backups** — Store the Panic Password in multiple secure locations
-3. **Password managers** — Use a password manager for the Panic Password
+1. Save the panic password separately from the server.
+2. Agree on who can declare an emergency and who will coordinate restoration.
+3. Practice on an isolated test installation using sample data.

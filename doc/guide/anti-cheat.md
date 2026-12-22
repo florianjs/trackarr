@@ -48,7 +48,7 @@ The last option would reward availability even if no transfer occurred. It remai
 
 ### Testing two ratio-neutral swarms
 
-On an isolated development machine, run the [peer exercise](./federation.md#rehearse-a-direct-peer-lookup) with `bash tests/federation/v1/run.sh --peers`, then repeat with `bash tests/federation/v1/run.sh --neutral`. Both runs verify the received bytes, repeat completion messages and check the canary shutdown. Only the second run excludes both upload and download deltas for the two synthetic torrents. The one-day example would end at 1.00 on both sides. A local uploader also gives up credit for genuine local transfers on those torrents.
+On an isolated development machine, run the [peer exercise](./federation-lab.md#rehearse-a-direct-peer-lookup) with `bash tests/federation/v1/run.sh --peers`, then repeat with `bash tests/federation/v1/run.sh --neutral`. Both runs verify the received bytes, repeat completion messages and check the canary shutdown. Only the second run excludes both upload and download deltas for the two synthetic torrents. The one-day example would end at 1.00 on both sides. A local uploader also gives up credit for genuine local transfers on those torrents.
 
 This experiment uses the loopback-only test bridge in the `peer-lab` build. The coordinator fixes the same two hashes on each site at startup. A partner, a client or a change in discovery status cannot select or revoke this rule. It applies to all participants on the selected torrents even after an endpoint expires. Access checks, abuse detection, completion tracking and ordinary seeding bonuses still apply. The standard build has no switch for this experiment.
 

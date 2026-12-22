@@ -1,6 +1,10 @@
 # Security Overview
 
-Trackarr is built with security as a foundational principle, not an afterthought. This page describes each layer. For what was attacked, what broke and what changed, see [Audits and Tests](/guide/security-audits).
+Use this guide to review how Trackarr handles sign-ins, member content and unusual activity. Start with the controls you need for your role.
+
+- **Members** can [secure their account](./two-factor.md) and check [who can see their address](./threat-model.md#what-it-does-not-protect-against).
+- **Administrators** can [require two-factor authentication for staff](./two-factor.md#requiring-it-for-staff), [set up alerts](#getting-alerted-outside-the-admin-panel) and [review staff actions](#staff-audit-log).
+- **Server operators** can [check the reverse proxy](#reverse-proxy), [review host settings](#host-hardening) and read the [audit results](./security-audits.md).
 
 ## Security Layers
 

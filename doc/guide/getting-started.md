@@ -1,61 +1,45 @@
-# Getting Started
+# Install Trackarr
 
-Choosing a host? Check [server sizes and monthly costs](./server-costs) before installing Trackarr.
+Use the installer to run a private tracker on a Linux server. It sets up the website, the tracker that connects peers and a separate monitoring dashboard.
+
+Looking for a community you already joined? Start with [your first download](./members.md). To try the app on your computer, use the [local setup](./local-production.md).
 
 ## Prerequisites
 
-Before you begin, ensure you have:
+- A [server with enough capacity](./server-costs.md), a public IPv4 address and administrator access with `sudo`. A dedicated machine or fresh virtual server makes it easier to avoid conflicts with existing services.
+- A domain you control and access to its DNS records.
+- An email address for certificate notices. Make sure your provider allows incoming web traffic on ports 80 and 443.
 
-- **Node.js** 24 or higher
-- **Docker** and Docker Compose
-- **OpenSSL** (used by `scripts/setup.sh` to generate secrets)
-- **npm** package manager
+The installer handles Docker and the other dependencies. If you already manage Docker yourself, see [Compose options](#docker-options).
 
-## DNS Configuration
+## DNS configuration
 
-::: warning Required Before Installation
-You must configure your DNS records to point to your VPS IP address before running the installer.
-:::
+DNS tells browsers where your server lives. In your domain provider's DNS panel, create three **A records** pointing to the same server IP. With `example.com` as the website, the installer proposes these names.
 
-Create the following **A records** pointing to your server's IP:
+| Hostname | Used for |
+| --- | --- |
+| `example.com` | Website and registration |
+| `announce.example.com` | Updates from BitTorrent clients |
+| `monitoring.example.com` | Beszel dashboard |
 
-| Subdomain                    | Record Type | Value       |
-| ---------------------------- | ----------- | ----------- |
-| `tracker.your-domain.com`    | A           | Your VPS IP |
-| `announce.your-domain.com`   | A           | Your VPS IP |
-| `monitoring.your-domain.com` | A           | Your VPS IP |
+Replace `example.com` with your own domain. If the website is `tracker.example.com`, the default announce host becomes `announce.tracker.example.com`. You can enter different names during setup. Wait until all three names resolve to your server before requesting certificates.
 
-::: tip
-DNS propagation usually completes within a few minutes, but can take up to 24-48 hours. The installer will fail to obtain SSL certificates if DNS is not properly configured.
-:::
+## Run the installer {#installation-options}
 
-## Installation Options
-
-### Option 1: Automated Installation (Recommended)
-
-Best for production deployments. Handles dependencies, secrets, SSL, and systemd automatically.
+On the server, download and review the installer before running it.
 
 ```bash
-# Download and run the installer
 curl -fsSL https://raw.githubusercontent.com/florianjs/trackarr/main/scripts/install.sh -o install.sh
+less install.sh
 chmod +x install.sh
 sudo ./install.sh
 ```
 
-It asks every question first (domains, Let's Encrypt email, monitoring password), checks that the domains point to the server, shows a summary to confirm, then runs unattended. The detailed output goes to `/var/log/trackarr-install.log`, shown on screen only if a step fails.
+Enter your domains, certificate email and monitoring credentials. Check the summary before confirming. The installer configures Docker, TLS certificates, the firewall, the website, tracker and monitoring. It sets up systemd to restart services automatically.
 
-The installer will automatically:
+If setup stops, check `/var/log/trackarr-install.log` and [installation troubleshooting](./troubleshooting.md#installation-issues). Running the installer again keeps existing data and secrets.
 
-- Install Docker and dependencies
-- Generate cryptographic secrets
-- Configure firewall rules
-- Set up TLS/SSL with Let's Encrypt
-- Create systemd service for auto-restart
-- Configure PostgreSQL, Redis, Caddy, and monitoring
-- Set up Beszel monitoring
-
-Running it again updates the install and keeps its secrets, data, monitoring password and pairing; the previous answers are the defaults.
-
+::: details Unattended installation and payment options
 For an unattended install, pass the values as environment variables:
 
 ```bash
@@ -66,11 +50,17 @@ To accept Monero for [paid registration](/guide/paid-registration), add `MONERO_
 
 `./install.sh --help` lists every option.
 
-After installation, open `https://monitoring.your-domain.com` and log in with the monitoring login shown at the end of the install (also in `.env`: `BESZEL_ADMIN_EMAIL` / `BESZEL_ADMIN_PASSWORD`). Then [pair the agent](/guide/monitoring#pairing-the-agent).
+:::
 
-#### Keep This Safe
+## First steps after installation
 
-The installer ends with a framed **KEEP THIS SAFE** list. Copy it to a password manager before closing the terminal:
+**Register the first account immediately.** It becomes the administrator. Save the separate panic password, set up two-factor authentication and [check the dashboard](./admin.md) before sharing the address.
+
+Open your monitoring domain, sign in with the Beszel credentials shown by the installer and [pair the agent](/guide/monitoring#pairing-the-agent).
+
+### Save your recovery information
+
+Copy the installer’s **KEEP THIS SAFE** details to a password manager before closing the terminal. Add the remaining items as you create them.
 
 | Item | Where it comes from | If you lose it |
 |------|---------------------|----------------|
@@ -80,11 +70,12 @@ The installer ends with a framed **KEEP THIS SAFE** list. Copy it to a password 
 | Panic password | You choose it when registering the first account | Data encrypted by [panic mode](/guide/panic-mode) is lost for good |
 | Emergency link | Created in **Admin → Security → Remote panic trigger**, once signed in | Arm the trigger again to get a new one |
 
-The last two do not exist yet when the installer finishes: the panic password is set in the browser, and the [emergency link](/guide/remote-panic) needs that password. Arm the trigger right after creating the admin account, and store the link away from the server.
+If you enable the [remote panic trigger](./remote-panic.md), store the link away from the server. Next, follow the [admin handbook](./admin.md) to choose registration settings and invite members.
 
-### Option 2: Docker Setup (Interactive)
+## Docker options
 
-For local development or production deployment with guided setup:
+::: details Interactive setup with Docker Compose
+Use this alternative if you manage Docker and Compose yourself. You also need Git and OpenSSL for the setup steps.
 
 ```bash
 # Clone repository
@@ -102,17 +93,15 @@ The setup script will:
 - Configure tracker announce URLs
 - Create a ready-to-use `.env` file
 
-Then start the services:
+For development, start the services with `docker compose up -d`. For production with Caddy and monitoring, use the production file instead.
 
 ```bash
-# Development
-docker compose up -d
-
-# Production (with SSL, Caddy, monitoring)
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-### Option 3: Manual Docker Setup (Not Recommended)
+:::
+
+::: details Review the production configuration manually
 
 For full manual control over the installation:
 
@@ -130,26 +119,17 @@ nano .env
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-::: tip Required Environment Variables
-At minimum, configure these in your `.env`:
+Check these variables in your `.env` before starting the services.
 
 - `DOMAIN` — Your main domain (e.g., `tracker.example.com`)
 - `TRACKER_DOMAIN` — Announce domain (e.g., `announce.example.com`)
 - `MONITORING_DOMAIN` — Monitoring (Beszel) domain (e.g., `monitoring.example.com`)
 - `ACME_EMAIL` — Email for Let's Encrypt SSL certificates
 - `TRACKER_INTERNAL_TOKEN` — Token shared by the app and the tracker service (`openssl rand -hex 32`)
-  :::
 
 Open `https://your-domain.com` to access your tracker.
 
-## First Steps After Installation
-
-1. **Register the first user** — The first registered user automatically becomes an administrator
-2. **Set a Panic Password** — This is required and protects your data in emergencies
-3. **Configure site settings** — Set your tracker name, description, and rules
-4. **Invite users** — Use the invitation system to add trusted members
-5. **Charge for sign-up (optional)**: Bitcoin, Monero or Solana, verified on-chain: see [Paid Registration](/guide/paid-registration)
-6. **Upload releases**: the [Upload Assistant](/guide/upload-assistant) builds the `.torrent`, MediaInfo, screenshots and BBCode description for you (web or CLI)
+:::
 
 ## Updating
 
@@ -220,9 +200,8 @@ docker volume rm <project>_prometheus_data <project>_grafana_data
 Log in to `https://monitoring.your-domain.com` and [pair the Beszel agent](/guide/monitoring#pairing-the-agent). `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` can be removed from `.env`.
 :::
 
-## Next Steps
+## Next steps
 
-- [Configuration](/guide/configuration) — Learn about environment variables and settings
-- [Paid Registration](/guide/paid-registration): Charge for sign-up in BTC, XMR or SOL
-- [Security](/guide/security) — Understand the security architecture
-- [Zero-Knowledge Auth](/guide/zero-knowledge-auth) — How authentication works
+- [Set up the community](./admin.md)
+- [Review your configuration](./configuration.md)
+- [Schedule a backup and test recovery](./backup-restore.md)

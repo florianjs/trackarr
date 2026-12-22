@@ -1,9 +1,8 @@
 # Monitoring
 
-Trackarr splits monitoring in two:
+For member activity, torrent counts and tracker status, open the [admin dashboard](#admin-dashboard). For disk space, CPU, memory or container health, open [Beszel](https://beszel.dev) on your monitoring domain.
 
-- **Server and containers** — [Beszel](https://beszel.dev) (hub + agent), served on your monitoring domain
-- **Application and tracker figures** — the Trackarr admin dashboard
+On a new installation, [pair the agent](#pairing-the-agent) first. If Beszel shows no data, [check the connection](#if-the-dot-does-not-turn-green).
 
 ## Beszel
 
