@@ -24,20 +24,20 @@ export default defineEventHandler(async (event) => {
   }
 
   // Get current user
-  const existingUsers = await db
+  const [user] = await db
     .select({ passkey: schema.users.passkey, username: schema.users.username })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1);
 
-  if (existingUsers.length === 0) {
+  if (!user) {
     throw createError({
       statusCode: 404,
       message: 'User not found',
     });
   }
 
-  const oldPasskey = existingUsers[0].passkey;
+  const oldPasskey = user.passkey;
 
   // Generate new passkey; an API block follows it (copied first, see
   // copyTorznabBlock)
@@ -61,12 +61,12 @@ export default defineEventHandler(async (event) => {
     action: 'torznab.reset',
     targetType: 'user',
     targetId: userId,
-    summary: `Reset the passkey and revoked the API key of ${existingUsers[0]!.username}`,
+    summary: `Reset the passkey and revoked the API key of ${user.username}`,
   });
 
   return {
     success: true,
-    message: `Passkey reset for user ${existingUsers[0].username}`,
+    message: `Passkey reset for user ${user.username}`,
     passkeyMasked: `${newPasskey.substring(0, 8)}...${newPasskey.substring(36)}`,
   };
 });

@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const { userId, count } = grantInvitesSchema.parse(body);
 
-  const result = await db
+  const [user] = await db
     .update(schema.users)
     .set({
       invitesRemaining: sql`${schema.users.invitesRemaining} + ${count}`,
@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
     .where(eq(schema.users.id, userId))
     .returning({ invitesRemaining: schema.users.invitesRemaining, username: schema.users.username });
 
-  if (result.length === 0) {
+  if (!user) {
     throw createError({ statusCode: 404, message: 'User not found' });
   }
 
@@ -31,12 +31,12 @@ export default defineEventHandler(async (event) => {
     action: 'invite.grant',
     targetType: 'user',
     targetId: userId,
-    summary: `Granted ${count} invite${count === 1 ? '' : 's'} to ${result[0]!.username}`,
-    metadata: { count, invitesRemaining: result[0]!.invitesRemaining },
+    summary: `Granted ${count} invite${count === 1 ? '' : 's'} to ${user.username}`,
+    metadata: { count, invitesRemaining: user.invitesRemaining },
   });
 
   return {
     success: true,
-    invitesRemaining: result[0].invitesRemaining,
+    invitesRemaining: user.invitesRemaining,
   };
 });

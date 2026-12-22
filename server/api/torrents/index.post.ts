@@ -238,7 +238,7 @@ export default defineEventHandler(async (event) => {
     } catch { /* report the missing poster separately below */ }
   }
 
-  const pictures = [];
+  const pictures: (typeof schema.torrentScreenshots.$inferInsert)[] = [];
   for (const capture of captures) {
     const data = await memberImage(capture.data, 'shot');
     pictures.push({ name: 'shot-' + randomUUID() + '.webp', torrentId: id, data });
