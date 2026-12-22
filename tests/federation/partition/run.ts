@@ -24,7 +24,8 @@ const load = process.argv[2]==='--load';
 const quick = process.argv[load?3:2]==='--quick';
 const timed = load && process.argv[3]==='--timing';
 const remote = load && process.argv[3]==='--generators';
-assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed)+3*Number(remote));
+const shifted=remote && process.argv[6]==='--shift';
+assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed)+3*Number(remote)+Number(shifted));
 const schedule:Timing[]=remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
   .map(rebuilding=>({...standard,recoveryAt:rebuilding?0:null}));
 const waves = load ? schedule.length : quick ? 2 : 6;
@@ -108,7 +109,7 @@ async function verify(wave:number,blocked:boolean) {
 }
 
 async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<ReturnType<typeof relay>>,
-  trackers:Map<Name,string>,job:Recovery|null) {
+  trackers:Map<Name,string>,job:Recovery|null,journals:Map<Name,()=>Promise<unknown>>) {
   const send = (route:Route) => (peer:Partner,query:Query) => {
     assert.equal(peer.id,route.peer.id);
     return exchange({...peer,address:'127.0.0.1'},query,route===toB ? bridge.port : ports.get(route.to)!)
@@ -124,6 +125,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     // Respect the actual inbound Redis windows, even when bypassing the
     // scheduler timer. A short packet loss must not simulate canary withdrawal.
     await sleep(Math.max(0,next-performance.now()));
+    if(shifted && wave===waves/2) await sleep(7000);
     const blocked = wave%2===1;
     if(!job) await Promise.all(sites.map(s=>publish(s,wave)));
     if (!wave) {
@@ -134,7 +136,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     const before = await toB.current();
     const budgets=await job?.budgets();
     const timing=schedule[wave]!;
-    const client=remote ? await remoteDriver(sites,trackers,timing,process.argv.slice(4))
+    const client=remote ? await remoteDriver(sites,trackers,timing,process.argv.slice(4,6),journals)
       : job ? await driver(sites,trackers,timing) : null;
     try {
       const publishing=Date.now();
@@ -243,12 +245,12 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
 
 const started = performance.now();
 try {
-  const {ports,announce,trackers} = await launch(sites,children,load,remote);
+  const {ports,announce,trackers,journals} = await launch(sites,children,load,remote);
   const bridge = await relay(ports.get(b)!);
   try {
     await setup();
     const job=load ? await prepareRecovery(a,b,c,schedule.filter(t=>t.recoveryAt!==null).length,extra) : null;
-    const {results,recoveryMs} = await scenario(ports,announce,bridge,trackers,job);
+    const {results,recoveryMs} = await scenario(ports,announce,bridge,trackers,job,journals);
     const measured=load ? ['announce'] as const : operations;
     const percentiles = ['baseline','partition'].flatMap(phase=>measured.map(operation=>({
       phase,operation,...summary(results.filter(r=>r.phase===phase).flatMap(r=>r.readings[operation])),
@@ -258,6 +260,7 @@ try {
     const comparison=distributed ? distributed.client : load ? comparisons(windows,timed) : undefined;
     const report = {mode:remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
       handlerComparisonUs:distributed?.handler,
+      midpointPauseMs:remote ? (shifted?7000:0) : undefined,
       cadence:load?{rates,seconds:schedule[0]!.duration,swarms,recoveryBatches}:cadence,percentiles,recoveryMs,comparison,
       elapsedMs:Math.round(performance.now()-started),connections:bridge.counts(),
       environment:{platform:process.platform,arch:process.arch,cpu:cpus()[0]?.model,cores:cpus().length,

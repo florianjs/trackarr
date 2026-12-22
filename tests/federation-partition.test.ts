@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { corpus, sha256, summary } from './federation/partition/metrics';
 import { checkHandlers, remoteComparisons, remotePlan, serverPeriods } from './federation/partition/handler';
+import { readSummary } from './federation/partition/reads';
 import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
 
 describe('federation partition measurements',()=>{
@@ -124,6 +125,36 @@ describe('concurrent HTTP and recovery workload',()=>{
 });
 
 describe('isolated announce generators',()=>{
+  it('distinguishes coalesced lookups, warmup batches and settings reloads',()=>{
+    const site={name:'a' as const,latency:[5,5,5],handlerUs:[20,12,16],lag:[0,0,0],bytes:213,
+      arrivalUs:[10000,10005,10008],reads:[[500,12000,0,3,2],[50,7000,0,3,0],[150,5000,3500,7,6]]};
+    const event={kind:'torrent',startUs:10008,durationNs:3500,keys:2,completed:true};
+    const events=[{...event,startUs:1000,keys:1},event,{...event,kind:'snatch',keys:1},
+      {...event,kind:'settings',startUs:9999,keys:0}];
+    const result=readSummary(site,{events,dropped:0});
+    expect(result.events).toHaveLength(4);
+    expect(result.settings).toBe(1);
+    expect(result.caches).toMatchObject([
+      {kind:'user',loads:0,batches:0,dbUs:null,waitUs:{n:3}},
+      {kind:'torrent',loads:2,batches:1,keys:2,dbUs:{n:1,p95:3.5},waitUs:{n:3,max:12}},
+      {kind:'snatch',loads:1,batches:1,waitUs:{n:1}},
+    ]);
+  });
+
+  it('fails closed on telemetry loss, unmatched reads, inconsistent times or unexpected fields',()=>{
+    const site={name:'b' as const,latency:[1],handlerUs:[10],lag:[0],bytes:71,arrivalUs:[100],
+      reads:[[100,100,0,3,1]]};
+    const event={kind:'user',startUs:101,durationNs:10,keys:1,completed:true};
+    const journal={events:[event],dropped:0};
+    for (const invalid of [{...journal,dropped:1},{...journal,events:[]},
+      ...[{completed:false},{keys:129},{identifier:'forbidden'}].map(field=>({events:[{...event,...field}],dropped:0}))]) {
+      expect(()=>readSummary(site,invalid)).toThrow();
+    }
+    for (const reads of [[],[[10000,100,0,3,1]],[[100,100,1,3,1]],[[100,100,0,3,5]]]) {
+      expect(()=>readSummary({...site,reads},journal)).toThrow();
+    }
+  });
+
   it('keeps handler microseconds separate from round trips and client lag in milliseconds',()=>{
     const windows=remotePlan.map(({recoveryAt},i)=>{
       const sites=(['a','b','c'] as const).map(name=>{

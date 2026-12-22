@@ -141,12 +141,16 @@ impl Tracker {
     }
 
     pub async fn reload_settings(&self) -> Result<(), String> {
+        #[cfg(feature = "announce-timing")]
+        let span = crate::timing::Span::start(crate::timing::Kind::Settings, 0);
         let settings = Settings::load(&self.pool).await?;
         let mut current = self.settings.write().unwrap_or_else(|p| p.into_inner());
         if **current != settings {
             self.discovery.invalidate();
             *current = Arc::new(settings);
         }
+        #[cfg(feature = "announce-timing")]
+        span.finish();
         Ok(())
     }
 

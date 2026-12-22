@@ -58,9 +58,14 @@ async fn announce(
     let Some(ip) = client_ip(remote, forwarded.as_deref(), tracker.config.trusted_hops) else {
         return fail("invalid ip");
     };
-    let response = announce_response(tracker.announce(&request, ip).await);
+    let work = tracker.announce(&request, ip);
     #[cfg(feature = "announce-timing")]
-    let response = timed(response, arrival, start.elapsed());
+    let (result, reads) = crate::timing::capture(work).await;
+    #[cfg(not(feature = "announce-timing"))]
+    let result = work.await;
+    let response = announce_response(result);
+    #[cfg(feature = "announce-timing")]
+    let response = timed(response, arrival, start.elapsed(), reads);
     response
 }
 
@@ -69,11 +74,17 @@ fn timed(
     mut response: Response,
     arrival: std::time::SystemTime,
     duration: std::time::Duration,
+    reads: crate::timing::Reads,
 ) -> Response {
     if response.headers().contains_key("x-trackarr-announced")
         && let Ok(epoch) = arrival.duration_since(std::time::UNIX_EPOCH)
     {
-        let value = format!("{} {}", epoch.as_micros(), duration.as_nanos());
+        let value = format!(
+            "{} {} {}",
+            epoch.as_micros(),
+            duration.as_nanos(),
+            reads.fields()
+        );
         if let Ok(header) = axum::http::HeaderValue::from_str(&value) {
             response.headers_mut().insert("x-lab-timing", header);
         }
@@ -140,10 +151,11 @@ mod tests {
                 response,
                 UNIX_EPOCH + Duration::from_secs(3),
                 Duration::from_nanos(42),
+                crate::timing::Reads::default(),
             )
         };
         let ok = stamp(announce_response(Ok((vec![], Applied::Updated))));
-        assert_eq!(ok.headers()["x-lab-timing"], "3000000 42");
+        assert_eq!(ok.headers()["x-lab-timing"], "3000000 42 0 0 0 0 0");
         for result in [Ok((vec![], Applied::NotOwner)), Err("Denied".into())] {
             assert!(
                 !stamp(announce_response(result))

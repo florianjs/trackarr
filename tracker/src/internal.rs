@@ -30,12 +30,22 @@ pub struct InternalState {
 }
 
 pub fn router(state: Arc<InternalState>) -> Router {
-    Router::new()
+    let app = Router::new()
         .route("/health", get(health))
         .route("/metrics", get(metrics))
         .route("/internal/status", get(status))
-        .route("/internal/swarms/{hash}", get(swarm))
-        .with_state(state)
+        .route("/internal/swarms/{hash}", get(swarm));
+    #[cfg(feature = "announce-timing")]
+    let app = app.route("/internal/lab/reads", axum::routing::post(read_timings));
+    app.with_state(state)
+}
+
+#[cfg(feature = "announce-timing")]
+async fn read_timings(State(state): State<Arc<InternalState>>, headers: HeaderMap) -> Response {
+    if let Err(denied) = authorized(&state, &headers) {
+        return denied.into_response();
+    }
+    Json(crate::timing::drain()).into_response()
 }
 
 fn authorized(state: &InternalState, headers: &HeaderMap) -> Result<(), StatusCode> {

@@ -9,6 +9,7 @@ import { sample } from './metrics';
 import { checkTraffic, swarms, type Timing } from './workload';
 import type { Site, Name } from './services';
 import { checkHandlers, serverPeriods, type RemoteSamples } from './handler';
+import { readSummary } from './reads';
 
 let bundle:string;
 const quote=(s:string)=>"'"+s.replaceAll("'","'\\''")+"'";
@@ -46,9 +47,9 @@ function worker(host:string,docker:boolean,sites:Site[],trackers:Map<Name,string
     go(start:number) { child.stdin.end(start+'\n'); },
     async read(start:number) {
       const result=await lines.next();
-      assert.equal((await done)[0],0,'SSH generator or socket cleanup failed');
+      assert.equal((await done)[0],0,'SSH generator or socket cleanup failed for '+sites.map(s=>s.name).join(','));
       assert(!result.done);
-      const data:{version:string;start:number;sites:RemoteSamples[]}=JSON.parse(result.value);
+      const data:{version:string;start:number;sites:(RemoteSamples & {reads:number[][];socketWaitMs:number[]})[]}=JSON.parse(result.value);
       assert.equal(data.start,start);
       assert.deepEqual(data.sites.map(s=>s.name),targets.map(t=>t.name));
       return data;
@@ -57,7 +58,8 @@ function worker(host:string,docker:boolean,sites:Site[],trackers:Map<Name,string
   };
 }
 
-export async function remoteDriver(sites:Site[],trackers:Map<Name,string>,timing:Timing,hosts:string[]) {
+export async function remoteDriver(sites:Site[],trackers:Map<Name,string>,timing:Timing,hosts:string[],
+  journals:Map<Name,()=>Promise<unknown>>) {
   assert.equal(new Set(hosts).size,2);
   assert(hosts.length===2 && hosts.every(host=>/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(host)));
   // Never send the owner's key to a generator.
@@ -88,8 +90,14 @@ export async function remoteDriver(sites:Site[],trackers:Map<Name,string>,timing
           generators:results.map(r=>({version:r.version,sites:r.sites.map(s=>s.name)}))};
         const stats=checkTraffic(traffic,timing);
         const range=checkHandlers(traffic);
+        for(const sample of samples) {
+          assert.equal(sample.socketWaitMs.length,sample.latency.length);
+          assert(sample.socketWaitMs.every((v,i)=>Number.isFinite(v) && v>=0 && v<=sample.latency[i]!));
+        }
         const periods=serverPeriods(samples,start,timing.duration);
-        return {traffic:{...traffic,range,periods},stats};
+        const reads=await Promise.all(samples.map(async sample=>
+          readSummary(sample,await journals.get(sample.name)!())));
+        return {traffic:{...traffic,range,periods,reads},stats};
       },
     };
   } catch(error) {

@@ -34,6 +34,7 @@ export type Site = ReturnType<typeof site>;
 
 export async function launch(sites:Site[], children:ChildProcess[], load=false, instrument=false) {
   const trackers = new Map<Name,string>();
+  const journals = new Map<Name,()=>Promise<unknown>>();
   const ports = new Map<Site,number>();
   let internal = 0, announce = '';
   async function ready(child:ChildProcess, address:string) {
@@ -67,6 +68,17 @@ export async function launch(sites:Site[], children:ChildProcess[], load=false, 
       }});
       children.push(tracker);
       await ready(tracker,'http://127.0.0.1:'+internal+'/health');
+      if(instrument) {
+        const url='http://127.0.0.1:'+internal+'/internal/lab/reads';
+        const denied=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(2000)});
+        assert.equal(denied.status,401);
+        journals.set(target.name,async ()=>{
+          const res=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(3000),
+            headers:{authorization:'Bearer '+token}});
+          assert(res.ok);
+          return res.json();
+        });
+      }
     }
     // Start the applications with empty link tables. No admin API wake is
     // issued. Only the test driver schedules work, with loopback overrides.
@@ -84,7 +96,7 @@ export async function launch(sites:Site[], children:ChildProcess[], load=false, 
     await ready(app,'https://127.0.0.1:'+web+'/api/health');
     ports.set(target,web);
   }
-  return {announce:trackers.get('a')!,ports,trackers};
+  return {announce:trackers.get('a')!,ports,trackers,journals};
 }
 
 // The TCP forwarder is dedicated to A dialing B. During a partition it

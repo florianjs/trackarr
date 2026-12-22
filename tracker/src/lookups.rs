@@ -16,6 +16,8 @@ use crate::batch::Batch;
 use crate::owners::Owners;
 use crate::query::{Hash, to_hex};
 use crate::swarms::Owner;
+#[cfg(feature = "announce-timing")]
+use crate::timing::{self, Kind, Read, Span};
 
 const TTL: Duration = Duration::from_secs(30);
 
@@ -140,8 +142,12 @@ impl Lookups {
     }
 
     pub async fn user(&self, passkey: &str) -> Result<Option<Arc<TrackerUser>>, LookupError> {
+        #[cfg(feature = "announce-timing")]
+        let _read = Read::start(Kind::User);
         self.users
             .try_get_with(passkey.to_owned(), async {
+                #[cfg(feature = "announce-timing")]
+                timing::loading(Kind::User);
                 self.user_reads.get(passkey.to_owned()).await
             })
             .await
@@ -154,6 +160,8 @@ impl Lookups {
         owners: Arc<Owners>,
         keys: Vec<String>,
     ) -> Result<Vec<Option<Arc<TrackerUser>>>, String> {
+        #[cfg(feature = "announce-timing")]
+        let span = Span::start(Kind::User, keys.len());
         let rows = batch_query(
             &pool,
             "SELECT u.id, u.is_banned, u.is_admin, u.is_moderator, u.uploaded, u.downloaded,
@@ -163,6 +171,8 @@ impl Lookups {
             &[&keys],
         )
         .await?;
+        #[cfg(feature = "announce-timing")]
+        span.finish();
         rows.into_iter()
             .map(|row| {
                 let Some(id) = row.try_get::<_, Option<&str>>(0).map_err(db_error)? else {
@@ -188,10 +198,12 @@ impl Lookups {
         &self,
         info_hash: &Hash,
     ) -> Result<Option<Arc<TrackerTorrent>>, LookupError> {
-        let row = self
-            .torrents
-            .try_get_with(*info_hash, self.torrent_reads.get(*info_hash))
-            .await?;
+        #[cfg(feature = "announce-timing")]
+        let _read = Read::start(Kind::Torrent);
+        let load = self.torrent_reads.get(*info_hash);
+        #[cfg(feature = "announce-timing")]
+        let load = timing::loader(Kind::Torrent, load);
+        let row = self.torrents.try_get_with(*info_hash, load).await?;
         // Imported listings have no local uploader. Keep batching concurrent
         // reads, but never rely on Pub/Sub delivery for their next announce:
         // the last permitted source may have disappeared in the meantime.
@@ -206,6 +218,8 @@ impl Lookups {
         hashes: Vec<Hash>,
     ) -> Result<Vec<Option<Arc<TrackerTorrent>>>, String> {
         let keys: Vec<_> = hashes.iter().map(to_hex).collect();
+        #[cfg(feature = "announce-timing")]
+        let span = Span::start(Kind::Torrent, keys.len());
         let rows = batch_query(
             &pool,
             "SELECT t.id, t.is_active, t.is_approved, t.uploader_id, t.size
@@ -214,6 +228,8 @@ impl Lookups {
             &[&keys],
         )
         .await?;
+        #[cfg(feature = "announce-timing")]
+        span.finish();
         rows.into_iter()
             .map(|row| {
                 let Some(id) = row.try_get::<_, Option<&str>>(0).map_err(db_error)? else {
@@ -240,13 +256,18 @@ impl Lookups {
         torrent_id: &Arc<str>,
     ) -> Result<bool, LookupError> {
         let key = (user_id.clone(), torrent_id.clone());
-        self.snatches
-            .try_get_with(key.clone(), self.snatch_reads.get(key))
-            .await
+        #[cfg(feature = "announce-timing")]
+        let _read = Read::start(Kind::Snatch);
+        let load = self.snatch_reads.get(key.clone());
+        #[cfg(feature = "announce-timing")]
+        let load = timing::loader(Kind::Snatch, load);
+        self.snatches.try_get_with(key, load).await
     }
 
     async fn load_snatches(pool: Pool, pairs: Vec<Snatch>) -> Result<Vec<bool>, String> {
         let (users, torrents): (Vec<_>, Vec<_>) = pairs.iter().map(|(u, t)| (&**u, &**t)).unzip();
+        #[cfg(feature = "announce-timing")]
+        let span = Span::start(Kind::Snatch, pairs.len());
         let rows = batch_query(
             &pool,
             "SELECT EXISTS (SELECT 1 FROM hnr_tracking h
@@ -256,6 +277,8 @@ impl Lookups {
             &[&users, &torrents],
         )
         .await?;
+        #[cfg(feature = "announce-timing")]
+        span.finish();
         rows.into_iter()
             .map(|row| row.try_get(0).map_err(db_error))
             .collect()

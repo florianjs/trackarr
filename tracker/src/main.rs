@@ -29,6 +29,8 @@ mod settings;
 mod shards;
 mod snapshot;
 mod swarms;
+#[cfg(feature = "announce-timing")]
+mod timing;
 mod tracker;
 
 use std::net::SocketAddr;
