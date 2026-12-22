@@ -7,13 +7,17 @@ import type { readSummary } from './reads';
 // G/S/S/G in each network state. Both successors recover in every window.
 export const warmupPlan = ['grouped','grouped','staggered','staggered',
   'staggered','staggered','grouped','grouped'] as const;
-export type Warmup = typeof warmupPlan[number];
+// Twelve windows use 96 pending listings per successor (limit 100).
+export const batchPlan = ['grouped','grouped','batched','batched','staggered','staggered',
+  'staggered','staggered','batched','batched','grouped','grouped'] as const;
+export type Warmup = typeof batchPlan[number];
 export const leadMs=28_000;
 
 export function warmupOffsets(mode:Warmup) {
   // Same mean insertion time. With the unmodified 30 s lifetime, expect
   // expirations from 2 to 8.2 seconds into the measured ten seconds.
-  return Array.from({length:swarms},(_,i)=>mode==='grouped' ? (swarms-1)*100 : i*200);
+  const size=mode==='grouped' ? swarms : mode==='batched' ? 8 : 1;
+  return Array.from({length:swarms},(_,i)=>Math.floor(i/size)*size*200+(size-1)*100);
 }
 
 // Sliding half-open windows avoid splitting a burst at a fixed bin edge.

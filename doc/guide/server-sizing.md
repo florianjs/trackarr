@@ -364,6 +364,8 @@ To investigate periodic spikes, append `--shift` to the two-generator command. A
 
 To measure the effect of simultaneous torrent cache expiry, append `--warmup` to the two-generator command instead of `--shift`. Both successors recover in every window. Compare grouped and staggered loads in `traffic.prefill` under `e2e-results/federation/http-warmup/run-*/`. Check the highest number of keys requested in 100 ms and one second alongside the total SQL batch count, handler time and client latency. A smaller peak can still cost more queries.
 
+For a three-way comparison use `--batches`. It adds four groups of eight torrents spaced 1.6 seconds apart. Both variants share the same grouped controls. In `e2e-results/federation/http-batches/run-*/report.json`, check `comparison` and `handlerComparisonUs` for the four groups and `staggered` for the individual starts.
+
 ## Peer discovery lab
 
 Run `bash tests/federation/clients/load.sh --paired` on an idle host, separately from other tests. Use the same hardware and compiler for both versions. Read `matrix.log` and `report.md` under `e2e-results/federation/v2/paired/local/`. Save this directory before repeating the test. The shorter run without the flag still writes to `e2e-results/federation/v2/load/`.

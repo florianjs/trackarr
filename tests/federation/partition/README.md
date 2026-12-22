@@ -50,6 +50,8 @@ These are repeated announces on warmed sessions. The offered rates correspond to
 
 ### What overlaps
 
+For a queue test, run `bash tests/federation/lab.sh --partition --load --quick --pressure`. During the fourth recovery batch B and C each reserve their available output allowance. The first manual delivery must defer without charging any bytes. The driver checks the queue, releases the competing reservation at zero cost and retries after the requested second. Check `recovery.batches[3].sent[].pressure` in the two recovery windows. This tests shared capacity enforcement and queue drainage during HTTP traffic. The competing reservations simulate occupied capacity and generate no network payload. The short run does not qualify latency.
+
 Each window publishes one new listing per site during the HTTP workload. Odd windows interrupt A's outbound connection to B. The first four windows run without recovery, with recovery, with recovery and without recovery. The full test repeats those network conditions with the recovery assignments reversed.
 
 A separate synthetic origin gives B and C signed mandates over distinct copies in a separate category. Both custodians record its closure in quarantine. The driver backdates the mandates and incident declarations by just over an hour during setup, checks that early approval fails, then restores its real clock before measurements. A temporary outage of A never authorizes recovery.
@@ -144,3 +146,9 @@ Both schedules have the same mean fill time. Traffic starts at 28 seconds. Prepa
 Read `traffic.prefill` in each `e2e-results/federation/http-warmup/run-*/http-*.json`. The peaks count keys by SQL batch start in sliding half-open intervals of 100 ms and one second. Check the batch count too, because smoothing a peak can create more individual queries. Compare waits for the 32 loading requests separately from the percentiles for all requests. A site with fewer than 3,200 requests may have enough loads to dominate its p99.
 
 In this mode only, `report.json` compares the two warmup schedules. The existing `baseline` fields represent grouped warmup and the `recovery` fields represent staggered warmup. Both groups have simultaneous recovery. The same client and Rust latency thresholds and grouped control-spread checks apply. No production cache policy is changed.
+
+### Four batches of eight
+
+Replace `--warmup` with `--batches` to test an intermediate schedule. Each group of eight torrents starts at the mean of its eight staggered offsets, at 0.7, 2.3, 3.9 and 5.5 seconds. Each route state runs grouped, batched, staggered, staggered, batched and grouped. The 12 windows offer 105,600 announces and leave 96 pending listings on each successor. Allow about nine minutes.
+
+In `e2e-results/federation/http-batches/run-*/report.json`, `comparison` and `handlerComparisonUs` compare four batches against grouped starts. The `staggered.client` and `staggered.handler` arrays compare individual starts against those same controls. Both comparisons count towards the exit status. Check the actual schedule in `warmupPlan` before pooling samples.

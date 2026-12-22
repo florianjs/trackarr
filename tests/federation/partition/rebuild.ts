@@ -6,11 +6,11 @@ import bencode from 'bencode';
 import { categories, federationLinks, settings, torrents, users } from '../../../server/db/schema';
 import { changePolicy } from '../../../server/federation/management';
 import { serve } from '../../../server/federation/catalog';
-import { parsePartners } from '../../../server/federation/protocol';
+import { MAX_RESPONSE, parsePartners } from '../../../server/federation/protocol';
 import { succession, successionSchema } from '../../../server/federation/succession';
 import { grantSchema, HOUR, packetSchema } from '../../../server/federation/successionProof';
 import { Overloaded } from '../../../server/federation/lease';
-import { capacityReport } from '../../../server/federation/capacity';
+import { capacityReport, reserve, settle } from '../../../server/federation/capacity';
 import { checkPartner, pull } from '../manual';
 import { secret } from '../v1/cluster';
 import { databaseFor, type Site } from './services';
@@ -18,6 +18,32 @@ import { recoveryBatches } from './workload';
 
 type Store=ReturnType<typeof databaseFor>;
 const category='recovery';
+
+// Hold the available shared output allowance across one real delivery attempt.
+// The competing reservation sends no bytes. The manual charge must roll back.
+async function congestedDelivery<T>(store:Store,issue:()=>Promise<T>) {
+  const before=await capacityReport(store.db);
+  assert(before && !before.active && !before.output.waiting);
+  const held=await reserve(store.db,{side:'output',id:'lab-pressure',max:MAX_RESPONSE});
+  let retryMs=0;
+  const start=Date.now();
+  try {
+    await assert.rejects(issue(),(error:unknown)=>{
+      if(!(error instanceof Overloaded)) return false;
+      retryMs=Number(error.retryAfter)*1000;
+      return retryMs===1000;
+    });
+    const queued=await capacityReport(store.db);
+    assert(queued && queued.active===1 && queued.output.waiting===1);
+    assert.equal(queued.output.delayed,before.output.delayed+1);
+    assert.equal(queued.output.bytes,before.output.bytes);
+  } finally { await settle(store.db,held,0,0); }
+  await sleep(retryMs);
+  const delivery=await issue();
+  const after=await capacityReport(store.db);
+  assert(after && !after.active && !after.output.waiting);
+  return {delivery,pressure:{reserved:held.bytes,retryMs,elapsedMs:Date.now()-start}};
+}
 
 function account(store:Store) {
   const key=secret();
@@ -114,7 +140,7 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
     }));
   }
   let next=0;
-  async function rebuild() {
+  async function rebuild(pressure=false) {
     const started=Date.now();
     const {id,hashes}=cases[next++]!;
     const approvals=await Promise.all(keepers.map(async keeper=>
@@ -127,7 +153,8 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
         const slot=(j+index)%2;
         const keeper=keepers[slot]!;
         const issue=()=>keeper.run({action:'deliver',id,approvals,hashes:[hash],to:targets[j],confirm:true});
-        const delivery=await issue().catch(async error=>{
+        const attempt=pressure && index===3 ? await congestedDelivery(keeper,issue) : null;
+        const delivery=attempt?.delivery ?? await issue().catch(async error=>{
           if(!(error instanceof Overloaded)) throw error;
           await sleep(Number(error.retryAfter)*1000);
           return issue();
@@ -135,7 +162,7 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
         const packet=packetSchema.parse(delivery.artifact);
         const result=await target.run({action:'receive',destination:category,pin,packet,confirm:true});
         assert.equal(result.accepted,1);
-        return {slot,bytes:Buffer.byteLength(JSON.stringify(packet))};
+        return {slot,bytes:Buffer.byteLength(JSON.stringify(packet)),pressure:attempt?.pressure};
       }));
       batches.push({at:Date.now(),sent});
     }

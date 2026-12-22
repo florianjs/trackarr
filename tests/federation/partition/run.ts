@@ -17,21 +17,24 @@ import { cadence, corpus, measure, operations, sample, sha256, snapshot, summary
 import { prepareRecovery, type Recovery } from './rebuild';
 import { driver, reconcile } from './traffic';
 import { remoteDriver } from './remote';
-import { prefillSchedule, remoteComparisons, remotePlan } from './handler';
-import { leadMs, warmupPlan } from './warmup';
+import { batchComparisons, batchSchedule, prefillSchedule, remoteComparisons, remotePlan } from './handler';
+import { batchPlan, leadMs, warmupPlan } from './warmup';
 import { comparisons, plan, rates, recoveryBatches, standard, swarms, timingPlan, type Timing, type Window } from './workload';
 
 const load = process.argv[2]==='--load';
 const quick = process.argv[load?3:2]==='--quick';
+const pressure=load && quick && process.argv[4]==='--pressure';
 const timed = load && process.argv[3]==='--timing';
 const remote = load && process.argv[3]==='--generators';
 const shifted=remote && process.argv[6]==='--shift';
-const warmup=remote && process.argv[6]==='--warmup';
-assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed)+3*Number(remote)+Number(shifted||warmup));
-const schedule:Timing[]=warmup ? prefillSchedule : remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
+const batched=remote && process.argv[6]==='--batches';
+const warmup=batched || (remote && process.argv[6]==='--warmup');
+const prefill=batched ? batchPlan : warmup ? warmupPlan : undefined;
+assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(pressure)+Number(timed)+3*Number(remote)+Number(shifted||warmup));
+const schedule:Timing[]=batched ? batchSchedule : warmup ? prefillSchedule : remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
   .map(rebuilding=>({...standard,recoveryAt:rebuilding?0:null}));
 const waves = load ? schedule.length : quick ? 2 : 6;
-const root = 'e2e-results/federation/'+(warmup?'http-warmup':remote?'http-vps':timed?'http-timing':load?'http-load':'partition');
+const root = 'e2e-results/federation/'+(batched?'http-batches':warmup?'http-warmup':remote?'http-vps':timed?'http-timing':load?'http-load':'partition');
 mkdirSync(root,{recursive:true});
 const out = mkdtempSync(root+(quick ? '/quick-' : '/run-'));
 const input = JSON.stringify(corpus(waves))+'\n';
@@ -142,7 +145,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     const budgets=await job?.budgets();
     const timing=schedule[wave]!;
     const client=remote ? await remoteDriver(sites,trackers,timing,process.argv.slice(4,6),journals,
-      warmup ? warmupPlan[wave] : undefined)
+      prefill?.[wave])
       : job ? await driver(sites,trackers,timing) : null;
     try {
       // Start the first clearance with the first transfer. Checking before
@@ -181,7 +184,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
           if(timing.recoveryAt===null) return null;
           const due=client.start+timing.recoveryAt*1000;
           while(Date.now()<due) await sleep(due-Date.now());
-          const result=await job.rebuild();
+          const result=await job.rebuild(pressure);
           assert(result.started>=due && result.started<due+1000,'Recovery missed its scheduled second');
           return result;
         };
@@ -266,10 +269,11 @@ try {
       phase,operation,...summary(results.filter(r=>r.phase===phase).flatMap(r=>r.readings[operation])),
     })));
     const [postgres] = await a.sql`show server_version`;
-    const distributed=remote ? remoteComparisons(windows,warmup) : undefined;
+    const pairs=batched ? batchComparisons(windows) : undefined;
+    const distributed=pairs?.batched ?? (remote ? remoteComparisons(windows,warmup) : undefined);
     const comparison=distributed ? distributed.client : load ? comparisons(windows,timed) : undefined;
-    const report = {mode:warmup?'warmup':remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
-      warmupPlan:warmup ? warmupPlan : undefined,
+    const report = {mode:pressure?'pressure':batched?'batches':warmup?'warmup':remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+      warmupPlan:prefill,staggered:pairs?.staggered,
       handlerComparisonUs:distributed?.handler,
       midpointPauseMs:remote ? (shifted?7000:0) : undefined,
       cadence:load?{rates,seconds:schedule[0]!.duration,swarms,recoveryBatches}:cadence,percentiles,recoveryMs,comparison,
@@ -287,7 +291,8 @@ try {
         ({name,blocked,...timing,delta95,delta99,noisy,over})));
       if(distributed) console.table(distributed.handler.map(({name,blocked,delta95,delta99,noisy,over})=>
         ({name,blocked,delta95,delta99,noisy,over})));
-      if(!quick && [...comparison,...(distributed?.handler??[])].some(r=>r.noisy || r.over)) process.exitCode=1;
+      const checks=[...comparison,...(distributed?.handler??[]),...(pairs?.staggered.client??[]),...(pairs?.staggered.handler??[])];
+      if(!quick && checks.some(r=>r.noisy || r.over)) process.exitCode=1;
     } else console.table(percentiles);
   } finally { await bridge.close(); }
 } finally {

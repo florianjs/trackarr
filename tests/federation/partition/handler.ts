@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { summary } from './metrics';
 import { checkTraffic, compare, type Samples, type Window, type Timing } from './workload';
-import { warmupPlan } from './warmup';
+import { batchPlan, warmupPlan } from './warmup';
 
 export type RemoteSamples=Samples & {arrivalUs:number[];handlerUs:number[]};
 const recovery={duration:10,burstAt:0,recoveryAt:2};
@@ -25,6 +25,15 @@ export function checkHandlers(traffic:{start:number;end:number;sites:RemoteSampl
 }
 
 export const prefillSchedule=warmupPlan.map(()=>recovery);
+export const batchSchedule=batchPlan.map(()=>recovery);
+
+export function batchComparisons(windows:Window[]) {
+  assert.equal(windows.length,batchPlan.length);
+  // Both comparisons reuse the exact same grouped controls in the same order.
+  const pair=(exclude:'staggered'|'batched')=>
+    remoteComparisons(windows.filter((_,i)=>batchPlan[i]!==exclude),true);
+  return {batched:pair('staggered'),staggered:pair('batched')};
+}
 
 export function remoteComparisons(windows:Window[],warmup=false) {
   const schedule=warmup ? prefillSchedule : remotePlan;

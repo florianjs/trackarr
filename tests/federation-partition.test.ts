@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { corpus, sha256, summary } from './federation/partition/metrics';
-import { checkHandlers, remoteComparisons, remotePlan, serverPeriods } from './federation/partition/handler';
+import { batchComparisons, checkHandlers, remoteComparisons, remotePlan, serverPeriods } from './federation/partition/handler';
 import { readSummary } from './federation/partition/reads';
-import { leadMs, peakKeys, warmupOffsets, warmupPlan, warmupStats } from './federation/partition/warmup';
+import { batchPlan, leadMs, peakKeys, warmupOffsets, warmupPlan, warmupStats } from './federation/partition/warmup';
 import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
 
 describe('federation partition measurements',()=>{
@@ -126,6 +126,28 @@ describe('concurrent HTTP and recovery workload',()=>{
 });
 
 describe('isolated announce generators',()=>{
+  it('compares four batches of eight with both extremes using shared controls',()=>{
+    const offsets=warmupOffsets('batched');
+    expect(offsets).toEqual([700,2300,3900,5500].flatMap(t=>Array(8).fill(t)));
+    expect(offsets.reduce((a,b)=>a+b)/offsets.length).toBe(3100);
+    expect(batchPlan.length*recoveryBatches).toBeLessThanOrEqual(100);
+    const windows=batchPlan.map((mode,i)=>({
+      rebuilding:true,blocked:i%2===1,traffic:{start:0,end:10000,sites:(['a','b','c'] as const).map(name=>{
+        const n=rates[name]*11;
+        const duration={grouped:20,batched:15,staggered:30}[mode];
+        return {name,latency:Array<number>(n).fill(duration),lag:Array<number>(n).fill(1),bytes:n*71,
+          handlerUs:Array<number>(n).fill(duration)};
+      })},
+    }));
+    const {batched,staggered}=batchComparisons(windows);
+    for (const kind of ['client','handler'] as const) {
+      expect(batched[kind].every(x=>x.delta99===-25 && !x.over)).toBe(true);
+      expect(staggered[kind].every(x=>x.delta99===50 && x.over)).toBe(true);
+      expect(batched[kind].map(x=>x.baseline)).toEqual(staggered[kind].map(x=>x.baseline));
+    }
+    expect(()=>batchComparisons(windows.slice(2))).toThrow();
+  });
+
   it('compares grouped and staggered starts at equal mean age in both link states',()=>{
     const grouped=warmupOffsets('grouped'),spread=warmupOffsets('staggered');
     expect(grouped).toEqual(Array(32).fill(3100));
