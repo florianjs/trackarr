@@ -75,11 +75,18 @@ impl Swarm {
         self.seeders.len() == 0 && self.leechers.len() == 0
     }
 
-    fn get(&self, peer_id: &Hash) -> Option<(&Peer, bool)> {
-        self.seeders
-            .get(peer_id)
-            .map(|p| (p, true))
-            .or_else(|| self.leechers.get(peer_id).map(|p| (p, false)))
+    fn find_peer(&mut self, peer_id: &Hash, seeder: bool) -> Option<(&mut Peer, bool)> {
+        // Most announces renew the same role. Still check the other list
+        // for role changes and ownership conflicts before admitting a peer.
+        let (first, other) = if seeder {
+            (&mut self.seeders, &mut self.leechers)
+        } else {
+            (&mut self.leechers, &mut self.seeders)
+        };
+        first
+            .get_mut(peer_id)
+            .map(|p| (p, seeder))
+            .or_else(|| other.get_mut(peer_id).map(|p| (p, !seeder)))
     }
 
     fn remove(&mut self, peer_id: &Hash) -> Option<(Peer, bool)> {
@@ -308,9 +315,13 @@ impl Swarms {
         let shard = &mut *guard;
         let swarm = shard.swarms.entry(update.info_hash).or_default();
 
-        let entry = swarm.get(&update.peer_id);
+        let seeder = update.is_seeder();
+        let leechers = swarm.leechers.len() as u32;
+        let owner = swarm.owners.get(&update.owner).copied().unwrap_or_default();
+        let entry = swarm.find_peer(&update.peer_id, seeder);
         let present = entry.is_some();
         let existing = entry
+            .as_ref()
             .filter(|(peer, seeder)| {
                 now.saturating_sub(peer.updated_at) < self.intervals.ttl_ms(*seeder)
             })
@@ -322,14 +333,13 @@ impl Swarms {
                         downloaded: peer.downloaded,
                         left: peer.left_le.map(u64::from_le_bytes),
                         updated_at: peer.updated_at,
-                        seeder,
+                        seeder: *seeder,
                     },
                 )
             });
 
-        let owner = swarm.owners.get(&update.owner).copied().unwrap_or_default();
         let other_leechers = match &existing {
-            Some(_) => (swarm.leechers.len() as u32).saturating_sub(u32::from(owner.leechers)),
+            Some(_) => leechers.saturating_sub(u32::from(owner.leechers)),
             None => 0,
         };
 
@@ -337,7 +347,6 @@ impl Swarms {
         let not_owner = matches!(&existing, Some((owner, _)) if *owner != update.owner);
         let is_new = existing.is_none();
         let previous = existing.map(|(_, previous)| previous);
-        let seeder = update.is_seeder();
 
         let make_peer = || Peer {
             owner: update.owner,
@@ -356,15 +365,13 @@ impl Swarms {
                 shard.dirty.insert(update.info_hash);
             }
             Applied::Removed
-        } else if previous.as_ref().is_some_and(|p| p.seeder == seeder) {
-            // Same live owner and role: replace in place without moving the
-            // peer or deleting and rebuilding the owner's tally.
-            let peers = if seeder {
-                &mut swarm.seeders
-            } else {
-                &mut swarm.leechers
-            };
-            peers.replace(&update.peer_id, make_peer());
+        } else if let Some((peer, role)) = entry
+            && !is_new
+            && role == seeder
+        {
+            // Same live owner and role. Reuse the authorized slot under
+            // this shard lock instead of scanning or hashing the id again.
+            *peer = make_peer();
             Applied::Updated
         } else {
             let counts = swarm.counts();
@@ -905,6 +912,41 @@ mod tests {
         let out = swarms.announce(&update(1, 2, Some(0), Event::Stopped, 10));
         assert_eq!(out.applied, Applied::NotOwner);
         assert_eq!(swarms.counts(&HASH), (0, 1));
+    }
+
+    #[test]
+    fn renewals_reuse_only_the_live_owners_slot_in_both_list_sizes() {
+        for count in [8u8, 64] {
+            let swarms = Swarms::default();
+            for peer in 1..=count * 2 {
+                let role = Some(u64::from(peer % 2));
+                swarms.announce(&update(peer, peer.into(), role, Event::Started, 0));
+            }
+            swarms.take_dirty();
+            for id in [count * 2 - 1, count * 2] {
+                let role = u64::from(id % 2);
+                for wanted in [0, 1] {
+                    let denied = swarms.announce(&update(id, 500, Some(wanted), Event::Update, 1));
+                    assert_eq!(denied.applied, Applied::NotOwner);
+                }
+                let mut same = update(id, id.into(), Some(role), Event::Update, 5000);
+                same.uploaded += 42;
+                let renewed = swarms.announce(&same);
+                assert_eq!(renewed.applied, Applied::Updated);
+                assert_eq!(renewed.previous.unwrap().uploaded, same.uploaded - 42);
+                assert_eq!(renewed.other_leechers, u32::from(count) - role as u32);
+                assert!(swarms.take_dirty().is_empty());
+                let change = update(id, id.into(), Some(1 - role), Event::Update, 10000);
+                assert_eq!(
+                    swarms.announce(&change).previous.unwrap().uploaded,
+                    same.uploaded
+                );
+                let back = update(id, id.into(), Some(role), Event::Update, 15000);
+                assert_eq!(swarms.announce(&back).applied, Applied::Updated);
+                assert_eq!(swarms.counts(&HASH), (count.into(), count.into()));
+                swarms.take_dirty();
+            }
+        }
     }
 
     #[test]

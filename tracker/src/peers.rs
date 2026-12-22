@@ -27,10 +27,13 @@ impl Peers {
         }
     }
 
-    pub fn get(&self, id: &Hash) -> Option<&Peer> {
+    pub fn get_mut(&mut self, id: &Hash) -> Option<&mut Peer> {
         match self {
-            Self::Small(entries) => entries.iter().find(|(key, _)| key == id).map(|(_, p)| p),
-            Self::Large(entries) => entries.get(id),
+            Self::Small(entries) => entries
+                .iter_mut()
+                .find(|(key, _)| key == id)
+                .map(|(_, p)| p),
+            Self::Large(entries) => entries.get_mut(id),
         }
     }
 
@@ -43,7 +46,7 @@ impl Peers {
 
     /// Only for an absent id (the swarm checks ownership and role first).
     pub fn insert_new(&mut self, id: Hash, peer: Peer) {
-        debug_assert!(self.get(&id).is_none());
+        debug_assert!(self.get_mut(&id).is_none());
         match self {
             Self::Small(entries) => {
                 if entries.len() < LINEAR_LIMIT {
@@ -63,18 +66,6 @@ impl Peers {
                 entries.insert(id, peer);
             }
         }
-    }
-
-    /// Renew a live peer without disturbing the random selection window.
-    pub fn replace(&mut self, id: &Hash, peer: Peer) {
-        let slot = match self {
-            Self::Small(entries) => entries
-                .iter_mut()
-                .find(|(key, _)| key == id)
-                .map(|(_, p)| p),
-            Self::Large(entries) => entries.get_mut(id),
-        };
-        *slot.expect("live peer must still exist under the same shard lock") = peer;
     }
 
     pub fn swap_remove(&mut self, id: &Hash) -> Option<Peer> {
