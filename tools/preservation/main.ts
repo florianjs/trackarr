@@ -17,7 +17,7 @@ try {
   console.log(JSON.stringify(result,null,2));
   if (('pending' in result && result.pending) ||
       (action==='restore' && !result.events.some(e=>e.result==='restored')) ||
-      result.events.some(e=>['failed','unrecoverable','removal-pending'].includes(e.result))) process.exitCode=1;
+      result.events.some(e=>['failed','unrecoverable','removal-pending','unavailable','unknown'].includes(e.result))) process.exitCode=1;
 } catch {
   console.error('Preservation command refused. Check policy, permissions, lock and inventory.');
   process.exitCode=1;

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, lstat, mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, chown, lstat, mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { connectQbit } from '../upload-cli/qbittorrent';
 import { directory, intact, InvalidData, layout, mounted, removeOwned, space, stream, type Layout, type Owned } from './files';
-import { candidates, DAY, independent, openWindow, policy, type Item, type Offer, type Policy } from './policy';
+import { candidates, DAY, largestSet, openWindow, plan, policy, type Item, type Offer, type Policy } from './policy';
 
 type Copy = {
   hash:string; volume:string; root:string; folder:string; size:number; files:Owned[];
@@ -26,6 +26,20 @@ async function atomic(path:string, data:unknown) {
   await writeFile(temp,JSON.stringify(data),{flag:'wx',mode:0o600});
   await rename(temp,path);
 }
+// The app may read the report through a group chosen by the operator. Keep
+// that access when the file is replaced. Everything else stays private.
+async function publish(path:string, data:unknown) {
+  const temp=path+'.'+randomUUID();
+  await writeFile(temp,JSON.stringify(data),{flag:'wx',mode:0o600});
+  if (await exists(path)) {
+    const old=await lstat(path);
+    if (old.isFile() && old.mode & 0o040) {
+      if ((await lstat(temp)).gid!==old.gid) await chown(temp,-1,old.gid);
+      await chmod(temp,0o640);
+    }
+  }
+  await rename(temp,path);
+}
 
 async function intake(library:string, data:Layout) {
   const address=process.env.QBITTORRENT_URL || 'http://127.0.0.1:8080';
@@ -46,7 +60,7 @@ export async function run(root:string, task:Task) {
   if (task.action==='withdraw') await mkdir(ban(task.hash),{recursive:true,mode:0o700});
   await mkdir(status,{recursive:true,mode:0o700});
   await directory(status);
-  if (task.action==='withdraw') await atomic(report,null);
+  if (task.action==='withdraw') await publish(report,null);
   const lock=join(root,'writer.lock');
   const handle=await open(lock,'wx',0o600);
   try {
@@ -101,11 +115,8 @@ export async function run(root:string, task:Task) {
         c.checked<=Date.now() && c.checked>Date.now()-DAY;
     };
     const counted=(item:Item)=>{
-      const result:Offer[]=[];
-      for (const o of offers) {
-        if (!o.draining && verified(item,o) && independent(o,result)) result.push(o);
-      }
-      return result;
+      const best=largestSet(offers.filter(o=>!o.draining && verified(item,o)));
+      return offers.filter(o=>best.includes(o));
     };
     const guard=(item:Item,...volumes:Destination[])=>async()=>{
       if (await exists(ban(item.hash)) || await readFile(config,'utf8')!==raw) throw new Error('Access changed');
@@ -137,11 +148,21 @@ export async function run(root:string, task:Task) {
       copies.push(copy);
       await save();
       await log(item.hash,dest.id,'reserved');
+      let reading=true;
       try {
         await stream(data,source,Math.min(dest.rate,from?.rate??dest.rate),check,copy.folder,copy.files);
+        reading=false;
         await save();
         await stream(data,copy.folder,dest.rate,check);
-      } catch {
+      } catch (error) {
+        // Bad bytes during the first pass come from the source. Stop using it
+        // now, not at its next periodic check.
+        const origin=from && held(item,from);
+        if (reading && origin && error instanceof InvalidData) {
+          origin.status='failed';
+          await save();
+          await log(item.hash,origin.volume,'failed');
+        }
         await log(item.hash,dest.id,'failed');
         await purge(copy);
         return false;
@@ -205,10 +226,14 @@ export async function run(root:string, task:Task) {
         const pool=online.filter(o=>available(o) && !held(item,o) && !tried.has(o.id));
         // A second offer on the host being drained would move no risk.
         const retiring=offers.filter(o=>o.draining && held(item,o));
-        const [dest]=candidates(item,data.seed.size,pool,[...counted(item),...retiring],used);
+        const current=counted(item);
+        const dest=plan(candidates(item,data.seed.size,pool,[...current,...retiring],used),item.target-current.length);
         if (!dest) break;
         tried.add(dest.id);
-        await transfer(item,data,dest,sources()[0]);
+        // Another source gets its turn only if this one just stopped being valid.
+        for (let from=sources()[0];;from=sources()[0]) {
+          if (await transfer(item,data,dest,from) || !from || verified(item,from)) break;
+        }
       }
       if (!counted(item).length) {
         const unavailable=copies.some(c=>c.hash===item.hash && c.status!=='failed');
@@ -229,7 +254,13 @@ export async function run(root:string, task:Task) {
     const volumes=offers.map(o=>({id:o.id,quota:o.quota,rate:o.rate,used:used(o),
       status:!online.includes(o)?'offline':!available(o)?'closed':o.draining?'draining':'ready'}));
     if (await readFile(config,'utf8')!==raw) throw new Error('Policy changed');
-    await atomic(report,{at:Date.now(),volumes,proofs});
-    return {events,volumes,proofs};
+    await publish(report,{at:Date.now(),volumes,proofs});
+    // A withdrawal blocks the item, then clears the report, without waiting for
+    // this writer. Either its clear comes last, or the block is visible here.
+    const blocked=await Promise.all(proofs.map(p=>exists(ban(p.hash))));
+    if (!blocked.includes(true)) return {events,volumes,proofs};
+    const allowed=proofs.filter((_,i)=>!blocked[i]);
+    await publish(report,{at:Date.now(),volumes,proofs:allowed});
+    return {events,volumes,proofs:allowed};
   } finally { await handle.close(); await unlink(lock); }
 }
