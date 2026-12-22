@@ -6,6 +6,8 @@ edition = "2024"
 [features]
 # Synthetic peers only. The distributed binary has no sample listener.
 peer-lab = []
+# Handler timestamps for the isolated loopback benchmark only.
+announce-timing = []
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "json"] }

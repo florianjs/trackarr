@@ -76,6 +76,11 @@ async fn healthcheck() -> ! {
 
 #[tokio::main]
 async fn main() {
+    #[cfg(feature = "announce-timing")]
+    if std::env::var("TRACKER_LOOPBACK_ONLY").as_deref() != Ok("true") {
+        eprintln!("The announce timing lab requires loopback listeners");
+        std::process::exit(1);
+    }
     if std::env::args().nth(1).as_deref() == Some("--healthcheck") {
         healthcheck().await;
     }

@@ -37,6 +37,8 @@ async fn announce(
     headers: HeaderMap,
     RawQuery(raw): RawQuery,
 ) -> Response {
+    #[cfg(feature = "announce-timing")]
+    let (arrival, start) = (std::time::SystemTime::now(), std::time::Instant::now());
     let params = Params::parse(raw.as_deref().unwrap_or(""));
     let request = match query::parse_announce(&params) {
         Ok(request) => request,
@@ -56,7 +58,27 @@ async fn announce(
     let Some(ip) = client_ip(remote, forwarded.as_deref(), tracker.config.trusted_hops) else {
         return fail("invalid ip");
     };
-    announce_response(tracker.announce(&request, ip).await)
+    let response = announce_response(tracker.announce(&request, ip).await);
+    #[cfg(feature = "announce-timing")]
+    let response = timed(response, arrival, start.elapsed());
+    response
+}
+
+#[cfg(feature = "announce-timing")]
+fn timed(
+    mut response: Response,
+    arrival: std::time::SystemTime,
+    duration: std::time::Duration,
+) -> Response {
+    if response.headers().contains_key("x-trackarr-announced")
+        && let Ok(epoch) = arrival.duration_since(std::time::UNIX_EPOCH)
+    {
+        let value = format!("{} {}", epoch.as_micros(), duration.as_nanos());
+        if let Ok(header) = axum::http::HeaderValue::from_str(&value) {
+            response.headers_mut().insert("x-lab-timing", header);
+        }
+    }
+    response
 }
 
 // Both outcomes have HTTP status 200. Only the tracker can tell the proxy
@@ -108,6 +130,28 @@ async fn scrape(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(feature = "announce-timing")]
+    fn timing_is_only_attached_to_applied_announces() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let stamp = |response| {
+            timed(
+                response,
+                UNIX_EPOCH + Duration::from_secs(3),
+                Duration::from_nanos(42),
+            )
+        };
+        let ok = stamp(announce_response(Ok((vec![], Applied::Updated))));
+        assert_eq!(ok.headers()["x-lab-timing"], "3000000 42");
+        for result in [Ok((vec![], Applied::NotOwner)), Err("Denied".into())] {
+            assert!(
+                !stamp(announce_response(result))
+                    .headers()
+                    .contains_key("x-lab-timing")
+            );
+        }
+    }
 
     #[test]
     fn only_accepted_announces_can_skip_access_logging() {
