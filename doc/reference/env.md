@@ -25,6 +25,9 @@ These must be set for the application to run:
 | `NODE_ENV`                 | Environment mode             | `development` |
 | `PORT`                     | Application port             | `3000`        |
 | `TRACKARR_DEMO`            | Set to `true` on a dedicated demo to disable the shoutbox and torrent downloads, including Torznab. New accounts receive 5,000 bonus points. Run `npm run seed:demo` separately to preview the sample data. | `false` |
+| `FEDERATION_PEERS` | Optional manual [catalogue pairings](../guide/federation.md), comma-separated `hostname@publicIPv4@pairKey` entries. Server secret. UI invitations work independently of this setting. | Empty |
+| `FEDERATION_DISABLED` | Set to `true` on all app replicas before starting a restored database to block catalogue traffic, pairing and activation. Existing policies remain stored until revoked. | Empty (local policy applies) |
+| `TRACKARR_PRESERVATION_REPORT` | Path inside the app container to the [local agent report](../guide/preservation.md) on a dedicated read-only mount. No storage access or agent credentials needed. | Empty (disabled) |
 
 ## Database
 
@@ -202,7 +205,7 @@ Only needed for a [replicated deployment](../guide/high-availability.md); every 
 
 | Variable                         | Description                                                             | Default     |
 | -------------------------------- | ----------------------------------------------------------------------- | ----------- |
-| `TRACKER_BACKUP_HTTP_URLS`       | Other sites' announce URLs (comma separated), fallback tiers in .torrent | —           |
+| `TRACKER_BACKUP_HTTP_URLS`       | Comma-separated [HA replica URLs](../guide/high-availability.md#announce-continuity). Every entry receives the member's passkey. Never include a partner. | — |
 | `REDIS_SENTINELS`                | Sentinels as `host:port,host:port`; enables Sentinel mode               | —           |
 | `REDIS_SENTINEL_NAME`            | Sentinel master group name                                              | `mymaster`  |
 | `REDIS_SENTINEL_PASSWORD`        | Sentinel password, if they require one                                  | —           |

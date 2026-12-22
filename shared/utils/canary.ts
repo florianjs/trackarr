@@ -6,6 +6,7 @@
  * served; nobody can force it to keep publishing that it was not.
  */
 
+export const CANARY_SETTING = 'warrant_canary';
 export const CANARY_MAX_STATEMENT = 8000;
 export const CANARY_MIN_DAYS = 1;
 export const CANARY_MAX_DAYS = 366;

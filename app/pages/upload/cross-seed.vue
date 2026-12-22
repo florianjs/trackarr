@@ -20,7 +20,19 @@ const mode = ref<SeedMode>('cross-seed');
 const category = ref('');
 const rows = ref<SeedRow[]>([]);
 const selected = ref(new Set<number>());
-const available = computed(() => rows.value.filter(r => r.hash));
+const migrating = computed(() => mode.value === 'migrate');
+const exact = (row: SeedRow) => !!row.hash && row.hash === row.preview?.original;
+const downloadable = (row: SeedRow) => !!row.hash && !(migrating.value && exact(row));
+const available = computed(() => rows.value.filter(downloadable));
+const replacements = computed(() => rows.value.filter(exact));
+function migrationStatus(row: SeedRow) {
+  if (row.hash) return exact(row) ? 'replaceTask' : 'addTask';
+  return row.status === 'missing' ? 'unavailable' : row.status;
+}
+function saveReport() {
+  const report = rows.value.map(row => ({ original: row.preview?.original, target: row.hash, action: migrationStatus(row) }));
+  saveFile('trackarr-migration.json', new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+}
 const missing = computed(() => rows.value.filter(canPublish));
 const search = ref('');
 const filter = ref('all');
@@ -31,8 +43,13 @@ const pageSize = 40;
 const review = (row: SeedRow) => canPublish(row) && (row.status === 'failed' || (row.draft && needsReview(row.draft)));
 const tabs = computed(() => [
   { id: 'all', label: t('common.all'), count: rows.value.length },
-  { id: 'missing', label: t('seed.missing'), count: missing.value.length },
-  { id: 'review', label: t('seed.review'), count: rows.value.filter(review).length },
+  ...(migrating.value ? [
+    { id: 'exact', label: t('seed.replaceTask'), count: replacements.value.length },
+    { id: 'review', label: t('seed.review'), count: rows.value.filter(r => !r.hash).length },
+  ] : [
+    { id: 'missing', label: t('seed.missing'), count: missing.value.length },
+    { id: 'review', label: t('seed.review'), count: rows.value.filter(review).length },
+  ]),
   { id: 'ready', label: t('seed.ready'), count: available.value.length },
 ]);
 const filtered = computed(() => {
@@ -40,8 +57,9 @@ const filtered = computed(() => {
   return rows.value.map((row, i) => ({ row, i })).filter(({ row, i }) => {
     if (editing.value === i) return true;
     if (filter.value === 'missing' && !canPublish(row)) return false;
-    if (filter.value === 'review' && !review(row)) return false;
-    if (filter.value === 'ready' && !row.hash) return false;
+    if (filter.value === 'exact' && !exact(row)) return false;
+    if (filter.value === 'review' && (migrating.value ? !!row.hash : !review(row))) return false;
+    if (filter.value === 'ready' && !downloadable(row)) return false;
     return !q || [row.input.name, row.preview?.name, row.draft?.name, categoryNames.value.get(row.draft?.categoryId ?? '')]
       .some(v => v?.toLowerCase().includes(q));
   });
@@ -88,7 +106,7 @@ function showProgress(index: number, total: number, seconds: number) {
 onUnmounted(() => job?.abort());
 
 function canPublish(row: SeedRow) {
-  return row.status === 'missing' || row.status === 'failed';
+  return !migrating.value && (row.status === 'missing' || row.status === 'failed');
 }
 function reset() {
   editing.value = -1;
@@ -137,7 +155,16 @@ function choose(files?: FileList | null) {
         return new Uint8Array(await file.arrayBuffer());
       },
     })), signal);
+    // A compatible export can point at a task that is itself in the inventory.
+    // Prefer editing that exact task and offer at most one download per new hash.
+    const targets = new Set(replacements.value.map(row => row.hash));
     for (const row of rows.value) {
+      if (migrating.value && row.hash && !exact(row)) {
+        if (targets.has(row.hash)) {
+          row.status = 'duplicate';
+          row.hash = undefined;
+        } else targets.add(row.hash);
+      }
       if (row.preview && canPublish(row)) row.draft = createSeedDraft(row.preview, settings.categories, language.value);
     }
     selectAll(true);
@@ -199,6 +226,10 @@ function downloadZip() {
 }
 async function copyAnnounce() {
   try {
+    if (migrating.value) {
+      await refresh();
+      if (!config.value?.announceUrl) throw new Error();
+    }
     await navigator.clipboard.writeText(config.value!.announceUrl);
     copied.value = true;
     setTimeout(() => { copied.value = false; }, 2500);
@@ -214,11 +245,19 @@ async function copyAnnounce() {
     </header>
     <button v-if="!config" class="btn btn-secondary" @click="refresh()">{{ t('torrents.list.retry') }}</button>
     <template v-else>
+      <FeatureHint v-if="!rows.length && !busy" v-slot="{ dismiss }" feature="migrate" class="mb-4">
+        <button class="underline font-semibold" @click="mode = 'migrate'; dismiss()">{{ t('seed.migrate') }}</button>
+      </FeatureHint>
+      <section v-if="migrating" class="destination">
+        <h2 dir="ltr">{{ origin }}</h2>
+        <p>{{ t('seed.migrateHint') }}</p>
+        <p>{{ t('seed.migrateSteps') }}</p>
+      </section>
       <div v-if="!rows.length" class="workspace card" :inert="busy">
         <div class="modes">
-          <button v-for="choice in (['cross-seed', 'rescue'] as const)" :key="choice"
+          <button v-for="choice in (['cross-seed', 'rescue', 'migrate'] as const)" :key="choice"
             :aria-pressed="mode === choice" @click="mode = choice">
-            <Icon :name="choice === 'rescue' ? 'ph:lifebuoy-duotone' : 'ph:git-fork-duotone'" />
+            <Icon :name="choice === 'migrate' ? 'ph:lighthouse-duotone' : choice === 'rescue' ? 'ph:lifebuoy-duotone' : 'ph:git-fork-duotone'" />
             <span><strong>{{ t('seed.' + choice) }}</strong>{{ t('seed.' + choice + 'Hint') }}</span>
             <Icon :name="mode === choice ? 'ph:check-circle-fill' : 'ph:circle'" />
           </button>
@@ -250,6 +289,7 @@ async function copyAnnounce() {
       <section v-else class="card results" :inert="busy">
         <header>
           <h2>{{ t('seed.' + mode) }} · {{ rows.length }}</h2>
+          <button v-if="migrating" class="btn btn-secondary" @click="saveReport"><Icon name="ph:file-text" />{{ t('seed.report') }}</button>
           <button class="btn btn-secondary" @click="reset"><Icon name="ph:arrow-counter-clockwise" />{{ t('common.reset') }}</button>
         </header>
         <p v-if="mode === 'cross-seed'" class="note">{{ t('seed.recheck') }}</p>
@@ -285,13 +325,13 @@ async function copyAnnounce() {
               </div>
               <span v-if="row.draft" class="classification">{{ categoryNames.get(row.draft.categoryId) || t('assistant.noCategory') }}</span>
               <span class="state" :class="{ 'text-danger': ['invalid','unsafe','failed'].includes(row.status), 'text-seed': row.hash }">
-                {{ t(row.status === 'missing' && review(row) ? 'seed.review' : 'seed.' + row.status) }}
+                {{ t(migrating ? 'seed.' + migrationStatus(row) : row.status === 'missing' && review(row) ? 'seed.review' : 'seed.' + row.status) }}
               </span>
               <button v-if="row.draft && canPublish(row)" class="btn btn-secondary" :aria-expanded="editing === i"
                 :aria-label="t('common.edit') + ' ' + row.input.name" @click="editing = editing === i ? -1 : i">
                 <Icon :name="editing === i ? 'ph:caret-up' : 'ph:pencil-simple'" />
               </button>
-              <button v-if="row.hash" class="btn btn-secondary" :disabled="demo" :aria-label="t('torrents.detail.download') + ' ' + row.input.name"
+              <button v-if="downloadable(row)" class="btn btn-secondary" :disabled="demo" :aria-label="t('torrents.detail.download') + ' ' + row.input.name"
                 @click="downloadOne(row)"><Icon name="ph:download-simple" /></button>
             </div>
             <SeedDraftEditor v-if="editing === i && row.draft && canPublish(row)" v-model="row.draft" :categories="categories"
@@ -321,13 +361,17 @@ async function copyAnnounce() {
         <button class="btn btn-secondary" @click="job?.abort()">{{ t('common.cancel') }}</button>
       </div>
       <p v-if="error" role="alert" class="text-danger mt-4">{{ error }}</p>
-      <div v-if="mode === 'rescue' && !demo" class="actions mt-5">
+      <div v-if="(mode === 'rescue' || (migrating && replacements.length)) && !demo" class="actions mt-5">
         <button class="btn btn-secondary" @click="copyAnnounce"><Icon name="ph:copy" />{{ t(copied ? 'common.copied' : 'upload.copyAnnounce') }}</button>
         <span class="note">{{ t('seed.replace') }}</span>
       </div>
       <details class="card">
         <summary><Icon name="ph:terminal-window-duotone" />{{ t('assistant.cli.title') }}</summary>
-        <pre dir="ltr">node trackarr-upload.mjs ./torrents --{{ mode }} --url {{ origin }} --dry-run</pre>
+        <template v-if="migrating">
+          <p class="note mt-3">{{ t('seed.migrateCli') }}</p>
+          <pre dir="ltr">node trackarr-upload.mjs ./torrents --migrate --from https://old.example --url {{ origin }}</pre>
+        </template>
+        <pre v-else dir="ltr">node trackarr-upload.mjs ./torrents --{{ mode }} --url {{ origin }} --dry-run</pre>
         <template v-if="mode === 'cross-seed'">
           <p class="note">{{ t('seed.qbit') }}</p>
           <pre dir="ltr">node trackarr-upload.mjs ./torrents --cross-seed --matches-only --qbittorrent --url {{ origin }}</pre>
@@ -349,6 +393,10 @@ header { justify-content:space-between; margin-bottom:20px }
 h1,h2,strong { font:600 clamp(26px,2.4vw,36px)/1.16 var(--display,var(--font-heading)); letter-spacing:-.04em }
 h2 { font-size:22px; letter-spacing:-.025em }
 .workspace { display:grid; grid-template-columns:minmax(300px,2fr) minmax(0,3fr); gap:var(--pad); padding:var(--pad) }
+.destination { position:relative; isolation:isolate; color:white; background:#051224; padding:var(--pad); margin-bottom:16px; border-radius:14px; overflow:hidden; overflow-wrap:anywhere }
+.destination::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#051224fa,#051224df 55%,#05122422),url('/images/federation/union.webp') right center/cover }
+.destination:dir(rtl)::before { transform:scaleX(-1) }
+.destination p { max-width:min(64ch,65%); margin-top:8px; line-height:1.55 }
 .modes { display:grid; gap:12px }
 .modes button { text-align:start; align-items:flex-start; border:1px solid rgb(var(--line)); border-radius:var(--room-radius,12px); padding:18px; color:rgb(var(--ink-2)) }
 strong { display:block; font-size:18px; margin-bottom:6px; color:rgb(var(--ink)); letter-spacing:-.02em }
@@ -392,6 +440,8 @@ summary { font-weight:500 }
 summary::-webkit-details-marker { display:none }
 pre { margin:16px 0; padding:14px; background:rgb(var(--bg)); overflow:auto }
 @container seeds (max-width:760px) {
+  .destination p { max-width:100% }
+  .destination::before { opacity:.4 }
   .workspace { grid-template-columns:1fr }
   .modes button { padding:13px }
   .drop { min-height:245px; gap:12px }

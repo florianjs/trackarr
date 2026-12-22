@@ -9,6 +9,7 @@ export default defineConfig({
   ignoreDeadLinks: [/^http:\/\/localhost/],
 
   head: [
+    ['link', { rel: 'icon', type: 'image/png', href: '/trackarr/favicon.png' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     [
       'link',
@@ -31,7 +32,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: '/logo.svg',
+    logo: '/logo.webp',
 
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
@@ -52,10 +53,14 @@ export default defineConfig({
             { text: 'Paid Registration', link: '/guide/paid-registration' },
             { text: 'Upload Assistant', link: '/guide/upload-assistant' },
             { text: 'Cross-seed & recovery', link: '/guide/cross-seed' },
+            { text: 'Catalogue federation', link: '/guide/federation' },
+            { text: 'Federation rollout and rollback', link: '/guide/federation-release' },
+            { text: 'Preserving complete files', link: '/guide/preservation' },
             { text: 'Posters', link: '/guide/posters' },
             { text: 'Monitoring', link: '/guide/monitoring' },
             { text: 'Benchmarks & Sizing History', link: '/guide/server-sizing' },
             { text: 'Backup & Restore', link: '/guide/backup-restore' },
+            { text: 'Private archive pilot', link: '/guide/archive-storage' },
             { text: 'Rolling Back', link: '/guide/rollback' },
             { text: 'High Availability', link: '/guide/high-availability' },
             { text: 'Local Production', link: '/guide/local-production' },

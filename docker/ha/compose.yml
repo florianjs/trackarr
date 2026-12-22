@@ -203,6 +203,9 @@ services:
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
       # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
       STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
+      FEDERATION_PEERS: ${FEDERATION_PEERS:-}
+      FEDERATION_DISABLED: ${FEDERATION_DISABLED:-}
+      TRACKARR_PRESERVATION_REPORT: ${TRACKARR_PRESERVATION_REPORT:-}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       # Tracker service private API (swarm peers, status)
       TRACKER_INTERNAL_URL: http://tracker:8090

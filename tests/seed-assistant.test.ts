@@ -111,6 +111,29 @@ describe('batch release metadata', () => {
 
 describe('qBittorrent 5 handoff', () => {
   const item = preview('demo.bin');
+  it.each([
+    { state: 'uploading', trackers: ['https://old.example/a'], expected: 'stop-first' },
+    { state: 'stoppedUP', trackers: ['https://unknown.example/a'], expected: 'manual' },
+    { state: 'stoppedUP', trackers: ['https://old.example/a', 'https://other.example/a'], expected: 'manual' },
+    { state: 'stoppedUP', trackers: ['https://old.example/a'], expected: 'check-files' },
+  ])('does not edit ambiguous or unsafe tasks %o', async ({state, trackers, expected}) => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname.replace('/api/v2/', '');
+      if (path === 'auth/login') return new Response('Ok.', {headers: {'Set-Cookie':'SID=test'}});
+      if (path === 'app/version') return new Response('v5.1.0');
+      if (path === 'torrents/info') return Response.json([{hash:item.original,progress:1,save_path:'/data',state}]);
+      if (path === 'torrents/trackers') return Response.json(trackers.map(url => ({tier:0,url})));
+      if (path === 'torrents/files') return Response.json([{name:item.name,size:10,progress:0.5}]);
+      calls.push(path);
+      return new Response('Ok.');
+    });
+    const qb = await connectQbit('https://seedbox.example', 'member', 'test');
+    const result = await qb.inspect(item,item.original,item.torrent,'https://old.example','https://new.example/announce');
+    expect(result.action).toBe(expected);
+    expect(calls).toEqual([]);
+  });
+
   function mock(options: { existing?: boolean; incomplete?: boolean; renamed?: boolean } = {}) {
     const actions: string[] = [];
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -159,11 +182,45 @@ describe('qBittorrent 5 handoff', () => {
     expect(actions).toEqual([]);
   });
 
+  it.each([false, true])('accepts a complete task whether the client lists padding files or not: %s', async listed => {
+    const info = { name: 'pack', private: 1, files: [
+      { path: ['a.bin'], length: 3 }, { path: ['.pad', '5'], length: 5, attr: 'p' }, { path: ['b.bin'], length: 7 }] };
+    const files = [{ name: 'pack/a.bin', size: 3, progress: 1 }, { name: 'pack/b.bin', size: 7, progress: 1 },
+      ...(listed ? [{ name: 'pack/.pad/5', size: 5, progress: 0 }] : [])];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname.replace('/api/v2/', '');
+      if (path === 'auth/login') return new Response('Ok.', {headers: {'Set-Cookie':'SID=test'}});
+      if (path === 'app/version') return new Response('v5.1.0');
+      if (path === 'torrents/info') return Response.json([{hash:item.original,progress:1,save_path:'/data',state:'stoppedUP'}]);
+      return Response.json(files);
+    });
+    const qb = await connectQbit('https://seedbox.example', 'member', 'test');
+    const pack = { ...item, name: 'pack' };
+    await qb.completed(pack, bencode.encode({ info }), '/data');
+    files.shift();
+    await expect(qb.completed(pack, bencode.encode({ info }), '/data')).rejects.toThrow('Missing files');
+  });
+
   it('leaves existing targets untouched and never sends credentials over remote plain HTTP', async () => {
     const actions = mock({ existing: true });
     await expect(connectQbit('http://remote.example', 'member', 'test')).rejects.toThrow('HTTPS');
     const qb = await connectQbit('http://localhost:8080', 'member', 'test');
     expect(await qb.add(item, item.hash, item.torrent)).toBe('already-present');
     expect(actions).toEqual([]);
+  });
+
+  it('requests the recheck before editing a tracker, so an interrupted run never skips it', async () => {
+    const actions: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname.replace('/api/v2/', '');
+      if (path === 'auth/login') return new Response('Ok.', {headers: {'Set-Cookie':'SID=test'}});
+      if (path === 'app/version') return new Response('v5.1.0');
+      actions.push(path);
+      if (path === 'torrents/editTracker') return new Response('', {status: 500});
+      return new Response('Ok.');
+    });
+    const qb = await connectQbit('http://127.0.0.1:8080', 'member', 'test');
+    await expect(qb.replace(item.original, 'https://old.example/a', 'https://new.example/a')).rejects.toThrow('500');
+    expect(actions).toEqual(['torrents/recheck', 'torrents/editTracker']);
   });
 });

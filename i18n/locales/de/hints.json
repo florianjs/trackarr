@@ -1,0 +1,18 @@
+{
+  "hints": {
+    "preservation": "Unter „{action}“ siehst du reservierten Speicher und zu ersetzende Hosts.",
+    "rarity": "Mit „{action}“ siehst du, wo Mitglieder helfen können.",
+    "reseed": "Öffne „{action}“, um mit vorhandenen Dateien zu helfen.",
+    "migrate": "Mit „{action}“ findest du Torrents ohne Veröffentlichung.",
+    "peerScopes": "Mit „{action}“ erscheint der Test in den Adminprofilen. Jeder Admin entscheidet selbst über die Teilnahme.",
+    "peerChoice": "Klicke auf „{action}“, um zu erfahren, wer deine Adresse sehen könnte.",
+    "coverage": "Klicke auf „{action}“, um fehlende Kopien und mögliche Maßnahmen zu sehen.",
+    "capacity": "Mit {action} gelten diese Grenzen für alle Replikate dieses Standorts.",
+    "protection": "Prüfe unter {action} vor der Veröffentlichung beide Kopien.",
+    "succession": "Öffne {action}, um die Übergabe an zwei neue Websites zu planen oder zu testen.",
+    "new": "Neu",
+    "dismiss": "Hinweis ausblenden",
+    "federation": "Öffne {action}, um Partnertracker und die Kategorien für die Freigabe auszuwählen.",
+    "importedDownload": "„{action}“ erstellt eine .torrent-Datei für dein lokales Konto."
+  }
+}

@@ -30,20 +30,16 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const { tagIds } = updateTagsSchema.parse(body);
 
-  // Delete existing tags
-  await db
-    .delete(schema.torrentTags)
-    .where(eq(schema.torrentTags.torrentId, torrent.id));
-
-  // Insert new tags
-  if (tagIds.length > 0) {
-    await db.insert(schema.torrentTags).values(
-      tagIds.map((tagId) => ({
-        torrentId: torrent.id,
-        tagId,
-      }))
-    );
-  }
+  await db.transaction(async tx => {
+    await tx.select({ id: schema.torrents.id }).from(schema.torrents)
+      .where(eq(schema.torrents.id, torrent.id)).for('update');
+    await tx.delete(schema.torrentTags).where(eq(schema.torrentTags.torrentId, torrent.id));
+    if (tagIds.length) {
+      await tx.insert(schema.torrentTags).values([...new Set(tagIds)].map(tagId => ({
+        torrentId: torrent.id, tagId,
+      })));
+    }
+  });
 
   // Fetch updated tags
   const updatedTags = await db.query.torrentTags.findMany({

@@ -14,7 +14,11 @@
 #   sudo ./scripts/restore.sh BACKUP [--uploads ARCHIVE] [--yes]
 #       REPLACE the database with the backup (the current one is dumped
 #       first), then start Trackarr again. --uploads puts an uploads archive
-#       back too.
+#       back too. A dump with federation state stays stopped for review.
+#
+#   sudo ./scripts/restore.sh --isolated BACKUP --identity FILE
+#       Restore to a fenced installation and invalidate restored agreements.
+#       Leave services stopped. Verify legacy uploads separately with --verify.
 #
 # Options:
 #   --identity FILE       age private key, for .age backups (or the
@@ -23,6 +27,10 @@
 #                         afterwards.
 #   --no-safety-backup    do not dump the current database before replacing it
 #   --yes                 no confirmation question
+#
+# Exit status: 0 done, 1 failed, 3 database restored but kept offline because
+# the backup holds federation state (without --isolated). Services are stopped
+# and an --uploads archive was checked, not restored.
 # =============================================================================
 
 set -euo pipefail
@@ -55,6 +63,7 @@ die() {
 }
 
 VERIFY=false
+ISOLATE=false
 ASSUME_YES=false
 SAFETY_BACKUP=true
 BACKUP=""
@@ -64,6 +73,7 @@ IDENTITY="${BACKUP_AGE_IDENTITY:-}"
 while [[ $# -gt 0 ]]; do
     case $1 in
         --verify) VERIFY=true ;;
+        --isolated) ISOLATE=true ;;
         --yes | -y) ASSUME_YES=true ;;
         --no-safety-backup) SAFETY_BACKUP=false ;;
         --uploads)
@@ -77,7 +87,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h | --help)
-            sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         -*) die "Unknown option: $1 (see --help)" ;;
@@ -90,6 +100,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n $BACKUP ]] || die "Which backup? e.g. $0 --verify /var/backups/trackarr/trackarr-db-....sql.gz.age"
+
+if [[ $ISOLATE == true && ( $VERIFY == true || -n $UPLOADS ) ]]; then
+    die "Run --verify with the uploads archive separately before --isolated"
+fi
+ISOLATION_SQL="$SCRIPT_DIR/db-isolate-federation.sql"
+if [[ $VERIFY != true && ! -r $ISOLATION_SQL ]]; then
+    die "Missing restoration safeguards: $ISOLATION_SQL"
+fi
 
 # Absolute paths: the script changes directory below
 absolute() {
@@ -230,6 +248,7 @@ fi
 # =============================================================================
 log_warn "This REPLACES the database '$DB_NAME' on this server with the backup."
 log_warn "Everything written since that backup was made is lost."
+log_warn "Isolated restores and backups with federation state revoke old agreements and sessions and leave services stopped."
 if [[ $ASSUME_YES != true ]]; then
     read -rp "  Type 'restore' to continue: " answer || answer=""
     [[ $answer == restore ]] || {
@@ -241,13 +260,17 @@ fi
 if [[ $SAFETY_BACKUP == true ]]; then
     log_info "Dumping the current database first, in case this restore is a mistake"
     # Retention off for this run: it must not delete the old backup being restored
-    BACKUP_RETENTION_DAYS=0 bash "$SCRIPT_DIR/backup.sh" > /dev/null \
+    # An isolated restore never touches the uploads, and the app that archives
+    # them may be stopped
+    SAFETY_ENV=(BACKUP_RETENTION_DAYS=0)
+    [[ $ISOLATE != true ]] || SAFETY_ENV+=(BACKUP_UPLOADS=false)
+    env "${SAFETY_ENV[@]}" bash "$SCRIPT_DIR/backup.sh" > /dev/null \
         || die "Could not back up the current database: fix that, or pass --no-safety-backup to go on without"
     log_success "Current database saved (newest file in the backup directory)"
 fi
 
 # Nothing may write while the database is replaced
-"${COMPOSE[@]}" stop app tracker > /dev/null 2>&1 || true
+"${COMPOSE[@]}" stop app tracker > /dev/null 2>&1 || die "Could not stop app and tracker. Database unchanged."
 log_success "App and tracker stopped"
 
 if ! recreate_database "$DB_NAME" || ! load_backup "$DB_NAME" || ! give_to_app_role "$DB_NAME"; then
@@ -255,7 +278,7 @@ if ! recreate_database "$DB_NAME" || ! load_backup "$DB_NAME" || ! give_to_app_r
     log_error "The app and the tracker are left stopped on purpose: on an empty database, the"
     log_error "first visitor to register would become the administrator."
     log_error "Restore another backup (the dump made a minute ago is the newest file in the"
-    log_error "backup directory), then: ${COMPOSE[*]} up -d"
+    log_error "backup directory). Check isolation before restarting any service."
     log_error "If the error above is 'role \"...\" does not exist': the backup was made by hand on a"
     log_error "server whose app used that role. Create it empty (CREATE ROLE name NOLOGIN, as the"
     log_error "superuser), then run this again: ownership moves to '${APP_ROLE:-$SUPERUSER}' at the end."
@@ -266,6 +289,17 @@ if [[ -n $APP_ROLE ]]; then
 else
     log_success "Database restored: $(count_rows "$DB_NAME" users) users, $(count_rows "$DB_NAME" torrents) torrents"
 fi
+
+MODE=$(db_psql "$DB_NAME" -q -At -v isolate="$ISOLATE" < "$ISOLATION_SQL") \
+    || die "Isolation failed. Leave services stopped and inspect the restored schema."
+if [[ $MODE == isolated ]]; then
+    log_warn "Recovery hold applied. Old agreements and sessions are invalid. App and tracker remain stopped."
+    log_warn "Reconcile withdrawals and succession decisions before reconnecting. See the private archive recovery guide."
+    if [[ -n $UPLOADS ]]; then log_warn "Legacy uploads checked only. Restore them offline before startup."; fi
+    [[ $ISOLATE == true ]] || exit 3
+    exit 0
+fi
+[[ $MODE == standalone ]] || die "Unknown recovery status. Leave services stopped."
 
 # The app applies pending schema migrations when it starts
 "${COMPOSE[@]}" up -d > /dev/null 2>&1 || die "Database restored, but Trackarr did not start: ${COMPOSE[*]} up -d"

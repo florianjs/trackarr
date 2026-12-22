@@ -1,0 +1,18 @@
+{
+  "hints": {
+    "preservation": "打开“{action}”查看预留空间和需要更换的主机。",
+    "rarity": "选择“{action}”查看哪些种子需要会员帮助。",
+    "reseed": "如果已有文件，请打开“{action}”查看如何帮忙。",
+    "migrate": "点击“{action}”，无需发布文件即可查找种子。",
+    "peerScopes": "点击“{action}”即可在管理员的个人资料中显示试用选项。每位管理员可自行决定是否参与。",
+    "peerChoice": "点击“{action}”了解谁可能看到您的地址。",
+    "coverage": "点击“{action}”查看缺失的副本及处理方法。",
+    "capacity": "点击“{action}”将限制应用到本站所有副本。",
+    "protection": "发布前，请在“{action}”中检查两份副本。",
+    "succession": "打开“{action}”以准备或模拟向两个新站点移交目录。",
+    "new": "新功能",
+    "dismiss": "关闭提示",
+    "federation": "打开「{action}」，选择合作的 Tracker 和要共享的分类。",
+    "importedDownload": "点击「{action}」即可生成关联本站账号的 .torrent 文件。"
+  }
+}

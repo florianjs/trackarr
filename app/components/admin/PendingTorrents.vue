@@ -42,8 +42,8 @@
                 class="flex flex-wrap items-center gap-3 mt-2 text-xs text-text-muted"
               >
                 <span class="flex items-center gap-1">
-                  <Icon name="ph:user-bold" />
-                  {{ torrent.uploader?.username || t('common.unknown') }}
+                  <Icon :name="torrent.federated ? 'ph:share-network' : 'ph:user-bold'" />
+                  {{ torrent.federated ? t('federation.label') : torrent.uploader?.username || t('common.unknown') }}
                 </span>
                 <span class="flex items-center gap-1">
                   <Icon name="ph:folder-bold" />
@@ -58,6 +58,11 @@
                   {{ formatDate(torrent.createdAt) }}
                 </span>
               </div>
+              <NuxtLink v-if="user?.isAdmin && torrent.uploader && !torrent.federated"
+                :to="{path:'/admin/succession',query:{pending:torrent.infoHash}}" class="block text-xs underline mt-2">
+                {{ torrent.storageHold ? t('protection.storage') : t('succession.seal') }}
+              </NuxtLink>
+              <p v-else-if="torrent.storageHold" class="text-xs mt-2">{{ t('protection.storage') }}</p>
               <p
                 v-if="torrent.description"
                 class="text-xs text-text-muted mt-2 line-clamp-2"
@@ -67,6 +72,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button
+                v-if="!torrent.storageHold"
                 @click="approve(torrent)"
                 :disabled="processingId === torrent.id"
                 class="btn btn-primary !px-3 !py-1.5 flex items-center gap-1 text-xs font-bold"
@@ -121,8 +127,11 @@
 
 <script setup lang="ts">
 const { t, locale } = useI18n();
+const { user } = useUserSession();
 
 interface PendingTorrent {
+  federated: boolean;
+  storageHold?: string|null;
   id: string;
   infoHash: string;
   name: string;

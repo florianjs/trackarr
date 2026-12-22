@@ -35,9 +35,11 @@ sudo ./scripts/rollback.sh --save
 
 ## When the Database Changed
 
+**Federation pilot** · Follow the [federation rollback procedure](./federation-release.md#pause-without-losing-writes) first. The script refuses an in-place rollback to a target that removes or changes federation SQL or source monitoring migrations. A pre-pilot dump would discard later withdrawals, moderation decisions and local activity.
+
 Some releases change the database: a new table, a new column. `--list` marks them with *the database changed since*, and the script stops and asks you to choose, because an older version cannot simply run on a newer database.
 
-**Restore the dump made before the update** (safest). You get the database back exactly as that version left it, and lose what was written since: accounts, torrents, ratio.
+**Restore a dump for disaster recovery only.** Replacing the database discards all later writes, including accounts, torrents and ratio changes.
 
 ```bash
 sudo ./scripts/rollback.sh v1.6.2 --backup /var/backups/trackarr/trackarr-db-20261217-101500.sql.gz

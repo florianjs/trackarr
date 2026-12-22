@@ -41,6 +41,7 @@
 | Paid sign-up in Bitcoin, Monero or Solana     | On-chain payment checks, no processor, no spend key |
 | Upload assistant: .torrent, MediaInfo, screens, BBCode | Web or CLI, one file or folder in, published torrent out |
 | [Cross-seeding and recovery](doc/guide/cross-seed.md) | Batch matching, editable release drafts, optional TMDB artwork and qBittorrent 5 import |
+| [Catalogue federation](doc/guide/federation.md) (admin pilot) | Optional private v1 metadata exchange, [transfer limits](doc/guide/federation.md#transfer-limits), [copy protection](doc/guide/federation.md#copy-protection) and [manual succession](doc/guide/federation.md#manual-catalogue-succession). Check [compatibility and rollback](doc/guide/federation-release.md) before upgrading either partner. |
 
 | **Security**                     | **Emergency**                                |
 | -------------------------------- | -------------------------------------------- |
@@ -493,7 +494,7 @@ docker compose -f docker-compose.prod.yml logs -f tracker  # Tracker only
 npm run dev              # Start dev server (HMR), without the tracker
 npm run build            # Production build
 npm test                 # Unit & security tests (Vitest)
-npx drizzle-kit push     # Push schema changes
+npm run db:push          # Push schema changes, guarded SQL and triggers
 npx drizzle-kit studio   # Database GUI
 ```
 

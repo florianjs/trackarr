@@ -47,4 +47,5 @@ else
 fi
 
 echo ""
+DATABASE_URL="$DATABASE_URL" node ./scripts/apply-sql-migrations.mjs --after-push
 echo "✅ Schema pushed successfully"

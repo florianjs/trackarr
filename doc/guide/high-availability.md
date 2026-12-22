@@ -20,7 +20,7 @@ Three sites, connected by a private network (WireGuard recommended):
 - **Uploads** (avatars, logo, favicon) are stored in PostgreSQL, so replication carries them.
 - **The app** connects to every PostgreSQL node (`target_session_attrs=primary`) and to the Sentinels: after a failover it finds the new primaries on its own.
 - **The tracker** (`trackarr-tracker` service, `node` profile) connects to PostgreSQL and the Sentinels the same way. It keeps swarms in memory and writes credit to PostgreSQL every few seconds.
-- **Torrent clients** get every site's tracker in the `.torrent` file (`announce-list` tiers): when the first one does not answer, they move to the next one by themselves.
+- **Torrent clients** can try the installation's other tracker endpoints when the current one fails. Their retry schedule determines how long this takes.
 
 ::: tip Why a third site?
 With only two sites, a network cut between them looks like a crash to both: each would promote itself and the data would diverge (*split brain*). The witness breaks the tie: only the side that still reaches a majority (2 of 3) can be primary.
@@ -87,20 +87,37 @@ On first start, `db-init` creates the application role and database on the prima
 
 ## Public endpoints
 
-**Tracker**: nothing to switch. Each site serves its own tracker hostname, and every downloaded `.torrent` lists them in order:
+**Tracker**. Each replica serves its own tracker hostname. New downloads from the website and Torznab use this order.
 
 ```
 TRACKER_HTTP_URL=https://tracker1.example.com/announce
 TRACKER_BACKUP_HTTP_URLS=https://tracker2.example.com/announce
 ```
 
-Only torrents downloaded after this is set carry the backup tracker: ask members to re-download, or announce it.
+::: danger One operator only
+Every listed endpoint receives the **same member passkey**. By listing a URL you authorize that endpoint. Trackarr cannot verify who operates a domain. Check ownership, HTTPS and the shared account database before deployment. Never list an independent federation partner, backup custodian or successor. Removing an endpoint only affects new downloads.
+:::
+
+Use plain announce endpoints without embedded credentials, passkeys or fragments. The app ignores invalid backup entries and duplicate URLs. An HTTPS primary excludes HTTP backups. Configure the same list on all app replicas. Verify a fresh download from each route privately before telling members that standby service is available.
 
 **Website**: point the main domain at the active site with a DNS provider that supports health-checked failover (Cloudflare Load Balancing, AWS Route 53, NS1, Bunny DNS…), checking `https://<site>/api/health` with a short TTL (30-60s). Any provider works; pick the one you already use.
 
 ::: warning HTTPS on the standby
 Caddy on dc2 can only obtain the certificate for the main domain once DNS points to it, which adds ~30s to a failover. The tracker hostnames are not affected: each site always holds its own certificate.
 :::
+
+## Announce continuity
+
+The client's saved tracker list controls its next request. [BEP 12](https://www.bittorrent.org/beps/bep_0012.html) defines the tiers. [BEP 27](https://www.bittorrent.org/beps/bep_0027.html) requires private clients to use one tracker at a time and disconnect previous peers when switching. Client versions differ in retry timing. A successful website health check does not tell you when clients will return.
+
+| Situation | What to do |
+| --- | --- |
+| A trusted replica is already in the task | Check the client's tracker status. Allow time for retries. Repeated forced announces can overwhelm the standby. |
+| The task has only one URL and you still control it | Restore service at that exact endpoint, including its path and TLS certificate. Route it only to your own healthy installation, with one active authority. A change to the website alone may leave the announce hostname unchanged. |
+| The old domain is lost or untrusted | Warn members through a trusted channel to stop affected tasks, remove the old address and replace any exposed passkeys on the installation they belong to. Verify every saved tracker before resuming. Even a failed HTTP request can disclose the old passkey to whoever now answers. |
+| A different operator has recreated the catalogue | Use [assisted migration](./cross-seed.md#my-old-tracker-is-gone) with a new local account on one trusted successor. Check existing files before seeding. Catalogue reconstruction does not move accounts, ratios, files on disk or client settings. |
+
+**No server setting can rewrite an existing task.** To update it, stop it and edit the trackers in the client. A fresh personalized download can supply the new addresses. Avoid adding a second task with the same hash. A federation link, a canary reset or a new backup host never authorizes forwarding member announces to another community.
 
 ## What happens when a datacenter goes down
 
@@ -111,7 +128,7 @@ Measured with the local test (`docker/ha/test/failover-test.sh`), dc1 cut off th
 | PostgreSQL promoted on dc2 | ~25-35s |
 | Redis promoted on dc2 | ~1s |
 | App on dc2 healthy on the new primaries | right after, ~40s total |
-| Torrent clients | switch at their next announce |
+| Torrent clients | depend on saved tiers, timeouts and client retry policy |
 
 - No member data is lost in the test, but replication is **asynchronous**: in a real crash, the last second or so of writes may not have reached dc2 (some upload/download stats, a message). Credit not yet flushed by dc1's tracker (up to `TRACKER_FLUSH_INTERVAL`, 5 s) is lost too.
 - Swarms are not replicated: they live in each tracker's memory (the snapshot written on graceful stop only helps the same node's restarts). dc2's tracker starts with empty swarms and rebuilds them as clients re-announce (one interval, 600 s). Until its warm-up ends, it publishes nothing and the site shows the last counters.

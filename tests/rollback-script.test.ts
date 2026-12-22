@@ -115,11 +115,30 @@ describe('schema_changed', () => {
     release('v1.0.0', 'server/db/schema.ts');
     release('v1.1.0', 'server/db/migrations/0040_x.sql');
     release('v1.1.1', 'app/app.vue');
+    release('v1.2.0', 'server/db/migrations/0041_federation.sql');
+    release('v1.2.1', 'app/app.vue');
+    release('v1.3.0', 'server/db/migrations/federation-hooks.sql');
+    release('v1.3.1', 'server/db/migrations/federation-hooks.sql');
+    release('v1.3.2', 'server/db/migrations/0041_federation.sql');
+    git('checkout','-q','v1.1.1');
   });
   afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
   it('is false when only the code moved', () => {
     expect(bash('schema_changed v1.1.0 v1.1.1', { cwd: repo }).status).toBe(1);
+  });
+
+  it('checks for missing federation migrations on disk and in the running tag', () => {
+    expect(bash('loses_federation_schema v1.1.1 v1.2.0', {cwd:repo}).status).toBe(0);
+    expect(bash('loses_federation_schema v1.2.0 v1.2.1', {cwd:repo}).status).toBe(1);
+    expect(bash('git checkout -q v1.2.1 && loses_federation_schema v1.1.1 v1.1.1', {cwd:repo}).status).toBe(0);
+    execFileSync('git',['checkout','-q','v1.1.1'],{cwd:repo});
+  });
+
+  it('blocks replacing installed federation hooks or migrations under the same name', () => {
+    expect(bash('loses_federation_schema v1.3.0 v1.3.1', {cwd:repo}).status).toBe(0);
+    expect(bash('loses_federation_schema v1.3.1 v1.3.2', {cwd:repo}).status).toBe(0);
+    expect(bash('loses_federation_schema v1.3.1 v1.3.1', {cwd:repo}).status).toBe(1);
   });
 
   it('is true when a migration was added', () => {
@@ -130,5 +149,35 @@ describe('schema_changed', () => {
     execFileSync('git', ['checkout', '-q', 'v1.0.0'], { cwd: repo });
     expect(bash('schema_changed v1.0.0 v1.1.1', { cwd: repo }).status).toBe(0);
     expect(bash('schema_changed v1.0.0 v1.0.0', { cwd: repo }).status).toBe(1);
+  });
+});
+
+describe('rollback --backup', () => {
+  let dir: string;
+  const run = (status: number) => {
+    dir = mkdtempSync(join(tmpdir(), 'trackarr-hold-'));
+    try {
+      writeFileSync(join(dir, 'restore.sh'), `[[ $1 == --verify ]] || exit ${status}\n`);
+      return bash(`
+        for name in fetch_releases git keep_images hold_images prepare_images release_images; do eval "$name() { :; }"; done
+        running_version() { echo v1.2.0; }
+        schema_changed() { return 1; }
+        wait_until_healthy() { echo waited; }
+        SCRIPT_DIR='${dir}' TARGET=v1.1.0 MIN_VERSION=v1.0.0 BACKUP=dump IDENTITY= KEEP_DATABASE=false REBUILD=false ASSUME_YES=true
+        COMPOSE=(false)
+        rollback`);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+  it('starts waiting for the services only after a complete restore', () => {
+    const { status, out } = run(0);
+    expect(status).toBe(0);
+    expect(out).toContain('waited');
+  });
+  it.each([3, 1])('stops with status %i when the services were left stopped', (code) => {
+    const { status, out } = run(code);
+    expect(status).toBe(code);
+    expect(out).not.toContain('waited');
   });
 });

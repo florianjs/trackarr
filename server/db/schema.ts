@@ -20,6 +20,153 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   },
 });
 
+// Shared by every application replica connected to this site's database.
+export const federationCapacity = pgTable('federation_capacity', {
+  id: integer('id').primaryKey(),
+  policy: jsonb('policy').$type<unknown>().notNull(),
+  ledger: jsonb('ledger').$type<unknown>().notNull(),
+  usedBytes: bigint('used_bytes',{mode:'number'}).notNull().default(0),
+  revision: integer('revision').notNull().default(0),
+});
+
+// A pair is identified by its local configuration fingerprint. No federation
+// secret or personal announce is stored here.
+export const federationLinks = pgTable('federation_links', {
+  id: text('id').primaryKey(),
+  generation: text('generation').notNull(),
+  state: text('state').notNull(),
+  exports: jsonb('exports').$type<string[]>().notNull(),
+  destination: text('destination'),
+  cursor: text('cursor').notNull().default(''),
+  auditCursor: text('audit_cursor').notNull().default(''),
+  inventoryPage: jsonb('inventory_page').$type<unknown>(),
+  journalCursor: text('journal_cursor').notNull().default(''),
+  leaseToken: text('lease_token'),
+  leaseUntil: timestamp('lease_until'),
+  nextCheckAt: timestamp('next_check_at'),
+  retryAt: timestamp('retry_at'),
+  failureCount: integer('failure_count').notNull().default(0),
+  failureKind: text('failure_kind'),
+  appliedPages: integer('applied_pages').notNull().default(0),
+  remoteEpoch: text('remote_epoch'),
+  canaryUntil: timestamp('canary_until'),
+  syncedAt: timestamp('synced_at'),
+  scanAt: timestamp('scan_at'),
+  receivedBytes: bigint('received_bytes',{mode:'number'}).notNull().default(0),
+  sentBytes: bigint('sent_bytes',{mode:'number'}).notNull().default(0),
+  failedAt: timestamp('failed_at'),
+  skipped: integer('skipped').notNull().default(0),
+});
+
+// A consumed remote code leaves only its id and expiry until the replay window closes.
+export const federationInvitations = pgTable('federation_invitations', {
+  id: text('id').primaryKey(),
+  expiresAt: timestamp('expires_at').notNull(),
+  sealed: text('sealed'),
+});
+
+export const federationCredentials = pgTable('federation_credentials', {
+  linkId: text('link_id').primaryKey(),
+  channel: text('channel').notNull().unique(),
+  sealed: text('sealed').notNull(),
+});
+
+// One compacted publication per partner and info hash. Withdrawal survives
+// deletion of the local torrent. No payload or category is duplicated here.
+export const federationOutbox = pgTable('federation_outbox', {
+  linkId: text('link_id').notNull(),
+  infoHash: text('info_hash').notNull(),
+  revision: bigint('revision', { mode: 'bigint' }).notNull().default(sql`1`),
+  epoch: text('epoch').notNull(),
+  offered: boolean('offered').notNull(),
+}, table => [
+  uniqueIndex('federation_offer_key').on(table.linkId, table.infoHash),
+  index('federation_offer_hash').on(table.infoHash),
+]);
+
+// One signing identity across all HA workers. A grant never contains a torrent
+// body or user data. The signed decision fixes both successor slots together.
+export const successionIdentity = pgTable('succession_identity', {
+  id: integer('id').primaryKey(),
+  publicKey: text('public_key').notNull(),
+  sealed: text('sealed').notNull(),
+});
+
+export const successionCases = pgTable('succession_cases', {
+  id: text('id').primaryKey(),
+  mandate: text('mandate').notNull(),
+  custodyLink: text('custody_link'),
+  incidentAt: timestamp('incident_at'),
+  decision: text('decision'),
+  evidence: text('evidence'),
+  withdrawal: text('withdrawal'),
+});
+
+// Two independent channels per origin mandate. Last success is historical,
+// whereas only current, verified receipts count towards publication.
+export const federationWatches = pgTable('federation_watches', {
+  id: text('id').primaryKey(),
+  caseId: text('case_id').notNull(),
+  linkId: text('link_id').notNull(),
+  slot: integer('slot').notNull(),
+  operator: text('operator').notNull(),
+  zone: text('zone').notNull(),
+  due: timestamp('due').notNull(),
+  checked: timestamp('checked'),
+  generation: text('generation'),
+  receipt: text('receipt'),
+}, table => [
+  uniqueIndex('watch_slot').on(table.caseId,table.slot),
+  index('watch_due').on(table.linkId,table.due),
+]);
+
+export const federationCoverage = pgTable('federation_coverage', {
+  id: text('id').primaryKey(),
+  caseId: text('case_id').notNull(),
+  hash: text('hash').notNull(),
+  revision: text('revision').notNull(),
+  created: timestamp('created').notNull(),
+  confirmed: timestamp('confirmed'),
+  validUntil: timestamp('valid_until'),
+  diagnosis: text('diagnosis').notNull().default('waiting'),
+  mandateUntil: timestamp('mandate_until'),
+  copies: integer('copies').notNull().default(0),
+  closed: boolean('closed').notNull().default(false),
+}, table => [
+  index('coverage_history').on(table.hash,table.confirmed),
+  index('coverage_case').on(table.caseId),
+  index('coverage_page').on(table.hash,table.caseId),
+]);
+
+// Sealed pre-publication deposits are never catalogue sources.
+export const federationVault = pgTable('federation_vault', {
+  id: text('id').primaryKey(),
+  mandate: text('mandate').notNull(),
+  custodyLink: text('custody_link'),
+  packet: text('packet'),
+  torrentId: text('torrent_id'),
+  released: timestamp('released'),
+  withdrawal: text('withdrawal'),
+});
+
+export const successionSeats = pgTable('succession_seats', {
+  origin: text('origin').primaryKey(),
+  targets: text('targets').notNull(),
+});
+
+export const federationSources = pgTable('federation_sources', {
+  id: text('id').primaryKey(),
+  linkId: text('link_id').notNull(),
+  infoHash: text('info_hash').notNull(),
+  torrentId: text('torrent_id').notNull(),
+  offerEpoch: text('offer_epoch'),
+  available: boolean('available').notNull().default(true),
+}, table => [
+  uniqueIndex('federation_link_hash').on(table.linkId, table.infoHash),
+  index('federation_torrent').on(table.torrentId),
+  index('federation_hash').on(table.infoHash),
+]);
+
 // ============================================================================
 // Users
 // ============================================================================
@@ -167,8 +314,29 @@ export const categories = pgTable(
 );
 
 // ============================================================================
-// Torrents
+// Peer discovery pilot
 // ============================================================================
+export const federationPeerScopes = pgTable('federation_peer_scopes', {
+  id: text('id').primaryKey(),
+  linkId: text('link_id').notNull().references(()=>federationLinks.id,{onDelete:'cascade'}),
+  generation: text('generation').notNull(),
+  categoryId: text('category_id').notNull().references(()=>categories.id,{onDelete:'cascade'}),
+}, table=>[uniqueIndex('peer_scope_pair').on(table.linkId,table.categoryId)]);
+
+export const federationPeerChoices = pgTable('federation_peer_choices', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  scopeId: text('scope_id').notNull().references(()=>federationPeerScopes.id,{onDelete:'cascade'}),
+  notice: integer('notice').notNull(),
+  acceptedAt: timestamp('accepted_at').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+}, table=>[
+  uniqueIndex('peer_choice_pair').on(table.userId,table.scopeId),
+  index('peer_choice_scope').on(table.scopeId),
+  index('peer_choice_expiry').on(table.expiresAt),
+]);
+
+// Torrents
 export const torrents = pgTable(
   'torrents',
   {
@@ -177,6 +345,7 @@ export const torrents = pgTable(
     name: text('name').notNull(),
     size: bigint('size', { mode: 'number' }).notNull(), // Bytes
     description: text('description'), // Rich text/Markdown description
+    storageHold: text('storage_hold'),
     torrentData: bytea('torrent_data'), // Raw .torrent file for download
     uploaderId: text('uploader_id').references(() => users.id),
     categoryId: text('category_id').references(() => categories.id),
@@ -215,6 +384,17 @@ export const torrents = pgTable(
 // ============================================================================
 // Torrent Stats (Aggregated, updated periodically from Redis)
 // ============================================================================
+export const sourceWatch = pgTable('source_watch', {
+  torrentId: text('torrent_id').primaryKey().references(() => torrents.id, { onDelete: 'cascade' }),
+  measured: bigint('measured', { mode: 'number' }).notNull(),
+  history: text('history').notNull(),
+  alert: boolean('alert').notNull(),
+  lastSeen: bigint('last_seen', { mode: 'number' }),
+  completed: integer('completed').notNull(),
+  lastCompletion: bigint('last_completion', { mode: 'number' }),
+  callUntil: bigint('call_until', { mode: 'number' }),
+}, table => [index('watch_calls').on(table.callUntil).where(sql`${table.callUntil} is not null`)]);
+
 export const torrentStats = pgTable('torrent_stats', {
   infoHash: text('info_hash')
     .primaryKey()

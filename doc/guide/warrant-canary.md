@@ -33,6 +33,7 @@ Rules that make it trustworthy:
 - **Renewing is always a deliberate act.** There is no automatic renewal, on purpose. A canary that a cron job keeps alive says nothing about what you know.
 - **The page is public.** `/canary` and `GET /api/canary` need no account: members, visitors and monitoring tools can all check it.
 - **Panic mode removes it.** Starting [Panic Mode](/guide/panic-mode), from the admin panel or the [remote link](/guide/remote-panic), deletes the canary. A statement that nothing happened must not outlive an emergency. Publish it again after the restore if it is still true.
+- **Federated sites check one another.** [Catalogue federation](./federation.md#canary-suspension-and-manual-recovery) requires a current statement on both sites. Removal, expiry or panic suspends affected links, including export-only links. Restoring a statement never resumes a suspended link automatically. Each operator must verify the partner and manually resume.
 - **Readers check their own clock.** The bird and the page compare the expiry date with the visitor's time, so a tab left open for days does not keep showing a valid canary.
 
 ## Setup

@@ -1,4 +1,6 @@
-export const MAX_TORRENT_BYTES = 5 * 1024 * 1024;
+import { MAX_BATCH_BYTES } from '../federationLimits';
+
+export const MAX_TORRENT_BYTES = MAX_BATCH_BYTES;
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 function check(valid: unknown): asserts valid {

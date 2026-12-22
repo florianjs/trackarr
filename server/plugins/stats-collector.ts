@@ -41,7 +41,7 @@ export default defineNitroPlugin((nitroApp) => {
       // 4. Redis Memory Usage
       const info = await redis.info('memory');
       const memoryMatch = info.match(/used_memory:(\d+)/);
-      const redisMemoryUsage = memoryMatch ? parseInt(memoryMatch[1], 10) : 0;
+      const redisMemoryUsage = Number(memoryMatch?.[1] ?? 0);
 
       // 5. DB Size
       const dbSizeResult = await db.execute(

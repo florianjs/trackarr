@@ -19,7 +19,7 @@
           {{ t('admin.branding.livePreview') }}
         </p>
         <div class="flex items-center gap-2.5">
-          <KrakenMark v-if="kraken" class="size-8" />
+          <TrackarrMark v-if="defaultMark" class="size-8" />
           <div v-else
             class="w-7 h-7 rounded-sm flex items-center justify-center overflow-hidden"
             :class="{ 'bg-white': !(useCustomImage && siteLogoImage) }"
@@ -39,7 +39,7 @@
             <Icon v-else :name="siteLogo" class="text-black text-lg" />
           </div>
           <div class="flex flex-col leading-none">
-            <div v-if="kraken && isTrackarrName(siteName, siteNameColor, siteNameBold)" class="text-xl"><KrakenName /></div>
+            <div v-if="defaultMark && isTrackarrName(siteName, siteNameColor, siteNameBold)" class="text-xl"><TrackarrName /></div>
             <span v-else
               class="text-sm transition-colors"
               :class="{
@@ -160,7 +160,7 @@
           <div
             class="w-10 h-10 bg-bg-tertiary border border-border rounded flex items-center justify-center shrink-0"
           >
-            <KrakenMark v-if="siteLogo===TRACKARR_LOGO" class="size-6" />
+            <TrackarrMark v-if="siteLogo===TRACKARR_LOGO" class="size-6" />
             <Icon v-else :name="siteLogo" class="text-xl text-text-secondary" />
           </div>
         </div>
@@ -180,7 +180,7 @@
               class="w-9 h-9 bg-bg-tertiary border rounded flex items-center justify-center hover:bg-white/5 transition-colors"
               :class="siteLogo === icon ? 'border-white' : 'border-border'"
             >
-              <KrakenMark v-if="icon===TRACKARR_LOGO" class="size-6" />
+              <TrackarrMark v-if="icon===TRACKARR_LOGO" class="size-6" />
               <Icon v-else :name="icon" class="text-lg text-text-secondary" />
             </button>
           </div>
@@ -475,7 +475,7 @@
 
 <script setup lang="ts">
 import DOMPurify from 'dompurify';
-import { isKrakenMark, isTrackarrName, TRACKARR_LOGO } from '~~/shared/utils/brand';
+import { isTrackarrMark, isTrackarrName, TRACKARR_LOGO } from '~~/shared/utils/brand';
 import { toWebP } from '~/utils/webp';
 const { t } = useI18n();
 
@@ -518,7 +518,7 @@ const loadingText = ref(false);
 const savedText = ref(false);
 
 
-const kraken = computed(() => isKrakenMark(siteLogo.value, useCustomImage.value ? siteLogoImage.value : null));
+const defaultMark = computed(() => isTrackarrMark(siteLogo.value, useCustomImage.value ? siteLogoImage.value : null));
 const commonIcons = [
   TRACKARR_LOGO,
   'ph:broadcast-bold',

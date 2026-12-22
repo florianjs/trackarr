@@ -10,6 +10,7 @@ import type { SeedCategory } from '../../shared/utils/release/seedDraft';
  */
 
 import { runSeeds } from './seed';
+import { runMigration } from './migration';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, open, readFile, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises';
@@ -32,6 +33,9 @@ const HELP = `Usage: node trackarr-upload.mjs <file-or-folder> [options]
 Existing .torrent file or directory (recursive, no media tools needed)
   --cross-seed           Match or create an independent private torrent
   --rescue               Keep the existing private info hash
+  --migrate --from <origin> --url <origin>
+                         Preview a move to one trusted site with qBittorrent 5
+  --confirm <code>       Apply only the reviewed migration. Never starts transfers
   --tmdb-search          Send movie and series titles for TMDB enrichment
   --qbittorrent          Add approved cross-seeds stopped and request a recheck
                          (QBITTORRENT_URL, QBITTORRENT_USERNAME, QBITTORRENT_PASSWORD)
@@ -172,6 +176,7 @@ async function main() {
     allowPositionals: true,
     options: {
       'tmdb-search': { type: 'boolean' }, qbittorrent: { type: 'boolean' },
+      migrate: { type: 'boolean' }, from: { type: 'string' }, confirm: { type: 'string' },
       'catalog-only': { type: 'boolean' }, 'cross-seed': { type: 'boolean' }, rescue: { type: 'boolean' }, 'matches-only': { type: 'boolean' },
       url: { type: 'string' }, key: { type: 'string' }, save: { type: 'boolean' },
       name: { type: 'string' }, title: { type: 'string' }, category: { type: 'string' },
@@ -186,6 +191,13 @@ async function main() {
     process.exit(values.help ? 0 : 1);
   }
 
+  if (values.migrate || values.from !== undefined || values.confirm !== undefined) {
+    if (!values.migrate || !values.from || !values.url ||
+        Object.keys(values).some(k => !['migrate', 'from', 'url', 'confirm'].includes(k))) {
+      fail('Use --migrate --from <old origin> --url <new origin> [--confirm <code>] alone');
+    }
+    return runMigration(positionals[0]!, values.from, values.url, values.confirm);
+  }
   const saved = await loadSaved();
   const base = (values.url ?? process.env.TRACKARR_URL ?? saved.url ?? '').replace(/\/+$/, '');
   const key = values.key ?? process.env.TRACKARR_API_KEY ?? saved.key ?? '';

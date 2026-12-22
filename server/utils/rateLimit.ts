@@ -174,6 +174,18 @@ export async function blacklistIP(
   }).catch(() => {});
 }
 
+// Redis may execute an increment after the client has timed out. Schedule
+// expiry in the same transaction so the counter cannot outlive its window.
+// NX preserves an existing deadline and repairs counters left without one.
+async function incrementWindow(key: string, seconds: number): Promise<number> {
+  const result = await redis.multi().incr(key).expire(key, seconds, 'NX').exec();
+  const count = result?.[0]?.[1];
+  if (typeof count !== 'number' || typeof result?.[1]?.[1] !== 'number') {
+    throw new Error('Failed to update rate limit window');
+  }
+  return count;
+}
+
 // How long a blacklisting is remembered: the next one within this time lasts
 // twice as long. Kept apart from the blacklist entry, which is dropped as
 // soon as it expires and so never held more than one violation.
@@ -189,8 +201,7 @@ async function previousOffences(ip: string): Promise<number> {
   const key = `ddos:offences:${subject}`;
 
   try {
-    const count = await redis.incr(key);
-    if (count === 1) await redis.expire(key, OFFENCE_MEMORY_SEC);
+    const count = await incrementWindow(key, OFFENCE_MEMORY_SEC);
     return count - 1;
   } catch {
     const now = Date.now();
@@ -227,9 +238,7 @@ async function addStrike(subject: string, prefix: string, windowSec: number): Pr
       'NX'
     );
     if (first !== 'OK') return 0;
-    const strikes = await redis.incr(key);
-    if (strikes === 1) await redis.expire(key, STRIKE_MEMORY_SEC);
-    return strikes;
+    return await incrementWindow(key, STRIKE_MEMORY_SEC);
   } catch {
     return 0;
   }
@@ -400,10 +409,7 @@ export async function detectDDoS(event: any): Promise<void> {
   const key = `ddos:detect:${normalizedIP}`;
 
   try {
-    const count = await redis.incr(key);
-    if (count === 1) {
-      await redis.expire(key, DDOS_DETECTION_WINDOW);
-    }
+    const count = await incrementWindow(key, DDOS_DETECTION_WINDOW);
 
     if (count > DDOS_THRESHOLD) {
       await blacklistIP(

@@ -4,6 +4,7 @@ import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { validateBody } from '../../../utils/schemas';
 import { panicState } from '../../../db/schema';
+import { publicationEpoch } from '../../../federation/canary';
 import { withPanicLock } from '../../../utils/panicRun';
 import { SETTINGS_KEYS, forgetSetting, setSetting } from '../../../utils/settings';
 import {
@@ -49,7 +50,8 @@ export default defineEventHandler(async (event) => {
   const published = await withPanicLock(async (tx) => {
     const [now] = await tx.select({ isEncrypted: panicState.isEncrypted }).from(panicState).limit(1);
     if (now?.isEncrypted) return false;
-    await setSetting(SETTINGS_KEYS.WARRANT_CANARY, JSON.stringify(canary), tx);
+    const epoch = await publicationEpoch(tx);
+    await setSetting(SETTINGS_KEYS.WARRANT_CANARY, JSON.stringify({ ...canary, epoch }), tx);
     return true;
   });
   forgetSetting(SETTINGS_KEYS.WARRANT_CANARY);

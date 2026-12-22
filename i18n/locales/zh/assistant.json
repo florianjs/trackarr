@@ -1,5 +1,13 @@
 {
   "seed": {
+    "migrate": "原来的站点已关闭",
+    "migrateHint": "请确认你信任本站。仅使用本站账号，不会转移旧站的分享率。",
+    "migrateSteps": "先停止任务。哈希相同则仅替换汇报地址。哈希不同但兼容时，将新种子以停止状态添加到原目录。强制重新校验，达到 100% 后再做种。",
+    "migrateCli": "使用 qBittorrent 5 在本地预览。将 old.example 替换为旧站的汇报域名，使用本站的 API 密钥。确认前请核对报告。",
+    "replaceTask": "替换汇报地址",
+    "addTask": "停止状态添加",
+    "unavailable": "未找到或无权访问",
+    "report": "本地报告",
     "title": "辅种与恢复",
     "cross-seed": "辅种",
     "rescue": "恢复站点",

@@ -13,6 +13,7 @@ use crate::abuse::{self, FailureLimiter};
 use crate::config::Config;
 use crate::credit::{self, SeedingSets};
 use crate::crypto::hash_ip;
+use crate::discovery::Discovery;
 use crate::events::{AbuseEvent, AbuseEvents};
 use crate::invalidate::Invalidation;
 use crate::ledger::{self, Ledger, UserDelta};
@@ -27,6 +28,9 @@ use crate::settings::Settings;
 use crate::snapshot;
 use crate::swarms::{Applied, Outcome, PeerUpdate, Swarms};
 
+#[cfg(test)]
+mod tests;
+
 const INTERNAL_ERROR: &str = "Internal tracker error";
 
 pub fn now_ms() -> u64 {
@@ -39,11 +43,14 @@ pub struct Tracker {
     pub config: Config,
     pub pool: Pool,
     pub swarms: Swarms,
+    pub(crate) discovery: Discovery,
+    #[cfg(feature = "peer-lab")]
+    pub(crate) neutral_hashes: std::sync::OnceLock<[Hash; 2]>,
     pub lookups: Lookups,
     pub ledger: Ledger,
     pub redis: RedisStore,
     pub completed: Completed,
-    owners: Arc<Owners>,
+    pub(crate) owners: Arc<Owners>,
     pub limiter: FailureLimiter,
     pub events: AbuseEvents,
     seeding: SeedingSets,
@@ -111,6 +118,9 @@ impl Tracker {
             publish_state: tokio::sync::Mutex::default(),
             synced: AtomicBool::new(false),
             swarms,
+            discovery: Discovery::default(),
+            #[cfg(feature = "peer-lab")]
+            neutral_hashes: std::sync::OnceLock::new(),
             limiter: FailureLimiter::new(config.max_failures_per_minute),
             events: AbuseEvents::default(),
             config,
@@ -135,8 +145,16 @@ impl Tracker {
     }
 
     pub async fn reload_settings(&self) -> Result<(), String> {
+        #[cfg(feature = "announce-timing")]
+        let span = crate::timing::Span::start(crate::timing::Kind::Settings, 0);
         let settings = Settings::load(&self.pool).await?;
-        *self.settings.write().unwrap_or_else(|p| p.into_inner()) = Arc::new(settings);
+        let mut current = self.settings.write().unwrap_or_else(|p| p.into_inner());
+        if **current != settings {
+            self.discovery.invalidate();
+            *current = Arc::new(settings);
+        }
+        #[cfg(feature = "announce-timing")]
+        span.finish();
         Ok(())
     }
 
@@ -211,7 +229,7 @@ impl Tracker {
             return Err(INTERNAL_ERROR.into());
         };
 
-        let outcome = self.swarms.announce(&PeerUpdate {
+        let update = PeerUpdate {
             info_hash: request.info_hash,
             peer_id: request.peer_id,
             owner: user.owner,
@@ -223,7 +241,20 @@ impl Tracker {
             event: request.event,
             numwant: request.numwant,
             clock: now_ms,
-        });
+        };
+        let mut eligible = false;
+        let outcome = if self.discovery.initialized() {
+            self.swarms.announce_observed(&update, |outcome| {
+                eligible = self.discovery.observe_announce(
+                    &update,
+                    outcome,
+                    torrent.is_approved,
+                    self.config.max_rate_bytes,
+                );
+            })
+        } else {
+            self.swarms.announce(&update)
+        };
 
         if self.config.debug {
             tracing::debug!(
@@ -250,16 +281,36 @@ impl Tracker {
         }
 
         self.announces.fetch_add(1, Ordering::Relaxed);
-        Ok((
+        let interval = self.config.intervals.seconds(request.is_seeder());
+        let body = if eligible && request.compact && request.numwant > outcome.peers.len() {
+            let extra = self.discovery.select(&update, &outcome.peers);
+            #[cfg(feature = "peer-lab")]
+            let interval = if !request.is_seeder()
+                && outcome.seeders == 0
+                && extra.is_empty()
+                && self.discovery.request_once(&update)
+            {
+                interval.min(5)
+            } else {
+                interval
+            };
+            response::compact_announce(
+                interval,
+                outcome.seeders,
+                outcome.leechers,
+                &outcome.peers,
+                &extra,
+            )
+        } else {
             response::announce(
-                self.config.intervals.seconds(request.is_seeder()),
+                interval,
                 outcome.seeders,
                 outcome.leechers,
                 &outcome.peers,
                 request.compact,
-            ),
-            outcome.applied,
-        ))
+            )
+        };
+        Ok((body, outcome.applied))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -294,16 +345,18 @@ impl Tracker {
             request.downloaded,
             now,
             outcome.other_leechers,
+            credit::departed_bytes(outcome.departed, torrent.size),
             self.config.max_rate_bytes,
         );
-        if credit::oversized_upload(credit.uploaded, torrent.size, outcome.other_leechers) {
+        let recipients = outcome.other_leechers + outcome.departed.leechers;
+        if credit::oversized_upload(credit.uploaded, torrent.size, recipients) {
             self.events.report(AbuseEvent::OversizedUpload {
                 ip: self.hash_ip(ip),
                 user_id: user.id.to_string(),
                 info_hash: to_hex(&request.info_hash),
                 credited: credit.uploaded,
                 size: torrent.size,
-                leechers: outcome.other_leechers,
+                leechers: recipients,
                 at: now,
             });
         }
@@ -325,6 +378,19 @@ impl Tracker {
             0.0
         };
 
+        // A lab operator can isolate two entire synthetic swarms. This never
+        // depends on a partner claim, the current peer list or a live lease.
+        // Keep access checks, abuse detection, local seed time and snatches.
+        #[cfg(feature = "peer-lab")]
+        let credit = if self
+            .neutral_hashes
+            .get()
+            .is_some_and(|hashes| hashes.contains(&request.info_hash))
+        {
+            credit::Credit::default()
+        } else {
+            credit
+        };
         self.ledger.add_user(
             &user.id,
             UserDelta {
@@ -508,6 +574,7 @@ impl Tracker {
         }
         let expired = self.swarms.expire(now);
         self.seeding.purge(now);
+        self.discovery.sweep();
         if expired > 0 {
             tracing::debug!("expired {expired} peers");
         }
@@ -529,6 +596,8 @@ impl Tracker {
 
     pub async fn apply(&self, invalidation: Invalidation) {
         tracing::debug!("invalidation: {invalidation:?}");
+        // Authority may have changed, including during a Redis reconnect.
+        self.discovery.invalidate();
         match invalidation {
             Invalidation::Users => self.lookups.invalidate_users(),
             Invalidation::Torrents => self.lookups.invalidate_torrents(),
