@@ -1,6 +1,11 @@
 <div align="center">
 
-<img src="doc/public/trackarr.webp" width="100%" alt="Trackarr — A private BitTorrent tracker you host yourself. The Kraken surrounds a lighthouse under a full moon.">
+<a href="https://florianjs.github.io/trackarr/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="doc/public/trackarr.webp">
+    <img src="doc/public/trackarr.gif" width="100%" alt="Trackarr: run a private BitTorrent tracker on your server and invite your community to share. The Kraken rises under a full moon.">
+  </picture>
+</a>
 
 
 [![Node.js](https://img.shields.io/badge/Node.js-26+-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
