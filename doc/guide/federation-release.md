@@ -75,7 +75,30 @@ First distinguish a temporary outage from confirmed closure. Keep unrelated site
 
 Give the second operator this guide and the exact Git revision. Use a fresh checkout on an isolated machine. No credentials, database dump or running Trackarr site are needed. Keep the exercise separate from any real incident. A successful automated run alone cannot establish that another operator can follow the guide.
 
-1. Follow the [build and image prerequisites](#rehearse-and-record) below. Install OpenSSL and the Rust toolchain, and cache the locked Rust dependencies with `cargo fetch --manifest-path tracker/Cargo.toml --locked`. Record `git rev-parse HEAD`, Node, Docker and Rust versions. Confirm a clean checkout before starting.
+For an unpublished revision the maintainer can export just the tracked files. Share the expected revision and SHA-256 through a trusted channel. The archive is sufficient for the handover. The separate upgrade tests require Git history.
+
+```sh
+rev=$(git rev-parse HEAD)
+mkdir -p e2e-results/federation
+git archive --format=tar.gz --prefix="trackarr-$rev/" -o "e2e-results/federation/trackarr-$rev.tar.gz" "$rev"
+openssl dgst -sha256 "e2e-results/federation/trackarr-$rev.tar.gz"
+```
+
+1. Verify the archive digest before extracting into an empty directory, or verify `git rev-parse HEAD` and a clean `git status --short` in a checkout. Copy `tests/federation/v1/record.md` outside the source tree. Use Bash, OpenSSL, Docker Engine with Linux containers, Node 26, npm and Rust with Cargo (CI uses Rust 1.95). From the source root, record versions and prepare the exercise. Stop on any error.
+
+```sh
+node --version
+npm --version
+rustc --version
+docker --version
+npm ci
+cargo fetch --manifest-path tracker/Cargo.toml --locked
+docker pull postgres:17-alpine
+docker pull redis:7-alpine
+docker image inspect --format '{{.Id}}' postgres:17-alpine redis:7-alpine
+npm run build
+```
+
 2. From the repository root run `bash tests/federation/v1/run.sh --handover`. Require exit code zero and five distinct release messages for A through E. Keep the new directory printed after `Handover evidence checked`. Each attempt creates a separate directory under `e2e-results/federation/handover/`. Never combine files from different runs.
 3. Replace `run-XXXXXX` below with the printed name. Recheck the evidence offline after the clusters have stopped.
 
