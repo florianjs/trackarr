@@ -356,6 +356,8 @@ Run `bash tests/federation/lab.sh --partition --load` separately from other test
 
 The driver alternates healthy links and a one-way outage. B and C also reconstruct two catalogues in half the windows. Inspect `comparison` in the newest `e2e-results/federation/http-load/run-*/report.json`. Compare each site with and without recovery under the same network condition. The full run flags increases or variation between controls above 5% at p95 or 10% at p99. Check the generator's scheduling delay alongside the latency. All processes share a machine and database server. Use dedicated hardware to validate a capacity decision.
 
+If a slowdown coincides with the first second, run `bash tests/federation/lab.sh --partition --load --timing`. It shifts either the burst or recovery by two seconds, keeps the request count constant across 20 ten-second windows and repeats each sequence in reverse order. In `e2e-results/federation/http-timing/run-*/report.json`, inspect `comparison[].bySecond` for the first and third seconds. Compare each recovery with its matching control. The full-window thresholds still determine the result.
+
 ## Peer discovery lab
 
 Run `bash tests/federation/clients/load.sh --paired` on an idle host, separately from other tests. Use the same hardware and compiler for both versions. Read `matrix.log` and `report.md` under `e2e-results/federation/v2/paired/local/`. Save this directory before repeating the test. The shorter run without the flag still writes to `e2e-results/federation/v2/load/`.

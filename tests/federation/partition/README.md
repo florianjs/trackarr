@@ -61,3 +61,23 @@ B and C share their real database and transfer budget between catalogue and reco
 Inspect the new directory in `e2e-results/federation/http-load/`. The manifest identifies the catalogue publications. Each `http-*.json` records client timings and scheduling delays in milliseconds, recovery completion times, envelope sizes and byte totals. `wave-*.json` includes route and resource measurements. The primary announce series is site A. See `siteStats` for all three sites, the initial burst and the steady period.
 
 In `report.json`, `comparison` pools the raw samples separately for each site and network condition. The baseline uses the same synchronization without recovery. A full run exits with status 1 when the recovery increase or the spread between control windows exceeds 5% at p95 or 10% at p99. Spread is the higher control percentile divided by the lower, minus one. The four-window smoke test reports the changes but cannot measure control spread. Its exit status checks functionality only. A passing run on a shared development machine cannot establish production capacity.
+
+### Separating the burst from recovery
+
+Run `bash tests/federation/lab.sh --partition --load --timing` on an idle host. Allow about six minutes. This experiment extends every window to ten seconds so all eight deliveries per recipient fit even when recovery starts two seconds later. Each window offers 5,500, 1,100 and 2,200 announces to A, B and C respectively. Publication always starts in the first second.
+
+| Double rate during | Start approvals at | Comparison |
+|---|---|---|
+| 0–1 s | Never | Control for both early bursts |
+| 2–3 s | Never | Control for the later burst |
+| 0–1 s | 0 s | Both events at startup |
+| 2–3 s | 0 s | Move the burst alone |
+| 0–1 s | 2 s | Move recovery alone |
+
+Each network state runs all five schedules and repeats them in reverse order. The 20 windows include 12 recoveries. Each recipient finishes with 96 pending listings, within the moderation queue limit of 100. All transfers use the same path and budgets as the eight-second test.
+
+Inspect `e2e-results/federation/http-timing/run-*/report.json`. Each of the 18 comparisons matches the site, link state and burst time. The same full-window thresholds apply. Two recovery schedules share their early-burst controls, so their results are correlated. Compare durations only within this experiment.
+
+- `comparison[].bySecond` groups samples by scheduled arrival time relative to the start signal. Each entry gives the latency and generator lag for controls and recovery, in milliseconds. Use these small samples for diagnosis only.
+- In `http-*.json`, subtract `traffic.start` from `publishing`, `recovery.started`, `recovery.approved` and each `recovery.batches[].at` to locate publication, approval start, approval completion and completed deliveries in milliseconds. A control has a null recovery.
+- A late burst still coincides with a regular delivery. Moving recovery shifts approval and the first delivery together. A change at that time alone cannot identify which operation caused it.
