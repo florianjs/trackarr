@@ -202,8 +202,29 @@ async function historyPage(rpcUrl: string, address: string, head?: string): Prom
       if (/account not found/i.test(err.message)) return { history: [] };
       throw err;
     });
-  // Only the newest page is shared: older pages are read by old invoices only
-  return head ? load() : sharedRead(`history|${rpcUrl}|${address}`, load);
+  return load();
+}
+
+type ReceivableList = { blocks?: Record<string, string> | '' };
+
+/**
+ * The receivable list, then the newest history page, read together and shared
+ * by every invoice: the list is never newer than the page, so a send received
+ * in between is in the list (and blocks_info then reports it received) or in
+ * the page, never in neither
+ */
+function newestReadings(rpcUrl: string, address: string) {
+  return sharedRead(`newest|${rpcUrl}|${address}`, async () => {
+    // Below one tag unit is dust: no invoice amount is that small
+    const receivable = await nanoRpc<ReceivableList>(rpcUrl, {
+      action: 'receivable',
+      account: address,
+      count: String(RECEIVABLE_COUNT),
+      threshold: XNO_TAG_UNIT.toString(),
+    });
+    const history = await historyPage(rpcUrl, address);
+    return { receivable, history };
+  });
 }
 
 /** What arrived for one invoice: pocketed receives plus pending sends */
@@ -214,13 +235,16 @@ export async function checkXnoInvoice(
   startHeight: number,
   notBefore: number
 ): Promise<ChainReceipt> {
-  // History, newest first, down to the height the invoice started at
+  const newest = await newestReadings(rpcUrl, address);
+
+  // History, newest first, down to the height the invoice started at. Only the
+  // newest page is shared: older pages are read by old invoices only
   const entries: NanoHistoryEntry[] = [];
   let head: string | undefined;
   // False when the page budget ran out before the invoice's start height
   let historyComplete = false;
   for (let page = 0; page < HISTORY_PAGES; page++) {
-    const result = await historyPage(rpcUrl, address, head);
+    const result = head ? await historyPage(rpcUrl, address, head) : newest.history;
     const history = Array.isArray(result.history) ? result.history : [];
     entries.push(...history);
     const last = history.at(-1);
@@ -232,20 +256,11 @@ export async function checkXnoInvoice(
   }
   const received = sumNanoReceives(entries, amount, startHeight);
 
-  // Sent to the account but not received yet (the wallet is offline). Below
-  // one tag unit is dust: no invoice amount is that small.
-  const receivable = await sharedRead(`receivable|${rpcUrl}|${address}`, () =>
-    nanoRpc<{ blocks?: Record<string, string> | '' }>(rpcUrl, {
-      action: 'receivable',
-      account: address,
-      count: String(RECEIVABLE_COUNT),
-      threshold: XNO_TAG_UNIT.toString(),
-    })
-  );
-  const receivableBlocks = Object.entries(receivable.blocks || {});
+  // Sent to the account but not received yet (the wallet is offline)
+  const receivableBlocks = Object.entries(newest.receivable.blocks || {});
   const hashes = receivableBlocks.filter(([, raw]) => raw === amount.toString()).map(([hash]) => hash);
   let pending: ChainReceipt = { confirmed: 0n, unconfirmed: 0n, txids: [] };
-  // Matching sends received between the history read and blocks_info
+  // Matching sends received after the shared readings were taken
   let receivedDuringCheck = 0;
   if (hashes.length > 0) {
     const info = await nanoRpc<{ blocks: Record<string, NanoBlockInfo> }>(rpcUrl, {
@@ -282,9 +297,8 @@ export async function checkXnoInvoice(
   // A matching send was received after the (possibly cached) history page was
   // read: it is in neither reading, so retry rather than report nothing
   if (total.confirmed < amount && receivedDuringCheck > 0) {
-    // Both shared readings are stale now: the retry reads them again
-    sharedReads.delete(`history|${rpcUrl}|${address}`);
-    sharedReads.delete(`receivable|${rpcUrl}|${address}`);
+    // The shared readings are stale now: the retry reads them again
+    sharedReads.delete(`newest|${rpcUrl}|${address}`);
     throw new Error('a matching transfer was received during the check, check again');
   }
   return total;

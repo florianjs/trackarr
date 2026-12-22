@@ -434,7 +434,7 @@ describe('nano', () => {
       expect(second).toEqual({ confirmed: BigInt(tagged(2n)), unconfirmed: 0n, txids: ['S2'] });
       // Received at the invoice's start height: older than the invoice
       expect(third).toEqual({ confirmed: 0n, unconfirmed: 0n, txids: [] });
-      expect(calls).toEqual(['account_history', 'receivable', 'blocks_info']);
+      expect(calls).toEqual(['receivable', 'account_history', 'blocks_info']);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -487,8 +487,7 @@ describe('nano', () => {
         return new Response(JSON.stringify(reply));
       });
       await expect(checkXnoInvoice('https://rpc.invalid/d', GENESIS, amount, 50, 0)).rejects.toThrow(/received during the check/);
-      // The retry must not reuse the history read before the receive, even
-      // when the receivable list it read is gone from the cache first
+      // The retry must not reuse the history read before the receive
       const retried: string[] = [];
       vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
         const body = JSON.parse(init.body);
@@ -504,7 +503,7 @@ describe('nano', () => {
         unconfirmed: 0n,
         txids: ['R'],
       });
-      expect(retried).toEqual(['account_history', 'receivable']);
+      expect(retried).toEqual(['receivable', 'account_history']);
       stub({ history: 'short', receivable: 999 });
       await expect(checkXnoInvoice('https://rpc.invalid/c', GENESIS, amount, 50, 0)).resolves.toEqual({
         confirmed: 0n,
