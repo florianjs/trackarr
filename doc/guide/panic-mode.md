@@ -79,7 +79,7 @@ Everything below is encrypted in a single database transaction: a crash midway l
 | IP appeals | Member's message, staff note |
 | Shoutbox mutes | Reason |
 | Audit log | Summary and details of every staff action (action code, actor and time stay) |
-| Federation | Operator and zone labels on custody checks |
+| Federation | Operator and zone labels on custody checks, private key of the site identity (opens the deposits held for partners) |
 
 Sealed deposits, including optional images, remain encrypted for their custodians. Signed custody records retain hashes, image roles, lengths and checksums. Panic mode does not recall copies already held by partners.
 
@@ -99,7 +99,7 @@ Logs that hold passkeys or IPs are deleted from Redis, not encrypted, and are **
 
 ### What Stays in Clear
 
-- Federation link identifiers, policy, activity counters, info hashes, inventory revisions, withdrawals and signed custody records. Stored pairing secrets and private signing keys retain their separate encryption.
+- Federation link identifiers, policy, activity counters, info hashes, inventory revisions, withdrawals and signed custody records. Stored pairing secrets keep their separate encryption.
 
 - Usernames, roles, ratios, bonus points and timestamps
 - Info hashes: the tracker and torrent stats reference them

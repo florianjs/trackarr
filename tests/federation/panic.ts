@@ -9,6 +9,7 @@ import * as schema from '../../server/db/schema';
 import { clearance, localCanary } from '../../server/federation/canary';
 import { serve, serveCopies } from '../../server/federation/catalog';
 import { changePolicy } from '../../server/federation/management';
+import { newSiteKey, openSite } from '../../server/federation/successionProof';
 import { changePairing, pendingInvites } from '../../server/federation/pairing';
 import { catalogCopy, parsePartners, type Partner, type Query } from '../../server/federation/protocol';
 import { changeWatch, collectSources } from '../../server/utils/sourceWatch';
@@ -93,6 +94,9 @@ export async function exercisePanic(page: Page, base: string, url: string, appSe
     forbidden.push(invite.code);
     await a.insert(schema.federationWatches).values({id:'watch',caseId:'case',linkId:toB.id,
       slot:0,operator:marker,zone:marker+'-zone',due:new Date()});
+    const siteKey = newSiteKey(appSecret);
+    await a.insert(schema.successionIdentity).values({id:1,...siteKey});
+    const identity = async () => (await a.select().from(schema.successionIdentity))[0]!;
     assert(await changeWatch(a,{action:'toggle',enable:true}));
     await a.insert(schema.sourceWatch).values({torrentId:'local',measured:Date.now(),history:'000',
       completed:0,alert:true,callUntil:Date.now()+86400000});
@@ -136,6 +140,11 @@ export async function exercisePanic(page: Page, base: string, url: string, appSe
       assert.equal(await pull(a,toB,old,async()=>assert.fail('stale contact')),false);
       assert.equal((await a.select().from(schema.federationInvitations)).length,0);
       assert.equal(await changeWatch(a,{action:'toggle',enable:true}),false);
+      // The application secret alone no longer opens deposits held for partners.
+      const locked = await identity();
+      assert.equal(locked.publicKey,siteKey.publicKey);
+      assert(!locked.sealed.includes(siteKey.sealed));
+      assert.throws(()=>openSite(locked,appSecret));
       const tables = await local`select tablename from pg_tables where schemaname='public' and
         (tablename ~ '^(federation_|succession_)' or tablename in ('source_watch','settings','admin_actions','torrents'))`;
       assert(tables.some(row=>row.tablename==='federation_watches'));
@@ -151,6 +160,7 @@ export async function exercisePanic(page: Page, base: string, url: string, appSe
       await emergency('restore');
       await assertStopped();
       assert.deepEqual(await journal(),before);
+      assert.equal(openSite(await identity(),appSecret).publicKey,siteKey.publicKey);
       const [legacy,watch] = await a.select().from(schema.federationWatches).orderBy(schema.federationWatches.id);
       assert(legacy?.operator==='old-operator' && legacy.zone==='');
       assert(watch?.operator===marker && watch.zone===marker+'-zone');
