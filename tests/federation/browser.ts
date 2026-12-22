@@ -197,6 +197,12 @@ async function exercise(receiving: boolean) {
       await page.setViewportSize({width:390,height:844});
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:out+'/succession.png',fullPage:true});
+      await handover.locator('select').first().selectOption('align');
+      await expect(handover.getByText('Only one of the two sites can follow the other.')).toBeVisible();
+      await expect(handover.getByLabel('Signed approval')).toBeVisible();
+      await expect(handover.getByLabel('Successor public key')).toHaveCount(0);
+      await page.screenshot({path:out+'/succession-align.png',fullPage:true});
+      await handover.locator('select').first().selectOption('identity');
       await page.context().addCookies([{name:'trackarr_locale',value:'fr',url:baseURL}]);
       await page.reload();
       await page.waitForLoadState('networkidle');

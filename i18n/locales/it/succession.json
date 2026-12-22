@@ -45,6 +45,8 @@
     "inspect": "Esamina una pratica",
     "incident": "Conferma la chiusura definitiva dopo aver tentato il contatto",
     "approve": "Riserva entrambi i posti e firma",
+    "align": "Segui la scelta firmata dell’altro custode",
+    "alignHelp": "Da usare se le due approvazioni sono diverse. Incolla l’approvazione firmata dell’altro custode. Solo uno dei due siti può seguire l’altro. In caso di rifiuto, procedi dall’altro sito. Controlla la scelta, poi firma.",
     "deliver": "Crea un lotto cifrato",
     "simulate": "Verifica un lotto senza importare",
     "receive": "Invia alla moderazione",

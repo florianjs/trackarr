@@ -64,17 +64,20 @@ export async function inventory(database: Database) {
   }]));
 }
 
-// Count each active imported listing once on global exit. For single-link
+// Count each active imported listing once on global exit. Leaving keeps copies
+// received through a succession, which has its own withdrawal. For single-link
 // withdrawal only count listings that have no other available source.
 export async function withdrawalImpact(database: Database) {
   const copies = database.select({
     sole: sql<string | null>`case when count(distinct ${sources.linkId}) = 1 then min(${sources.linkId}) end`.as('sole'),
+    kept: sql<boolean>`bool_or(${sources.linkId} like 'succession:%')`.as('kept'),
   }).from(sources).innerJoin(t,eq(t.id,sources.torrentId))
     .where(and(eq(sources.available,true),eq(t.isActive,true),isNull(t.uploaderId)))
     .groupBy(sources.torrentId).as('copies');
-  const counts = await database.select({ id: copies.sole, count: sql<number>`count(*)::int` })
+  const counts = await database.select({ id: copies.sole, count: sql<number>`count(*)::int`,
+    leaving: sql<number>`count(*) filter (where not ${copies.kept})::int` })
     .from(copies).groupBy(copies.sole);
-  return { all: counts.reduce((n,row) => n + row.count,0), byLink: new Map(counts.map(row => [row.id,row.count])) };
+  return { all: counts.reduce((n,row) => n + row.leaving,0), byLink: new Map(counts.map(row => [row.id,row.count])) };
 }
 
 export function inspectCopy(bytes: Uint8Array, hash: string) {

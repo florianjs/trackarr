@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { db } from '../db';
 import {
@@ -13,9 +13,9 @@ import { localCanary, canExchange } from './canary';
 import { candidate, locked, metadataBytes, sameRelease, stage, withdraw } from './catalog';
 import { BASELINE, MAX_PENDING, catalogCopy, federationDisabled } from './protocol';
 import {
-  HOUR, MAX_BYTES, attest, checksum, decisionSchema, fingerprint, grantSchema, identity,
+  HOUR, MAX_BYTES, approvalSchema, attest, checksum, decisionSchema, fingerprint, grantSchema, identity,
   insist, newSiteKey, noticeSchema, openSite, pack, packetSchema, proofs, selection,
-  unpack, verifyBoth, verifyDecision, verifyGrant, verifyNotice,
+  unpack, verifyBoth, verifyDecision, verifyGrant, verifyLead, verifyNotice,
   type Decision, type Grant,
 } from './successionProof';
 
@@ -34,6 +34,7 @@ export const successionSchema = z.discriminatedUnion('action',[
   z.object({action:z.literal('inspect'),id}).strict(),
   z.object({action:z.literal('incident'),id,confirm:confirmation}).strict(),
   z.object({action:z.literal('approve'),id,targets:pair,hashes:selection,confirm:confirmation}).strict(),
+  z.object({action:z.literal('align'),id,approval:approvalSchema,confirm:confirmation}).strict(),
   z.object({action:z.literal('deliver'),id,approvals:proofs,to:identity,hashes:selection,confirm:confirmation}).strict(),
   z.object({action:z.literal('simulate'),packet:packetSchema,pin:identity}).strict(),
   z.object({action:z.literal('receive'),packet:packetSchema,pin:identity,destination:z.string().min(1).max(128),confirm:confirmation}).strict(),
@@ -48,6 +49,7 @@ export interface Outcome {
   ids?:string[];
   report?:Report[];
   readyAt?:number;
+  decision?:Decision;
   invalidated?:boolean;
   accepted?:number;
   bytes?:number;
@@ -64,6 +66,30 @@ async function reserve(tx:Tx,grant:Grant,decision:Decision,previous:RecordRow|un
   await tx.insert(seats).values({origin,targets}).onConflictDoNothing();
   const [reservation]=await tx.select().from(seats).where(eq(seats.origin,origin));
   insist(reservation?.targets===targets && (!previous?.decision || previous.decision===JSON.stringify(decision)));
+}
+
+// Two keepers that signed different choices would block each other for good.
+// No delivery can exist yet: it needs both signatures on one choice. Refuse
+// when this keeper also decided with someone else for the same origin, since
+// that other keeper may still hold a matching vote.
+async function align(tx:Tx,grant:Grant,decision:Decision,previous:RecordRow) {
+  const {origin,keepers}=grant.body;
+  const team=[...keepers].sort().join();
+  const decided=(await tx.select().from(cases).where(isNotNull(cases.decision)).for('update'))
+    .map(row=>({row,body:grantSchema.parse(JSON.parse(row.mandate)).body})).filter(({body})=>body.origin===origin);
+  insist(previous.decision && decided.every(({body})=>[...body.keepers].sort().join()===team));
+  // Two votes on file mean that a choice was final.
+  insist(decided.every(({row})=>!row.evidence || !Array.isArray(JSON.parse(row.evidence))));
+  const targets=JSON.stringify(decision.targets);
+  const [seat]=await tx.select().from(seats).where(eq(seats.origin,origin));
+  insist(seat);
+  if (seat.targets!==targets) {
+    await tx.update(seats).set({targets}).where(eq(seats.origin,origin));
+    const stale=decided.map(({row})=>row.id).filter(key=>key!==previous.id);
+    if (stale.length) await tx.update(cases).set({decision:null,evidence:null}).where(inArray(cases.id,stale));
+  }
+  // Only record the choice to follow. Signing it stays a separate approval.
+  await tx.update(cases).set({decision:JSON.stringify(decision),evidence:null}).where(eq(cases.id,previous.id));
 }
 
 export async function custody(tx:Tx, grant:Grant, link:string, key:string) {
@@ -249,6 +275,12 @@ export async function succession(database:Database, secret:string, cmd:Command):
     const incident=previous.incidentAt.getTime();
     insist(incident>=g.created && now>=incident+g.waitHours*HOUR);
     const {report,copies}=await custody(tx,grant,link.id,self);
+    if (cmd.action==='align') {
+      const decision=verifyLead(grant,cmd.approval,self,now);
+      insist(decision.hashes.every(hash=>copies.has(hash)));
+      await align(tx,grant,decision,previous);
+      return {report,decision};
+    }
     if (cmd.action==='approve') {
       const decision=decisionSchema.parse({grant:fingerprint(grant),targets:cmd.targets,hashes:cmd.hashes});
       verifyDecision(grant,decision);

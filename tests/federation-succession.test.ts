@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import {
   attest, checksum, fingerprint, grantSchema, HOUR, newSiteKey, openSite, pack, packetSchema, unpack,
-  verifyBoth, verifyDecision, verifyGrant, verifyNotice, type Proofs,
+  MAX_BYTES, verifyBoth, verifyDecision, verifyGrant, verifyLead, verifyNotice, type Proofs,
 } from '../server/federation/successionProof';
 import { successionSchema } from '../server/federation/succession';
 
@@ -46,6 +46,25 @@ describe('offline succession documents',()=>{
     expect(()=>unpack(e,packet,a.publicKey,now)).toThrow();
     packet.shipment.body.sealed+='x';
     expect(()=>unpack(d,packet,a.publicKey,now)).toThrow();
+  });
+  it('accepts the largest allowed payload, in one release or eight, and nothing much larger',()=>{
+    for (const parts of [1,8]) {
+      const data=Array.from({length:parts},()=>Buffer.alloc(MAX_BYTES/parts,7).toString('base64'));
+      const hashes=data.map((_,i)=>String(i).repeat(40));
+      const shipment=pack(b,{...decision,hashes},d.publicKey,hashes,data);
+      expect(packetSchema.shape.shipment.safeParse(shipment).success).toBe(true);
+    }
+    const large=pack(b,decision,d.publicKey,[hash],[Buffer.alloc(MAX_BYTES+1024).toString('base64')]);
+    expect(packetSchema.shape.shipment.safeParse(large).success).toBe(false);
+  });
+  it('lets only the keeper with the higher key follow a valid choice of the other',()=>{
+    const [low,high]=b.publicKey<c.publicKey?[b,c]:[c,b];
+    expect(verifyLead(grant,approve(low),high.publicKey,now)).toEqual(decision);
+    expect(()=>verifyLead(grant,approve(high),low.publicKey,now)).toThrow();
+    expect(()=>verifyLead(grant,approve(low),low.publicKey,now)).toThrow();
+    expect(()=>verifyLead(grant,approve(low),d.publicKey,now)).toThrow();
+    expect(()=>verifyLead(grant,approve(low),high.publicKey,now+HOUR)).toThrow();
+    expect(()=>verifyLead(grant,{...approve(low),signature:approve(high).signature},high.publicKey,now)).toThrow();
   });
   it('only accepts withdrawals from the origin or a named custodian',()=>{
     const notice=(s:typeof b)=>attest(s,'withdrawal',{grant:fingerprint(grant),by:s.publicKey,action:'withdraw' as const});
