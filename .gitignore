@@ -12,6 +12,8 @@ dist
 # Agents
 .github/*.md
 .agent
+.codex/
+.claude/
 
 # Node dependencies
 node_modules

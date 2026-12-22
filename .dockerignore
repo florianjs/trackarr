@@ -30,7 +30,8 @@ node_modules
 .data
 .cache
 .ignore
-.claude
+**/.codex
+**/.claude
 tracker/target
 doc/node_modules
 doc/.vitepress/cache
