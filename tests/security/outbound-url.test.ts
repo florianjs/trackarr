@@ -12,6 +12,7 @@ describe('outboundUrlProblem (payment chain APIs)', () => {
     for (const url of [
       'https://mempool.space/api',
       'https://api.mainnet-beta.solana.com',
+      'https://node.somenano.com/proxy',
       'https://rpc.example.com:8443/v1?api-key=abc',
       'https://8.8.8.8/api',
       'https://[2606:4700:4700::1111]/',

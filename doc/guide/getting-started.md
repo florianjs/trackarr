@@ -46,7 +46,7 @@ For an unattended install, pass the values as environment variables:
 sudo DOMAIN=example.com ACME_EMAIL=admin@example.com ./install.sh --yes
 ```
 
-To accept Monero for [paid registration](/guide/paid-registration), add `MONERO_ENABLED=true MONERO_DAEMON_ADDRESS=node.example.com:18089` (the interactive installer asks). Bitcoin and Solana need nothing at install time.
+To accept Monero for [paid registration](/guide/paid-registration), add `MONERO_ENABLED=true MONERO_DAEMON_ADDRESS=node.example.com:18089` (the interactive installer asks). Bitcoin, Solana and Nano need nothing at install time.
 
 `./install.sh --help` lists every option.
 

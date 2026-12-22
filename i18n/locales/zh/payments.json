@@ -2,7 +2,7 @@
   "payments": {
     "adminNav": {
       "label": "付款",
-      "description": "使用 Bitcoin、Monero 和 Solana 付费注册"
+      "description": "使用 Bitcoin、Monero、Solana 和 Nano 付费注册"
     },
     "register": {
       "notice": "注册需要付费：{prices}。",
@@ -19,6 +19,7 @@
       "seen": "已收到：已确认 {confirmed}，待确认 {unconfirmed}，共需 {total}",
       "address": "地址",
       "solanaReference": "请使用下方的钱包按钮：链接中包含识别你账户的付款参考。直接向该地址转账无法匹配。",
+      "nanoExactAmount": "请准确发送显示的金额：其最后几位数字用于识别你的账户。不同的金额无法匹配；使用钱包按钮可自动填写。",
       "openWallet": "在钱包中打开",
       "confirmationsHint": "{count} 次确认后解锁。",
       "finalizedHint": "交易最终确认后解锁（不到一分钟）。",
@@ -50,6 +51,9 @@
       "moneroMissing": "Monero 需要内置的钱包服务：重新运行安装程序并启用 Monero，或设置 MONERO_WALLET_RPC_URL",
       "solAddress": "收款地址",
       "solRpcUrl": "Solana RPC",
+      "xnoAddress": "收款地址 (nano_...)",
+      "xnoRpcUrl": "Nano 节点 RPC",
+      "xnoHint": "每张账单要求支付价格加上一个用于识别的小额尾数（最多 0.009999 XNO）。服务器只通过此 RPC 读取账户。",
       "saveFailed": "无法保存设置",
       "pendingTitle": "锁定的账户",
       "noPending": "没有等待付款的账户",

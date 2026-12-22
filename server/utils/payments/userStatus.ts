@@ -29,7 +29,9 @@ export async function paymentStatus(userId: string) {
     options: offeredCurrencies(config).map((currency) => ({
       currency,
       price: config[currency].price,
-      confirmations: currency === 'sol' ? null : config[currency].confirmations,
+      // Solana and Nano: final once the network confirms, no depth to choose
+      confirmations:
+        currency === 'sol' || currency === 'xno' ? null : config[currency].confirmations,
     })),
     invoices: invoices.map(invoiceView),
   };

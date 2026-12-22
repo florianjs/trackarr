@@ -126,6 +126,29 @@
           </div>
         </div>
 
+        <!-- Nano -->
+        <div class="mt-6 pt-6 border-t border-border">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="text-sm font-semibold text-text-primary">Nano (XNO)</h4>
+            <ToggleSwitch v-model="config.xno.enabled" />
+          </div>
+          <div class="grid gap-4 md:grid-cols-2">
+            <label class="block">
+              <span :class="labelClass">{{ t('payments.admin.price') }} (XNO)</span>
+              <input v-model="config.xno.price" type="text" inputmode="decimal" placeholder="1" :class="inputClass" />
+            </label>
+            <label class="block">
+              <span :class="labelClass">{{ t('payments.admin.xnoAddress') }}</span>
+              <input v-model="config.xno.address" type="text" placeholder="nano_..." :class="inputClass" />
+            </label>
+            <label class="block md:col-span-2">
+              <span :class="labelClass">{{ t('payments.admin.xnoRpcUrl') }}</span>
+              <input v-model="config.xno.rpcUrl" type="url" :class="inputClass" />
+              <span class="block text-xs text-text-muted mt-1">{{ t('payments.admin.xnoHint') }}</span>
+            </label>
+          </div>
+        </div>
+
         <div v-if="saveError" class="text-red-400 text-sm mt-4">{{ saveError }}</div>
 
         <button

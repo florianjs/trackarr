@@ -2,7 +2,7 @@
   "payments": {
     "adminNav": {
       "label": "Pagamenti",
-      "description": "Registrazione a pagamento in Bitcoin, Monero e Solana"
+      "description": "Registrazione a pagamento in Bitcoin, Monero, Solana e Nano"
     },
     "register": {
       "notice": "La registrazione è a pagamento: {prices}.",
@@ -19,6 +19,7 @@
       "seen": "Ricevuto: {confirmed} confermato, {unconfirmed} in attesa, su {total}",
       "address": "Indirizzo",
       "solanaReference": "Usa il pulsante del wallet qui sotto: il link contiene un riferimento di pagamento che identifica il tuo account. Un semplice trasferimento a questo indirizzo non può essere associato.",
+      "nanoExactAmount": "Invia esattamente l'importo indicato: le ultime cifre identificano il tuo account. Un importo diverso non può essere associato; il pulsante del wallet lo compila.",
       "openWallet": "Apri nel wallet",
       "confirmationsHint": "Sbloccato dopo {count} conferme.",
       "finalizedHint": "Sbloccato quando la transazione è finalizzata (meno di un minuto).",
@@ -50,6 +51,9 @@
       "moneroMissing": "Monero richiede il servizio wallet incluso: riesegui l'installer accettando Monero, oppure imposta MONERO_WALLET_RPC_URL",
       "solAddress": "Indirizzo di ricezione",
       "solRpcUrl": "RPC Solana",
+      "xnoAddress": "Indirizzo di ricezione (nano_...)",
+      "xnoRpcUrl": "RPC di un nodo Nano",
+      "xnoHint": "Ogni fattura chiede il prezzo più un piccolo contrassegno (fino a 0,009999 XNO) che la identifica. Il server legge l'account solo tramite questo RPC.",
       "saveFailed": "Impossibile salvare le impostazioni",
       "pendingTitle": "Account bloccati",
       "noPending": "Nessun account in attesa di pagamento",

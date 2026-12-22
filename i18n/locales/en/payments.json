@@ -2,7 +2,7 @@
   "payments": {
     "adminNav": {
       "label": "Payments",
-      "description": "Paid registration in Bitcoin, Monero and Solana"
+      "description": "Paid registration in Bitcoin, Monero, Solana and Nano"
     },
     "register": {
       "notice": "Registration is paid: {prices}.",
@@ -19,6 +19,7 @@
       "seen": "Received: {confirmed} confirmed, {unconfirmed} pending, out of {total}",
       "address": "Address",
       "solanaReference": "Use the wallet button below: the link carries a payment reference that identifies your account. A plain transfer to this address cannot be matched.",
+      "nanoExactAmount": "Send exactly the amount shown: its last digits identify your account. A different amount cannot be matched; use the wallet button to fill it in.",
       "openWallet": "Open in wallet",
       "confirmationsHint": "Unlocked after {count} confirmations.",
       "finalizedHint": "Unlocked once the transaction is finalized (under a minute).",
@@ -50,6 +51,9 @@
       "moneroMissing": "Monero needs the bundled wallet service: re-run the installer and accept Monero, or set MONERO_WALLET_RPC_URL",
       "solAddress": "Receiving address",
       "solRpcUrl": "Solana RPC",
+      "xnoAddress": "Receiving address (nano_...)",
+      "xnoRpcUrl": "Nano node RPC",
+      "xnoHint": "Each invoice asks for the price plus a small tag (up to 0.009999 XNO) that identifies it. The server only reads the account through this RPC.",
       "saveFailed": "Could not save the settings",
       "pendingTitle": "Locked accounts",
       "noPending": "No account is waiting for payment",

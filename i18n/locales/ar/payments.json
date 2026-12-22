@@ -2,7 +2,7 @@
   "payments": {
     "adminNav": {
       "label": "المدفوعات",
-      "description": "تسجيل مدفوع بعملات Bitcoin وMonero وSolana"
+      "description": "تسجيل مدفوع بعملات Bitcoin وMonero وSolana وNano"
     },
     "register": {
       "notice": "التسجيل مدفوع: {prices}.",
@@ -19,6 +19,7 @@
       "seen": "المستلَم: {confirmed} مؤكد، {unconfirmed} قيد الانتظار، من أصل {total}",
       "address": "العنوان",
       "solanaReference": "استخدم زر المحفظة أدناه: يحمل الرابط مرجع دفع يحدد حسابك. لا يمكن مطابقة تحويل عادي إلى هذا العنوان.",
+      "nanoExactAmount": "أرسل المبلغ المعروض بالضبط: أرقامه الأخيرة تحدد حسابك. لا يمكن مطابقة مبلغ مختلف؛ استخدم زر المحفظة لملئه.",
       "openWallet": "فتح في المحفظة",
       "confirmationsHint": "يُفعَّل بعد {count} تأكيدات.",
       "finalizedHint": "يُفعَّل بمجرد اعتماد المعاملة نهائيًا (أقل من دقيقة).",
@@ -50,6 +51,9 @@
       "moneroMissing": "يحتاج Monero إلى خدمة المحفظة المضمّنة: أعد تشغيل المثبّت ووافق على Monero، أو اضبط MONERO_WALLET_RPC_URL",
       "solAddress": "عنوان الاستلام",
       "solRpcUrl": "Solana RPC",
+      "xnoAddress": "عنوان الاستلام (nano_...)",
+      "xnoRpcUrl": "RPC لعقدة Nano",
+      "xnoHint": "تطلب كل فاتورة السعر مع علامة صغيرة (حتى 0.009999 XNO) تميزها. الخادم يقرأ الحساب فقط عبر هذا الـ RPC.",
       "saveFailed": "تعذّر حفظ الإعدادات",
       "pendingTitle": "الحسابات المقفلة",
       "noPending": "لا يوجد حساب بانتظار الدفع",

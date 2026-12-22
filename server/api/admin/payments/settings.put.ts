@@ -7,6 +7,7 @@ import { outboundUrlSchema, validateBody } from '../../../utils/schemas';
 import { getPaidRegistration, setPaidRegistration } from '../../../utils/settings';
 import { deriveBtcAddress } from '../../../utils/payments/btc';
 import { isSolanaAddress } from '../../../utils/payments/sol';
+import { isNanoAddress } from '../../../utils/payments/xno';
 import { moneroWalletStatus } from '../../../utils/payments/xmr';
 import {
   isValidPrice,
@@ -19,7 +20,14 @@ const price = z.string().trim().max(32);
 const url = outboundUrlSchema;
 
 /** Where the money goes, and who says it arrived: a change raises an alert */
-const RECEIVING_FIELDS = ['btc.xpub', 'btc.esploraUrl', 'sol.address', 'sol.rpcUrl'];
+const RECEIVING_FIELDS = [
+  'btc.xpub',
+  'btc.esploraUrl',
+  'sol.address',
+  'sol.rpcUrl',
+  'xno.address',
+  'xno.rpcUrl',
+];
 
 const bodySchema = z.object({
   enabled: z.boolean(),
@@ -43,6 +51,12 @@ const bodySchema = z.object({
     address: z.string().trim().max(64),
     rpcUrl: url,
   }),
+  xno: z.object({
+    enabled: z.boolean(),
+    price,
+    address: z.string().trim().max(70),
+    rpcUrl: url,
+  }),
 });
 
 function invalid(message: string): never {
@@ -57,7 +71,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireAdminSession(event);
   const body = await validateBody(event, bodySchema);
 
-  for (const currency of ['btc', 'xmr', 'sol'] as PaymentCurrency[]) {
+  for (const currency of ['btc', 'xmr', 'sol', 'xno'] as PaymentCurrency[]) {
     const coin = body[currency];
     if (coin.enabled && !isValidPrice(coin.price, currency)) {
       invalid(`Invalid ${currency.toUpperCase()} price`);
@@ -72,6 +86,9 @@ export default defineEventHandler(async (event) => {
   }
   if ((body.sol.enabled || body.sol.address) && !isSolanaAddress(body.sol.address)) {
     invalid('Invalid Solana address');
+  }
+  if ((body.xno.enabled || body.xno.address) && !isNanoAddress(body.xno.address)) {
+    invalid('Invalid Nano address');
   }
 
   if (body.xmr.enabled) {

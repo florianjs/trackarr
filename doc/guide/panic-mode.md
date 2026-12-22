@@ -85,8 +85,8 @@ Logs that hold passkeys or IPs are deleted from Redis, not encrypted, and are **
 - Usernames, roles, ratios, bonus points and timestamps
 - Info hashes: the tracker and torrent stats reference them
 - Relations (who wrote what, who talks to whom, invitations, who was held or muted, which staff member acted and when)
-- Settings, uploaded images, tags and categories. Settings include the payment configuration: the Bitcoin extended public key and the Solana receiving address
-- Sign-up payments: currency, amounts, status, dates and the wallet index of each invoice. Limits: the Bitcoin index and the extended public key kept in the settings give the Bitcoin address back, and payment dates can be matched against the public chains. Panic mode hides the direct link (addresses, transaction ids, Solana references), not a determined chain analysis
+- Settings, uploaded images, tags and categories. Settings include the payment configuration: the Bitcoin extended public key and the Solana and Nano receiving addresses
+- Sign-up payments: currency, amounts, status, dates and the wallet index of each invoice. Limits: the Bitcoin index and the extended public key kept in the settings give the Bitcoin address back, a Nano amount is unique to its invoice and the receiving address stays in the settings, and payment dates can be matched against the public chains. Panic mode hides the direct link (addresses, transaction ids, Solana references), not a determined chain analysis
 - Audit log entries written after the encryption (the encryption itself, restore attempts, what staff do meanwhile)
 - The process log (container output): security alerts are written there without the client address, but it is not purged. Alerts already sent to a webhook keep the address
 - Rate-limit and DDoS keys in Redis (`ratelimit:*`, `ddos:*`): they expire within 24 hours and protect the restore endpoint against brute force

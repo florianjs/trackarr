@@ -2,7 +2,7 @@
   "payments": {
     "adminNav": {
       "label": "Zahlungen",
-      "description": "Kostenpflichtige Registrierung mit Bitcoin, Monero und Solana"
+      "description": "Kostenpflichtige Registrierung mit Bitcoin, Monero, Solana und Nano"
     },
     "register": {
       "notice": "Die Registrierung ist kostenpflichtig: {prices}.",
@@ -19,6 +19,7 @@
       "seen": "Erhalten: {confirmed} bestätigt, {unconfirmed} ausstehend, von {total}",
       "address": "Adresse",
       "solanaReference": "Nutze die Wallet-Schaltfläche unten: Der Link enthält eine Zahlungsreferenz, die dein Konto identifiziert. Eine einfache Überweisung an diese Adresse kann nicht zugeordnet werden.",
+      "nanoExactAmount": "Sende genau den angezeigten Betrag: Seine letzten Ziffern identifizieren dein Konto. Ein anderer Betrag kann nicht zugeordnet werden; die Wallet-Schaltfläche trägt ihn ein.",
       "openWallet": "In Wallet öffnen",
       "confirmationsHint": "Freigeschaltet nach {count} Bestätigungen.",
       "finalizedHint": "Freigeschaltet, sobald die Transaktion finalisiert ist (unter einer Minute).",
@@ -50,6 +51,9 @@
       "moneroMissing": "Monero braucht den mitgelieferten Wallet-Dienst: Installer erneut ausführen und Monero annehmen, oder MONERO_WALLET_RPC_URL setzen",
       "solAddress": "Empfangsadresse",
       "solRpcUrl": "Solana-RPC",
+      "xnoAddress": "Empfangsadresse (nano_...)",
+      "xnoRpcUrl": "Nano-Node-RPC",
+      "xnoHint": "Jede Rechnung verlangt den Preis plus einen kleinen Zusatz (bis 0,009999 XNO), der sie identifiziert. Der Server liest das Konto nur über diesen RPC.",
       "saveFailed": "Einstellungen konnten nicht gespeichert werden",
       "pendingTitle": "Gesperrte Konten",
       "noPending": "Kein Konto wartet auf Zahlung",

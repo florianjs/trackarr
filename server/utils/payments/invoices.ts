@@ -5,7 +5,7 @@
  * the account is unlocked (users.payment_pending = false).
  */
 
-import { and, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { invitations, registrationPayments, settings, users } from '../../db/schema';
 import {
@@ -21,12 +21,15 @@ import type { ChainReceipt } from './http';
 import { checkBtcAddress, deriveBtcAddress, nextReceiveIndex } from './btc';
 import { checkXmrSubaddress, createXmrSubaddress, moneroRpcUrl } from './xmr';
 import { checkSolReference, newSolReference } from './sol';
+import { checkXnoInvoice, pickXnoAmount, xnoConfirmedHeight } from './xno';
 import { invalidateTrackerUsers } from '../../tracker/client';
 
 export type RegistrationPayment = typeof registrationPayments.$inferSelect;
 
 // Serializes BTC index allocation across requests and nodes
 const BTC_INDEX_LOCK_ID = 7_202_611;
+// Serializes XNO amount allocation across requests and nodes
+const XNO_AMOUNT_LOCK_ID = 7_202_612;
 
 const OPEN_STATUSES = ['pending', 'confirming'] as const;
 
@@ -91,6 +94,45 @@ async function takeBtcIndex(tx: Tx): Promise<number> {
   return index;
 }
 
+// Next Nano amount tag, kept in the settings table like the Bitcoin index
+const XNO_NEXT_TAG_KEY = 'payments_xno_next_tag';
+// A Nano amount is not handed out again while an invoice with it may still be
+// paid: open invoices, and any invoice from the last 30 days
+const XNO_AMOUNT_REUSE_MS = 30 * 86_400_000;
+
+/**
+ * Nano invoice: the price plus the first free tag. Call under
+ * XNO_AMOUNT_LOCK_ID, inside the transaction that stores the invoice.
+ */
+async function takeXnoAmount(tx: Tx, price: bigint): Promise<bigint> {
+  const [stored] = await tx
+    .select({ value: settings.value })
+    .from(settings)
+    .where(eq(settings.key, XNO_NEXT_TAG_KEY));
+  const recent = await tx
+    .select({ amount: registrationPayments.amount })
+    .from(registrationPayments)
+    .where(
+      and(
+        eq(registrationPayments.currency, 'xno'),
+        or(
+          inArray(registrationPayments.status, [...OPEN_STATUSES]),
+          gt(registrationPayments.createdAt, new Date(Date.now() - XNO_AMOUNT_REUSE_MS))
+        )
+      )
+    );
+
+  const start = /^\d+$/.test(stored?.value ?? '') ? Number(stored!.value) : 1;
+  const picked = pickXnoAmount(price, start, new Set(recent.map((r) => r.amount)));
+  if (!picked) throw new Error('Every Nano amount tag is in use, try again later');
+  const value = String(picked.tag + 1);
+  await tx
+    .insert(settings)
+    .values({ key: XNO_NEXT_TAG_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+  return picked.amount;
+}
+
 /** The user's invoice for this coin, created on first request */
 export async function openInvoice(
   userId: string,
@@ -120,6 +162,30 @@ export async function openInvoice(
       const [created] = await tx
         .insert(registrationPayments)
         .values({ id, userId, currency, address, btcIndex, amount })
+        .returning();
+      return created!;
+    });
+  }
+
+  if (currency === 'xno') {
+    // Read before the lock: receives above this height are new for the invoice
+    const xnoHeight = await xnoConfirmedHeight(config.xno.rpcUrl, config.xno.address);
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${XNO_AMOUNT_LOCK_ID})`);
+      const raced = await findOpenInvoice(tx, userId, currency);
+      if (raced) return raced;
+
+      const unique = await takeXnoAmount(tx, BigInt(amount));
+      const [created] = await tx
+        .insert(registrationPayments)
+        .values({
+          id,
+          userId,
+          currency,
+          address: config.xno.address,
+          xnoHeight,
+          amount: unique.toString(),
+        })
         .returning();
       return created!;
     });
@@ -194,6 +260,14 @@ async function readChain(
         invoice.address,
         invoice.solReference,
         isSolReference
+      );
+    case 'xno':
+      return checkXnoInvoice(
+        config.xno.rpcUrl,
+        invoice.address,
+        BigInt(invoice.amount),
+        invoice.xnoHeight ?? 0,
+        notBefore
       );
     default:
       throw new Error(`Unknown currency: ${invoice.currency}`);

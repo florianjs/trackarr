@@ -13,10 +13,24 @@ import {
 import { deriveBtcAddress, nextReceiveIndex, parseExtendedPublicKey, sumEsploraTxs } from '../server/utils/payments/btc';
 import { isMoneroTimeLocked, sumMoneroTransfers } from '../server/utils/payments/xmr';
 import { isSolanaAddress, newSolReference, solanaAccountKeys, solanaCredit } from '../server/utils/payments/sol';
+import {
+  checkXnoInvoice,
+  isNanoAddress,
+  nanoPublicKey,
+  pickXnoAmount,
+  sumNanoReceivable,
+  sumNanoReceives,
+  XNO_TAG_SLOTS,
+  XNO_TAG_UNIT,
+} from '../server/utils/payments/xno';
 
 // BIP84 test vector: "abandon abandon ... about", account m/84'/0'/0'
 const ZPUB =
   'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs';
+
+// Nano genesis account and the all-zero "burn" account
+const GENESIS = 'nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3';
+const BURN = 'nano_1111111111111111111111111111111111111111111111111111hifc8npp';
 
 describe('amounts', () => {
   it('converts decimals to the smallest unit and back', () => {
@@ -26,6 +40,8 @@ describe('amounts', () => {
     expect(fromAtomic(50_000n, 'btc')).toBe('0.0005');
     expect(fromAtomic('1000000000000', 'xmr')).toBe('1');
     expect(fromAtomic(0n, 'sol')).toBe('0');
+    expect(toAtomic('1.000005', 'xno')).toBe(1_000_005n * 10n ** 24n);
+    expect(fromAtomic(10n ** 30n, 'xno')).toBe('1');
   });
 
   it('rejects malformed or too precise prices', () => {
@@ -53,6 +69,10 @@ describe('config', () => {
       sol: { enabled: false, price: '1', address: 'x' },
     });
     expect(availableCurrencies(config)).toEqual(['xmr']);
+    const nano = parsePaidRegistration({ xno: { enabled: true, price: '1', address: GENESIS } });
+    expect(availableCurrencies(nano)).toEqual(['xno']);
+    expect(nano.xno.rpcUrl).toBe('https://node.somenano.com/proxy');
+    expect(availableCurrencies(parsePaidRegistration({ xno: { enabled: true, price: '1' } }))).toEqual([]);
   });
 
   it('asks for payment only when it applies', () => {
@@ -81,6 +101,10 @@ describe('invoice status', () => {
     expect(paymentUri('btc', 'bc1qx', '0.001')).toBe('bitcoin:bc1qx?amount=0.001');
     expect(paymentUri('xmr', '8abc', '0.1')).toBe('monero:8abc?tx_amount=0.1');
     expect(paymentUri('sol', 'Addr', '1', 'Ref')).toBe('solana:Addr?amount=1&reference=Ref');
+    // Nano URIs take raw (10^-30 XNO)
+    expect(paymentUri('xno', 'nano_1abc', '1.000005')).toBe(
+      'nano:nano_1abc?amount=1000005000000000000000000000000'
+    );
   });
 });
 
@@ -327,5 +351,108 @@ describe('monero keys', () => {
     expect(isMoneroPrimaryAddress('4' + '0'.repeat(94))).toBe(false); // not base58
     expect(isMoneroViewKey('ab'.repeat(32))).toBe(true);
     expect(isMoneroViewKey('xy'.repeat(32))).toBe(false);
+  });
+});
+
+describe('nano', () => {
+  const hex = (bytes: Uint8Array | null) => (bytes ? Buffer.from(bytes).toString('hex') : null);
+
+  it('validates addresses with their blake2b checksum', () => {
+    expect(hex(nanoPublicKey(GENESIS))).toBe(
+      'e89208dd038fbb269987689621d52292ae9c35941a7484756ecced92a65093ba'
+    );
+    expect(hex(nanoPublicKey(BURN))).toBe('0'.repeat(64));
+    expect(isNanoAddress(GENESIS.replace('nano_', 'xrb_'))).toBe(true);
+    // Last checksum character changed
+    expect(isNanoAddress(GENESIS.slice(0, -1) + '4')).toBe(false);
+    // Key character changed, checksum kept
+    expect(isNanoAddress(GENESIS.replace('3t6k', '3t6m'))).toBe(false);
+    expect(isNanoAddress('nano_' + 'l'.repeat(60))).toBe(false); // l is not in the alphabet
+    expect(isNanoAddress(GENESIS.toUpperCase())).toBe(false);
+    expect(isNanoAddress('')).toBe(false);
+  });
+
+  it('gives every invoice its own amount', () => {
+    const price = 10n ** 30n;
+    expect(pickXnoAmount(price, 1, new Set())).toEqual({ amount: price + XNO_TAG_UNIT, tag: 1 });
+    // Tag 1 taken by a recent invoice: the next one
+    const taken = new Set([(price + XNO_TAG_UNIT).toString()]);
+    expect(pickXnoAmount(price, 1, taken)).toEqual({ amount: price + 2n * XNO_TAG_UNIT, tag: 2 });
+    // Wraps around after the last tag
+    expect(pickXnoAmount(price, XNO_TAG_SLOTS + 1, new Set())?.tag).toBe(1);
+    // A different price can land on an amount in use: skipped as well
+    const other = price + XNO_TAG_UNIT;
+    expect(pickXnoAmount(other, 1, new Set([(other + XNO_TAG_UNIT).toString()]))?.tag).toBe(2);
+    // Every tag in use
+    const all = new Set(Array.from({ length: XNO_TAG_SLOTS }, (_, i) => (price + BigInt(i + 1) * XNO_TAG_UNIT).toString()));
+    expect(pickXnoAmount(price, 1, all)).toBeNull();
+  });
+
+  it('counts only receives of the exact amount above the start height', () => {
+    const amount = 1_000_005n * XNO_TAG_UNIT;
+    const receipt = sumNanoReceives(
+      [
+        { type: 'receive', amount: amount.toString(), height: '12', hash: 'A', confirmed: 'true' },
+        { type: 'receive', amount: (amount + 1n).toString(), height: '11', hash: 'B', confirmed: 'true' },
+        { type: 'send', amount: amount.toString(), height: '10', hash: 'C', confirmed: 'true' },
+        { type: 'receive', amount: amount.toString(), height: '9', hash: 'D', confirmed: 'false' },
+        // Older than the invoice
+        { type: 'receive', amount: amount.toString(), height: '8', hash: 'E', confirmed: 'true' },
+      ],
+      amount,
+      8
+    );
+    expect(receipt).toEqual({ confirmed: amount, unconfirmed: amount, txids: ['A', 'D'] });
+  });
+
+  it('reads the receiving account once for all invoices of a cycle', async () => {
+    const tagged = (tag: bigint) => (10n ** 30n + tag * XNO_TAG_UNIT).toString();
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      calls.push(body.action);
+      const reply =
+        body.action === 'account_history'
+          ? {
+              history: [
+                { type: 'receive', amount: tagged(1n), height: '51', hash: 'R1', confirmed: 'true' },
+                { type: 'receive', amount: tagged(9n), height: '50', hash: 'OLD', confirmed: 'true' },
+              ],
+              previous: 'P',
+            }
+          : body.action === 'receivable'
+            ? { blocks: { S2: tagged(2n), DUST: '1' } }
+            : { blocks: { S2: { amount: tagged(2n), local_timestamp: '1700000100', confirmed: 'true' } } };
+      return new Response(JSON.stringify(reply));
+    });
+    try {
+      const rpc = 'https://rpc.invalid/shared';
+      const first = await checkXnoInvoice(rpc, GENESIS, BigInt(tagged(1n)), 50, 1_700_000_000);
+      const second = await checkXnoInvoice(rpc, GENESIS, BigInt(tagged(2n)), 50, 1_700_000_000);
+      const third = await checkXnoInvoice(rpc, GENESIS, BigInt(tagged(9n)), 50, 1_700_000_000);
+      expect(first).toEqual({ confirmed: BigInt(tagged(1n)), unconfirmed: 0n, txids: ['R1'] });
+      expect(second).toEqual({ confirmed: BigInt(tagged(2n)), unconfirmed: 0n, txids: ['S2'] });
+      // Received at the invoice's start height: older than the invoice
+      expect(third).toEqual({ confirmed: 0n, unconfirmed: 0n, txids: [] });
+      expect(calls).toEqual(['account_history', 'receivable', 'blocks_info']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('counts pending transfers seen after the invoice', () => {
+    const amount = 2n * 10n ** 30n;
+    const receipt = sumNanoReceivable(
+      {
+        NEW: { amount: amount.toString(), local_timestamp: '1700000500', confirmed: 'true' },
+        OLD: { amount: amount.toString(), local_timestamp: '1699999000', confirmed: 'true' },
+        UNKNOWN: { amount: amount.toString(), local_timestamp: '0', confirmed: 'true' },
+        WRONG: { amount: (amount - 1n).toString(), local_timestamp: '1700000600', confirmed: 'true' },
+        UNCONFIRMED: { amount: amount.toString(), local_timestamp: '1700000700', confirmed: 'false' },
+      },
+      amount,
+      1_700_000_000
+    );
+    expect(receipt).toEqual({ confirmed: amount, unconfirmed: amount, txids: ['NEW', 'UNCONFIRMED'] });
   });
 });

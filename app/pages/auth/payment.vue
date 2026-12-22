@@ -90,6 +90,13 @@
             {{ t('payments.page.solanaReference') }}
           </div>
 
+          <div
+            v-if="invoice.currency === 'xno'"
+            class="p-3 bg-amber-500/10 border border-amber-500/20 rounded text-amber-400 text-xs"
+          >
+            {{ t('payments.page.nanoExactAmount') }}
+          </div>
+
           <a
             :href="invoice.uri"
             class="block w-full text-center bg-white text-black font-medium py-2.5 rounded hover:bg-gray-200 transition-colors"

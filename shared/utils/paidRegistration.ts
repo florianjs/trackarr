@@ -5,20 +5,22 @@
  * back to the defaults. Shared between app and server.
  */
 
-export const PAYMENT_CURRENCIES = ['btc', 'xmr', 'sol'] as const;
+export const PAYMENT_CURRENCIES = ['btc', 'xmr', 'sol', 'xno'] as const;
 export type PaymentCurrency = (typeof PAYMENT_CURRENCIES)[number];
 
-/** Decimals of the smallest unit: satoshi, piconero, lamport */
+/** Decimals of the smallest unit: satoshi, piconero, lamport, raw */
 export const CURRENCY_DECIMALS: Record<PaymentCurrency, number> = {
   btc: 8,
   xmr: 12,
   sol: 9,
+  xno: 30,
 };
 
 export const CURRENCY_SYMBOLS: Record<PaymentCurrency, string> = {
   btc: 'BTC',
   xmr: 'XMR',
   sol: 'SOL',
+  xno: 'XNO',
 };
 
 export interface PaidRegistrationConfig {
@@ -46,6 +48,14 @@ export interface PaidRegistrationConfig {
     address: string;
     rpcUrl: string;
   };
+  xno: {
+    enabled: boolean;
+    price: string;
+    /** Receiving account (nano_...): each invoice asks for a unique amount */
+    address: string;
+    /** Nano node RPC (account_history, receivable, blocks_info) */
+    rpcUrl: string;
+  };
 }
 
 export const DEFAULT_PAID_REGISTRATION: PaidRegistrationConfig = {
@@ -65,6 +75,12 @@ export const DEFAULT_PAID_REGISTRATION: PaidRegistrationConfig = {
     price: '',
     address: '',
     rpcUrl: 'https://api.mainnet-beta.solana.com',
+  },
+  xno: {
+    enabled: false,
+    price: '',
+    address: '',
+    rpcUrl: 'https://node.somenano.com/proxy',
   },
 };
 
@@ -123,6 +139,7 @@ export function parsePaidRegistration(raw: unknown): PaidRegistrationConfig {
   const btc = obj(root.btc);
   const xmr = obj(root.xmr);
   const sol = obj(root.sol);
+  const xno = obj(root.xno);
   const d = DEFAULT_PAID_REGISTRATION;
 
   return {
@@ -147,6 +164,12 @@ export function parsePaidRegistration(raw: unknown): PaidRegistrationConfig {
       address: str(sol.address, d.sol.address),
       rpcUrl: str(sol.rpcUrl, d.sol.rpcUrl) || d.sol.rpcUrl,
     },
+    xno: {
+      enabled: bool(xno.enabled, d.xno.enabled),
+      price: str(xno.price, d.xno.price),
+      address: str(xno.address, d.xno.address),
+      rpcUrl: str(xno.rpcUrl, d.xno.rpcUrl) || d.xno.rpcUrl,
+    },
   };
 }
 
@@ -159,6 +182,7 @@ export function availableCurrencies(config: PaidRegistrationConfig): PaymentCurr
   if (config.btc.enabled && config.btc.xpub && isValidPrice(config.btc.price, 'btc')) out.push('btc');
   if (config.xmr.enabled && isValidPrice(config.xmr.price, 'xmr')) out.push('xmr');
   if (config.sol.enabled && config.sol.address && isValidPrice(config.sol.price, 'sol')) out.push('sol');
+  if (config.xno.enabled && config.xno.address && isValidPrice(config.xno.price, 'xno')) out.push('xno');
   return out;
 }
 
@@ -185,7 +209,7 @@ export function invoiceStatus(amount: bigint, confirmed: bigint, unconfirmed: bi
   return 'pending';
 }
 
-/** Wallet link (BIP21, Monero URI, Solana Pay) with the amount still due */
+/** Wallet link (BIP21, Monero URI, Solana Pay, Nano URI) with the amount still due */
 export function paymentUri(
   currency: PaymentCurrency,
   address: string,
@@ -199,6 +223,9 @@ export function paymentUri(
       return `monero:${address}?tx_amount=${amountDue}`;
     case 'sol':
       return `solana:${address}?amount=${amountDue}${reference ? `&reference=${reference}` : ''}`;
+    case 'xno':
+      // The Nano URI takes the amount in raw (10^-30 XNO), not in XNO
+      return `nano:${address}?amount=${toAtomic(amountDue, 'xno')}`;
   }
 }
 

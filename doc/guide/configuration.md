@@ -95,7 +95,7 @@ See [Posters](/guide/posters).
 
 ### Paid Registration
 
-Optional sign-up fee in Bitcoin, Monero or Solana, set in *Admin → Payments*. Only Monero needs environment variables (set by the installer): see [Paid Registration](/guide/paid-registration#environment).
+Optional sign-up fee in Bitcoin, Monero, Solana or Nano, set in *Admin → Payments*. Only Monero needs environment variables (set by the installer): see [Paid Registration](/guide/paid-registration#environment).
 
 ## Docker Compose Configuration
 

@@ -2,7 +2,7 @@
   "payments": {
     "adminNav": {
       "label": "Paiements",
-      "description": "Inscription payante en Bitcoin, Monero et Solana"
+      "description": "Inscription payante en Bitcoin, Monero, Solana et Nano"
     },
     "register": {
       "notice": "L'inscription est payante : {prices}.",
@@ -19,6 +19,7 @@
       "seen": "Reçu : {confirmed} confirmé, {unconfirmed} en attente, sur {total}",
       "address": "Adresse",
       "solanaReference": "Utilisez le bouton portefeuille ci-dessous : le lien contient une référence de paiement qui identifie votre compte. Un simple virement vers cette adresse ne peut pas être rattaché.",
+      "nanoExactAmount": "Envoyez exactement le montant affiché : ses derniers chiffres identifient votre compte. Un autre montant ne peut pas être rattaché ; le bouton portefeuille le remplit pour vous.",
       "openWallet": "Ouvrir dans le portefeuille",
       "confirmationsHint": "Débloqué après {count} confirmations.",
       "finalizedHint": "Débloqué dès que la transaction est finalisée (moins d'une minute).",
@@ -50,6 +51,9 @@
       "moneroMissing": "Monero nécessite le service wallet fourni : relancez l'installateur en acceptant Monero, ou définissez MONERO_WALLET_RPC_URL",
       "solAddress": "Adresse de réception",
       "solRpcUrl": "RPC Solana",
+      "xnoAddress": "Adresse de réception (nano_...)",
+      "xnoRpcUrl": "RPC d'un nœud Nano",
+      "xnoHint": "Chaque facture demande le prix plus une petite marque (jusqu'à 0,009999 XNO) qui l'identifie. Le serveur ne fait que lire le compte via ce RPC.",
       "saveFailed": "Impossible d'enregistrer les réglages",
       "pendingTitle": "Comptes verrouillés",
       "noPending": "Aucun compte en attente de paiement",

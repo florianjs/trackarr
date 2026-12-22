@@ -2,7 +2,7 @@
   "payments": {
     "adminNav": {
       "label": "支払い",
-      "description": "Bitcoin・Monero・Solana による有料登録"
+      "description": "Bitcoin・Monero・Solana・Nano による有料登録"
     },
     "register": {
       "notice": "登録は有料です: {prices}。",
@@ -19,6 +19,7 @@
       "seen": "受領: 確認済み {confirmed}、未確認 {unconfirmed}、合計 {total}",
       "address": "アドレス",
       "solanaReference": "下のウォレットボタンを使ってください。リンクにはアカウントを識別する支払い参照が含まれます。このアドレスへの通常の送金は照合できません。",
+      "nanoExactAmount": "表示された金額をそのまま送金してください。末尾の桁でアカウントを識別します。異なる金額は照合できません。ウォレットボタンを使うと金額が入力されます。",
       "openWallet": "ウォレットで開く",
       "confirmationsHint": "{count} 承認後に有効になります。",
       "finalizedHint": "トランザクションが確定すると有効になります (1 分未満)。",
@@ -50,6 +51,9 @@
       "moneroMissing": "Monero には付属のウォレットサービスが必要です。インストーラーを再実行して Monero を有効にするか、MONERO_WALLET_RPC_URL を設定してください",
       "solAddress": "受取アドレス",
       "solRpcUrl": "Solana RPC",
+      "xnoAddress": "受取アドレス (nano_...)",
+      "xnoRpcUrl": "Nano ノード RPC",
+      "xnoHint": "各請求は価格に識別用の小さな上乗せ (最大 0.009999 XNO) を加えた金額になります。サーバーはこの RPC でアカウントを読み取るだけです。",
       "saveFailed": "設定を保存できませんでした",
       "pendingTitle": "ロック中のアカウント",
       "noPending": "支払い待ちのアカウントはありません",
