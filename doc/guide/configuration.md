@@ -36,6 +36,8 @@ It creates the application role with a generated password, gives it the database
 
 ### Redis
 
+Use Redis 7 or later for an external cache. The request limiter uses `EXPIRE NX` to attach a deadline to each new counter without extending an existing window. The stock Docker configuration already uses Redis 7.
+
 | Variable         | Description             | Default                  |
 | ---------------- | ----------------------- | ------------------------ |
 | `REDIS_URL`      | Redis connection string | `redis://localhost:6379` |

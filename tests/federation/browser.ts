@@ -341,6 +341,9 @@ async function exercise(receiving: boolean) {
         const cache = process.env.LAB_REDIS_CONTAINER ?? '';
         assert.match(cache,/^[a-f0-9]{64}$/);
         assert(process.env.REDIS_PASSWORD === new URL(database).password);
+        // Start the interruption at a window boundary to exercise a delayed
+        // first increment, not just an already expiring counter.
+        await new Promise(resolve=>setTimeout(resolve,10_100));
         execFileSync('docker',['exec','-e','REDISCLI_AUTH',cache,'redis-cli','-e','CLIENT','PAUSE','2500','ALL'],
           {env:{...process.env,REDISCLI_AUTH:process.env.REDIS_PASSWORD}});
         const unavailable = await Promise.all([send(query),duplicate()]);
@@ -351,6 +354,17 @@ async function exercise(receiving: boolean) {
         }
         await ready();
         assert.equal((await duplicate()).status,429);
+        // Only inspect counters in the lab's disposable Redis instance.
+        const ttl=execFileSync('docker',['exec','-e','REDISCLI_AUTH',cache,'redis-cli','-e','EVAL',
+          `local keys=redis.call('keys','sender:ddos:detect:*')
+           if #keys==0 then return 0 end
+           for _,key in ipairs(keys) do
+             if redis.call('ttl',key)==-1 then return -1 end
+           end
+           return 1`,'0'],
+          {env:{...process.env,REDISCLI_AUTH:process.env.REDIS_PASSWORD},encoding:'utf8'});
+        assert.equal(ttl.trim(),'1','request counters must expire even after a Redis interruption');
+        console.log('OK request counters expire after a Redis interruption at a window boundary');
         console.log('OK two Nuxt replicas share request limits, Redis interruption denies both, recovery keeps the limit');
       } finally { await stop(replica); }
       await page.context().addCookies([{name:'trackarr_locale',value:'fr',url:baseURL}]);
