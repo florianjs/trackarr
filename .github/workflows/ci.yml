@@ -75,8 +75,9 @@ jobs:
           cargo fetch --manifest-path tracker/Cargo.toml --locked
           bash tests/federation/lab.sh --partition --quick
           bash tests/federation/lab.sh --partition --load --quick
+          bash tests/federation/lab.sh --partition --load --quick --asymmetric
           bash tests/federation/lab.sh --capacity
           bash tests/federation/lab.sh --succession
           bash tests/federation/lab.sh --rarity
-          LAB_RELEASE=1 bash tests/federation/v1/run.sh
+          bash tests/federation/v1/run.sh --handover
           bash tests/federation/preservation/run.sh
