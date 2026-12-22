@@ -254,7 +254,10 @@ export async function run(root:string, task:Task) {
     const volumes=offers.map(o=>({id:o.id,quota:o.quota,rate:o.rate,used:used(o),
       status:!online.includes(o)?'offline':!available(o)?'closed':o.draining?'draining':'ready'}));
     if (await readFile(config,'utf8')!==raw) throw new Error('Policy changed');
-    const allowed=await publishAllowed(proofs,rows=>publish(report,{at:Date.now(),volumes,proofs:rows}),p=>exists(ban(p.hash)));
+    // A window can close between the two lists. The app refuses a report that
+    // still holds a proof for a volume that is not ready.
+    const ready=new Set(volumes.filter(v=>v.status==='ready').map(v=>v.id));
+    const allowed=await publishAllowed(proofs.filter(p=>ready.has(p.volume)),rows=>publish(report,{at:Date.now(),volumes,proofs:rows}),p=>exists(ban(p.hash)));
     return {events,volumes,proofs:allowed};
   } finally { await handle.close(); await unlink(lock); }
 }
