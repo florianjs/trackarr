@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { corpus, sha256, summary } from './federation/partition/metrics';
-import { arrivals, comparisons, plan, rates, type Window } from './federation/partition/workload';
+import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
 
 describe('federation partition measurements',()=>{
   it('pins the exact inputs of the short and full exercises outside the databases',()=>{
@@ -22,9 +22,10 @@ describe('federation partition measurements',()=>{
 });
 
 describe('concurrent HTTP and recovery workload',()=>{
-  it('pins the catalogue publications for both load sequences',()=>{
+  it('pins the catalogue publications for all load sequences',()=>{
     expect(sha256(JSON.stringify(corpus(4))+'\n')).toBe('850accd3230aff0c7994cebcc4c310d80a03bb24f9ae222cff72527fcf7ac6ce');
     expect(sha256(JSON.stringify(corpus(8))+'\n')).toBe('70852eecc3c925fbdf3d9c9242b1f326301d94fae28727bcc53d45f75ae57b64');
+    expect(sha256(JSON.stringify(corpus(timingPlan.length))+'\n')).toBe('3ed3ef7602b69504b842ec97a5ca7ff8eb6f577719304afeb4dcefc2680f4219');
   });
 
   function fixture():Window[] {
@@ -59,6 +60,52 @@ describe('concurrent HTTP and recovery workload',()=>{
     const result=comparisons(windows);
     expect(result.filter(r=>r.noisy)).toMatchObject([{name:'a',blocked:false}]);
     expect(result.filter(r=>r.over)).toMatchObject([{name:'b',blocked:true}]);
+  });
+
+  it('mirrors each network condition and schedules 96 deliveries per recipient',()=>{
+    expect(timingPlan).toHaveLength(20);
+    for (const parity of [0,1]) {
+      const order=timingPlan.filter((_,i)=>i%2===parity);
+      expect(order.slice(5)).toEqual(order.slice(0,5).reverse());
+      expect(order.slice(0,5).map(t=>[t.burstAt,t.recoveryAt]).sort()).toEqual(
+        [[0,null],[0,0],[0,2],[2,null],[2,0]]);
+    }
+    expect(timingPlan.filter(t=>t.recoveryAt!==null).length*recoveryBatches).toBe(96);
+  });
+
+  it('keeps volume constant and matches controls by burst time, link state and site',()=>{
+    const windows:Window[]=timingPlan.map((timing,i)=>{
+      const sites=(['a','b','c'] as const).map(name=>{
+        const rate=rates[name];
+        const due=arrivals(rate,timing);
+        expect(due).toHaveLength(11*rate);
+        expect(due.every((t,j)=>t>=0 && t<10000 && (!j || due[j-1]!<t))).toBe(true);
+        const lag=due.map(t=>Math.floor(t/1000));
+        const latency=lag.map(second=>second===timing.burstAt ? 2+timing.burstAt : 1);
+        return {name,latency,lag,bytes:71*due.length};
+      });
+      const traffic={start:0,end:10000,sites};
+      const stats=checkTraffic(traffic,timing);
+      expect(stats[0]!.burst).toMatchObject({n:1000,p99:2+timing.burstAt});
+      expect(stats[0]!.steady).toMatchObject({n:4500,max:1});
+      if(i%2 && timing.recoveryAt===2) sites[0]!.latency.fill(5,1500,2000);
+      return {blocked:i%2===1,rebuilding:timing.recoveryAt!==null,traffic};
+    });
+    const result=comparisons(windows,true);
+    expect(result).toHaveLength(18);
+    expect(result.filter(row=>row.noisy)).toHaveLength(0);
+    expect(result.filter(row=>row.over)).toMatchObject([
+      {name:'a',blocked:true,timing:{burstAt:0,recoveryAt:2},baseline:{p99:2},recovery:{p99:5}},
+    ]);
+    for (const row of result) {
+      expect(row.bySecond).toHaveLength(10);
+      for (const {second,baseline,recovery} of row.bySecond!) {
+        const n=rates[row.name]*(second===row.timing!.burstAt?4:2);
+        expect(baseline.lag).toMatchObject({n,p50:second,max:second});
+        expect(recovery.lag).toEqual(baseline.lag);
+      }
+    }
+    expect(()=>comparisons(windows.slice(0,-1),true)).toThrow();
   });
 
   it('rejects a missing run, dropped responses, wrong phase or site order',()=>{

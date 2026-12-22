@@ -14,7 +14,7 @@ import { capacityReport } from '../../../server/federation/capacity';
 import { checkPartner, pull } from '../manual';
 import { secret } from '../v1/cluster';
 import { databaseFor, type Site } from './services';
-import { seconds } from './workload';
+import { recoveryBatches } from './workload';
 
 type Store=ReturnType<typeof databaseFor>;
 const category='recovery';
@@ -64,12 +64,14 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
         exports:site===source?[category]:[],destination:site===source?null:category}),false);
     }
   }
-  const objects=Array.from({length:rounds*seconds},(_,i)=>listing(i));
+  const objects=Array.from({length:rounds*recoveryBatches},(_,i)=>listing(i));
   await source.db.insert(torrents).values(objects);
   for (const {keeper,out,incoming} of channels) {
     assert(await checkPartner(source.db,out,await source.link(out.id),(_,q)=>serve(keeper.db,incoming.id,q)));
     assert(await checkPartner(keeper.db,incoming,await keeper.link(incoming.id),(_,q)=>serve(source.db,out.id,q)));
     for(let i=0;i<rounds;i++) {
+      // Pace the larger timing corpus within the origin's shared output budget.
+      if(rounds>4) await sleep(350);
       assert(await pull(keeper.db,incoming,await keeper.link(incoming.id),(_,q)=>serve(source.db,out.id,q)));
     }
     const rows=await keeper.db.update(torrents).set({isApproved:true}).where(eq(torrents.categoryId,category)).returning({id:torrents.id});
@@ -83,12 +85,12 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
   Date.now=()=>real()-HOUR-10_000;
   try {
     for(let i=0;i<rounds;i++) {
-      const hashes=objects.slice(i*seconds,(i+1)*seconds).map(t=>t.infoHash);
+      const hashes=objects.slice(i*recoveryBatches,(i+1)*recoveryBatches).map(t=>t.infoHash);
       const grant=grantSchema.parse((await source.run({action:'issue',hashes,keepers:keys.slice(1,3),
         links:channels.map(x=>x.out.id),days:1,waitHours:1,confirm:true})).artifact);
       for (const {keeper,incoming} of channels) {
         const held=await keeper.run({action:'hold',link:incoming.id,pin,grant,confirm:true});
-        assert.equal(held.report?.filter(r=>r.reason==='eligible').length,seconds);
+        assert.equal(held.report?.filter(r=>r.reason==='eligible').length,recoveryBatches);
       }
       cases.push({id:grant.body.id,hashes});
     }
@@ -117,6 +119,7 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
     const {id,hashes}=cases[next++]!;
     const approvals=await Promise.all(keepers.map(async keeper=>
       (await keeper.run({action:'approve',targets,id,hashes,confirm:true})).artifact));
+    const approved=Date.now();
     const batches=[];
     for(const [index,hash] of hashes.entries()) {
       await sleep(Math.max(0,started+index*1000-Date.now()));
@@ -136,23 +139,23 @@ export async function prepareRecovery(a:Site,b:Site,c:Site,rounds:number,extra:S
       }));
       batches.push({at:Date.now(),sent});
     }
-    return {started,batches};
+    return {started,approved,batches};
   }
   async function verify() {
     for (const target of recipients) {
       const rows=await target.sql`select t.info_hash,t.torrent_data,t.is_approved,t.uploader_id,s.link_id,s.available
         from torrents t left join federation_sources s on s.torrent_id=t.id`;
-      assert.equal(rows.length,next*seconds);
+      assert.equal(rows.length,next*recoveryBatches);
       assert.equal(new Set(rows.map(r=>r.info_hash)).size,rows.length);
       for(const row of rows) {
         const index=objects.findIndex(o=>o.infoHash===row.info_hash);
         assert(index>=0 && index<rows.length && objects[index]!.torrentData.equals(row.torrent_data));
         assert(!row.is_approved && row.uploader_id===null && row.available);
-        assert.equal(row.link_id,'succession:'+cases[Math.floor(index/seconds)]!.id);
+        assert.equal(row.link_id,'succession:'+cases[Math.floor(index/recoveryBatches)]!.id);
       }
       assert.equal((await target.db.select().from(users)).length,0);
     }
-    return next*seconds;
+    return next*recoveryBatches;
   }
   return {budgets,rebuild,verify};
 }

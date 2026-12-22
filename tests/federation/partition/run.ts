@@ -16,13 +16,16 @@ import { launch, relay, shutdown, site, type Site, type Name, type databaseFor }
 import { cadence, corpus, measure, operations, sample, sha256, snapshot, summary } from './metrics';
 import { prepareRecovery, type Recovery } from './rebuild';
 import { driver, reconcile } from './traffic';
-import { comparisons, plan, rates, seconds, swarms, type Window } from './workload';
+import { comparisons, plan, rates, recoveryBatches, standard, swarms, timingPlan, type Timing, type Window } from './workload';
 
 const load = process.argv[2]==='--load';
 const quick = process.argv[load?3:2]==='--quick';
-assert.equal(process.argv.length,2+Number(load)+Number(quick));
-const waves = load ? (quick ? 4 : plan.length) : quick ? 2 : 6;
-const root = 'e2e-results/federation/'+(load?'http-load':'partition');
+const timed = load && process.argv[3]==='--timing';
+assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed));
+const schedule:Timing[]=timed ? timingPlan : plan.slice(0,quick?4:plan.length)
+  .map(rebuilding=>({...standard,recoveryAt:rebuilding?0:null}));
+const waves = load ? schedule.length : quick ? 2 : 6;
+const root = 'e2e-results/federation/'+(timed?'http-timing':load?'http-load':'partition');
 mkdirSync(root,{recursive:true});
 const out = mkdtempSync(root+(quick ? '/quick-' : '/run-'));
 const input = JSON.stringify(corpus(waves))+'\n';
@@ -127,7 +130,8 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     }
     const before = await toB.current();
     const budgets=await job?.budgets();
-    const client=job ? await driver(sites,trackers) : null;
+    const timing=schedule[wave]!;
+    const client=job ? await driver(sites,trackers,timing) : null;
     try {
       const publishing=Date.now();
       if(job) await Promise.all(sites.map(s=>publish(s,wave)));
@@ -156,18 +160,26 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
       const requestB = blocked ? transfer(toB) : others.then(()=>transfer(toB));
       const measureWindow = async () => {
         if(!job || !client || !budgets) return measure(a,ports.get(a)!,announce);
-        const rebuilding=plan[wave]!;
-        const [{traffic,stats},recovery]=await Promise.all([client.read(),rebuilding ? job.rebuild() : null]);
+        const rebuilding=timing.recoveryAt!==null;
+        const rebuild=async ()=>{
+          if(timing.recoveryAt===null) return null;
+          const due=client.start+timing.recoveryAt*1000;
+          while(Date.now()<due) await sleep(due-Date.now());
+          const result=await job.rebuild();
+          assert(result.started>=due && result.started<due+1000,'Recovery missed its scheduled second');
+          return result;
+        };
+        const [{traffic,stats},recovery]=await Promise.all([client.read(),rebuild()]);
         assert(publishing>=traffic.start && publishing<traffic.end);
         await others;
         if(!blocked) await requestB;
         const accounting=await reconcile(job,budgets,traffic,recovery);
         windows.push({blocked,rebuilding,traffic});
         writeFileSync(out+'/http-'+wave+'.json',JSON.stringify({
-          blocked,rebuilding,publishing,traffic,recovery,stats,...accounting,
+          blocked,rebuilding,timing,publishing,traffic,recovery,stats,...accounting,
         })+'\n');
         return {readings:{announce:traffic.sites[0]!.latency,web:[],sql:[]},
-          durationMs:traffic.end-traffic.start,siteStats:stats,rebuilding,...accounting};
+          durationMs:traffic.end-traffic.start,siteStats:stats,rebuilding,timing,...accounting};
       };
       const observe = async () => {
         await ready;
@@ -227,15 +239,16 @@ try {
   const bridge = await relay(ports.get(b)!);
   try {
     await setup();
-    const job=load ? await prepareRecovery(a,b,c,waves/2,extra) : null;
+    const job=load ? await prepareRecovery(a,b,c,schedule.filter(t=>t.recoveryAt!==null).length,extra) : null;
     const {results,recoveryMs} = await scenario(ports,announce,bridge,trackers,job);
     const measured=load ? ['announce'] as const : operations;
     const percentiles = ['baseline','partition'].flatMap(phase=>measured.map(operation=>({
       phase,operation,...summary(results.filter(r=>r.phase===phase).flatMap(r=>r.readings[operation])),
     })));
     const [postgres] = await a.sql`show server_version`;
-    const comparison=load ? comparisons(windows) : undefined;
-    const report = {mode:quick?'quick':'full',manifestSHA256:digest,cadence:load?{rates,seconds,swarms}:cadence,percentiles,recoveryMs,comparison,
+    const comparison=load ? comparisons(windows,timed) : undefined;
+    const report = {mode:timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+      cadence:load?{rates,seconds:schedule[0]!.duration,swarms,recoveryBatches}:cadence,percentiles,recoveryMs,comparison,
       elapsedMs:Math.round(performance.now()-started),connections:bridge.counts(),
       environment:{platform:process.platform,arch:process.arch,cpu:cpus()[0]?.model,cores:cpus().length,
         node:process.version,postgres:postgres?.server_version,redis:'7-alpine',
@@ -246,7 +259,8 @@ try {
     };
     writeFileSync(out+'/report.json',JSON.stringify(report,null,2)+'\n');
     if(comparison) {
-      console.table(comparison.map(({name,blocked,delta95,delta99,noisy,over})=>({name,blocked,delta95,delta99,noisy,over})));
+      console.table(comparison.map(({name,blocked,timing,delta95,delta99,noisy,over})=>
+        ({name,blocked,...timing,delta95,delta99,noisy,over})));
       if(!quick && comparison.some(r=>r.noisy || r.over)) process.exitCode=1;
     } else console.table(percentiles);
   } finally { await bridge.close(); }

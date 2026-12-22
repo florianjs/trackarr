@@ -4,12 +4,12 @@ import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import bencode from 'bencode';
 import { sample } from './metrics';
-import { arrivals, rates, swarms, type Endpoint } from './workload';
+import { arrivals, rates, swarms, type Endpoint, type Timing } from './workload';
 
 const lines=createInterface({input:process.stdin})[Symbol.asyncIterator]();
 const config=await lines.next();
 assert(!config.done);
-const sites:Endpoint[]=JSON.parse(config.value);
+const {sites,timing}:{sites:Endpoint[];timing:Timing}=JSON.parse(config.value);
 const peer=Buffer.from([127,0,0,1,6881>>8,6881&255]);
 
 async function prepare({name,announce,owner,reader}:Endpoint) {
@@ -32,7 +32,7 @@ async function prepare({name,announce,owner,reader}:Endpoint) {
     await request(seed,true);
     await request(read);
   }
-  const due=arrivals(rates[name]);
+  const due=arrivals(rates[name],timing);
   return async (start:number)=>{
     const lag:number[]=[],latency:number[]=[];
     let bytes=0;
@@ -57,6 +57,6 @@ async function prepare({name,announce,owner,reader}:Endpoint) {
 const drivers=await Promise.all(sites.map(prepare));
 const start=Date.now(),clock=performance.now();
 const pending=drivers.map(run=>run(clock));
-console.log('STARTED');
+console.log(start);
 const readings=await Promise.all(pending);
 console.log(JSON.stringify({start,end:Date.now(),sites:readings}));

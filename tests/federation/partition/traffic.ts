@@ -3,28 +3,31 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { stop } from '../v1/cluster';
-import { checkTraffic, type Traffic } from './workload';
+import { checkTraffic, type Traffic, type Timing } from './workload';
 import type { Name, Site } from './services';
 import type { Recovery } from './rebuild';
 
-export async function driver(sites:Site[],trackers:Map<Name,string>) {
+export async function driver(sites:Site[],trackers:Map<Name,string>,timing:Timing) {
   const child=spawn(process.execPath,['--import','tsx','tests/federation/partition/driver.ts'],{
     stdio:['pipe','pipe','inherit'],env:{PATH:process.env.PATH},
   });
   const done=once(child,'exit');
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
   try {
-    child.stdin.end(JSON.stringify(sites.map(s=>({
+    child.stdin.end(JSON.stringify({timing,sites:sites.map(s=>({
       name:s.name,announce:trackers.get(s.name),owner:s.owner,reader:s.passkey,
-    })))+'\n');
-    assert.equal((await lines.next()).value,'STARTED');
+    }))})+'\n');
+    const start=Number((await lines.next()).value);
+    assert(Number.isSafeInteger(start) && start>0);
     return {
+      start,
       async read() {
         const line=await lines.next();
         assert.equal((await done)[0],0,'HTTP driver failed');
         assert(!line.done);
         const traffic:Traffic=JSON.parse(line.value);
-        const stats=checkTraffic(traffic);
+        assert.equal(traffic.start,start);
+        const stats=checkTraffic(traffic,timing);
         return {traffic,stats};
       },
       close:()=>stop(child),
