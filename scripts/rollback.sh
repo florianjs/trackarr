@@ -25,7 +25,7 @@
 #                      Everything written since is lost
 #   --identity FILE    age private key, for an encrypted (.age) backup
 #   --keep-database    keep the current data. An older version may delete
-#                      unknown columns. Missing federation migrations block it.
+#                      unknown columns. Missing or changed federation SQL blocks it.
 #
 # Other options:
 #   --rebuild          build the images again even if they were kept
@@ -118,7 +118,8 @@ loses_federation_schema() {
     local ref
     for ref in HEAD "refs/tags/$2"; do
         git rev-parse -q --verify "$ref^{commit}" >/dev/null || continue
-        git diff --quiet --no-renames --diff-filter=D "$ref" "$1" -- \
+        # A migration with the same filename may install different triggers.
+        git diff --quiet --no-renames --diff-filter=DMT "$ref" "$1" -- \
             'server/db/migrations/*_federation*.sql' \
             'server/db/migrations/*_source_watch.sql' \
             server/db/migrations/federation-hooks.sql || return 0
@@ -309,7 +310,7 @@ rollback() {
 
     if schema_changed "$TARGET" "$current"; then
         if [[ -z $BACKUP ]] && loses_federation_schema "refs/tags/$TARGET" "$current"; then
-            die "The target lacks installed federation migrations. Pause links and select a schema-compatible build. See doc/guide/federation-release.md."
+            die "The target removes or changes installed federation SQL. Pause links and select a schema-compatible build. See doc/guide/federation-release.md."
         fi
         if [[ -z $BACKUP && $KEEP_DATABASE != true ]]; then
             log_error "The database changed between $TARGET and $current. Choose one:"
