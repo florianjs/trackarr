@@ -358,6 +358,8 @@ The driver alternates healthy links and a one-way outage. B and C also reconstru
 
 If a slowdown coincides with the first second, run `bash tests/federation/lab.sh --partition --load --timing`. It shifts either the burst or recovery by two seconds, keeps the request count constant across 20 ten-second windows and repeats each sequence in reverse order. In `e2e-results/federation/http-timing/run-*/report.json`, inspect `comparison[].bySecond` for the first and third seconds. Compare each recovery with its matching control. The full-window thresholds still determine the result.
 
+To separate client round trips from Rust handler time, run `bash tests/federation/lab.sh --partition --load --generators first-alias second-alias` with two trusted Linux SSH hosts. Use Node 26 on the first and Docker with a cached `node:26-alpine` image on the second. Enable private Unix socket forwarding and synchronize the clocks. The three trackers still run on the coordinator. This lab uses a dedicated loopback-only build and synthetic accounts. In `e2e-results/federation/http-vps/run-*/report.json`, client latencies are in milliseconds and `handlerComparisonUs` latencies are in microseconds. The SSH path can add substantial variance. Use paired raw samples to investigate outliers.
+
 ## Peer discovery lab
 
 Run `bash tests/federation/clients/load.sh --paired` on an idle host, separately from other tests. Use the same hardware and compiler for both versions. Read `matrix.log` and `report.md` under `e2e-results/federation/v2/paired/local/`. Save this directory before repeating the test. The shorter run without the flag still writes to `e2e-results/federation/v2/load/`.

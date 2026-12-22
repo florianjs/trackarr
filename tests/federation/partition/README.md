@@ -81,3 +81,23 @@ Inspect `e2e-results/federation/http-timing/run-*/report.json`. Each of the 18 c
 - `comparison[].bySecond` groups samples by scheduled arrival time relative to the start signal. Each entry gives the latency and generator lag for controls and recovery, in milliseconds. Use these small samples for diagnosis only.
 - In `http-*.json`, subtract `traffic.start` from `publishing`, `recovery.started`, `recovery.approved` and each `recovery.batches[].at` to locate publication, approval start, approval completion and completed deliveries in milliseconds. A control has a null recovery.
 - A late burst still coincides with a regular delivery. Moving recovery shifts approval and the first delivery together. A change at that time alone cannot identify which operation caused it.
+
+### Running the generators on two separate hosts
+
+Use two trusted Linux SSH aliases with noninteractive access, synchronized clocks and Unix socket forwarding enabled. The first host needs Node 26 and runs A and C’s clients. The second runs B’s client and needs Docker with `node:26-alpine` already cached. Both need `timeout` and `stat`. Only use hosts you control. The SSH clients transport synthetic downloader keys on stdin. The seeder keys, databases, three loopback trackers and Nuxt instances remain on the coordinator.
+
+```sh
+bash tests/federation/lab.sh --partition --load --generators first-alias second-alias
+```
+
+The launcher bundles the client locally with esbuild. Each SSH connection forwards private Unix sockets to the disposable announce listeners. It checks socket permissions (0600) before sending requests. The second client runs in a read-only container without a network interface to the host, with only its socket mounted. The shell unlinks the sockets on exit. A 45-second timeout bounds each remote invocation. If startup fails, check alias permissions, socket forwarding, clock alignment and the cached image.
+
+This variant builds the release tracker in `tracker/target/announce-lab/` with the `announce-timing` feature. That build requires loopback listeners. Only applied announces receive the diagnostic header. The normal build omits the header and both clock reads.
+
+Each route state has two recovery windows, each bracketed by two controls. The 12 ten-second windows offer 105,600 announces. The initial burst is fixed and approvals start two seconds later. Each site must receive requests before and after the entire recovery. Generator wall clocks schedule a common start. Handler durations and client round trips each use their own monotonic clock.
+
+Inspect `e2e-results/federation/http-vps/run-*/report.json` and the matching `http-*.json` files.
+
+- `comparison` measures client latency in milliseconds through the SSH transport. It includes local scheduling after dispatch, connection waits, transit and response decoding. `handlerComparisonUs` measures time in microseconds from the start of the Rust handler through response construction. It excludes socket reads, framework extraction, queueing before the handler, header instrumentation and writes. The lag field is always client scheduling delay in milliseconds. Both series apply the existing regression and control-spread limits.
+- `traffic.sites` preserves corresponding samples in scheduled order. Handler arrival times are Unix microseconds on the coordinator. `traffic.periods` groups handler durations by actual arrival second on that machine. `outside` counts early and late arrivals included in the full comparison. Compare arrival bins with the scheduled bins to detect changes in pacing.
+- Compare the two durations for the **same request**. Subtracting separate p99 values cannot recover network latency. A high round trip with a short handler still leaves all other stages of the path unresolved. The clients share one SSH connection for A and C. Host or tunnel contention can affect both.
