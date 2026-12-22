@@ -191,3 +191,26 @@ In this mode only, `report.json` compares the two warmup schedules. The existing
 Replace `--warmup` with `--batches` to test an intermediate schedule. Each group of eight torrents starts at the mean of its eight staggered offsets, at 0.7, 2.3, 3.9 and 5.5 seconds. Each route state runs grouped, batched, staggered, staggered, batched and grouped. The 12 windows offer 105,600 announces and leave 96 pending listings on each successor. Allow about nine minutes.
 
 In `e2e-results/federation/http-batches/run-*/report.json`, `comparison` and `handlerComparisonUs` compare four batches against grouped starts. The `staggered.client` and `staggered.handler` arrays compare individual starts against those same controls. Both comparisons count towards the exit status. Check the actual schedule in `warmupPlan` before pooling samples.
+
+### One host, one clock, one difference at a time
+
+The previous exercises mix the generator, SSH, the relays and remote databases. This one keeps the tracker, its databases and the generator on a single Linux host, and changes only the path between them. There is no catalogue traffic.
+
+```sh
+bash tests/federation/lab.sh --paths host-alias routes
+```
+
+It reuses the x86-64 build left by the `--trackers` exercise, so run that one first. The host needs Docker, five logical CPUs and the images `postgres:17-alpine`, `redis:7-alpine` and the pinned Node image above, already pulled. CPU 2 runs the trackers, 3 the databases and relays, 4 the generator. The containers share one private network namespace without any external interface. They and the private `/tmp` directory are removed at the end, on disconnect, or after 15 minutes.
+
+| Plan | Compares |
+|---|---|
+| `routes` | Direct TCP, the Node relay, then the relay reached through two SSH connections by way of the coordinator |
+| `caps` | 32, 96 and 256 generator connections over the SSH route |
+| `reads` | Databases beside the tracker or on the coordinator, with and without all 32 torrents leaving the cache at second 3 |
+| `population` | The same loss of the cache with 2,000 torrents |
+
+Each window offers 500 announces per second for eight seconds, with a doubled first second. The conditions run forwards then backwards, twice by default. A last argument from 1 to 4 changes the number of rounds. One extra window per route warms the generator up. It is saved as `warmup` and left out of the comparison.
+
+Every announce has seven durations in milliseconds, in this order in `window-*.json`: scheduling lag, wait for a client connection, path to the handler, handler, cache lookups inside the handler, path back, and total. The eighth column is the loader mask. A single clock covers both ends, so the paths before and after the handler are measured rather than inferred. `negativeMs` in `report.json` shows the clock alignment error. `slowestShare` splits the slowest percent of announces between the phases.
+
+The printed `NOISY` label applies the usual limits, 5 % at p95 and 10 % at p99, to the spread of the control windows. Do not use differences from a noisy control as a performance verdict.

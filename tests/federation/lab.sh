@@ -73,6 +73,15 @@ if [[ ${1:-} == --inventory ]]; then
   ./node_modules/.bin/tsx tests/federation/inventory.ts resume
   exit
 fi
+if [[ ${1:-} == --paths ]]; then
+  # Reuses the x86-64 timing build of the --trackers exercise.
+  cache=$(docker run --rm -d --pull=never -p 127.0.0.1::6379 redis:7-alpine redis-server --requirepass "$password")
+  trap 'docker stop "$container" "$cache" >/dev/null' EXIT
+  export REDIS_PASSWORD="$password" REDIS_URL="redis://127.0.0.1:$(docker port "$cache" 6379/tcp | cut -d: -f2)"
+  export LAB_POSTGRES_CONTAINER="$container"
+  ./node_modules/.bin/tsx tests/federation/partition/paths.ts "${@:2}"
+  exit
+fi
 if [[ ${1:-} == --partition && ${2:-} == --load ]]; then
   for name in lab_d lab_e; do
     docker exec "$container" createdb -U postgres -T lab_a "$name"
