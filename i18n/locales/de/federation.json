@@ -13,7 +13,7 @@
     "live": "Lokale Überwachung aktiv",
     "waiting": "Warten auf aktuelle Daten",
     "paused": "Lokale Überwachung pausiert",
-    "scope": "Stündliche Messung. Drei aufeinanderfolgende Messungen mit höchstens einer Quelle lösen einen Alarm aus. Zwei aufeinanderfolgende mit mindestens zwei Quellen beenden ihn.",
+    "scope": "Stündliche Messung. Drei aufeinanderfolgende Messungen mit höchstens einer Quelle lösen einen Alarm aus. Zwei aufeinanderfolgende mit mindestens zwei Quellen beenden ihn. Eine ausgefallene Messung setzt ihn zurück.",
     "start": "Überwachung starten",
     "pause": "Überwachung pausieren",
     "alerts": "Bestätigte Alarme",

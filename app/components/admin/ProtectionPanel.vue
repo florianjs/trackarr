@@ -64,7 +64,7 @@ const page=ref(0),more=ref(false),loading=ref(false),acting=ref(false),error=ref
 // buttons while an action is still running.
 const busy=computed(()=>loading.value || acting.value);
 const requested=useRoute().query.focus;
-const focus=ref(typeof requested==='string' && /^[0-9a-f-]{36}$/.test(requested)?requested:'');
+const focus=ref(typeof requested==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requested)?requested:'');
 const reports=ref<ProtectionReport[]>([]);
 const date=(time:number|null)=>time?new Date(time).toLocaleString(locale.value):'—';
 const url='/api/admin/federation/protection';
