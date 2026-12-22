@@ -103,6 +103,25 @@ export async function getSwarmCountsMany(hashes: string[]) {
   return new Map(hashes.map((hash, i) => [hash, demoSwarm(hash) ?? parseSwarmCounts(counts[i])]));
 }
 
+// Missing fields normally mean empty swarms. A truncated batch or malformed
+// counter must never become a catalogue-wide shortage.
+export async function sourceReadings(hashes: string[]) {
+  const [values, completed] = await Promise.all([
+    redis.hmget(SWARMS_KEY, ...hashes), getCompletedMany(hashes),
+  ]);
+  if (values.length !== hashes.length) throw new Error('Incomplete swarm reply');
+  return values.map((value, i) => {
+    if (value !== null && !/^\d+:\d+$/.test(value)) throw new Error('Invalid swarm count');
+    return {seeders:parseSwarmCounts(value).seeders,completed:completed[i]!};
+  });
+}
+
+export async function sourcePulse() {
+  const [stats, swarms] = await Promise.all([getGlobalStats(), redis.hlen(SWARMS_KEY)]);
+  if (stats.peers > 0 && !swarms) return null;
+  return stats.updatedAt;
+}
+
 // The tracker publishes changed counts every few seconds: Lists, Torznab and
 // RSS asking for the same torrents share one read for that long
 const STATS_CACHE_MS = 5_000;

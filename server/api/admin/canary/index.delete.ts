@@ -1,6 +1,8 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
-import { SETTINGS_KEYS, deleteSetting, getWarrantCanary } from '../../../utils/settings';
+import { SETTINGS_KEYS, deleteSetting, forgetSetting, getSettingFresh } from '../../../utils/settings';
+import { withPanicLock } from '../../../utils/panicRun';
+import { quarantine } from '../../../federation/canary';
 
 /**
  * DELETE /api/admin/canary
@@ -10,8 +12,13 @@ import { SETTINGS_KEYS, deleteSetting, getWarrantCanary } from '../../../utils/s
 export default defineEventHandler(async (event) => {
   const session = await requireAdminSession(event);
 
-  const existed = (await getWarrantCanary()) !== null;
-  await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY);
+  const existed = await withPanicLock(async tx => {
+    const present = await getSettingFresh(SETTINGS_KEYS.WARRANT_CANARY, tx);
+    await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY, tx);
+    await quarantine(tx);
+    return present !== null;
+  });
+  forgetSetting(SETTINGS_KEYS.WARRANT_CANARY);
 
   if (existed) {
     await logAdminAction(event, session.user, {

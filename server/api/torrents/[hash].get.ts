@@ -1,4 +1,6 @@
 import { otherVersions } from '../../utils/releaseVersions';
+import { canAccessTorrent, isStaffActor } from '../../../shared/utils/contentRights';
+import { importedIds } from '../../federation/catalog';
 import { db, schema } from '../../db';
 import { listPage } from '~~/shared/utils/listPages';
 import { count, eq } from 'drizzle-orm';
@@ -43,14 +45,8 @@ export default defineEventHandler(async (event) => {
     },
   });
 
-  const canView =
-    torrent &&
-    (torrent.isApproved ||
-      torrent.uploaderId === user.id ||
-      user.isAdmin ||
-      user.isModerator);
-
-  if (!torrent || !canView) {
+  // Staff retain access to the moderation record after withdrawal.
+  if (!torrent || (!isStaffActor(user) && !canAccessTorrent(user, torrent))) {
     throw createError({
       statusCode: 404,
       message: 'Torrent not found',
@@ -58,19 +54,23 @@ export default defineEventHandler(async (event) => {
   }
 
   // Get live data from Redis
-  const [stats, peers, total, versions] = await Promise.all([
+  const [stats, peers, total, versions, imported] = await Promise.all([
     getStats(infoHash),
     getPeers(infoHash),
     value == null ? undefined : db.select({ n: count() }).from(schema.torrentComments)
       .where(eq(schema.torrentComments.torrentId, torrent.id)),
     torrent.isApproved && torrent.isActive ? otherVersions(torrent) : [],
+    importedIds(db, [torrent]),
   ]);
 
   // Extract tags from torrentTags relation
   const tags = torrent.torrentTags?.map((tt) => tt.tag) || [];
 
+  const {storageHold,...publicTorrent}=torrent;
   return {
-    ...torrent,
+    ...publicTorrent,
+    strictHold: isStaffActor(user) && !!storageHold,
+    federated: imported.has(torrent.id),
     versions,
     ...(total && { commentPagination: slice.pagination(total[0]?.n ?? 0) }),
     tags,

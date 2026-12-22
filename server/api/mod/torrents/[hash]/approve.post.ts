@@ -3,7 +3,7 @@ import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { logAdminAction } from '~~/server/utils/adminLog';
 import { creditUploadBonus } from '~~/server/utils/bonus';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { invalidateTrackerTorrents } from '~~/server/tracker/client';
 
 export default defineEventHandler(async (event) => {
@@ -25,7 +25,8 @@ export default defineEventHandler(async (event) => {
     const [row] = await tx
       .update(schema.torrents)
       .set({ isApproved: true })
-      .where(eq(schema.torrents.infoHash, hash.toLowerCase()))
+      .where(and(eq(schema.torrents.infoHash, hash.toLowerCase()), eq(schema.torrents.isActive, true),
+        eq(schema.torrents.isApproved, false), isNull(schema.torrents.storageHold)))
       .returning({
         id: schema.torrents.id,
         infoHash: schema.torrents.infoHash,

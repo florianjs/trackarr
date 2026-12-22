@@ -42,20 +42,20 @@ export default defineEventHandler(async (event) => {
   }
 
   // Get user passkey
-  const users = await db
+  const [user] = await db
     .select({ passkey: schema.users.passkey, username: schema.users.username })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1);
 
-  if (users.length === 0) {
+  if (!user) {
     throw createError({
       statusCode: 404,
       message: 'User not found',
     });
   }
 
-  const { passkey, username } = users[0];
+  const { passkey, username } = user;
   const { block, reason } = parsed.data;
 
   if (block) {

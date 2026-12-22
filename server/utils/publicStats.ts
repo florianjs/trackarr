@@ -73,6 +73,8 @@ async function catalogueStats(): Promise<CatalogueStats> {
       .groupBy(sql`1`),
   ]);
 
+  // COUNT without GROUP BY always yields a row, even on an empty site.
+  if (!totals || !catalogue) throw new Error('Missing catalogue statistics');
   const stats = {
     members: totals.members,
     shared: Number(totals.shared),

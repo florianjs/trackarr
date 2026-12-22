@@ -13,6 +13,16 @@ export function isStaffActor(actor: ContentActor | null | undefined): boolean {
   return !!actor && (!!actor.isAdmin || !!actor.isModerator);
 }
 
+/** Pending uploads belong to the uploader and staff. A federated proposal
+ * has no uploader. Nobody can download a withdrawn listing. */
+export function canAccessTorrent(actor: ContentActor, torrent: {
+  isActive: boolean;
+  isApproved: boolean;
+  uploaderId: string | null;
+}): boolean {
+  return torrent.isActive && (torrent.isApproved || actor.id === torrent.uploaderId || isStaffActor(actor));
+}
+
 export function canEditContent(
   actor: ContentActor | null | undefined,
   content: { authorId: string | null },

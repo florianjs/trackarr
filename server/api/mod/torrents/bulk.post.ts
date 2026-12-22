@@ -1,5 +1,5 @@
 import { lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db, schema } from '~~/server/db';
 import { redis } from '~~/server/redis/client';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
@@ -36,7 +36,8 @@ export default defineEventHandler(async (event) => {
             const [row] = await tx
               .update(schema.torrents)
               .set({ isApproved: true })
-              .where(and(eq(schema.torrents.infoHash, infoHash), eq(schema.torrents.isApproved, false)))
+              .where(and(eq(schema.torrents.infoHash, infoHash), eq(schema.torrents.isApproved, false),
+                isNull(schema.torrents.storageHold), eq(schema.torrents.isActive, true)))
               .returning({
                 id: schema.torrents.id,
                 infoHash: schema.torrents.infoHash,

@@ -27,6 +27,11 @@ async function main() {
   const files = guardedMigrations(await readdir(MIGRATIONS_DIR));
   const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
   try {
+    // Row triggers depend on tables created by push on a fresh install.
+    if (process.argv.includes('--after-push')) {
+      await sql.unsafe(await readFile(join(MIGRATIONS_DIR, 'federation-hooks.sql'), 'utf8'));
+      return;
+    }
     // Fresh database: these files alter tables push has not created yet.
     // Push builds the whole schema from scratch, and on empty tables it has
     // nothing to ask
