@@ -494,7 +494,7 @@ docker compose -f docker-compose.prod.yml logs -f tracker  # Tracker only
 npm run dev              # Start dev server (HMR), without the tracker
 npm run build            # Production build
 npm test                 # Unit & security tests (Vitest)
-npx drizzle-kit push     # Push schema changes
+npm run db:push          # Push schema changes, guarded SQL and triggers
 npx drizzle-kit studio   # Database GUI
 ```
 
