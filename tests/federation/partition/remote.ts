@@ -8,6 +8,8 @@ import { stop } from '../v1/cluster';
 import { sample } from './metrics';
 import { checkTraffic, swarms, type Timing } from './workload';
 import type { Site, Name } from './services';
+import { coldTorrents } from './services';
+import { leadMs, warmupOffsets, warmupStats, type Warmup } from './warmup';
 import { checkHandlers, serverPeriods, type RemoteSamples } from './handler';
 import { readSummary } from './reads';
 
@@ -59,18 +61,35 @@ function worker(host:string,docker:boolean,sites:Site[],trackers:Map<Name,string
 }
 
 export async function remoteDriver(sites:Site[],trackers:Map<Name,string>,timing:Timing,hosts:string[],
-  journals:Map<Name,()=>Promise<unknown>>) {
+  journals:Map<Name,()=>Promise<unknown>>,warmup?:Warmup) {
   assert.equal(new Set(hosts).size,2);
   assert(hosts.length===2 && hosts.every(host=>/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(host)));
+  if(warmup) await coldTorrents(sites);
+  const base=Date.now()+250;
+  const offsets=warmup && warmupOffsets(warmup);
+  const stamps=new Map<Name,number[]>();
   // Never send the owner's key to a generator.
-  for(const {name,owner} of sites) {
-    await Promise.all(Array.from({length:swarms},async (_,i)=>{
-      const hash=sample(name,100+i).hash.replace(/../g,b=>'%'+b);
-      const res=await fetch(trackers.get(name)+'?info_hash='+hash+'&compact=1&passkey='+owner+
-        '&peer_id=-TR4000-000000000001&port=6881&left=0',{redirect:'error',signal:AbortSignal.timeout(3000)});
-      await res.arrayBuffer();
-      assert(res.ok && res.headers.has('x-lab-timing'));
+  for(const {name} of sites) stamps.set(name,[]);
+  async function seed({name,owner}:Site,i:number) {
+    const hash=sample(name,100+i).hash.replace(/../g,b=>'%'+b);
+    const res=await fetch(trackers.get(name)+'?info_hash='+hash+'&compact=1&passkey='+owner+
+      '&peer_id=-TR4000-000000000001&port=6881&left=0',{redirect:'error',signal:AbortSignal.timeout(3000)});
+    await res.arrayBuffer();
+    assert(res.ok && res.headers.has('x-lab-timing'));
+    if(warmup) {
+      const fields=res.headers.get('x-lab-timing')!.split(' ').map(Number);
+      assert(fields.length===7 && (fields[6]!&2),'Torrent cache was not cold');
+      stamps.get(name)![i]=fields[0]!;
+    }
+  }
+  if(offsets) {
+    await Promise.all(offsets.map(async (offset,i)=>{
+      while(Date.now()<base+offset) await sleep(base+offset-Date.now());
+      await Promise.all(sites.map(site=>seed(site,i)));
     }));
+    await sleep(Math.max(0,base+leadMs-5000-Date.now()));
+  } else {
+    for(const site of sites) await Promise.all(Array.from({length:swarms},(_,i)=>seed(site,i)));
   }
   const workers:ReturnType<typeof worker>[]=[];
   const close=()=>Promise.all(workers.map(w=>w.close()));
@@ -78,7 +97,11 @@ export async function remoteDriver(sites:Site[],trackers:Map<Name,string>,timing
     workers.push(worker(hosts[0]!,false,sites.filter(s=>s.name!=='b'),trackers,timing));
     workers.push(worker(hosts[1]!,true,sites.filter(s=>s.name==='b'),trackers,timing));
     await Promise.all(workers.map(w=>w.ready()));
-    const start=Date.now()+1500;
+    const start=warmup ? base+leadMs : Date.now()+1500;
+    if(warmup) {
+      assert(start-Date.now()>500,'SSH startup missed scheduled warmup');
+      await sleep(Math.max(0,start-Date.now()-1500));
+    }
     for(const w of workers) w.go(start);
     while(Date.now()<start) await sleep(start-Date.now());
     return {
@@ -97,7 +120,8 @@ export async function remoteDriver(sites:Site[],trackers:Map<Name,string>,timing
         const periods=serverPeriods(samples,start,timing.duration);
         const reads=await Promise.all(samples.map(async sample=>
           readSummary(sample,await journals.get(sample.name)!())));
-        return {traffic:{...traffic,range,periods,reads},stats};
+        const prefill=warmup && samples.map((s,i)=>warmupStats(s,reads[i]!,start,stamps.get(s.name)!,warmup));
+        return {traffic:{...traffic,range,periods,reads,prefill},stats};
       },
     };
   } catch(error) {

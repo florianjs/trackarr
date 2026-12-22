@@ -17,7 +17,8 @@ import { cadence, corpus, measure, operations, sample, sha256, snapshot, summary
 import { prepareRecovery, type Recovery } from './rebuild';
 import { driver, reconcile } from './traffic';
 import { remoteDriver } from './remote';
-import { remoteComparisons, remotePlan } from './handler';
+import { prefillSchedule, remoteComparisons, remotePlan } from './handler';
+import { leadMs, warmupPlan } from './warmup';
 import { comparisons, plan, rates, recoveryBatches, standard, swarms, timingPlan, type Timing, type Window } from './workload';
 
 const load = process.argv[2]==='--load';
@@ -25,11 +26,12 @@ const quick = process.argv[load?3:2]==='--quick';
 const timed = load && process.argv[3]==='--timing';
 const remote = load && process.argv[3]==='--generators';
 const shifted=remote && process.argv[6]==='--shift';
-assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed)+3*Number(remote)+Number(shifted));
-const schedule:Timing[]=remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
+const warmup=remote && process.argv[6]==='--warmup';
+assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed)+3*Number(remote)+Number(shifted||warmup));
+const schedule:Timing[]=warmup ? prefillSchedule : remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
   .map(rebuilding=>({...standard,recoveryAt:rebuilding?0:null}));
 const waves = load ? schedule.length : quick ? 2 : 6;
-const root = 'e2e-results/federation/'+(remote?'http-vps':timed?'http-timing':load?'http-load':'partition');
+const root = 'e2e-results/federation/'+(warmup?'http-warmup':remote?'http-vps':timed?'http-timing':load?'http-load':'partition');
 mkdirSync(root,{recursive:true});
 const out = mkdtempSync(root+(quick ? '/quick-' : '/run-'));
 const input = JSON.stringify(corpus(waves))+'\n';
@@ -119,27 +121,35 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     await due(route.from.db,route.peer.id);
     await synchronize(route.from.db,route.peer,await route.current(),send(route),()=>{});
   };
+  const checkInitialLinks = async () => {
+    for (const route of paths) {
+      assert(await checkPartner(route.from.db,route.peer,await route.current(),send(route)));
+    }
+  };
   const results = [];
   let next = 0;
   for (let wave=0; wave<waves; wave++) {
     // Respect the actual inbound Redis windows, even when bypassing the
     // scheduler timer. A short packet loss must not simulate canary withdrawal.
-    await sleep(Math.max(0,next-performance.now()));
+    // Warmup already waits leadMs before any catalogue request. Adding it
+    // after the full cooldown risks exceeding 3 * INTERVAL across a cut.
+    await sleep(Math.max(0,next-performance.now()-(warmup ? leadMs : 0)));
     if(shifted && wave===waves/2) await sleep(7000);
     const blocked = wave%2===1;
     if(!job) await Promise.all(sites.map(s=>publish(s,wave)));
-    if (!wave) {
-      for (const route of paths) {
-        assert(await checkPartner(route.from.db,route.peer,await route.current(),send(route)));
-      }
-    }
+    if (!wave && !warmup) await checkInitialLinks();
     const before = await toB.current();
     const budgets=await job?.budgets();
     const timing=schedule[wave]!;
-    const client=remote ? await remoteDriver(sites,trackers,timing,process.argv.slice(4,6),journals)
+    const client=remote ? await remoteDriver(sites,trackers,timing,process.argv.slice(4,6),journals,
+      warmup ? warmupPlan[wave] : undefined)
       : job ? await driver(sites,trackers,timing) : null;
     try {
+      // Start the first clearance with the first transfer. Checking before
+      // warmup would age it by another 28 s across the following A->B cut.
+      if (!wave && warmup) await checkInitialLinks();
       const publishing=Date.now();
+      if(warmup) assert(performance.now()>=next,'Catalogue cooldown not complete');
       if(job) await Promise.all(sites.map(s=>publish(s,wave)));
       const counts = bridge.counts();
       bridge.partition(blocked);
@@ -256,9 +266,10 @@ try {
       phase,operation,...summary(results.filter(r=>r.phase===phase).flatMap(r=>r.readings[operation])),
     })));
     const [postgres] = await a.sql`show server_version`;
-    const distributed=remote ? remoteComparisons(windows) : undefined;
+    const distributed=remote ? remoteComparisons(windows,warmup) : undefined;
     const comparison=distributed ? distributed.client : load ? comparisons(windows,timed) : undefined;
-    const report = {mode:remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+    const report = {mode:warmup?'warmup':remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+      warmupPlan:warmup ? warmupPlan : undefined,
       handlerComparisonUs:distributed?.handler,
       midpointPauseMs:remote ? (shifted?7000:0) : undefined,
       cadence:load?{rates,seconds:schedule[0]!.duration,swarms,recoveryBatches}:cadence,percentiles,recoveryMs,comparison,

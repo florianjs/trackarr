@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { corpus, sha256, summary } from './federation/partition/metrics';
 import { checkHandlers, remoteComparisons, remotePlan, serverPeriods } from './federation/partition/handler';
 import { readSummary } from './federation/partition/reads';
+import { leadMs, peakKeys, warmupOffsets, warmupPlan, warmupStats } from './federation/partition/warmup';
 import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
 
 describe('federation partition measurements',()=>{
@@ -125,6 +126,54 @@ describe('concurrent HTTP and recovery workload',()=>{
 });
 
 describe('isolated announce generators',()=>{
+  it('compares grouped and staggered starts at equal mean age in both link states',()=>{
+    const grouped=warmupOffsets('grouped'),spread=warmupOffsets('staggered');
+    expect(grouped).toEqual(Array(32).fill(3100));
+    expect(spread).toEqual(Array.from({length:32},(_,i)=>200*i));
+    expect(spread.reduce((a,b)=>a+b)).toBe(grouped.reduce((a,b)=>a+b));
+    for (const parity of [0,1]) {
+      expect(warmupPlan.filter((_,i)=>i%2===parity)).toEqual(['grouped','staggered','staggered','grouped']);
+    }
+    const windows=warmupPlan.map((mode,i)=>({
+      rebuilding:true,blocked:i%2===1,traffic:{start:0,end:10000,sites:(['a','b','c'] as const).map(name=>{
+        const n=rates[name]*11;
+        return {name,latency:Array<number>(n).fill(20),lag:Array<number>(n).fill(1),bytes:n*71,
+          handlerUs:Array<number>(n).fill(mode==='grouped'?12:9)};
+      })},
+    }));
+    const {client,handler}=remoteComparisons(windows,true);
+    expect(handler).toHaveLength(6);
+    expect(handler.every(r=>r.delta99===-25 && !r.noisy)).toBe(true);
+    expect(client.every(r=>r.delta99===0)).toBe(true);
+    windows[3]!.rebuilding=false;
+    expect(()=>remoteComparisons(windows,true)).toThrow();
+  });
+
+  it('counts keys across bucket boundaries in sliding half-open intervals',()=>{
+    const events=[{startUs:100_001,keys:3},{startUs:99_999,keys:4},{startUs:199_999,keys:2}];
+    expect(peakKeys(events,100_000)).toBe(7);
+    expect(peakKeys(events,100_001)).toBe(9);
+    expect(peakKeys([],100_000)).toBe(0);
+    expect(()=>peakKeys(events,0)).toThrow();
+    expect(events[0]!.keys).toBe(3);
+  });
+
+  it('requires every primed torrent to reload at the expected age',()=>{
+    const seed=warmupOffsets('staggered').map(t=>(t+1000)*1000);
+    const arrivalUs=seed.map(t=>t+30_050_000);
+    const site={name:'a' as const,latency:seed.map(()=>1),lag:seed.map(()=>0),socketWaitMs:seed.map(()=>0.2),
+      handlerUs:seed.map(()=>100),bytes:32*71,arrivalUs,reads:seed.map(()=>[10,50000,0,3,2])};
+    const events=arrivalUs.map(startUs=>({kind:'torrent',startUs,durationNs:20000,keys:1,completed:true}));
+    const trace=readSummary(site,{events,dropped:0});
+    const run=()=>warmupStats(site,trace,1000+leadMs,seed,'staggered');
+    expect(run()).toMatchObject({keys:32,peak100ms:1,peak1s:5,maxErrorMs:0,loadWaitUs:{p99:50}});
+    seed[1]!+=1000_000;
+    expect(run).toThrow();
+    seed[1]!-=1000_000;
+    site.reads[0]![4]=0;
+    expect(run).toThrow();
+  });
+
   it('distinguishes coalesced lookups, warmup batches and settings reloads',()=>{
     const site={name:'a' as const,latency:[5,5,5],handlerUs:[20,12,16],lag:[0,0,0],bytes:213,
       arrivalUs:[10000,10005,10008],reads:[[500,12000,0,3,2],[50,7000,0,3,0],[150,5000,3500,7,6]]};

@@ -7,6 +7,7 @@ import { createConnection, createServer, type Socket } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import Redis from 'ioredis';
 import * as schema from '../../../server/db/schema';
 import { parsePartners } from '../../../server/federation/protocol';
 import { generateApiKey } from '../../../server/utils/apiKey';
@@ -19,6 +20,17 @@ assert.match(process.env.REDIS_URL ?? '', /^redis:\/\/127\.0\.0\.1:\d+$/);
 assert(process.env.REDIS_PASSWORD===new URL(url).password);
 
 export type Name = 'a' | 'b' | 'c';
+
+// Use the normal invalidation path on the launcher's disposable Redis only.
+export async function coldTorrents(sites:Site[]) {
+  const redis=new Redis(process.env.REDIS_URL!,{password:process.env.REDIS_PASSWORD,maxRetriesPerRequest:1});
+  try {
+    for(const {name} of sites) {
+      const channel='partition-'+name+':tracker:invalidate';
+      assert(await redis.publish(channel,'torrents')>0,'Missing lab tracker subscriber');
+    }
+  } finally { await redis.quit(); }
+}
 export function databaseFor(name:Name|'sync'|'d'|'e') {
   const database=url.replace(/lab_a$/,'lab_'+name);
   const sql = postgres(database,{max:6,onnotice:()=>{}});

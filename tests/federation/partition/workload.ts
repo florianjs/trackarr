@@ -67,9 +67,9 @@ export function comparisons(windows:Window[],timed=false) {
   });
 }
 
-export function compare(windows:Window[],timing?:Timing) {
+export function compare(windows:Window[],timing?:Timing,variant=(w:Window,_i:number)=>w.rebuilding) {
   return names.flatMap((name,index)=>[false,true].map(blocked=>{
-    const group=(rebuilding:boolean)=>windows.filter(w=>w.blocked===blocked && w.rebuilding===rebuilding)
+    const group=(enabled:boolean)=>windows.filter((w,i)=>w.blocked===blocked && variant(w,i)===enabled)
       .map(w=>w.traffic.sites[index]!);
     const controls=group(false).map(s=>s.latency);
     const baseline=summary(controls.flat());

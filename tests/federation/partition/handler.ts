@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { summary } from './metrics';
 import { checkTraffic, compare, type Samples, type Window, type Timing } from './workload';
+import { warmupPlan } from './warmup';
 
 export type RemoteSamples=Samples & {arrivalUs:number[];handlerUs:number[]};
 const recovery={duration:10,burstAt:0,recoveryAt:2};
@@ -23,10 +24,13 @@ export function checkHandlers(traffic:{start:number;end:number;sites:RemoteSampl
   return {first:Math.max(...ranges.map(r=>r.first)),last:Math.min(...ranges.map(r=>r.last))};
 }
 
-export function remoteComparisons(windows:Window[]) {
-  assert.equal(windows.length,remotePlan.length);
+export const prefillSchedule=warmupPlan.map(()=>recovery);
+
+export function remoteComparisons(windows:Window[],warmup=false) {
+  const schedule=warmup ? prefillSchedule : remotePlan;
+  assert.equal(windows.length,schedule.length);
   const internal=windows.map((w,i)=>{
-    const timing=remotePlan[i]!;
+    const timing=schedule[i]!;
     assert.equal(w.blocked,i%2===1);
     assert.equal(w.rebuilding,timing.recoveryAt!==null);
     checkTraffic(w.traffic,timing);
@@ -36,7 +40,8 @@ export function remoteComparisons(windows:Window[]) {
     });
     return {...w,traffic:{...w.traffic,sites}};
   });
-  return {client:compare(windows,recovery),handler:compare(internal,recovery)};
+  const variant=warmup ? (_:Window,i:number)=>warmupPlan[i]==='staggered' : undefined;
+  return {client:compare(windows,recovery,variant),handler:compare(internal,recovery,variant)};
 }
 
 function validDurations(value:unknown,n:number):value is number[] {
