@@ -32,7 +32,7 @@ export function site(name:Name, config:string) {
 }
 export type Site = ReturnType<typeof site>;
 
-export async function launch(sites:Site[], children:ChildProcess[], load=false) {
+export async function launch(sites:Site[], children:ChildProcess[], load=false, instrument=false) {
   const trackers = new Map<Name,string>();
   const ports = new Map<Site,number>();
   let internal = 0, announce = '';
@@ -60,7 +60,8 @@ export async function launch(sites:Site[], children:ChildProcess[], load=false) 
       internal = await port();
       announce = 'http://127.0.0.1:'+http+'/announce';
       trackers.set(target.name,announce);
-      const tracker = spawn('tracker/target/'+(load?'release':'debug')+'/trackarr-tracker',[],{stdio:'ignore',env:{
+      const build=instrument?'announce-lab/release':load?'release':'debug';
+      const tracker = spawn('tracker/target/'+build+'/trackarr-tracker',[],{stdio:'ignore',env:{
         ...env,TRACKER_HTTP_PORT:String(http),TRACKER_INTERNAL_PORT:String(internal),
         TRACKER_LOOPBACK_ONLY:'true',RUST_LOG:'error',
       }});

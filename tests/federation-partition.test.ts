@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { corpus, sha256, summary } from './federation/partition/metrics';
+import { checkHandlers, remoteComparisons, remotePlan, serverPeriods } from './federation/partition/handler';
 import { arrivals, checkTraffic, comparisons, plan, rates, recoveryBatches, timingPlan, type Window } from './federation/partition/workload';
 
 describe('federation partition measurements',()=>{
@@ -119,5 +120,47 @@ describe('concurrent HTTP and recovery workload',()=>{
     const phase=fixture();
     phase[0]!.rebuilding=true;
     expect(()=>comparisons(phase)).toThrow();
+  });
+});
+
+describe('isolated announce generators',()=>{
+  it('keeps handler microseconds separate from round trips and client lag in milliseconds',()=>{
+    const windows=remotePlan.map(({recoveryAt},i)=>{
+      const sites=(['a','b','c'] as const).map(name=>{
+        const n=rates[name]*11;
+        const slow=recoveryAt!==null && name==='c' && i%2===1;
+        return {name,latency:Array<number>(n).fill(25),handlerUs:Array<number>(n).fill(slow?13:10),
+          lag:Array<number>(n).fill(0.5),bytes:n*71};
+      });
+      return {blocked:i%2===1,rebuilding:recoveryAt!==null,traffic:{sites,start:0,end:10000}};
+    });
+    expect(sha256(JSON.stringify(corpus(windows.length))+'\n')).toBe('843e024a03d4f928a4d607bcfd1a3fc1b1089f87cfa72073dd7590c141e4d6c5');
+    for (const cut of [false,true]) {
+      expect(windows.filter(w=>w.blocked===cut).map(w=>w.rebuilding)).toEqual([false,true,false,false,true,false]);
+    }
+    const {client,handler}=remoteComparisons(windows);
+    expect(client.every(r=>!r.over && r.baseline.p99===25)).toBe(true);
+    expect(handler.filter(r=>r.over)).toMatchObject([
+      {name:'c',blocked:true,baseline:{n:8800,p99:10},recovery:{n:4400,p99:13}},
+    ]);
+    expect(handler[0]!.bySecond![0]!.baseline.lag.p95).toBe(0.5);
+    expect(()=>remoteComparisons(windows.slice(1))).toThrow();
+    windows[0]!.traffic.sites[0]!.handlerUs.pop();
+    expect(()=>remoteComparisons(windows)).toThrow();
+  });
+
+  it('uses the tracker clock for overlap, including out-of-order replies and edge samples',()=>{
+    const sample={name:'a' as const,latency:[5,5,5,5],handlerUs:[2,4,8,16],lag:[0,0,0,0],bytes:284,
+      arrivalUs:[990000,2200000,1500000,3010000]};
+    const other={...sample,name:'b' as const,arrivalUs:[1100000,1800000,2300000,2900000]};
+    const traffic={start:1000,end:3000,sites:[sample,other]};
+    expect(checkHandlers(traffic)).toEqual({first:1100,last:2900});
+    expect(serverPeriods([sample],1000,2)[0]).toMatchObject({
+      outside:2,byArrivalSecondUs:[{n:1,p99:8},{n:1,p99:4}],
+    });
+    for(const handlerUs of [[1],[1,1,1,0],[1,1,1,NaN],[1,1,1,5001]]) {
+      expect(()=>checkHandlers({...traffic,sites:[{...sample,handlerUs}]})).toThrow();
+    }
+    expect(()=>checkHandlers({...traffic,start:5000})).toThrow();
   });
 });

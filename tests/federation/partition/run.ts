@@ -16,16 +16,19 @@ import { launch, relay, shutdown, site, type Site, type Name, type databaseFor }
 import { cadence, corpus, measure, operations, sample, sha256, snapshot, summary } from './metrics';
 import { prepareRecovery, type Recovery } from './rebuild';
 import { driver, reconcile } from './traffic';
+import { remoteDriver } from './remote';
+import { remoteComparisons, remotePlan } from './handler';
 import { comparisons, plan, rates, recoveryBatches, standard, swarms, timingPlan, type Timing, type Window } from './workload';
 
 const load = process.argv[2]==='--load';
 const quick = process.argv[load?3:2]==='--quick';
 const timed = load && process.argv[3]==='--timing';
-assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed));
-const schedule:Timing[]=timed ? timingPlan : plan.slice(0,quick?4:plan.length)
+const remote = load && process.argv[3]==='--generators';
+assert.equal(process.argv.length,2+Number(load)+Number(quick)+Number(timed)+3*Number(remote));
+const schedule:Timing[]=remote ? remotePlan : timed ? timingPlan : plan.slice(0,quick?4:plan.length)
   .map(rebuilding=>({...standard,recoveryAt:rebuilding?0:null}));
 const waves = load ? schedule.length : quick ? 2 : 6;
-const root = 'e2e-results/federation/'+(timed?'http-timing':load?'http-load':'partition');
+const root = 'e2e-results/federation/'+(remote?'http-vps':timed?'http-timing':load?'http-load':'partition');
 mkdirSync(root,{recursive:true});
 const out = mkdtempSync(root+(quick ? '/quick-' : '/run-'));
 const input = JSON.stringify(corpus(waves))+'\n';
@@ -131,7 +134,8 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
     const before = await toB.current();
     const budgets=await job?.budgets();
     const timing=schedule[wave]!;
-    const client=job ? await driver(sites,trackers,timing) : null;
+    const client=remote ? await remoteDriver(sites,trackers,timing,process.argv.slice(4))
+      : job ? await driver(sites,trackers,timing) : null;
     try {
       const publishing=Date.now();
       if(job) await Promise.all(sites.map(s=>publish(s,wave)));
@@ -170,6 +174,10 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
           return result;
         };
         const [{traffic,stats},recovery]=await Promise.all([client.read(),rebuild()]);
+        if(recovery && remote) {
+          assert(traffic.range);
+          assert(traffic.range.first<=recovery.started && traffic.range.last>=recovery.batches.at(-1)!.at);
+        }
         assert(publishing>=traffic.start && publishing<traffic.end);
         await others;
         if(!blocked) await requestB;
@@ -235,7 +243,7 @@ async function scenario(ports:Map<Site,number>,announce:string,bridge:Awaited<Re
 
 const started = performance.now();
 try {
-  const {ports,announce,trackers} = await launch(sites,children,load);
+  const {ports,announce,trackers} = await launch(sites,children,load,remote);
   const bridge = await relay(ports.get(b)!);
   try {
     await setup();
@@ -246,13 +254,15 @@ try {
       phase,operation,...summary(results.filter(r=>r.phase===phase).flatMap(r=>r.readings[operation])),
     })));
     const [postgres] = await a.sql`show server_version`;
-    const comparison=load ? comparisons(windows,timed) : undefined;
-    const report = {mode:timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+    const distributed=remote ? remoteComparisons(windows) : undefined;
+    const comparison=distributed ? distributed.client : load ? comparisons(windows,timed) : undefined;
+    const report = {mode:remote?'vps':timed?'timing':quick?'quick':'full',manifestSHA256:digest,
+      handlerComparisonUs:distributed?.handler,
       cadence:load?{rates,seconds:schedule[0]!.duration,swarms,recoveryBatches}:cadence,percentiles,recoveryMs,comparison,
       elapsedMs:Math.round(performance.now()-started),connections:bridge.counts(),
       environment:{platform:process.platform,arch:process.arch,cpu:cpus()[0]?.model,cores:cpus().length,
         node:process.version,postgres:postgres?.server_version,redis:'7-alpine',
-        rust:execFileSync('rustc',['--version'],{encoding:'utf8'}).trim(),tracker:load?'release':'debug'},
+        rust:execFileSync('rustc',['--version'],{encoding:'utf8'}).trim(),tracker:remote?'announce-timing':load?'release':'debug'},
       waves:results.map(({readings,...rest})=>({...rest,stats:measured.map(operation=>({
         operation,...summary(readings[operation]),
       }))})),
@@ -261,7 +271,9 @@ try {
     if(comparison) {
       console.table(comparison.map(({name,blocked,timing,delta95,delta99,noisy,over})=>
         ({name,blocked,...timing,delta95,delta99,noisy,over})));
-      if(!quick && comparison.some(r=>r.noisy || r.over)) process.exitCode=1;
+      if(distributed) console.table(distributed.handler.map(({name,blocked,delta95,delta99,noisy,over})=>
+        ({name,blocked,delta95,delta99,noisy,over})));
+      if(!quick && [...comparison,...(distributed?.handler??[])].some(r=>r.noisy || r.over)) process.exitCode=1;
     } else console.table(percentiles);
   } finally { await bridge.close(); }
 } finally {

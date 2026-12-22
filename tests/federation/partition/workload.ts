@@ -33,7 +33,7 @@ export function arrivals(rate:number,{duration,burstAt}:Timing=standard) {
 
 export type Endpoint = {name:Name; announce:string; owner:string; reader:string};
 export type Samples = {name:Name; latency:number[]; lag:number[]; bytes:number};
-export type Traffic = {start:number; end:number; sites:Samples[]};
+export type Traffic = {start:number; end:number; sites:Samples[]; range?:{first:number;last:number}};
 export type Window = {blocked:boolean; rebuilding:boolean; traffic:Traffic};
 
 export function checkTraffic(traffic:Traffic,{duration,burstAt}:Timing=standard) {
@@ -67,7 +67,7 @@ export function comparisons(windows:Window[],timed=false) {
   });
 }
 
-function compare(windows:Window[],timing?:Timing) {
+export function compare(windows:Window[],timing?:Timing) {
   return names.flatMap((name,index)=>[false,true].map(blocked=>{
     const group=(rebuilding:boolean)=>windows.filter(w=>w.blocked===blocked && w.rebuilding===rebuilding)
       .map(w=>w.traffic.sites[index]!);
