@@ -350,6 +350,12 @@ Not a limit: the Rust tracker itself (0.15 core per 1,000 announces per second, 
 - Not covered: image and avatar uploads, the upload assistant, admin pages, the high-availability setup, IPv6, attacks.
 :::
 
+## HTTP announces during recovery
+
+Run `bash tests/federation/lab.sh --partition --load` separately from other tests. It starts three release trackers and schedules 500, 100 and 200 local HTTP announces per second, doubling the rates for the first second of every eight-second window. Each tracker uses two synthetic accounts and 32 warmed torrents. No real member addresses are exchanged.
+
+The driver alternates healthy links and a one-way outage. B and C also reconstruct two catalogues in half the windows. Inspect `comparison` in the newest `e2e-results/federation/http-load/run-*/report.json`. Compare each site with and without recovery under the same network condition. The full run flags increases or variation between controls above 5% at p95 or 10% at p99. Check the generator's scheduling delay alongside the latency. All processes share a machine and database server. Use dedicated hardware to validate a capacity decision.
+
 ## Peer discovery lab
 
 Run `bash tests/federation/clients/load.sh --paired` on an idle host, separately from other tests. Use the same hardware and compiler for both versions. Read `matrix.log` and `report.md` under `e2e-results/federation/v2/paired/local/`. Save this directory before repeating the test. The shorter run without the flag still writes to `e2e-results/federation/v2/load/`.

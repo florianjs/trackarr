@@ -304,6 +304,8 @@ Use `bash tests/federation/clients/load.sh --paired` separately on an idle machi
 
 ## Local verification
 
+To check local HTTP announces during catalogue synchronization and simultaneous recovery of two successors, build Nuxt and cache the locked Rust dependencies first. With Docker images `postgres:17-alpine` and `redis:7-alpine` available, run `bash tests/federation/lab.sh --partition --load --quick` for a functional check. Omit `--quick` on an idle host for the [repeated latency comparison](./server-sizing.md#http-announces-during-recovery). The exercise uses synthetic accounts and loopback services.
+
 From the repository root with dependencies installed and a local Docker image for `postgres:17-alpine`, run `bash tests/federation/lab.sh`. This checks fresh installation, repeat migrations, rollback, interrupted offers and stale copy handling. It creates three temporary catalogue databases and a fourth database for two competing Node workers. It tests replays, an expired worker, overload and interrupted batch recovery using local exchanges. It does not contact public trackers.
 
 Run `bash tests/federation/lab.sh --capacity` to test competing Node processes against one database. The second part simulates two recipients with the origin offline and one custodian slowing down. It reports synthetic payload sizes and simulated seconds. The optional tracker run also checks local announces and scrapes with all federation slots occupied.

@@ -28,3 +28,36 @@ Each eight-second window schedules 200 local Rust announces, 200 indexed SQL rea
 - A short run has only 40 web requests per phase. Its web p99 is the slowest request. Use the full run for a local baseline. This is a functional exercise on loopback, not a production latency threshold.
 
 The launcher stops its own processes and disposable services on completion. Keep raw results in the ignored directory.
+
+## HTTP announces during recovery
+
+With the same prerequisites, run these separately from other load tests.
+
+```sh
+bash tests/federation/lab.sh --partition --load --quick
+bash tests/federation/lab.sh --partition --load
+```
+
+In this variant A, B and C each run the standard release Rust tracker and Nuxt on loopback. A separate Node process warms up a seeder and a downloader on each of 32 private local torrents per site. It then schedules eight seconds of compact HTTP announces at fixed arrival times. All three sites double their rate in the first second, including control windows. Every timed reply must return the expected interval, local counts and exact compact seeder endpoint. A failed request fails the test. The private credentials travel to the generator over a pipe.
+
+| Site | First second | Each subsequent second | Timed requests per window |
+|---|---:|---:|---:|
+| A | 1,000 | 500 | 4,500 |
+| B | 200 | 100 | 900 |
+| C | 400 | 200 | 1,800 |
+
+These are repeated announces on warmed sessions. The offered rates correspond to the average renewals of 300,000, 60,000 and 120,000 peers at a 600-second interval. The test only holds 64 local peers per tracker. It measures the HTTP path with catalogue synchronization and excludes web downloads, separate SQL probes, remote peer discovery and media transfers.
+
+### What overlaps
+
+Each window publishes one new listing per site during the HTTP workload. Odd windows interrupt A's outbound connection to B. The first four windows run without recovery, with recovery, with recovery and without recovery. The full test repeats those network conditions with the recovery assignments reversed.
+
+A separate synthetic origin gives B and C signed mandates over distinct copies in a separate category. Both custodians record its closure in quarantine. The driver backdates the mandates and incident declarations by just over an hour during setup, checks that early approval fails, then restores its real clock before measurements. A temporary outage of A never authorizes recovery.
+
+B and C share their real database and transfer budget between catalogue and recovery work. Each recovery window requires both approvals. Each second the custodians send one encrypted package to D and one to E, alternating recipients. The driver invokes the manual succession functions directly and checks exact metadata, provenance, pending moderation, empty account tables, queue drainage and byte accounting across the five active databases. It checks that delivery finishes inside the HTTP window. The manual path has no external transport. All six databases share one disposable PostgreSQL server.
+
+### Reading the results
+
+Inspect the new directory in `e2e-results/federation/http-load/`. The manifest identifies the catalogue publications. Each `http-*.json` records client timings and scheduling delays in milliseconds, recovery completion times, envelope sizes and byte totals. `wave-*.json` includes route and resource measurements. The primary announce series is site A. See `siteStats` for all three sites, the initial burst and the steady period.
+
+In `report.json`, `comparison` pools the raw samples separately for each site and network condition. The baseline uses the same synchronization without recovery. A full run exits with status 1 when the recovery increase or the spread between control windows exceeds 5% at p95 or 10% at p99. Spread is the higher control percentile divided by the lower, minus one. The four-window smoke test reports the changes but cannot measure control spread. Its exit status checks functionality only. A passing run on a shared development machine cannot establish production capacity.
