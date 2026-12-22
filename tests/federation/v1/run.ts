@@ -1,20 +1,29 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { cluster, remote, topology, type Name } from './cluster';
 import { connect, manifest, digest, type Site } from './fixture';
 import { restore } from './restore';
 import { testMembers } from './members';
+import { checkHandover } from './evidence';
 
 // Keep the signed-off V1 rehearsal artifacts when checking a tracker change.
 const suite=process.env.LAB_RELEASE==='1'?'release':process.env.LAB_RUST_ISOLATION==='1'?'rust':'v1';
-const out='e2e-results/federation/'+suite+'/'+(remote?'vps':'local');
+const handover=process.env.LAB_HANDOVER==='1';
+const root='e2e-results/federation/'+(handover?'handover':suite+'/'+(remote?'vps':'local'));
+mkdirSync(root,{recursive:true});
+const out=handover ? mkdtempSync(root+'/run-') : root;
 const path=dirname(process.argv[2]!)+'/anchor.json';
 const start=performance.now();
 const active=new Map<Name,Awaited<ReturnType<typeof cluster>>>();
 const clients:Site[]=[];
+const released:Name[]=[];
+async function release(db:Awaited<ReturnType<typeof cluster>>) {
+  await db.close();
+  released.push(db.name);
+}
 async function launch(name:Name) {
   const db=await cluster(name);
   active.set(name,db);
@@ -27,11 +36,10 @@ async function origin(b:Site,c:Site) {
   });
   const [code]=await once(child,'exit');
   assert.equal(code,0,'origin preparation');
-  await a.close();
+  await release(a);
   active.delete('A');
 }
 
-mkdirSync(out,{recursive:true});
 const frozen=JSON.stringify(manifest,null,2);
 writeFileSync(out+'/manifest.json',frozen);
 try {
@@ -55,7 +63,14 @@ try {
   writeFileSync(out+'/results.json',JSON.stringify(report,null,2));
   console.log('Verified',out,report.elapsedMs);
 } finally {
-  await Promise.allSettled(clients.map(s=>s.client.end({timeout:3})));
-  const released=await Promise.allSettled([...active.values()].map(s=>s.close()));
-  for (const result of released) if (result.status==='rejected') throw result.reason;
+  const connections=await Promise.allSettled(clients.map(s=>s.client.end({timeout:3})));
+  const cleanup=await Promise.allSettled([...active.values()].map(release));
+  for (const result of [...cleanup,...connections]) if (result.status==='rejected') throw result.reason;
+}
+if (handover) {
+  const results=readFileSync(out+'/results.json');
+  const receipt={released:released.sort(),resultsSHA256:digest(results)};
+  checkHandover(readFileSync(out+'/manifest.json','utf8'),results,receipt);
+  writeFileSync(out+'/receipt.json',JSON.stringify(receipt,null,2)+'\n');
+  console.log('Handover evidence checked:',out);
 }

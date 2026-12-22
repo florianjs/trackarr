@@ -1,31 +1,15 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import bencode from 'bencode';
 import postgres from 'postgres';
 import * as schema from '../../../server/db/schema';
 import { succession, successionSchema } from '../../../server/federation/succession';
 import { parsePartners } from '../../../server/federation/protocol';
 import { secret, type Name } from './cluster';
 
-// Independent oracle: generate the expected bytes before any uploads and
-// without the application's normalizer, catalogue or recovery functions.
-export const digest=(data:Uint8Array)=>createHash('sha256').update(data).digest('hex');
-export const samples=Array.from({length:6},(_,i)=>{
-  const payload=Buffer.from('test payload '+i);
-  const info={name:'v1-sample-'+i+'.bin',private:1,length:payload.length,'piece length':16384,
-    pieces:createHash('sha1').update(payload).digest()};
-  const raw=Buffer.from(bencode.encode(info));
-  const hash=createHash('sha1').update(raw).digest('hex');
-  const bytes=Buffer.from(bencode.encode({info}));
-  return {hash,info,bytes,expected:{hash,infoSHA256:digest(raw),torrentSHA256:digest(bytes),size:bytes.length}};
-});
-export const hashes=samples.map(item=>item.hash);
-export const allowed=hashes.slice(0,4);
-export const reduced=[allowed[0]!,allowed[2]!];
-export const manifest={objects:samples.map(item=>item.expected),allowed,reduced,
-  withdrawn:hashes[4],outsideMandate:hashes[5]};
+export { digest, samples, hashes, allowed, reduced, manifest } from './manifest';
+
 export const [ab,ac]=parsePartners('b.example@8.8.8.8@'+'ab'.repeat(32)+',c.example@8.8.8.8@'+'ac'.repeat(32));
 export const [ba]=parsePartners('a.example@8.8.8.8@'+'ab'.repeat(32));
 export const [ca]=parsePartners('a.example@8.8.8.8@'+'ac'.repeat(32));

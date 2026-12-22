@@ -57,16 +57,19 @@ async function verify(target:Site,expected:string[],id:string,anchor:Anchor) {
   const grant=grantSchema.parse(JSON.parse(cases[0]!.mandate));
   assert.equal(grant.body.origin,anchor.pin);
   assert.equal(grant.body.id,id);
+  const objects=[];
   for (const row of rows) {
     const item=grant.body.items.find(entry=>entry.hash===row.hash);
     const original=anchor.main.revisions.find(entry=>entry.hash===row.hash);
     assert(original && item);
-    assert.equal(digest(row.data),item.digest);
-    assert.equal(digest(Buffer.from(JSON.stringify(item))),original.revision);
+    const revision=digest(Buffer.from(JSON.stringify(item)));
+    const sha256=digest(row.data);
+    assert.equal(sha256,item.digest);
+    assert.equal(revision,original.revision);
+    objects.push({hash:item.hash,sha256,revision});
   }
   assert.equal(JSON.parse(cases[0]!.evidence).length,2);
-  return {expected:expected.length,recovered:rows.length,forbidden:0,privateAccounts:0,
-    objects:rows.map(r=>({hash:r.hash,sha256:digest(r.data)}))};
+  return {expected:expected.length,recovered:rows.length,forbidden:0,privateAccounts:0,objects};
 }
 
 export async function restore(b:Site,c:Site,d:Site,e:Site,anchor:Anchor) {
@@ -110,7 +113,7 @@ export async function restore(b:Site,c:Site,d:Site,e:Site,anchor:Anchor) {
       await fail(c.run(decision));
     }
     const [intact]=await b.site.select({bytes:schema.torrents.torrentData}).from(schema.torrents).where(where);
-    assert(intact?.bytes?.equals(original.bytes));
+    assert(intact && intact.bytes?.equals(original.bytes));
     await alter(intact.bytes);
     const approvals=await Promise.all([b,c].map(async keeper=>approvalSchema.parse((await keeper.run(decision)).artifact)));
     const signed=performance.now();

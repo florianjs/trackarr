@@ -70,6 +70,23 @@ First distinguish a temporary outage from confirmed closure. Keep unrelated site
 - To build **two independent successors**, start with [manual catalogue succession](./federation.md#manual-catalogue-succession). B and C need previously verified mandates and matching copies. Independently confirm closure and wait for both deadlines. Prepare fresh identities on D and E. Compare the ordered lists of recipients and authorized hashes before both custodians sign. Transfer recipient-specific batches and compare every hash and revision on each recipient. Apply withdrawals on both, moderate locally, create fresh accounts and verify that personal announce URLs belong to the correct site. Never copy A's user database to either successor.
 - For payloads, follow the [separate file restoration procedure](./preservation.md#check-recover-and-retire). Record missing data and contact willing seeders through local reseed requests. Match the bytes before any release.
 
+## Independent operator exercise
+
+Give the second operator this guide and the exact Git revision. Use a fresh checkout on an isolated machine. No credentials, database dump or running Trackarr site are needed. Keep the exercise separate from any real incident. A successful automated run alone cannot establish that another operator can follow the guide.
+
+1. Follow the [build and image prerequisites](#rehearse-and-record) below. Install OpenSSL and the Rust toolchain, and cache the locked Rust dependencies with `cargo fetch --manifest-path tracker/Cargo.toml --locked`. Record `git rev-parse HEAD`, Node, Docker and Rust versions. Confirm a clean checkout before starting.
+2. From the repository root run `bash tests/federation/v1/run.sh --handover`. Require exit code zero and five distinct release messages for A through E. Keep the new directory printed after `Handover evidence checked`. Each attempt creates a separate directory under `e2e-results/federation/handover/`. Never combine files from different runs.
+3. Replace `run-XXXXXX` below with the printed name. Recheck the evidence offline after the clusters have stopped.
+
+```sh
+node --import tsx tests/federation/v1/check.ts e2e-results/federation/handover/run-XXXXXX
+```
+
+4. Compare the four printed revisions with both `D.objects` and `E.objects` in `results.json`. Check the expected hashes in `manifest.json`. The withdrawn and out-of-scope hashes must be absent. The reduced set on E and the interrupted delivery on D must have exactly two items each. The final sets must have four each. No imported accounts or calls to A are allowed. The local test accounts must observe one seeder and zero leechers on D, zero seeders and one leecher on E.
+5. Record the operator, date, revision, commands, exit codes, two counts, four revisions, elapsed time, release messages and any assistance or undocumented steps. Keep the three JSON files together. Record a failure for missing evidence, unexpected contact, mismatch, cleanup failure or a step requiring undocumented assistance. Correct the procedure before a fresh independent attempt.
+
+The [five-site exercise](./federation.md#rehearse-a-complete-handover) simulates the waiting period. The receipt binds the results to the cleanup recorded by the local runner. It detects mixed or incomplete output and cannot authenticate the operator or prove real-world closure. File recovery and a production handover require separate checks.
+
 ## Rehearse and record
 
 Use a disposable checkout with full Git history, locked dependencies and cached Docker images. No production credentials are required.
