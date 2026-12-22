@@ -97,6 +97,28 @@ try {
   await site.update(schema.torrents).set({isActive:true}).where(eq(schema.torrents.id,'sample-0'));
   assert.deepEqual(await memberCalls(site,now),[]);
   assert(!await call(true));
+  // A withdrawal and republication while the collector waits for its readings.
+  await hour(); await hour(); await hour();
+  assert(await call(true));
+  now+=HOUR;
+  await collectSources(site,{...feed,counts:async hashes=>{
+    if (hashes.includes(hash(0))) {
+      await site.update(schema.torrents).set({isActive:false}).where(eq(schema.torrents.id,'sample-0'));
+      await site.update(schema.torrents).set({isActive:true}).where(eq(schema.torrents.id,'sample-0'));
+    }
+    return feed.counts(hashes);
+  }},now);
+  assert.deepEqual(await memberCalls(site,now),[]);
+  assert(!(await first()).calling && !(await first()).alert);
+  // A listing locked by a moderator is skipped, without waiting or failing.
+  now+=HOUR;
+  await site.transaction(async tx=>{
+    await tx.update(schema.torrents).set({isActive:false}).where(eq(schema.torrents.id,'sample-0'));
+    await tick();
+  });
+  assert.equal((await site.select().from(schema.sourceWatch).where(eq(schema.sourceWatch.torrentId,'sample-0'))).length,0);
+  await site.update(schema.torrents).set({isActive:true}).where(eq(schema.torrents.id,'sample-0'));
+  console.log('OK withdrawal during a collection never revives the call and never blocks');
   const link = schema.federationLinks;
   const imported = {action:'call',hash:hash(260),enable:true} as const;
   await site.insert(link).values({id:'B',generation:'g',exports:[],state:'active',remoteEpoch:'v1'});
