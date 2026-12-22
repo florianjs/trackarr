@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { db } from '../db';
 import { settings, sourceWatch as w, torrents as t, panicState } from '../db/schema';
@@ -86,20 +86,26 @@ export async function collectSources(database:Database, feed:WatchFeed, now = Da
       }
       if (state.cursor === null) { await save(tx,state); return false; }
       const wrapped = state.wrapAt !== null && state.cursor < state.wrapAt;
-      const rows = await tx.select({id:t.id, hash:t.infoHash, previous:w})
-        .from(t).leftJoin(w,eq(w.torrentId,t.id))
+      const rows = await tx.select({id:t.id, hash:t.infoHash}).from(t)
         .where(and(visible,synchronized(now),gt(t.infoHash,state.cursor),
           wrapped && state.wrapAt ? lte(t.infoHash,state.wrapAt) : undefined))
         .orderBy(t.infoHash).limit(batch);
       if (rows.length) {
         const readings = await feed.counts(rows.map(r => r.hash));
         if (readings.length !== rows.length) throw new Error('Incomplete source readings');
-        const changes = rows.map(({id,previous}, i) => {
+        // A withdrawal deletes the series and its call. Lock the listings that
+        // are still visible before reading it, or this write would bring it
+        // back. Skip a listing being edited: never wait for a moderator.
+        const kept = new Set((await tx.select({hash:t.infoHash}).from(t)
+          .where(and(visible,inArray(t.id,rows.map(r => r.id)))).for('share',{skipLocked:true})).map(r => r.hash));
+        const saved = new Map((await tx.select().from(w)
+          .where(inArray(w.torrentId,rows.map(r => r.id)))).map(r => [r.torrentId,r]));
+        const changes = rows.flatMap(({id,hash}, i) => {
           const {seeders,completed} = readings[i]!;
           if (![seeders,completed].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid source counters');
-          return {torrentId:id,...observe(previous ?? undefined,now,state.epoch,seeders,completed)};
+          return kept.has(hash) ? [{torrentId:id,...observe(saved.get(id),now,state.epoch,seeders,completed)}] : [];
         });
-        await tx.insert(w).values(changes).onConflictDoUpdate({target:w.torrentId,set:{
+        if (changes.length) await tx.insert(w).values(changes).onConflictDoUpdate({target:w.torrentId,set:{
           measured:sql`excluded.measured`,history:sql`excluded.history`,alert:sql`excluded.alert`,
           lastSeen:sql`excluded.last_seen`,completed:sql`excluded.completed`,
           lastCompletion:sql`excluded.last_completion`,callUntil:sql`excluded.call_until`,

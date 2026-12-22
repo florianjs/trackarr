@@ -48,9 +48,14 @@ export const approvalSchema = z.object({body:approval,signature}).strict();
 export const proofs = z.tuple([approvalSchema,approvalSchema]);
 const withdrawal = z.object({grant:digest, by:identity, action:z.literal('withdraw')}).strict();
 export const noticeSchema = z.object({body:withdrawal,signature}).strict();
+export const MAX_BYTES = 512 * 1024;
+// Metadata is base64 in a JSON list, then the ciphertext is base64 again.
+// Every batch below MAX_BYTES must fit, whatever its split between releases.
+const base64 = (bytes:number) => 4*Math.ceil(bytes/3);
+const MAX_SEALED = base64(base64(MAX_BYTES)+8*8) + 256;
 const delivery = z.object({
   decision:digest, by:identity, to:identity, ephemeral:raw,
-  sealed:z.string().min(1).max(800000), hashes:selection,
+  sealed:z.string().min(1).max(MAX_SEALED), hashes:selection,
 }).strict();
 export const packetSchema = z.object({
   grant:grantSchema, approvals:proofs, shipment:z.object({body:delivery,signature}).strict(),
@@ -62,7 +67,6 @@ export type Notice = z.infer<typeof noticeSchema>;
 export type Packet = z.infer<typeof packetSchema>;
 export type SiteKey = { publicKey:string; sealed:string };
 export const HOUR = 3600_000;
-export const MAX_BYTES = 512 * 1024;
 const domain = 'trackarr.succession.v1:';
 export function insist(ok:unknown): asserts ok {
   if (!ok) throw new Error('Invalid succession evidence');
@@ -147,6 +151,18 @@ export function verifyBoth(grant:Grant, approvals:Proofs, now:number) {
     authenticate(p.keeper,'approval',proof);
   }
   return decision;
+}
+// A keeper cannot change its signed choice. When the two choices differ, only
+// the keeper with the higher key may follow the other one, so that both never
+// swap sides. Its earlier choice can then no longer collect a second vote.
+export function verifyLead(grant:Grant, proof:z.infer<typeof approvalSchema>, self:string, now:number) {
+  const g=grant.body, p=proof.body;
+  verifyDecision(grant,p.decision);
+  insist(g.keepers.includes(self) && g.keepers.includes(p.keeper) && p.keeper<self);
+  insist(p.incident>=g.created && p.issued>=p.incident+g.waitHours*HOUR && p.issued<=now &&
+    p.until>now && p.until<=Math.min(g.until,p.issued+HOUR));
+  authenticate(p.keeper,'approval',proof);
+  return p.decision;
 }
 export function verifyNotice(grant:Grant, notice:Notice) {
   insist(notice.body.grant===fingerprint(grant) && [grant.body.origin,...grant.body.keepers].includes(notice.body.by));

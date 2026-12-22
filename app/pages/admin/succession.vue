@@ -21,6 +21,7 @@
         </select>
       </label>
       <p v-if="action==='seal' || action==='deposit'" class="text-sm">{{ t('protection.strict') }}</p>
+      <p v-if="action==='align'" class="text-sm">{{ t('succession.alignHelp') }}</p>
       <fieldset class="space-y-4 min-w-0" :disabled="busy" @input="reset">
         <label v-if="usesId">{{ t('succession.case') }}
           <input v-model.trim="caseId" dir="ltr" class="input" required list="cases" autocomplete="off" />
@@ -29,7 +30,7 @@
         <label v-if="needsPin">{{ t('succession.pin') }}
           <input v-model.trim="pin" dir="ltr" class="input" required autocomplete="off" spellcheck="false" />
         </label>
-        <label v-if="needsPin">{{ t('succession.document') }}
+        <label v-if="needsPin || action==='align'">{{ t(action==='align'?'succession.approval':'succession.document') }}
           <textarea v-model.trim="documentText" dir="ltr" class="input" required spellcheck="false" maxlength="990000" />
         </label>
         <template v-if="issuing || action==='hold' || action==='deposit'">
@@ -108,6 +109,10 @@
       <p v-for="line in result.report" :key="line.hash">
         <code dir="ltr">{{ line.hash }}</code> · {{ t('succession.'+line.reason) }}
       </p>
+      <template v-if="result.decision">
+        <p v-for="(key,i) in result.decision.targets" :key="key">{{ t('succession.target') }} {{ i+1 }} · <code dir="ltr">{{ key }}</code></p>
+        <p><code v-for="item in result.decision.hashes" :key="item" class="block" dir="ltr">{{ item }}</code></p>
+      </template>
       <template v-if="output">
         <textarea class="input" :aria-label="t('succession.document')" readonly dir="ltr" :value="output" spellcheck="false" />
         <button type="button" class="btn btn-secondary" @click="copy(output)">{{ t('common.copy') }}</button>
@@ -131,7 +136,7 @@ import { useNotificationStore } from '~/stores/notifications';
 const { t,locale }=useI18n();
 const notices=useNotificationStore();
 const {data}=await useFetch('/api/admin/federation');
-const steps=['identity','issue','hold','inspect','incident','approve','deliver','simulate','receive','withdraw','notice','seal','deposit'] as const;
+const steps=['identity','issue','hold','inspect','incident','approve','align','deliver','simulate','receive','withdraw','notice','seal','deposit'] as const;
 const action=ref<typeof steps[number]>('identity');
 const panel=ref<InstanceType<typeof ProtectionPanel>>();
 const packets=ref<string[]>([]);
@@ -142,7 +147,7 @@ const groups=ref(createGroups());
 const active=computed(()=>data.value?.links.filter(p=>p.host && p.verified && p.state==='active'));
 const blocked=computed(()=>!data.value || (!['notice','withdraw'].includes(action.value) &&
   (data.value.disabled || !data.value.localValid)));
-const usesId=computed(()=>['inspect','incident','approve','deliver','withdraw'].includes(action.value));
+const usesId=computed(()=>['inspect','incident','approve','align','deliver','withdraw'].includes(action.value));
 const needsPin=computed(()=>['hold','simulate','receive','notice','deposit'].includes(action.value));
 const caseId=ref(''),pin=ref(''),documentText=ref(''),destination=ref(''),hashes=ref(''),to=ref('');
 const incomingArt=computed(()=>{
@@ -200,6 +205,7 @@ function command() {
     case 'hold': return {...base,link:links.value[0],pin:pin.value,grant:JSON.parse(documentText.value)};
     case 'incident': case 'withdraw': return {...base,id};
     case 'approve': return {...base,id,targets:identities.value,hashes:items};
+    case 'align': return {...base,id,approval:JSON.parse(documentText.value)};
     case 'deliver': return {...base,id,to:to.value,hashes:items,approvals:approvals.value.map(v=>JSON.parse(v))};
     case 'simulate': return {action:cmd,pin:pin.value,packet:JSON.parse(documentText.value)};
     case 'receive': return {...base,pin:pin.value,packet:JSON.parse(documentText.value),destination:destination.value};

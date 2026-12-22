@@ -13,7 +13,7 @@
     "live": "Monitoraggio locale attivo",
     "waiting": "In attesa di dati recenti",
     "paused": "Monitoraggio locale sospeso",
-    "scope": "Una misurazione ogni ora. Tre rilevamenti con al massimo una fonte attivano l’allarme. Due con almeno due fonti lo disattivano.",
+    "scope": "Una misurazione ogni ora. Tre rilevamenti consecutivi con al massimo una fonte attivano l’allarme. Due consecutivi con almeno due fonti lo disattivano.",
     "start": "Avvia monitoraggio",
     "pause": "Sospendi monitoraggio",
     "alerts": "Allarmi confermati",

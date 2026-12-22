@@ -42,7 +42,7 @@
         </template>
       </template>
       <FeatureHint v-if="report.enabled" v-slot="{ dismiss }" feature="rarity">
-        <button class="underline font-semibold" @click="alerts = true; dismiss(); reset()">{{ t('rarity.alerts') }}</button>
+        <button class="underline font-semibold" :disabled="busy" @click="alerts = true; dismiss(); reset()">{{ t('rarity.alerts') }}</button>
       </FeatureHint>
       <p class="note">{{ t('rarity.explain') }}</p>
       <form class="tools" @submit.prevent="reset">

@@ -26,7 +26,9 @@ BEGIN
         ON CONFLICT (key) DO UPDATE SET value=excluded.value;
     DELETE FROM settings WHERE key='warrant_canary';
     DELETE FROM settings WHERE key='source_watch';
-    UPDATE users SET session_version=session_version+1;
+    -- A later sign-out may have used the next numbers already. Jump past them,
+    -- or a cookie revoked after this backup would be accepted again.
+    UPDATE users SET session_version=greatest(session_version+1, extract(epoch FROM now())::integer);
     UPDATE torrent_stats SET seeders=0, leechers=0 WHERE seeders<>0 OR leechers<>0;
     IF to_regclass('public.federation_links') IS NULL THEN RETURN; END IF;
 
