@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
 import type { db } from '../../server/db';
 import { federationLinks as links, federationPeerChoices as choices, torrents, users } from '../../server/db/schema';
+import { changePolicy } from '../../server/federation/management';
 import { compatible, changePeerScope, peerChoices, previewEligibility } from '../../server/federation/peerConsent';
 import { serve } from '../../server/federation/catalog';
 import { issue, authentic, type Partner, type Query } from '../../server/federation/protocol';
@@ -68,6 +69,11 @@ export async function consentMatrix(a:Database,b:Database,ba:Partner,ab:Partner,
   await b.update(torrents).set({isApproved:false}).where(local);
   assert.equal(await leech(),null);
   await b.update(torrents).set({isApproved:true}).where(local);
+  // An unchanged save keeps the agreement, and with it every member's choice.
+  const [saved]=await a.select().from(links).where(eq(links.id,ba.id));
+  assert.equal(await changePolicy(a,[ba],{action:'activate',id:ba.id,generation:saved!.generation,
+    exports:[...saved!.exports].reverse(),destination:saved!.destination}),false);
+  assert.equal((await a.select().from(links).where(eq(links.id,ba.id)))[0]!.generation,saved!.generation);
   await peerChoices(a,[],'owner',{action:'leave',choice:joined[0].choice});
   assert(await seed());
   await peerChoices(a,[],guest,{action:'leave',choice:joined[0].choice});
