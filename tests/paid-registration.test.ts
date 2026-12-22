@@ -487,6 +487,24 @@ describe('nano', () => {
         return new Response(JSON.stringify(reply));
       });
       await expect(checkXnoInvoice('https://rpc.invalid/d', GENESIS, amount, 50, 0)).rejects.toThrow(/received during the check/);
+      // The retry must not reuse the history read before the receive, even
+      // when the receivable list it read is gone from the cache first
+      const retried: string[] = [];
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        const body = JSON.parse(init.body);
+        retried.push(body.action);
+        const reply =
+          body.action === 'account_history'
+            ? { history: [{ type: 'receive', amount: amount.toString(), height: '51', hash: 'R', confirmed: 'true' }] }
+            : { blocks: '' };
+        return new Response(JSON.stringify(reply));
+      });
+      await expect(checkXnoInvoice('https://rpc.invalid/d', GENESIS, amount, 50, 0)).resolves.toEqual({
+        confirmed: amount,
+        unconfirmed: 0n,
+        txids: ['R'],
+      });
+      expect(retried).toEqual(['account_history', 'receivable']);
       stub({ history: 'short', receivable: 999 });
       await expect(checkXnoInvoice('https://rpc.invalid/c', GENESIS, amount, 50, 0)).resolves.toEqual({
         confirmed: 0n,

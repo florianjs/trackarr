@@ -282,6 +282,9 @@ export async function checkXnoInvoice(
   // A matching send was received after the (possibly cached) history page was
   // read: it is in neither reading, so retry rather than report nothing
   if (total.confirmed < amount && receivedDuringCheck > 0) {
+    // Both shared readings are stale now: the retry reads them again
+    sharedReads.delete(`history|${rpcUrl}|${address}`);
+    sharedReads.delete(`receivable|${rpcUrl}|${address}`);
     throw new Error('a matching transfer was received during the check, check again');
   }
   return total;
