@@ -182,6 +182,25 @@ describe('qBittorrent 5 handoff', () => {
     expect(actions).toEqual([]);
   });
 
+  it.each([false, true])('accepts a complete task whether the client lists padding files or not: %s', async listed => {
+    const info = { name: 'pack', private: 1, files: [
+      { path: ['a.bin'], length: 3 }, { path: ['.pad', '5'], length: 5, attr: 'p' }, { path: ['b.bin'], length: 7 }] };
+    const files = [{ name: 'pack/a.bin', size: 3, progress: 1 }, { name: 'pack/b.bin', size: 7, progress: 1 },
+      ...(listed ? [{ name: 'pack/.pad/5', size: 5, progress: 0 }] : [])];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname.replace('/api/v2/', '');
+      if (path === 'auth/login') return new Response('Ok.', {headers: {'Set-Cookie':'SID=test'}});
+      if (path === 'app/version') return new Response('v5.1.0');
+      if (path === 'torrents/info') return Response.json([{hash:item.original,progress:1,save_path:'/data',state:'stoppedUP'}]);
+      return Response.json(files);
+    });
+    const qb = await connectQbit('https://seedbox.example', 'member', 'test');
+    const pack = { ...item, name: 'pack' };
+    await qb.completed(pack, bencode.encode({ info }), '/data');
+    files.shift();
+    await expect(qb.completed(pack, bencode.encode({ info }), '/data')).rejects.toThrow('Missing files');
+  });
+
   it('leaves existing targets untouched and never sends credentials over remote plain HTTP', async () => {
     const actions = mock({ existing: true });
     await expect(connectQbit('http://remote.example', 'member', 'test')).rejects.toThrow('HTTPS');

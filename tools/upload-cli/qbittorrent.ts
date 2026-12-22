@@ -45,14 +45,18 @@ export async function connectQbit(address: string, username: string, password: s
     if (info.private !== 1) throw new Error('Expected a private torrent');
     const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
     const expected = new Map<string, number>();
+    // Alignment padding (BEP 47) has no real file. Most client versions hide it.
+    const padding = new Set<string>();
     if (info.files) {
       for (const file of info.files) {
         const path = file.path.map((part: Uint8Array) => decoder.decode(part)).join('/');
-        expected.set(original.name + '/' + path, file.length);
+        if (file.attr && decoder.decode(file.attr).includes('p')) padding.add(original.name + '/' + path);
+        else expected.set(original.name + '/' + path, file.length);
       }
     } else expected.set(original.name, original.size);
     for (const file of files) {
       const path = file.name.replaceAll('\\', '/');
+      if (padding.has(path)) continue;
       if (file.progress !== 1 || expected.get(path) !== file.size) {
         throw new Error('Incomplete file or different folder layout in qBittorrent');
       }
