@@ -1,6 +1,6 @@
 // Optional smoke test using only disposable services from lab.sh and a local build.
 import { execFileSync, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -325,6 +325,10 @@ async function exercise(receiving: boolean) {
           assert(current);
           const sender = {...peer,id:current.id,host:'receiver.example'};
           assert(await checkPartner(site,sender,current,(_,q)=>serve(receiver,peer.id,q)));
+          // The stored address is unreachable. Hold the worker lease so that the
+          // app's own scheduler cannot quarantine the link during the UI steps.
+          const held=new Date(Date.now()+3600_000);
+          await site.update(schema.federationLinks).set({leaseToken:randomUUID(),leaseUntil:held,canaryUntil:held});
         } finally { await web.end(); }
         assert(await checkPartner(receiver,remote,link!, (p,q)=>exchange(p,q,address.port)));
         await pull(receiver,remote,link!, (p,q)=>exchange(p,q,address.port));
@@ -440,12 +444,18 @@ async function exercise(receiving: boolean) {
         assert(enrolled.choice);
         for(const moderator of [true,false]) {
           await pilotDb`update users set is_admin=false, is_moderator=${moderator} where id=${account}`;
-          assert.equal((await command({action:'list'})).status(),403);
+          const own=await (await command({action:'list'})).json();
+          assert.deepEqual(own.map((o:{choice:string})=>o.choice),[enrolled.choice]);
           assert.equal((await command(join)).status(),403);
         }
+        await page.reload();
+        await expect(choices.getByRole('button',{name:'سحب الموافقة'})).toBeVisible();
+        await expect(choices.getByRole('button',{name:'عرض الشروط'})).toHaveCount(0);
+        await choices.screenshot({path:out+'/peer-former-admin.png'});
         const withdrawal=await command({action:'leave',choice:enrolled.choice});
         assert.equal(withdrawal.status(),200);
         assert.deepEqual(await withdrawal.json(),[]);
+        assert.deepEqual(await (await command({action:'list'})).json(),[]);
         assert.equal((await pilotDb`select id from federation_peer_choices where user_id=${account}`).length,0);
         console.log('OK admin-only trial, demotion, moderator denial and private withdrawal');
       } finally {
@@ -618,7 +628,10 @@ async function exercise(receiving: boolean) {
         const site = drizzle(roles,{schema});
         const deny = async (status:number) => {
           assert.equal((await page.request.get(api)).status(),status);
-          assert.equal((await command({action:'list'})).status(),status);
+          // A former admin may still list the choices they made: none here.
+          const own=await command({action:'list'});
+          assert.equal(own.status(),status===403 ? 200 : status);
+          if (status===403) assert.deepEqual(await own.json(),[]);
           for (const path of ['', '/pairing','/preview','/succession','/protection','/capacity','/monitor','/peer-scopes']) {
             assert.equal((await page.request.post(api+path,{data:{action:'leave'}})).status(),status);
           }
