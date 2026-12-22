@@ -60,7 +60,8 @@ pub fn compute_credit(
 pub fn departed_bytes(departed: Departed, size: u64) -> u64 {
     departed
         .received
-        .min(size.saturating_mul(u64::from(departed.leechers)))
+        .iter()
+        .fold(0, |sum: u64, bytes| sum.saturating_add((*bytes).min(size)))
 }
 
 /// Most a peer can have transferred since its previous announce
@@ -325,8 +326,8 @@ mod tests {
             // The swarm remembers two accounts at most.
             for _ in local.len()..before {
                 if departed.leechers < 2 {
+                    departed.received[departed.leechers as usize] = SIZE;
                     departed.leechers += 1;
-                    departed.received += SIZE;
                 }
             }
             if now.is_multiple_of(interval) {
@@ -380,7 +381,8 @@ mod tests {
     fn departures_justify_only_what_they_received() {
         let gib = 1024 * MIB;
         let p = previous(0, 0, 0);
-        let credit = |leechers, received, size| {
+        let credit = |received: [u64; 2], size| {
+            let leechers = received.iter().filter(|bytes| **bytes > 0).count() as u32;
             let bytes = departed_bytes(Departed { leechers, received }, size);
             compute_credit(
                 Some(&p),
@@ -393,14 +395,15 @@ mod tests {
             )
             .uploaded
         };
-        assert_eq!(credit(0, 0, gib), 0);
-        assert_eq!(credit(1, 0, gib), 0, "joined and left without data");
-        assert_eq!(credit(1, 10 * MIB, gib), 10 * MIB);
-        assert_eq!(credit(1, u64::MAX, gib), gib, "forged counter");
-        assert_eq!(credit(2, u64::MAX, gib), 2 * gib);
-        assert_eq!(credit(1, u64::MAX, 0), 0, "unknown size");
+        assert_eq!(credit([0, 0], gib), 0, "joined and left without data");
+        assert_eq!(credit([10 * MIB, 0], gib), 10 * MIB);
+        assert_eq!(credit([u64::MAX, 0], gib), gib, "forged counter");
+        assert_eq!(credit([u64::MAX; 2], gib), 2 * gib);
+        // One account never uses the allowance that another left unused.
+        assert_eq!(credit([2 * gib, 1], gib), gib + 1);
+        assert_eq!(credit([u64::MAX; 2], 0), 0, "unknown size");
         // The rate ceiling still applies: 600 s at 100 MiB/s.
-        assert_eq!(credit(2, u64::MAX, 1000 * gib), 60_000 * MIB);
+        assert_eq!(credit([u64::MAX; 2], 1000 * gib), 60_000 * MIB);
     }
 
     #[test]

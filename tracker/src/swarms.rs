@@ -57,7 +57,8 @@ struct Departure {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Departed {
     pub leechers: u32,
-    pub received: u64,
+    /// One entry per account, so that each can be capped on its own
+    pub received: [u64; 2],
 }
 
 /// All peers of a member on this torrent share a credit clock. When the
@@ -141,8 +142,8 @@ impl Swarm {
         let mut out = Departed::default();
         for d in self.departures.iter().flat_map(|slots| slots.iter()) {
             if d.at > since && d.owner != except {
+                out.received[out.leechers as usize] = d.received;
                 out.leechers += 1;
-                out.received = out.received.saturating_add(d.received);
             }
         }
         out
@@ -563,7 +564,13 @@ impl Swarms {
                 for (owner, at, received) in gone {
                     swarm.departed(owner, at, received);
                 }
-                let oldest = now.saturating_sub(self.intervals.ttl_ms(true));
+                // Either role may still announce for an interval that began
+                // before the departure.
+                let ttl = self
+                    .intervals
+                    .ttl_ms(true)
+                    .max(self.intervals.ttl_ms(false));
+                let oldest = now.saturating_sub(ttl);
                 if let Some(slots) = &swarm.departures
                     && slots.iter().all(|d| d.at < oldest)
                 {
@@ -1206,7 +1213,7 @@ mod tests {
             out.departed,
             Departed {
                 leechers: 1,
-                received: 100
+                received: [100, 0]
             }
         );
         // Renewing the finished peer or announcing again adds nothing.
@@ -1216,7 +1223,7 @@ mod tests {
         transfer(&swarms, (3, 3), 100, 0, Event::Started, 1_300_000);
         transfer(&swarms, (3, 3), 60, 40, Event::Stopped, 1_400_000);
         let last = transfer(&swarms, (1, 1), 0, 0, Event::Stopped, 1_500_000);
-        assert_eq!(last.departed.received, 40);
+        assert_eq!(last.departed.received, [40, 0]);
     }
 
     #[test]
@@ -1235,7 +1242,10 @@ mod tests {
             transfer(&swarms, (3, 2), 0, 100, Event::Stopped, at + 3000);
         }
         let out = seed(400_000);
-        assert_eq!((out.departed.leechers, out.departed.received), (1, 100));
+        assert_eq!(
+            (out.departed.leechers, out.departed.received),
+            (1, [100, 0])
+        );
         // Many accounts are remembered as two.
         for id in 10..60 {
             let at = 401_000 + u64::from(id) * 1000;
@@ -1243,7 +1253,10 @@ mod tests {
             transfer(&swarms, (id, id.into()), 0, 100, Event::Completed, at + 500);
         }
         let out = seed(600_000);
-        assert_eq!((out.departed.leechers, out.departed.received), (2, 200));
+        assert_eq!(
+            (out.departed.leechers, out.departed.received),
+            (2, [100, 100])
+        );
         // Nobody can end another account's session, and a stop without a
         // known download leaves no trace.
         transfer(&swarms, (70, 70), 100, 0, Event::Started, 601_000);
@@ -1271,6 +1284,19 @@ mod tests {
         swarms.expire(2_000_000 + 2 * PEER_TTL_MS);
         let shard = swarms.shard(&HASH);
         assert!(shard.swarms.values().all(|s| s.departures.is_none()));
+    }
+
+    #[test]
+    fn a_departure_outlives_the_shorter_of_two_intervals() {
+        let swarms = Swarms::with_intervals(3, Intervals::new(3600, 600).unwrap());
+        // A downloader that also uploads, on the long interval.
+        transfer(&swarms, (1, 1), 100, 0, Event::Started, 1000);
+        transfer(&swarms, (2, 2), 100, 0, Event::Started, 2000);
+        transfer(&swarms, (2, 2), 0, 100, Event::Completed, 100_000);
+        swarms.expire(1_900_001);
+        let out = transfer(&swarms, (1, 1), 50, 50, Event::Update, 3_601_000);
+        assert_eq!(out.other_leechers, 0);
+        assert_eq!(out.departed.received, [100, 0]);
     }
 
     #[test]
