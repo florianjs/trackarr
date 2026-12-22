@@ -2,70 +2,14 @@ import bencode from 'bencode';
 import { sha1 } from '@noble/hashes/legacy.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { toHex } from './torrent';
-import { MAX_BATCH_BYTES } from '../federationLimits';
+import { MAX_TORRENT_BYTES, readTorrentFields } from './torrentFields';
 
 export type SeedMode = 'cross-seed' | 'rescue' | 'migrate';
-export const MAX_TORRENT_BYTES = MAX_BATCH_BYTES;
+export { MAX_TORRENT_BYTES };
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 function check(valid: unknown): asserts valid {
   if (!valid) throw new Error('Invalid v1 torrent');
-}
-
-// Bound nesting and lengths before decoding untrusted files. Locate the raw
-// info slice so a rescue can never silently change a non-canonical info hash.
-function rawInfo(bytes: Uint8Array) {
-  check(bytes.length <= MAX_TORRENT_BYTES && bytes[0] === 100);
-  let pos = 0;
-  let values = 0;
-  let info: Uint8Array | undefined;
-  function number(end: number) {
-    const start = pos;
-    while (bytes[pos] !== end) {
-      const c = bytes[pos++]!;
-      check(c >= 48 && c <= 57 && pos - start <= 16);
-    }
-    check(pos > start);
-    const n = Number(utf8.decode(bytes.subarray(start, pos++)));
-    check(Number.isSafeInteger(n));
-    return n;
-  }
-  function readString() {
-    const length = number(58);
-    const start = pos;
-    pos += length;
-    check(pos <= bytes.length);
-    return bytes.subarray(start, pos);
-  }
-  function read(depth: number) {
-    check(depth < 32 && ++values <= 200_000);
-    const type = bytes[pos];
-    if (type === 100 || type === 108) { // dictionary or list
-      pos++;
-      const keys = new Set<string>();
-      while (bytes[pos] !== 101) {
-        const key = type === 100 ? utf8.decode(readString()) : '';
-        if (type === 100) {
-          check(key !== '__proto__' && !keys.has(key));
-          keys.add(key);
-        }
-        const start = pos;
-        read(depth + 1);
-        if (!depth && key === 'info') {
-          check(!info);
-          info = bytes.subarray(start, pos);
-        }
-      }
-      pos++;
-    } else if (type === 105) {
-      pos++;
-      if (bytes[pos] === 45) pos++;
-      number(101);
-    } else readString();
-  }
-  read(0);
-  check(info && pos === bytes.length);
-  return info;
 }
 
 function component(value: Uint8Array) {
@@ -135,7 +79,7 @@ export class UnsafeSourceError extends Error {
 }
 
 export function prepareSeed(bytes: Uint8Array, mode: SeedMode, source: string) {
-  const raw = rawInfo(bytes);
+  const raw = readTorrentFields(bytes, 'seed').get('info')!;
   const info: Dict = bencode.decode(raw);
   const { fields, name, size, largestFile, fileCount, fingerprint } = layout(info);
   const original = toHex(sha1(raw));

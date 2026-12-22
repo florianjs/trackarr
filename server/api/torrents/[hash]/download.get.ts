@@ -3,8 +3,8 @@ import { canAccessTorrent } from '../../../../shared/utils/contentRights';
 import { requireTorrentDownloads } from '../../../utils/demo';
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
-import bencode from 'bencode';
-import { personalizeAnnounce, trackerBackupUrls } from '../../../utils/announce';
+import { personalizeTorrent } from '../../../utils/torrentDownload';
+import { trackerBackupUrls } from '../../../utils/announce';
 import { torrentContentDisposition } from '../../../../shared/utils/downloadFilename';
 
 export default defineEventHandler(async (event) => {
@@ -47,34 +47,21 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // Inject passkey into torrent data
-  let decoded: any;
+  let personalizedData: Buffer;
   try {
-    decoded = bencode.decode(torrent.torrentData);
+    personalizedData = personalizeTorrent(
+      torrent.torrentData,
+      config.public.trackerHttpUrl as string,
+      trackerBackupUrls(),
+      user.passkey,
+      importing
+    );
   } catch (err) {
     throw createError({
       statusCode: 500,
       message: 'Failed to decode torrent file',
     });
   }
-
-  // A legacy upload can contain web seeds or other third-party URLs.
-  if (importing) decoded = { info: decoded.info };
-
-  // Personalize announce URL (plus backup nodes of a replicated deployment)
-  personalizeAnnounce(
-    decoded,
-    config.public.trackerHttpUrl as string,
-    trackerBackupUrls(),
-    user.passkey
-  );
-
-  // Never touch the info dict here: changing it (e.g. the private flag)
-  // changes the info hash, and clients would announce a hash unknown to the
-  // tracker ("Torrent not found or inactive", issue #49). Uploads are made
-  // private when stored.
-
-  const personalizedData = bencode.encode(decoded);
 
   // Set headers for download
   setHeader(event, 'Content-Type', 'application/x-bittorrent');
