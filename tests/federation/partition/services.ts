@@ -12,6 +12,7 @@ import * as schema from '../../../server/db/schema';
 import { parsePartners } from '../../../server/federation/protocol';
 import { generateApiKey } from '../../../server/utils/apiKey';
 import { port, secret, stop } from '../v1/cluster';
+import type { splitLab } from './split';
 
 const loopback = '127.0.0.1';
 const url = process.env.DATABASE_URL ?? '';
@@ -44,7 +45,8 @@ export function site(name:Name, config:string) {
 }
 export type Site = ReturnType<typeof site>;
 
-export async function launch(sites:Site[], children:ChildProcess[], load=false, instrument=false) {
+export async function launch(sites:Site[], children:ChildProcess[], load=false, instrument=false,
+  split?:ReturnType<typeof splitLab>) {
   const trackers = new Map<Name,string>();
   const journals = new Map<Name,()=>Promise<unknown>>();
   const ports = new Map<Site,number>();
@@ -74,7 +76,8 @@ export async function launch(sites:Site[], children:ChildProcess[], load=false, 
       announce = 'http://127.0.0.1:'+http+'/announce';
       trackers.set(target.name,announce);
       const build=instrument?'announce-lab/release':load?'release':'debug';
-      const tracker = spawn('tracker/target/'+build+'/trackarr-tracker',[],{stdio:'ignore',env:{
+      const tracker = split ? await split.start(target.name,http,internal,env)
+        : spawn('tracker/target/'+build+'/trackarr-tracker',[],{stdio:'ignore',env:{
         ...env,TRACKER_HTTP_PORT:String(http),TRACKER_INTERNAL_PORT:String(internal),
         TRACKER_LOOPBACK_ONLY:'true',RUST_LOG:'error',
       }});

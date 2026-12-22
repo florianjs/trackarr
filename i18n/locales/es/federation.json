@@ -13,7 +13,7 @@
     "live": "Seguimiento local activo",
     "waiting": "Esperando datos recientes",
     "paused": "Seguimiento local en pausa",
-    "scope": "Una medición por hora. Tres mediciones con una fuente o ninguna activan la alerta. Dos con al menos dos fuentes la desactivan.",
+    "scope": "Una medición por hora. Tres mediciones consecutivas con una fuente o ninguna activan la alerta. Dos consecutivas con al menos dos fuentes la desactivan.",
     "start": "Iniciar seguimiento",
     "pause": "Pausar seguimiento",
     "alerts": "Alertas confirmadas",

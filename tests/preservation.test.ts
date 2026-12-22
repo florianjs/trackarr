@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidates, openWindow, policy } from '../tools/preservation/policy';
+import { candidates, largestSet, openWindow, plan, policy } from '../tools/preservation/policy';
 
 const now=Date.UTC(2026,11,22,10);
 const hash='a'.repeat(40);
@@ -22,6 +22,16 @@ describe('voluntary preservation',()=>{
       {...offer,id:'d',host:'d',domain:'z'},{...offer,id:'e',host:'e',domain:'w'}];
     expect(candidates(item,1000,pool,[offer],()=>1000).map(o=>o.id)).toEqual(['d']);
     expect(candidates(item,1001,pool,[offer],()=>1000)).toEqual([]);
+  });
+  it('passes over a first choice that would block the target',()=>{
+    const pool=[offer,{...offer,id:'b',domain:'y'},{...offer,id:'c',host:'c'}];
+    const ranked=candidates(item,50,pool,[],()=>0);
+    expect(ranked[0]?.id).toBe('a');
+    expect(plan(ranked,2)?.id).toBe('b');
+    expect(plan(ranked,1)?.id).toBe('a');
+    expect(plan([pool[0]!],2)?.id).toBe('a');
+    expect(plan([],2)).toBeUndefined();
+    expect(largestSet(pool).map(o=>o.id).sort()).toEqual(['b','c']);
   });
   it('prioritizes the smallest reserved fraction then the highest declared rate',()=>{
     const pool=[offer,{...offer,id:'b',rate:2048},{...offer,id:'c',rate:4096}];

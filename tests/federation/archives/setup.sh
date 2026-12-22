@@ -43,6 +43,7 @@ esac
 SH
 if [[ ${FULL_RESTORE:-} == 1 ]]; then
   cp tests/federation/restore/compose.sh bin/docker
+  full=scripts/backup.sh
 fi
 chmod 700 bin/docker
 for dir in /sender /offline /b /c; do mkdir "$dir"; done
@@ -54,7 +55,7 @@ mkdir -m 755 /etc/trackarr-lab
 cp scripts/archive.py /etc/trackarr-lab/
 chmod 644 /etc/trackarr-lab/archive.py
 mkdir -p /offline/clean/{scripts,bin}
-cp scripts/restore.sh /offline/clean/scripts/
+cp scripts/restore.sh ${full:-} /offline/clean/scripts/
 cp bin/docker /offline/clean/bin/
 touch /offline/clean/docker-compose.prod.yml
 printf 'DB_USER=postgres\n' > /offline/clean/.env

@@ -70,9 +70,14 @@ export async function transfer(label:string,index:number,source:LabClient,sink:L
     }
     relay.stdin.write(JSON.stringify({id,body:body.toString('base64')})+'\n');
   }
+  const pending=new Set<Promise<void>>();
+  relay.stdin.on('error',()=>{}); // The gateway can close first.
   createInterface({input:relay.stdout}).on('line',line=>{
     if (line==='ready') ready=true;
-    else void handle(JSON.parse(line)).catch(e=>{error=e;});
+    else {
+      const task=handle(JSON.parse(line)).catch(e=>{error=e;}).finally(()=>pending.delete(task));
+      pending.add(task);
+    }
   });
   async function wait(condition:()=>boolean,ms:number,phase:string) {
     const deadline=performance.now()+ms;
@@ -115,6 +120,7 @@ export async function transfer(label:string,index:number,source:LabClient,sink:L
       discoveryMs:Math.round(receivedAt-startedAt),totalMs:Math.round(performance.now()-startedAt),
       announces:counts,queryBytes,bodyBytes}));
   } finally {
+    await Promise.all(pending);
     relay.stdin.end();
     for (const name of [...containers,network+'-relay']) {
       try {docker('rm','-f',name);} catch { /* --rm may have already removed the container */ }

@@ -204,6 +204,10 @@ def inventory(root, policy, now):
     # A pending directory reserves its full signed size even if empty.
     used = count = 0
     for folder in root.iterdir():
+        if re.fullmatch(r'\.[0-9a-f]{32}\.new', folder.name) and not folder.is_symlink():
+            # Left by an interrupted reservation. The caller holds the lock.
+            shutil.rmtree(folder)
+            continue
         if not re.fullmatch(r'[0-9a-f]{32}(\.pending)?', folder.name):
             continue
         require(not folder.is_symlink() and folder.is_dir())
@@ -278,12 +282,15 @@ def handle(config, role, request, body):
                 require(count < number(config['versions']) and
                         used + index['bytes'] + len(body) <= number(config['quotaBytes']), 'quota exhausted')
                 charge(root, config, len(body), now)
-                # The complete reservation becomes visible under the same lock.
-                pending.mkdir()
+                # A reservation without its index would block every later
+                # write. Name it only once complete, under the same lock.
+                draft = root / ('.' + key + '.new')
+                draft.mkdir()
                 try:
-                    atomic(pending / 'index', body)
+                    atomic(draft / 'index', body)
+                    draft.rename(pending)
                 except BaseException:
-                    shutil.rmtree(pending)
+                    shutil.rmtree(draft, ignore_errors=True)
                     raise
             return encode([i for i in range(len(index['blocks'])) if not (pending / str(i)).exists()])
         require(pending.is_dir(), 'no pending generation')
@@ -319,6 +326,10 @@ def serve(path, role):
     sys.stdout.buffer.write(reply)
 
 
+def expired(signum, frame):
+    raise TimeoutError('storage request timed out')
+
+
 def rpc(target, key, op, data=b'', n=None):
     require(ID.fullmatch(key) and re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9.-]*', target['host']))
     request = encode({'id': key, 'op': op, 'length': len(data), 'n': n}) + b'\n'
@@ -331,6 +342,7 @@ def rpc(target, key, op, data=b'', n=None):
         inp.seek(0)
         with sp.Popen(cmd, stdin=inp, stdout=sp.PIPE) as proc:
             try:
+                signal.signal(signal.SIGALRM, expired)
                 signal.alarm(130)
                 reply = proc.stdout.read(BLOCK + 1)
                 require(len(reply) <= BLOCK and proc.wait() == 0, 'storage request refused or interrupted')

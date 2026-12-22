@@ -41,15 +41,16 @@ work=$(mktemp -d)
 container=
 cache=
 cleanup() {
-  if [[ -n $container ]]; then docker stop "$container" >/dev/null; fi
-  if [[ -n $cache ]]; then docker stop "$cache" >/dev/null; fi
+  for name in $container $cache; do
+    docker stop "$name" >/dev/null || echo "Could not stop $name" >&2
+  done
   unlink "$work/anchor.json" 2>/dev/null || true
   unlink "$work/schema.sql" 2>/dev/null || true
   if [[ $mode == peers ]]; then
     unlink "$work/key.pem" 2>/dev/null || true
     unlink "$work/cert.pem" 2>/dev/null || true
   fi
-  rmdir "$work"
+  rmdir "$work" || true
 }
 trap cleanup EXIT
 export POSTGRES_PASSWORD=$(openssl rand -hex 24)

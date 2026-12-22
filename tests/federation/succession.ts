@@ -19,6 +19,7 @@ import { capacityReport, defaults } from '../../server/federation/capacity';
 import { acquire, release, Overloaded } from '../../server/federation/lease';
 import { answerChallenge, auditCustody, depositSchema, progress, protectionAlert, identityAt, storageDecision } from '../../server/federation/protection';
 import { storage, protectionSchema } from '../../server/federation/storage';
+import { withdrawalImpact } from '../../server/federation/preview';
 import { monitorPage, queueChecks } from '../../server/federation/monitor';
 import { locked } from '../../server/federation/catalog';
 
@@ -321,6 +322,27 @@ try {
   await assert.rejects(c.run({...decision,hashes:hashes.slice(0,3)}));
   await assert.rejects(b.run({...decision,targets:[kd,kd]}));
   await assert.rejects(b.run({...decision,hashes:[hashes[3]]}));
+  // Both keepers sign a different choice. Only the higher key can follow.
+  const [lead,follower]=kb<kc?[b,c] as const:[c,b] as const;
+  const opposite={...decision,targets:[ke,kd]};
+  const first1=approvalSchema.parse((await lead.run(decision)).artifact);
+  const second1=approvalSchema.parse((await follower.run(opposite)).artifact);
+  await assert.rejects(lead.run({action:'deliver',id,approvals:[first1,second1],to:kd,hashes:[hashes[0]],confirm:true}));
+  await assert.rejects(follower.run(decision));
+  const follow={action:'align',id,approval:first1,confirm:true};
+  await assert.rejects(lead.run({...follow,approval:second1}));
+  await assert.rejects(follower.run({...follow,approval:second1}));
+  await assert.rejects(follower.run({...follow,approval:{...first1,signature:second1.signature}}));
+  await assert.rejects(d.run(follow));
+  // A decision shared with a third keeper could still be completed elsewhere.
+  const foreign={...grant,body:{...grant.body,id:randomUUID(),keepers:[kb,kd]}};
+  await follower.site.insert(schema.successionCases).values({id:'foreign',mandate:JSON.stringify(foreign),decision:'{}'});
+  await assert.rejects(follower.run(follow));
+  await follower.site.delete(schema.successionCases).where(eq(schema.successionCases.id,'foreign'));
+  assert.deepEqual((await follower.run(follow)).decision?.targets,[kd,ke]);
+  await assert.rejects(follower.run(opposite));
+  await assert.rejects(lead.run(opposite));
+  console.log('OK conflicting signed choices, only the higher key follows, no swap and no third keeper');
   const left=approvalSchema.parse((await b.run(decision)).artifact);
   const right=approvalSchema.parse((await c.run(decision)).artifact);
   await assert.rejects(b.run({...decision,targets:[kd,other]}));
@@ -366,6 +388,8 @@ try {
     assert.equal(JSON.parse(proof.evidence).length,2);
     await assert.rejects(target.run(decision));
     await target.site.update(torrents).set({isApproved:true});
+    // Leaving the federation keeps these copies, so it must not announce a loss.
+    assert.equal((await withdrawalImpact(target.site)).all,0);
   }
   console.log('OK D and E imported only the agreed set once with two proofs, zero accounts, no automatic approval or delegation');
   Date.now=()=>clock()+3*HOUR;

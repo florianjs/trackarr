@@ -366,7 +366,15 @@ rollback() {
 
     if [[ -n $BACKUP ]]; then
         # Stops the app and the tracker, replaces the database, starts $TARGET
-        bash "$SCRIPT_DIR/restore.sh" "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} --yes
+        local restored=0
+        bash "$SCRIPT_DIR/restore.sh" "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} --yes || restored=$?
+        if [[ $restored -eq 3 ]]; then
+            log_warn "$TARGET is installed and the database is restored. Services stay stopped on purpose."
+            log_warn "The backup holds federation state: finish the offline review, then start Trackarr."
+            log_warn "See doc/guide/archive-storage.md, \"Restore one origin\"."
+            exit 3
+        fi
+        [[ $restored -eq 0 ]] || exit "$restored"
     else
         "${COMPOSE[@]}" up -d > "$LOG_FILE" 2>&1 || {
             tail -n 20 "$LOG_FILE" | sed 's/^/      /' >&2

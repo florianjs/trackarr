@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, type Page } from './playwright';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import Redis from 'ioredis';
 import * as schema from '../../server/db/schema';
 import { collectSources } from '../../server/utils/sourceWatch';
 import { HOUR } from '../../shared/utils/sourceWatch';
@@ -48,6 +49,11 @@ export async function rarityUI(page:Page, baseURL:string, url:string) {
     await expect(page.getByText(/Rapport de conservation indisponible/)).toBeVisible();
     await page.getByRole('button',{name:'Démarrer le suivi'}).click();
     await expect(page.getByRole('button',{name:'Suspendre le suivi'})).toBeVisible();
+    // The app has no tracker here. Hold its collector's claim, or its next tick
+    // would reset the synthetic history.
+    const claims = new Redis(process.env.REDIS_URL!,{password:process.env.REDIS_PASSWORD});
+    await claims.set('sender:job:source-watch','lab','EX',3600);
+    await claims.quit();
     const end = Date.now();
     const start = end - 7*HOUR;
     await connectRedis();

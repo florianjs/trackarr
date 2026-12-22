@@ -1,11 +1,11 @@
 <template>
-  <section v-if="offers.length || failed" class="card peer-choices mt-5 mb-6" :aria-label="t('peerPilot.title')">
+  <section v-if="offers.length || (failed && admin)" class="card peer-choices mt-5 mb-6" :aria-label="t('peerPilot.title')">
     <header>
       <h2><Icon name="ph:users-three" /> {{ t('peerPilot.title') }}</h2>
       <p>{{ t('peerPilot.preview') }}</p>
     </header>
     <div class="card-body space-y-4">
-      <FeatureHint v-if="offers.length" ref="guide" feature="peerChoice">
+      <FeatureHint v-if="admin && offers.length" ref="guide" feature="peerChoice">
         <strong>{{ t('peerPilot.review') }}</strong>
       </FeatureHint>
       <p>{{ t('peerPilot.scope',{days:participationDays}) }}</p>
@@ -43,6 +43,8 @@
 import type { PeerChoice } from '~~/server/federation/peerConsent';
 import { participationDays, peerLifetimeSeconds, pilotNotice } from '~~/shared/utils/peerConsent';
 
+// A former administrator only sees, and can withdraw, choices already made.
+defineProps<{admin:boolean}>();
 const {t,locale}=useI18n();
 const guide=ref<{dismiss:()=>void}|null>(null);
 const offers=ref<PeerChoice[]>([]);

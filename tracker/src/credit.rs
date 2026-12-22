@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use crate::query::Hash;
 use crate::shards::Shards;
-use crate::swarms::{Owner, Previous};
+use crate::swarms::{Departed, Owner, Previous};
 
 /// Default ceiling: 100 MiB/s sustained, far above residential links.
 pub const DEFAULT_MAX_RATE_BYTES: u64 = 100 * 1024 * 1024;
@@ -30,6 +30,7 @@ pub fn compute_credit(
     downloaded: u64,
     now: u64,
     other_leechers: u32,
+    departed_bytes: u64,
     max_rate_bytes: u64,
 ) -> Credit {
     // First announce of a session: no baseline, nothing to credit
@@ -42,14 +43,24 @@ pub fn compute_credit(
     let delta_downloaded = downloaded.saturating_sub(previous.downloaded);
 
     // Without a local recipient we cannot attribute even a genuine remote transfer.
+    // Downloaders that left since the previous announce justify what they
+    // reported receiving, no more.
     if other_leechers == 0 {
-        delta_uploaded = 0;
+        delta_uploaded = delta_uploaded.min(departed_bytes);
     }
 
     Credit {
         uploaded: delta_uploaded.min(ceiling),
         downloaded: delta_downloaded.min(ceiling),
     }
+}
+
+/// Bytes that downloaders gone since the previous announce can justify. They
+/// report their own counters, so allow one copy of the torrent each at most.
+pub fn departed_bytes(departed: Departed, size: u64) -> u64 {
+    departed
+        .received
+        .min(size.saturating_mul(u64::from(departed.leechers)))
 }
 
 /// Most a peer can have transferred since its previous announce
@@ -150,7 +161,7 @@ mod tests {
 
     #[test]
     fn first_announce_credits_nothing() {
-        let credit = compute_credit(None, 10 * MIB, 10 * MIB, 0, 5, DEFAULT_MAX_RATE_BYTES);
+        let credit = compute_credit(None, 10 * MIB, 10 * MIB, 0, 5, 0, DEFAULT_MAX_RATE_BYTES);
         assert_eq!(credit, Credit::default());
     }
 
@@ -163,6 +174,7 @@ mod tests {
             5 * MIB,
             60_000,
             1,
+            0,
             DEFAULT_MAX_RATE_BYTES,
         );
         assert_eq!(
@@ -178,7 +190,7 @@ mod tests {
     fn caps_by_elapsed_time() {
         let p = previous(0, 0, 0);
         // 10 s at 1 MiB/s max
-        let credit = compute_credit(Some(&p), 1000 * MIB, 1000 * MIB, 10_000, 1, MIB);
+        let credit = compute_credit(Some(&p), 1000 * MIB, 1000 * MIB, 10_000, 1, 0, MIB);
         assert_eq!(
             credit,
             Credit {
@@ -187,14 +199,14 @@ mod tests {
             }
         );
         // Under a second still allows one second's worth
-        let credit = compute_credit(Some(&p), 1000 * MIB, 0, 200, 1, MIB);
+        let credit = compute_credit(Some(&p), 1000 * MIB, 0, 200, 1, 0, MIB);
         assert_eq!(credit.uploaded, MIB);
     }
 
     #[test]
     fn no_upload_without_leechers() {
         let p = previous(0, 0, 0);
-        let credit = compute_credit(Some(&p), MIB, MIB, 60_000, 0, DEFAULT_MAX_RATE_BYTES);
+        let credit = compute_credit(Some(&p), MIB, MIB, 60_000, 0, 0, DEFAULT_MAX_RATE_BYTES);
         assert_eq!(
             credit,
             Credit {
@@ -207,7 +219,7 @@ mod tests {
     #[test]
     fn counter_reset_credits_nothing() {
         let p = previous(5 * MIB, 5 * MIB, 0);
-        let credit = compute_credit(Some(&p), MIB, MIB, 60_000, 1, DEFAULT_MAX_RATE_BYTES);
+        let credit = compute_credit(Some(&p), MIB, MIB, 60_000, 1, 0, DEFAULT_MAX_RATE_BYTES);
         assert_eq!(credit, Credit::default());
     }
 
@@ -239,6 +251,7 @@ mod tests {
                     0,
                     600_000,
                     other_leechers,
+                    0,
                     DEFAULT_MAX_RATE_BYTES,
                 )
                 .uploaded;
@@ -247,6 +260,7 @@ mod tests {
                     0,
                     total,
                     600_000,
+                    0,
                     0,
                     DEFAULT_MAX_RATE_BYTES,
                 )
@@ -265,6 +279,128 @@ mod tests {
         assert_eq!(initial as f64 / (initial + debited) as f64, 0.5);
         assert!((bonus - 10.0).abs() < 1e-8);
         assert_eq!(capped_extra_points, 2);
+    }
+
+    // Share of real upload the ledger credits, with and without a partner site,
+    // for the local activity of small and large communities. Synthetic
+    // arrivals, one 4 GiB torrent, no seeding downloader: not a forecast.
+    // Returns bytes sent locally, sent to the partner, credited when only live
+    // downloaders count, then credited with those that just left.
+    fn ratio_gap(interval: u64, local_per_day: f64, remote_per_day: f64) -> [u64; 4] {
+        const STEP: u64 = 10;
+        const DAYS: u64 = 120;
+        const SIZE: u64 = 4096 * MIB;
+        const RATE: u64 = 4 * MIB;
+        let mut random = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut arrives = |per_day: f64| {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            ((random >> 11) as f64 / (1u64 << 53) as f64) < per_day * STEP as f64 / 86400.0
+        };
+        let (mut local, mut remote) = (Vec::<u64>::new(), Vec::<u64>::new());
+        let [mut sent_local, mut sent_remote, mut live, mut credited] = [0; 4];
+        let (mut announced, mut at) = (0, 0);
+        let mut departed = Departed::default();
+        for tick in 1..=DAYS * 86400 / STEP {
+            let now = tick * STEP;
+            if arrives(local_per_day) {
+                local.push(SIZE);
+            }
+            if arrives(remote_per_day) {
+                remote.push(SIZE);
+            }
+            let before = local.len();
+            for (group, sent) in [
+                (&mut local, &mut sent_local),
+                (&mut remote, &mut sent_remote),
+            ] {
+                for left in group.iter_mut() {
+                    let bytes = (RATE * STEP).min(*left);
+                    *left -= bytes;
+                    *sent += bytes;
+                }
+                group.retain(|left| *left > 0);
+            }
+            // The swarm remembers two accounts at most.
+            for _ in local.len()..before {
+                if departed.leechers < 2 {
+                    departed.leechers += 1;
+                    departed.received += SIZE;
+                }
+            }
+            if now.is_multiple_of(interval) {
+                let total = sent_local + sent_remote;
+                let last = previous(announced, 0, at * 1000);
+                let credit = |departed| {
+                    compute_credit(
+                        Some(&last),
+                        total,
+                        0,
+                        now * 1000,
+                        local.len() as u32,
+                        departed_bytes(departed, SIZE),
+                        DEFAULT_MAX_RATE_BYTES,
+                    )
+                    .uploaded
+                };
+                live += credit(Departed::default());
+                credited += credit(departed);
+                (announced, at) = (total, now);
+                departed = Departed::default();
+            }
+        }
+        [sent_local, sent_remote, live, credited]
+    }
+
+    #[test]
+    fn counting_departures_restores_local_credit() {
+        println!("announce s, local/day, partner/day | live only | with departures");
+        for interval in [600, 1800, 3600] {
+            for local in [0.2, 1.0, 5.0, 20.0, 100.0] {
+                for remote in [0.0, 1.0, 20.0] {
+                    let [here, there, live, credited] = ratio_gap(interval, local, remote);
+                    let share = |bytes: u64| bytes as f64 / (here + there) as f64 * 100.0;
+                    println!(
+                        "{interval:>4} {local:>5} {remote:>4} | {:>5.1}% | {:>5.1}%",
+                        share(live),
+                        share(credited)
+                    );
+                    assert!(live < credited && credited <= here + there);
+                    // At the default interval two accounts cover every gap.
+                    if remote == 0.0 && interval == 600 {
+                        assert!(share(credited) > 99.0, "Local upload is credited");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn departures_justify_only_what_they_received() {
+        let gib = 1024 * MIB;
+        let p = previous(0, 0, 0);
+        let credit = |leechers, received, size| {
+            let bytes = departed_bytes(Departed { leechers, received }, size);
+            compute_credit(
+                Some(&p),
+                100 * gib,
+                0,
+                600_000,
+                0,
+                bytes,
+                DEFAULT_MAX_RATE_BYTES,
+            )
+            .uploaded
+        };
+        assert_eq!(credit(0, 0, gib), 0);
+        assert_eq!(credit(1, 0, gib), 0, "joined and left without data");
+        assert_eq!(credit(1, 10 * MIB, gib), 10 * MIB);
+        assert_eq!(credit(1, u64::MAX, gib), gib, "forged counter");
+        assert_eq!(credit(2, u64::MAX, gib), 2 * gib);
+        assert_eq!(credit(1, u64::MAX, 0), 0, "unknown size");
+        // The rate ceiling still applies: 600 s at 100 MiB/s.
+        assert_eq!(credit(2, u64::MAX, 1000 * gib), 60_000 * MIB);
     }
 
     #[test]

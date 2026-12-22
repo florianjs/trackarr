@@ -45,6 +45,8 @@
     "inspect": "Examiner un dossier",
     "incident": "Confirmer la fermeture définitive après tentative de contact",
     "approve": "Réserver les deux places et signer",
+    "align": "Suivre le choix signé de l’autre dépositaire",
+    "alignHelp": "À utiliser si les deux accords diffèrent. Collez l’accord signé de l’autre dépositaire. Un seul des deux sites peut suivre l’autre. En cas de refus, faites-le depuis l’autre site. Vérifiez le choix, puis signez.",
     "deliver": "Créer un lot chiffré",
     "simulate": "Vérifier un lot sans importer",
     "receive": "Soumettre à la modération",

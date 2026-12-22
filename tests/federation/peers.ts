@@ -37,9 +37,12 @@ function peer(host:string,material:string) {
 const ab=peer('b.example',abKey),ba=peer('a.example',abKey);
 const bc=peer('c.example',bcKey),cb=peer('b.example',bcKey);
 let leaks=false;
-const verify=(bytes:Buffer)=>{
+// Keep the end of each chunk: an address can be split between two.
+const verify=()=>{ let tail=Buffer.alloc(0); return (chunk:Buffer)=>{
+  const bytes=Buffer.concat([tail,chunk]);
+  tail=bytes.subarray(-16);
   if (bytes.includes('198.51.100.') || bytes.includes(Buffer.from([198,51,100,11,26,225]))) leaks=true;
-};
+}; };
 async function start(name:Name,index:number) {
   const db=await cluster(name);
   cleanup.push(db.close);
@@ -67,8 +70,8 @@ async function start(name:Name,index:number) {
     TRACKER_LAB_PORT:String(lab),TRACKER_LAB_TOKEN:token,TRACKER_TRUST_PROXY:'1',RUST_LOG:'info',
     TRACKER_LAB_NEUTRAL_HASHES:neutral ? [samples[0]!.hash,samples[5]!.hash].join(',') : undefined,
   }});
-  child.stdout.on('data',verify);
-  child.stderr.on('data',verify);
+  child.stdout.on('data',verify());
+  child.stderr.on('data',verify());
   cleanup.push(()=>stop(child));
   for (let i=0;;i++) {
     if ((await fetch('http://127.0.0.1:'+internal+'/health').catch(()=>null))?.ok) break;

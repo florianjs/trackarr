@@ -131,4 +131,20 @@ describe('ephemeral peer samples',()=>{
       expect(calls).toEqual(['arm','poll','close']);
     }
   });
+
+  it('retries a local cleanup that the tracker did not confirm, without reopening the window',async()=>{
+    const {window,options,calls,pull}=await setup();
+    const answer=options.control;
+    let down=true;
+    options.control=async(scope,cmd)=>{
+      if (cmd.action==='close' && down) { calls.push('refused'); throw new Error('offline'); }
+      return answer(scope,cmd);
+    };
+    await expect(window.close(false)).rejects.toThrow('offline');
+    expect(await window.receive(pull())).toBeNull();
+    down=false;
+    await Promise.all([window.close(false),window.close(false)]);
+    await window.close(false);
+    expect(calls).toEqual(['arm','refused','close']);
+  });
 });

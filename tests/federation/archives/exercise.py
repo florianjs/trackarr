@@ -138,8 +138,11 @@ os.utime(pending, (0, 0))
 sp.run(['runuser', '-u', 'vault', '--', 'python3', '-I', script, 'clean', host/'b.json'], check=True)
 assert not pending.exists()
 save('b', retainSeconds=1)
-assert sp.run(['runuser', '-u', 'vault', '--', 'python3', '-I', script,
-               'prune', host/'b.json', key], stderr=sp.DEVNULL).returncode != 0
+# Old enough for retention, so only the last-copy check can refuse.
+os.utime(Path('/b')/key, (0, 0))
+pruned = sp.run(['runuser', '-u', 'vault', '--', 'python3', '-I', script,
+                 'prune', host/'b.json', key], stderr=sp.PIPE)
+assert pruned.returncode != 0 and b'no newer verified generation' in pruned.stderr, pruned.stderr
 assert (Path('/b')/key/'index').read_bytes() == raw
 print('OK quotas, expiry and last-copy protection on both complete stores')
 

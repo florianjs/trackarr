@@ -2,12 +2,24 @@
 # New, disposable PostgreSQL cluster only. No project .env, named volumes or production DSN.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+case ${1:-} in
+  ''|--release|--rarity|--capacity|--succession|--inventory|--paths|--credit|--partition|--tracker|--rarity-ui|--panic|--browser) ;;
+  *) echo "Unknown rehearsal: $1" >&2; exit 2 ;;
+esac
 password=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
 image=postgres:17-alpine
 if [[ ${1:-} == --release && ${LAB_POSTGRES_MAJOR:-17} == 16 ]]; then image=postgres:16-alpine; fi
 container=$(docker run --rm -d --pull=never -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=lab_a \
   -p 127.0.0.1::5432 "$image")
-trap 'docker stop "$container" >/dev/null' EXIT
+cache= certs=
+# Try every step: a container that already exited must not leave the rest.
+cleanup() {
+  for name in $container $cache; do
+    docker stop "$name" >/dev/null || echo "Could not stop $name" >&2
+  done
+  if [[ -n $certs ]]; then rm -f "$certs/key.pem" "$certs/cert.pem"; rmdir "$certs" || true; fi
+}
+trap cleanup EXIT
 port=$(docker port "$container" 5432/tcp | cut -d: -f2)
 export DATABASE_URL="postgres://postgres:$password@127.0.0.1:$port/lab_a"
 for i in {1..45}; do
@@ -73,11 +85,34 @@ if [[ ${1:-} == --inventory ]]; then
   ./node_modules/.bin/tsx tests/federation/inventory.ts resume
   exit
 fi
+if [[ ${1:-} == --paths || ${1:-} == --credit ]]; then
+  # Reuses the x86-64 timing build of the --trackers exercise.
+  cache=$(docker run --rm -d --pull=never -p 127.0.0.1::6379 redis:7-alpine redis-server --requirepass "$password")
+  trap 'docker stop "$container" "$cache" >/dev/null' EXIT
+  export REDIS_PASSWORD="$password" REDIS_URL="redis://127.0.0.1:$(docker port "$cache" 6379/tcp | cut -d: -f2)"
+  export LAB_POSTGRES_CONTAINER="$container"
+  if [[ $1 == --credit ]]; then
+    cargo build --manifest-path tracker/Cargo.toml --locked --offline
+    ./node_modules/.bin/tsx tests/federation/credit.ts
+    exit
+  fi
+  ./node_modules/.bin/tsx tests/federation/partition/paths.ts "${@:2}"
+  exit
+fi
 if [[ ${1:-} == --partition && ${2:-} == --load ]]; then
   for name in lab_d lab_e; do
     docker exec "$container" createdb -U postgres -T lab_a "$name"
   done
-  if [[ ${3:-} == --generators ]]; then
+  if [[ ${3:-} == --generators && ${6:-} == --trackers ]]; then
+    out="$PWD/e2e-results/federation/http-split"
+    mkdir -p "$out/build"
+    docker run --rm --pull=never -v "$PWD/tracker:/work:ro" -v "$out/build:/lab" -w /work \
+      -e CARGO_HOME=/lab/cargo -e CARGO_TARGET_DIR=/lab/target \
+      -e CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld rust:1.100-alpine \
+      sh -ec 'rustup target add x86_64-unknown-linux-musl
+        cargo build --locked --target x86_64-unknown-linux-musl --features announce-timing --release
+        rustc --version' > "$out/rust.txt"
+  elif [[ ${3:-} == --generators || ${3:-} == --local-trace ]]; then
     cargo build --manifest-path tracker/Cargo.toml --release --locked --offline \
       --features announce-timing --target-dir tracker/target/announce-lab
   else
@@ -94,7 +129,6 @@ if [[ ${1:-} == --browser || ${1:-} == --tracker || ${1:-} == --partition ]]; th
   trap 'docker stop "$container" "$cache" >/dev/null' EXIT
   export REDIS_PASSWORD="$password" REDIS_URL="redis://127.0.0.1:$(docker port "$cache" 6379/tcp | cut -d: -f2)"
   certs=$(mktemp -d)
-  trap 'docker stop "$container" "$cache" >/dev/null; unlink "$certs/key.pem"; unlink "$certs/cert.pem"; rmdir "$certs"' EXIT
   if [[ ${1:-} == --partition ]]; then
     test -f .output/server/index.mjs
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \

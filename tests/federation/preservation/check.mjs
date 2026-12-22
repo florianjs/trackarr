@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs';
+import { chmodSync, mkdirSync, statSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { once } from 'node:events';
@@ -112,6 +112,27 @@ console.log('OK client stopped and library detached, planned replacement B -> F 
 await run(home,{action:'release',hash,volume:'b'});
 assert(!one('b'));
 console.log('OK early release denied, operator release allowed after verified handover');
+// Corrupt a source between two periodic checks. It must be dropped at once and
+// the next destination filled from the healthy copy.
+chmodSync(home+'/status/report.json',0o640);
+writeFileSync(one('c').files[0].path,Buffer.alloc(split,3));
+offers[3].draining=true;
+configure();
+const switched=await run(home,{action:'sync'});
+assert.equal(one('c').status,'failed');
+assert.deepEqual(switched.proofs.map(p=>p.volume),['b2']);
+intact('b2');
+assert.equal(statSync(home+'/status/report.json').mode&0o777,0o640);
+assert.equal(statSync(home+'/inventory.json').mode&0o777,0o600);
+writeFileSync(one('c').files[0].path,data.subarray(0,split));
+offers[3].draining=false;
+offers[1].draining=true;
+configure();
+assert.deepEqual((await check()).proofs.map(p=>p.volume),['c','f']);
+await run(home,{action:'release',hash,volume:'b2'});
+offers[1].draining=false;
+configure();
+console.log('OK corrupt source dropped on first read, healthy copy used, report stays group-readable');
 renameSync('/tmp/b','/tmp/b-offline');
 renameSync('/tmp/c','/tmp/c-offline');
 offers[1].hours=[(new Date().getUTCHours()+12)%24];

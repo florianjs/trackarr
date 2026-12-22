@@ -53,7 +53,7 @@ export function remoteComparisons(windows:Window[],warmup=false) {
   return {client:compare(windows,recovery,variant),handler:compare(internal,recovery,variant)};
 }
 
-function validDurations(value:unknown,n:number):value is number[] {
+export function validDurations(value:unknown,n:number):value is number[] {
   return Array.isArray(value) && value.length===n && value.every(us=>Number.isFinite(us) && us>0);
 }
 
@@ -68,6 +68,6 @@ export function serverPeriods(samples:RemoteSamples[],start:number,duration:numb
       if(bin) bin.push(site.handlerUs[i]!);
       else outside++;
     });
-    return {name:site.name,outside,byArrivalSecondUs:bins.map(bin=>summary(bin))};
+    return {name:site.name,outside,byArrivalSecondUs:bins.map(bin=>bin.length ? summary(bin) : null)};
   });
 }

@@ -45,6 +45,8 @@
     "inspect": "Revisar un expediente",
     "incident": "Confirmar el cierre definitivo tras intentar contactar",
     "approve": "Reservar ambas plazas y firmar",
+    "align": "Seguir la elección firmada del otro custodio",
+    "alignHelp": "Úsalo si las dos aprobaciones difieren. Pega la aprobación firmada del otro custodio. Solo uno de los dos sitios puede seguir al otro. Si se rechaza, hazlo desde el otro sitio. Revisa la elección y firma.",
     "deliver": "Crear un lote cifrado",
     "simulate": "Verificar un lote sin importar",
     "receive": "Enviar a moderación",

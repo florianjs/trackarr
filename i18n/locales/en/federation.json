@@ -13,7 +13,7 @@
     "live": "Local monitoring active",
     "waiting": "Waiting for fresh data",
     "paused": "Local monitoring paused",
-    "scope": "One reading per hour. Three readings with at most one seeder trigger an alert. Two readings with two or more clear it.",
+    "scope": "One reading per hour. Three consecutive readings with at most one seeder trigger an alert. Two consecutive readings with two or more clear it.",
     "start": "Start monitoring",
     "pause": "Pause monitoring",
     "alerts": "Confirmed alerts",
