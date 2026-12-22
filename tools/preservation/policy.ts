@@ -62,10 +62,64 @@ export function largestSet(offers:Offer[]) {
   return [...taken.values()];
 }
 
-// Keep the ranking, but pass over a choice that would block a larger set.
-export function plan(ranked:Offer[], missing:number) {
-  const reachable = Math.min(missing,largestSet(ranked).length);
-  return ranked.find(o=>1+largestSet(ranked.filter(other=>independent(other,[o]))).length>=reachable);
+// How many new copies an independent set of this size needs, reusing the held
+// ones where possible. Each round adds one pair along the cheapest path.
+function fewestNew(held:Offer[], fresh:Offer[], size:number) {
+  const edges = [...held.map(o=>({o,cost:0})),...fresh.map(o=>({o,cost:1}))]
+    .map(e=>({...e,host:'h:'+e.o.host,domain:'d:'+e.o.domain}));
+  const used = new Set<typeof edges[number]>();
+  let total = 0;
+  for (let n=0; n<size; n++) {
+    const busy = new Set([...used].flatMap(e=>[e.host,e.domain]));
+    const cost = new Map(edges.filter(e=>!busy.has(e.host)).map(e=>[e.host,0]));
+    const via = new Map<string,typeof edges[number]>();
+    for (let changed=true; changed;) {
+      changed = false;
+      for (const e of edges) {
+        const [from,to,price] = used.has(e) ? [e.domain,e.host,-e.cost] : [e.host,e.domain,e.cost];
+        const next = (cost.get(from)??Infinity)+price;
+        if (next>=(cost.get(to)??Infinity)) continue;
+        cost.set(to,next);
+        via.set(to,e);
+        changed = true;
+      }
+    }
+    const ends = edges.map(e=>e.domain).filter(d=>!busy.has(d) && cost.has(d));
+    if (!ends.length) return Infinity;
+    let node = ends.reduce((a,b)=>cost.get(b)!<cost.get(a)! ? b : a);
+    total += cost.get(node)!;
+    for (let e=via.get(node); e; e=via.get(node)) {
+      if (used.delete(e)) node = e.domain;
+      else { used.add(e); node = e.host; }
+    }
+  }
+  return total;
+}
+
+// The next copy to make: the best ranked one that leads to the largest set
+// with the fewest new copies. A held copy may end up outside that set.
+export function plan(ranked:Offer[], held:Offer[], target:number) {
+  const goal = Math.min(target,largestSet([...held,...ranked]).length);
+  if (goal<=largestSet(held).length) return;
+  let best = Infinity, pick:Offer|undefined;
+  for (const o of ranked) {
+    const rest = (other:Offer)=>independent(other,[o]);
+    const needed = fewestNew(held.filter(rest),ranked.filter(rest),goal-1);
+    if (needed<best) { best = needed; pick = o; }
+  }
+  return pick;
+}
+
+// A withdrawal blocks its item, then clears the report, without waiting for the
+// writer. Check again after every write: either its clear comes last, or the
+// block is visible here.
+export async function publishAllowed<T>(proofs:T[], publish:(proofs:T[])=>Promise<void>, isBlocked:(proof:T)=>Promise<boolean>) {
+  for (;;) {
+    await publish(proofs);
+    const blocked = await Promise.all(proofs.map(isBlocked));
+    if (!blocked.includes(true)) return proofs;
+    proofs = proofs.filter((_,i)=>!blocked[i]);
+  }
 }
 
 export function candidates(item:Item, size:number, online:Offer[], held:Offer[], used:(o:Offer)=>number) {
