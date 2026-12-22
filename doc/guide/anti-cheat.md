@@ -14,7 +14,7 @@ Implemented in `tracker/src/credit.rs` and enforced on every `/announce`:
 | **Counter resets** | Deltas use saturating subtraction: if a client lowers its cumulative counters, credit is `0`. | Built-in |
 | **Elapsed-time ceiling** | Upload and download credit per announce are capped at `TRACKER_MAX_RATE_MIBPS` × elapsed seconds (minimum 1 second). | `TRACKER_MAX_RATE_MIBPS` (default: `100` MiB/s) |
 | **Impossible upload alert** | If the claimed upload delta exceeds that ceiling, the tracker records an `impossible_upload` abuse event (credit remains capped). | `TRACKER_MAX_RATE_MIBPS` |
-| **No other local downloader** | Upload earns zero credit when the local swarm has no leecher belonging to another account. This alone triggers no penalty. | Built-in |
+| **No other local downloader** | Upload earns zero credit when the local swarm has no leecher belonging to another account. The swarm is checked when the seeder announces, so upload to a download that ended since its previous announce earns nothing. Longer seed intervals make this more frequent. This alone triggers no penalty. | Built-in |
 | **Oversized upload alert** | If credited upload in a single announce exceeds `torrent_size × (other_leechers + 1)`, the tracker records an `oversized_upload` abuse event. Detection only: credit stands. | Built-in |
 | **Proven snatch requirement** | A snatch (completed count and Hit & Run entry) is only recorded when a peer previously seen with `left > 0` later reports `left=0`, once per user and torrent. `event=completed` alone is not enough. | Built-in |
 | **Single seed clock** | Seed time and bonus points accrue once per `(user, torrent)` pair via `SeedClock`, regardless of how many peers or spoofed `peer_id` values the user announces. | Built-in |

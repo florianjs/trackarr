@@ -267,6 +267,126 @@ mod tests {
         assert_eq!(capped_extra_points, 2);
     }
 
+    // How much upload the ledger misses, with and without a partner site, for
+    // local activity levels a small or a large community would see. Synthetic
+    // arrivals, one 4 GiB torrent, no seeding downloader: not a forecast.
+    fn ratio_gap(interval: u64, local_per_day: f64, remote_per_day: f64) -> [u64; 3] {
+        const STEP: u64 = 10;
+        const DAYS: u64 = 120;
+        const SIZE: u64 = 4096 * MIB;
+        const RATE: u64 = 4 * MIB;
+        let mut random = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut arrives = |per_day: f64| {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            ((random >> 11) as f64 / (1u64 << 53) as f64) < per_day * STEP as f64 / 86400.0
+        };
+        let (mut local, mut remote) = (Vec::<u64>::new(), Vec::<u64>::new());
+        let (mut sent_local, mut sent_remote, mut credited) = (0, 0, 0);
+        let (mut announced, mut at) = (0, 0);
+        for tick in 1..=DAYS * 86400 / STEP {
+            let now = tick * STEP;
+            if arrives(local_per_day) {
+                local.push(SIZE);
+            }
+            if arrives(remote_per_day) {
+                remote.push(SIZE);
+            }
+            for (group, sent) in [
+                (&mut local, &mut sent_local),
+                (&mut remote, &mut sent_remote),
+            ] {
+                for left in group.iter_mut() {
+                    let bytes = (RATE * STEP).min(*left);
+                    *left -= bytes;
+                    *sent += bytes;
+                }
+                group.retain(|left| *left > 0);
+            }
+            if now.is_multiple_of(interval) {
+                let total = sent_local + sent_remote;
+                let last = Previous {
+                    seeder: true,
+                    left: Some(0),
+                    ..previous(announced, 0, at * 1000)
+                };
+                credited += compute_credit(
+                    Some(&last),
+                    total,
+                    0,
+                    now * 1000,
+                    local.len() as u32,
+                    DEFAULT_MAX_RATE_BYTES,
+                )
+                .uploaded;
+                (announced, at) = (total, now);
+            }
+        }
+        [sent_local, sent_remote, credited]
+    }
+
+    #[test]
+    fn partner_downloads_widen_an_existing_ratio_gap() {
+        println!("announce s, local/day, partner/day | credited share of all upload");
+        for interval in [600, 1800, 3600] {
+            for local in [0.2, 1.0, 5.0, 20.0, 100.0] {
+                let mut shares = vec![];
+                for remote in [0.0, 1.0, 20.0] {
+                    let [here, there, credited] = ratio_gap(interval, local, remote);
+                    assert!(credited <= here + there, "Never more than real upload");
+                    let share = credited as f64 / (here + there) as f64;
+                    println!(
+                        "{interval:>4} {local:>5} {remote:>4} | {:>5.1}%",
+                        share * 100.0
+                    );
+                    shares.push(share);
+                }
+                assert!(
+                    shares[2] < shares[0],
+                    "Partner downloads add uncredited upload"
+                );
+            }
+        }
+    }
+
+    // Independent of any partner: the swarm is only looked at when the seeder
+    // announces, so a download that ended since then no longer counts.
+    #[test]
+    fn upload_to_a_download_finished_between_announces_is_not_credited() {
+        use crate::query::Event;
+        use crate::swarms::{PeerUpdate, Swarms};
+        let swarms = Swarms::default();
+        let announce = |id: u8, uploaded, left, event, now| {
+            swarms.announce(&PeerUpdate {
+                info_hash: [1; 20],
+                peer_id: [id; 20],
+                owner: id.into(),
+                ip: std::net::Ipv4Addr::LOCALHOST.into(),
+                port: 6881,
+                uploaded,
+                downloaded: 0,
+                left: Some(left),
+                event,
+                numwant: 50,
+                clock: move || now,
+            })
+        };
+        announce(1, 0, 0, Event::Started, 0);
+        announce(2, 0, 4096 * MIB, Event::Started, 10_000);
+        announce(2, 0, 0, Event::Completed, 500_000);
+        let seeder = announce(1, 4096 * MIB, 0, Event::Update, 600_000);
+        let credit = compute_credit(
+            seeder.previous.as_ref(),
+            4096 * MIB,
+            0,
+            seeder.now,
+            seeder.other_leechers,
+            DEFAULT_MAX_RATE_BYTES,
+        );
+        assert_eq!(credit.uploaded, 0);
+    }
+
     #[test]
     fn flags_impossible_uploads() {
         let p = previous(0, 0, 0);
