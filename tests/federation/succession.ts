@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import bencode from 'bencode';
+import sharp from 'sharp';
 import * as schema from '../../server/db/schema';
 import { normalizeTorrent } from '../../server/utils/torrentFile';
 import { parsePartners } from '../../server/federation/protocol';
@@ -11,12 +12,12 @@ import { clearance } from '../../server/federation/canary';
 import { serve } from '../../server/federation/catalog';
 import { changePolicy } from '../../server/federation/management';
 import { succession, successionSchema } from '../../server/federation/succession';
-import { grantSchema, approvalSchema, packetSchema, HOUR, newSiteKey } from '../../server/federation/successionProof';
+import { grantSchema, approvalSchema, packetSchema, HOUR, newSiteKey, openShipment, pack } from '../../server/federation/successionProof';
 import { checkPartner, pull, due } from './manual';
 import { synchronize } from '../../server/federation/scheduler';
 import { capacityReport, defaults } from '../../server/federation/capacity';
 import { acquire, release, Overloaded } from '../../server/federation/lease';
-import { answerChallenge, auditCustody, depositSchema, progress, protectionAlert } from '../../server/federation/protection';
+import { answerChallenge, auditCustody, depositSchema, progress, protectionAlert, identityAt, storageDecision } from '../../server/federation/protection';
 import { storage, protectionSchema } from '../../server/federation/storage';
 import { monitorPage, queueChecks } from '../../server/federation/monitor';
 import { locked } from '../../server/federation/catalog';
@@ -208,6 +209,74 @@ try {
   assert.equal((await b.site.select().from(schema.federationVault))[0].packet,null);
   assert.equal((await capacityReport(b.site))!.used,beforeDeposit);
   console.log('OK private pre-publication deposits, strict isolation, second-site outage, corrupted ciphertext, atomic publication and withdrawal acknowledgements');
+
+  const illustrated={...seal,hash:await pending(7),illustrated:true};
+  const poster='poster-1234567890abcdef.webp';
+  const shot='shot-'+randomUUID()+'.webp';
+  const picture=await sharp({create:{width:64,height:48,channels:3,background:'#124567'}})
+    .withMetadata({exif:{IFD0:{Copyright:'PRIVATE-CAMERA'}}}).webp().toBuffer();
+  const frame=await sharp({create:{width:80,height:52,channels:3,background:'#345678'}}).webp().toBuffer();
+  await assert.rejects(protect(a,illustrated));
+  await a.site.update(torrents).set({poster,description:'PRIVATE-TEXT [img]/uploads/'+shot+'[/img]'})
+    .where(eq(torrents.id,'pending7'));
+  await a.site.insert(schema.uploads).values({name:poster,data:picture,contentType:'image/webp'});
+  await assert.rejects(protect(a,illustrated)); // Referenced screenshot absent.
+  const capture={name:shot,torrentId:'pending7',data:frame};
+  await a.site.insert(schema.torrentScreenshots).values(capture);
+  const [west,east]=(await protect(a,illustrated)).packets!.map(p=>depositSchema.parse(p));
+  assert(west && east);
+  const artworkId=west.grant.body.id;
+  const assets=west.grant.body.items[0]!.artwork!.images;
+  assert.deepEqual(assets.map(asset=>asset.slot),['poster','shot-1']);
+  await assert.rejects(protect(a,{...illustrated,illustrated:false}));
+  await assert.rejects(b.run({...hold,grant:west.grant}));
+  const releaseArt={...publish,id:artworkId};
+  const keepWest={...deposit,packet:west};
+  const keepEast={...deposit,packet:east,link:ca.id};
+  const origin=await locked(a.site,tx=>identityAt(tx,a.secret));
+  const keeper=await locked(c.site,tx=>identityAt(tx,c.secret));
+  const route=storageDecision(east.grant);
+  const raw=openShipment(keeper,route,east.shipment,[pin]).objects[0]!.bytes;
+  for (const hidden of [poster,shot,'PRIVATE-TEXT','PRIVATE-CAMERA']) {
+    assert(!raw.includes(hidden) && !JSON.stringify(west).includes(hidden));
+  }
+  // A genuinely signed and encrypted envelope missing only its last image.
+  const truncated=raw.subarray(0,raw.length-assets[1]!.bytes);
+  const broken=pack(origin,route,kc,[illustrated.hash],[truncated.toString('base64')]);
+  await assert.rejects(protect(c,{...keepEast,packet:{...east,shipment:broken}}));
+  await protect(b,keepWest);
+  await audit(artworkId,0);
+  await assert.rejects(protect(a,releaseArt));
+  await protect(c,keepEast);
+  await audit(artworkId,1);
+  assert.equal((await read(artworkId)).results[0].state,'verified');
+  assert.equal((await list('verified',artworkId))?.rows[0]?.illustrated,true);
+  await c.site.update(schema.federationVault).set({packet:JSON.stringify(broken)})
+    .where(eq(schema.federationVault.id,artworkId));
+  await audit(artworkId,1);
+  const lost=(await read(artworkId)).results[0];
+  assert(lost.state==='lost' && lost.copies===1 && lost.confirmed);
+  await assert.rejects(protect(a,releaseArt));
+  await protect(c,keepEast);
+  await audit(artworkId,1);
+  assert.equal((await read(artworkId)).results[0].state,'verified');
+  await a.site.delete(schema.torrentScreenshots).where(eq(schema.torrentScreenshots.name,shot));
+  assert.equal((await list('all',artworkId))?.verified,0);
+  assert.equal((await read(artworkId)).results[0].state,'changed');
+  await assert.rejects(protect(a,releaseArt));
+  await a.site.insert(schema.torrentScreenshots).values(capture);
+  await audit(artworkId,0);
+  await a.site.update(schema.uploads).set({data:frame}).where(eq(schema.uploads.name,poster));
+  assert.equal((await list('all',artworkId))?.verified,0);
+  await assert.rejects(protect(a,releaseArt));
+  await a.site.update(schema.uploads).set({data:picture}).where(eq(schema.uploads.name,poster));
+  await audit(artworkId,1);
+  assert((await protect(a,releaseArt)).published);
+  await protect(a,{action:'cancel',id:artworkId,confirm:true});
+  await audit(artworkId,0);
+  await audit(artworkId,1);
+  assert.equal((await read(artworkId)).acknowledgements,2);
+  console.log('OK illustrated escrow, two images, no metadata leaks, signed partial copy rejected, loss, repair, local edits, publication and withdrawal');
 
   const changed=hashes[2];
   await a.site.update(torrents).set({isActive:false}).where(eq(torrents.infoHash,changed));
