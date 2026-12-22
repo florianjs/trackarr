@@ -11,7 +11,7 @@ Record the build commit and immutable app and tracker image IDs on each node. A 
 | Standalone v2.1.0 | Original schema through 0039. The upgrade exercise preserves an account and a listing. | Upgrade before using federation. Never start that tag against an upgraded writable database. |
 | Web app and SQL | This pilot uses schema through 0052 and the current `federation-hooks.sql`. The rehearsal uses PostgreSQL 16 and 17. | Keep federation disabled until migrations and triggers match on the primary. |
 | Catalogue transport | Both sites require the exact `catalogue-v1` profile for signed requests and responses, including the first canary check. | A missing, different or unsupported profile fails closed. Pause the link, coordinate upgrades and verify both sides before manually reopening. |
-| Earlier pilot | The previous build used in the rehearsal has the same schema and no profile field. It can operate locally with links paused. | Its messages and the current messages are mutually incompatible. There is no fallback to older catalogue formats. |
+| Earlier pilot | The rehearsal uses `4a26466` with matching hooks and `catalogue-v1`. Both builds exchange canary checks. | Both reject missing or unsupported profiles. Builds predating the artwork hooks are unsuitable for in-place rollback. |
 | Rust tracker | Use the tracker from the selected build with the ordinary production features. The web app handles the catalogue. | Verify ordinary announce, scrape and local accounting before opening links. Peer exchange remains restricted to synthetic labs. |
 | Optional tools | Check the [archive](./archive-storage.md) and [file preservation](./preservation.md) procedures separately. | Stop the corresponding schedules before switching releases. The federation switch cannot stop independent processes. |
 
@@ -21,19 +21,20 @@ The only supported transport agreement is the complete catalogue profile. The re
 
 1. **Prepare.** Save a current [backup](./backup-restore.md), verify it in isolation and keep the matching secrets separately. Record the last working images, pending withdrawals, active links, categories, local upload count, member counters and an example local listing. Use synthetic data for the first trial. Avoid keeping passkeys or raw invites in the record.
 2. **Isolate.** For existing links, follow the pause procedure below. Set `FEDERATION_DISABLED=true` on all app replicas during the upgrade. On a single server use the existing installer or production Compose deployment. For [HA](./high-availability.md), drain replicas from the load balancer, update every app replica and verify the writable PostgreSQL primary. Keep one site identity and app secret across replicas. Never reuse that identity for an independent partner.
-3. **Upgrade.** Run the normal application startup. It serializes schema changes, applies the guarded SQL, pushes the schema and installs hooks. A direct Drizzle push skips steps. Verify both triggers below, check `/api/health`, and exercise local login, upload, download, announce and scrape with a test account. Compare the original rows. Resolve unexpected differences while isolated.
+3. **Upgrade.** Run the normal application startup. It serializes schema changes, applies the guarded SQL, pushes the schema and installs hooks. A direct Drizzle push skips steps. Check the triggers below, check `/api/health`, and exercise local login, upload, download, announce and scrape with a test account. Compare the original rows. Resolve unexpected differences while isolated.
 4. **Open a trial.** On compatible builds remove the environment override on the two trial sites and recreate their app processes. Leave stored links paused. Expose only the public HTTPS endpoint on TCP 443 for federation. Keep SQL, Redis, Rust control and client management ports private. [Pair one partner](./federation.md#pair-two-sites), check both fingerprints independently and verify the two canaries. [Preview](./federation.md#preview-a-sharing-rule) one authorized category and set [limits](./federation.md#transfer-limits) from spare capacity.
 5. **Observe.** Approve precisely that export and its receiving category. Check a pending proposal, local moderation, a recipient-specific announce and a withdrawal on the receiving site. Check that an unrelated category and a rejected listing stay absent. Confirm the other site's outage leaves local announcements working. Add a second direct partner only after reviewing measured latency, queues and budgets. A third party gets no automatic rights.
 6. **Keep the scope narrow.** Do not enable live cross-site peers or automatic rewards. The laboratory has no reliable per-recipient byte attribution. An archived listing alone says nothing about the presence of the files.
 
-To inspect the triggers, run on the primary with the application database selected. Both rows should be present and enabled for ordinary writes (`O` or `A`).
+From the matching checkout, run the following read-only check on the primary. For HA, use `psql -X -v ON_ERROR_STOP=1 -f scripts/db-check-federation.sql` with the application database selected.
 
-```sql
-SELECT tgname, tgenabled
-FROM pg_trigger
-WHERE (tgrelid = 'public.torrents'::regclass AND tgname = 'federation_torrent_change')
-   OR (tgrelid = 'public.federation_links'::regclass AND tgname = 'federation_close_peer_scopes');
+```sh
+docker compose -f docker-compose.prod.yml exec -T postgres \
+  sh -c 'PGPASSWORD="$APP_DB_PASSWORD" psql -X -w -v ON_ERROR_STOP=1 -U "$APP_DB_USER" -d "$POSTGRES_DB"' \
+  < scripts/db-check-federation.sql
 ```
+
+Require a successful command and **zero rows**. Each returned row identifies a missing trigger, one disabled for normal writes or one bound to the wrong function. Keep links closed until the matching migrations run successfully and this check is clear. It checks the bindings, not the contents of the functions.
 
 ## Pause without losing writes
 
@@ -58,7 +59,7 @@ SELECT count(*) FROM federation_links
 WHERE state = 'active' OR lease_token IS NOT NULL;
 ```
 
-5. Redeploy a previously tested app and tracker with the **same schema and hooks**, keeping the override active. Compare `server/db/schema.ts` and `server/db/migrations` between both exact commits. Review the [rollback script](./rollback.md) for tagged releases. A guard rejects missing federation migration files. It cannot certify every other schema change. If no compatible image exists, leave the current release isolated and fix forward. Restoring a historical dump loses intervening writes.
+5. Redeploy a previously tested app and tracker with the **same schema and hooks**, keeping the override active. Compare `server/db/schema.ts` and `server/db/migrations` between both exact commits. Review the [rollback script](./rollback.md) for tagged releases. A guard rejects missing or changed federation SQL files. It cannot certify every other schema change. If no compatible image exists, leave the current release isolated and fix forward. Restoring a historical dump loses intervening writes.
 6. Check health, local writes and ordinary tracker activity again. Keep incompatible partners paused. When matching builds are available, remove the override, recreate the processes and explicitly reapprove one link. For quarantine, perform [manual canary recovery](./federation.md#canary-suspension-and-manual-recovery). Check that withdrawals arrive, unseen items enter moderation, counters remain unchanged except for known local writes, and old consent choices stay cleared.
 7. For suspected key exposure, [revoke and rotate](./federation.md#restore-a-backup-or-rotate-a-secret) before any reactivation. Check archive and succession identities before rotating an app secret.
 

@@ -64,6 +64,16 @@ async function seed() {
 }
 async function exercise() {
   const start=Date.now();
+  const check=readFileSync('scripts/db-check-federation.sql','utf8');
+  for (const sql of [sqlA,sqlB]) assert.equal((await sql.unsafe(check)).length,0);
+  await sqlA.begin(async tx=>{
+    await tx`alter table uploads disable trigger federation_artwork_file`;
+    const issues=await tx.unsafe(check);
+    assert.deepEqual(issues.map(row=>row.trigger_name),['federation_artwork_file']);
+    await tx`alter table uploads enable trigger federation_artwork_file`;
+  });
+  assert.equal((await sqlA.unsafe(check)).length,0);
+  console.log('OK federation triggers on both databases, disabled artwork trigger detected');
   for (const site of [a,b]) {
     assert.deepEqual(await site.select({uploaded:users.uploaded,downloaded:users.downloaded}).from(users),
       [{uploaded:41,downloaded:17}]);

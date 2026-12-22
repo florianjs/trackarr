@@ -3,7 +3,7 @@
 # runs here. It never shares .env, build output or a working tree with HEAD.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-previous=ef97de6a6254aece3e02ed296568191eb135e0f1
+previous=4a264661eb7844dbc8042693d7bcade4a1bccf1d
 if ! git cat-file -e "$previous^{commit}" 2>/dev/null; then
   echo "The pinned pilot revision is absent. Fetch the original branch history before this rehearsal." >&2
   exit 1
