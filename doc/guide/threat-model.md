@@ -49,7 +49,7 @@ It is hardened against the attacks such a site really meets: stolen databases, p
 
 ## Partner Peer Discovery
 
-The [peer consent trial](./federation.md#try-the-peer-consent-controls) stores local choices. A future live exchange would expose a participant's public IP, listening port, torrent hash and seeding or downloading role to the named partner and its participating peers. The intended cache limit is 30 seconds per authorized announce. A recipient can retain a copy longer. Withdrawal cannot retract an address already disclosed or break an existing direct connection.
+The [peer consent trial](./federation-operations.md#try-the-peer-consent-controls) stores local choices. A future live exchange would expose a participant's public IP, listening port, torrent hash and seeding or downloading role to the named partner and its participating peers. The intended cache limit is 30 seconds per authorized announce. A recipient can retain a copy longer. Withdrawal cannot retract an address already disclosed or break an existing direct connection.
 
 [BitTorrent's private torrent specification (BEP 27)](https://www.bittorrent.org/beps/bep_0027.html) restricts peer discovery by compliant clients to the private tracker. Clients can ignore these rules. An identical info hash on two sites does not create an absolute boundary between their swarms. Members may participate on multiple sites. If separation is essential, exclude that hash from federation or issue a distinct private torrent and require explicit re-enrollment.
 

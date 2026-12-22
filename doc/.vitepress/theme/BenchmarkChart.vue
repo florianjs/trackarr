@@ -51,20 +51,15 @@ const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 
 <style scoped>
 .bench {
-  --ink: #06665e;
-  --wash: #edf8f5;
-  --bar: #78859d;
+  --ink: var(--vp-c-text-1);
+  --wash: var(--vp-c-bg-soft);
+  --bar: var(--vp-c-text-3);
   margin: 20px 0;
   padding: clamp(14px, 3vw, 24px);
   border: 1px solid var(--vp-c-divider);
   border-radius: 12px;
   font-size: 14px;
   line-height: 1.5;
-}
-.dark .bench {
-  --ink: #85decf;
-  --wash: #102723;
-  --bar: #7e8ba6;
 }
 figcaption { font-size: 16px; font-weight: 650; }
 .switch {

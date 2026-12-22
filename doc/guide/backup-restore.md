@@ -4,8 +4,8 @@ Everything Trackarr knows lives in one PostgreSQL database: accounts, torrents, 
 
 It applies to the single-server install (`docker-compose.prod.yml`). In a [replicated deployment](./high-availability.md), replication protects against a dead machine, not against a bad update or a deleted table: back up the primary there too.
 
-::: warning A backup you never restored is a hope, not a backup
-Do the three things on this page: make backups **every night**, copy them **off the server**, and **test a restore** from time to time.
+::: warning Test your recovery plan
+Back up every night, keep a copy off the server and test a restore on an isolated machine.
 :::
 
 ## What to Back Up
@@ -68,7 +68,7 @@ Keep `trackarr-backup.key` somewhere safe (password manager, offline copy): with
 sudo apt install age
 ```
 
-```env
+```dotenv
 BACKUP_AGE_RECIPIENT=age1...the-public-key-printed-above
 ```
 
@@ -233,7 +233,7 @@ cd /opt/trackarr
 sudo nano .env
 ```
 
-```env
+```dotenv
 DOMAIN=new-tracker.com
 TRACKER_DOMAIN=announce.new-tracker.com
 MONITORING_DOMAIN=monitoring.new-tracker.com

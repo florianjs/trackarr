@@ -5,7 +5,7 @@
 .nitro
 .cache
 .dev-test
-.vitepress/cache
+**/.vitepress/cache/
 doc/node_modules
 dist
 

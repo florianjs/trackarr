@@ -1,139 +1,110 @@
-import { defineConfig } from 'vitepress';
+import { defineConfig } from 'vitepress'
+
+const adminPages = 'admin|roles|invitations|canary-signing|moderation|maintenance|warrant-canary|federation|appearance|paid-registration|safeguards'
+
+function section(text: string, pages: Record<string, string>, collapsed = false) {
+  return {
+    text,
+    collapsed,
+    items: Object.entries(pages).map(([path, text]) => ({
+      text, link: path.startsWith('/') ? path : '/guide/' + path,
+    })),
+  }
+}
 
 export default defineConfig({
   title: 'Trackarr',
-  description: 'A modern, high-performance private BitTorrent tracker',
-
+  description: 'Guides for running, managing and using a private BitTorrent tracker with Trackarr.',
   base: '/trackarr/',
-
+  appearance: { initialValue: 'dark' },
   ignoreDeadLinks: [/^http:\/\/localhost/],
-
   head: [
-    ['link', { rel: 'icon', type: 'image/png', href: '/trackarr/favicon.png' }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
-    [
-      'link',
-      { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-    ],
-    [
-      'link',
-      {
-        href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-        rel: 'stylesheet',
-      },
-    ],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/trackarr/kraken.svg' }],
+    ['link', { rel: 'preload', as: 'font', href: '/trackarr/fonts/space-grotesk.woff2', type: 'font/woff2', crossorigin: '' }],
   ],
-
   vite: {
-    plugins: [
-      // @ts-ignore
-      (await import('@tailwindcss/vite')).default(),
-    ],
+    plugins: [(await import('@tailwindcss/vite')).default()],
   },
-
   themeConfig: {
-    logo: '/logo.webp',
-
+    logo: '/kraken.svg',
+    siteTitle: 'track<span class="brand-end">arr</span>',
     nav: [
-      { text: 'Guide', link: '/guide/getting-started' },
-      { text: 'Integrations', link: '/integrations/torznab' },
-      { text: 'Reference', link: '/reference/api' },
+      { text: 'Overview', link: '/' },
+      { text: 'Guides', link: '/guides', activeMatch: `^/(guides|guide/(?!${adminPages}))` },
+      { text: 'Administration', link: '/guide/admin', activeMatch: `^/guide/(${adminPages})` },
+      { text: 'Reference', link: '/reference/api', activeMatch: '^/(reference|integrations)/' },
       { text: 'Support', link: '/support/professional' },
     ],
-
-    sidebar: {
-      '/guide/': [
-        {
-          text: 'Introduction',
-          items: [
-            { text: 'Getting Started', link: '/guide/getting-started' },
-            { text: 'Server Size & Costs', link: '/guide/server-costs' },
-            { text: 'Configuration', link: '/guide/configuration' },
-            { text: 'Appearance', link: '/guide/appearance' },
-            { text: 'Paid Registration', link: '/guide/paid-registration' },
-            { text: 'Upload Assistant', link: '/guide/upload-assistant' },
-            { text: 'Cross-seed & recovery', link: '/guide/cross-seed' },
-            { text: 'Catalogue federation', link: '/guide/federation' },
-            { text: 'Federation rollout and rollback', link: '/guide/federation-release' },
-            { text: 'Preserving complete files', link: '/guide/preservation' },
-            { text: 'Posters', link: '/guide/posters' },
-            { text: 'Monitoring', link: '/guide/monitoring' },
-            { text: 'Benchmarks & Sizing History', link: '/guide/server-sizing' },
-            { text: 'Backup & Restore', link: '/guide/backup-restore' },
-            { text: 'Private archive pilot', link: '/guide/archive-storage' },
-            { text: 'Rolling Back', link: '/guide/rollback' },
-            { text: 'High Availability', link: '/guide/high-availability' },
-            { text: 'Local Production', link: '/guide/local-production' },
-            { text: 'Roadmap', link: '/guide/roadmap' },
-          ],
-        },
-        {
-          text: 'Security',
-          items: [
-            { text: 'Overview', link: '/guide/security' },
-            { text: 'Threat Model', link: '/guide/threat-model' },
-            { text: 'Audits & Tests', link: '/guide/security-audits' },
-            { text: 'Zero-Knowledge Auth', link: '/guide/zero-knowledge-auth' },
-            { text: 'Two-Factor Auth', link: '/guide/two-factor' },
-            { text: 'Panic Mode', link: '/guide/panic-mode' },
-            { text: 'Remote Panic Trigger', link: '/guide/remote-panic' },
-            { text: 'Warrant Canary', link: '/guide/warrant-canary' },
-            { text: 'Honeypots', link: '/guide/honeypots' },
-            { text: 'Anti-Cheat', link: '/guide/anti-cheat' },
-            { text: 'Community Safeguards', link: '/guide/safeguards' },
-          ],
-        },
-        {
-          text: 'Help',
-          items: [
-            { text: 'Troubleshooting', link: '/guide/troubleshooting' },
-            { text: 'Load Testing', link: '/guide/load-testing' },
-          ],
-        },
-      ],
-      '/integrations/': [
-        {
-          text: 'Integrations',
-          items: [{ text: 'Torznab API', link: '/integrations/torznab' }],
-        },
-      ],
-      '/reference/': [
-        {
-          text: 'Reference',
-          items: [
-            { text: 'API', link: '/reference/api' },
-            { text: 'Environment Variables', link: '/reference/env' },
-          ],
-        },
-      ],
-      '/support/': [
-        {
-          text: 'Support',
-          items: [
-            { text: 'Professional Services', link: '/support/professional' },
-            { text: 'Troubleshooting', link: '/guide/troubleshooting' },
-          ],
-        },
-      ],
-    },
-
+    sidebar: [
+      section('Start here', {
+        '/guides': 'All guides',
+        glossary: 'Glossary',
+        'getting-started': 'Install Trackarr',
+        'server-costs': 'Server size & costs',
+        configuration: 'Configuration',
+      }),
+      section('Administration', {
+        admin: 'Admin handbook',
+        roles: 'Roles & permissions',
+        invitations: 'Registration & invitations',
+        moderation: 'Moderation & reports',
+        maintenance: 'Routine checks',
+        'warrant-canary': 'Warrant canary',
+        'canary-signing': 'Sign & verify a canary',
+        federation: 'Federation',
+        appearance: 'Appearance',
+        'paid-registration': 'Paid registration',
+        safeguards: 'Community safeguards',
+      }),
+      section('Members', {
+        members: 'First download',
+        seeding: 'Seeding & ratio',
+        'two-factor': 'Account security',
+        'upload-assistant': 'Upload assistant',
+        'cross-seed': 'Cross-seed & recovery',
+        posters: 'Posters',
+      }),
+      section('Privacy & security', {
+        security: 'Security overview',
+        'threat-model': 'Threat model',
+        'security-audits': 'Audits & tests',
+        'zero-knowledge-auth': 'Password protection',
+        'panic-mode': 'Panic mode',
+        'remote-panic': 'Remote panic trigger',
+        honeypots: 'Honeypots',
+        'anti-cheat': 'Anti-cheat',
+      }, true),
+      section('Server operations', {
+        monitoring: 'Monitoring',
+        'backup-restore': 'Backup & restore',
+        rollback: 'Roll back an update',
+        'high-availability': 'High availability',
+        'local-production': 'Local production',
+        'load-testing': 'Load testing',
+        'server-sizing': 'Benchmarks & sizing',
+      }, true),
+      section('Federation & preservation', {
+        'federation-operations': 'Manage partners',
+        'federation-release': 'Rollout & rollback',
+        'federation-lab': 'Rehearsals & tests',
+        preservation: 'Preserve complete files',
+        'archive-storage': 'Private archives',
+      }, true),
+      section('Reference & help', {
+        '/integrations/torznab': 'Torznab integration',
+        '/reference/api': 'API',
+        '/reference/env': 'Environment variables',
+        troubleshooting: 'Troubleshooting',
+        roadmap: 'Roadmap',
+        '/support/professional': 'Professional support',
+      }),
+    ],
     socialLinks: [
       { icon: 'github', link: 'https://github.com/florianjs/trackarr' },
-      { icon: 'discord', link: 'https://discord.gg/GRFu35djvz' },
+      { icon: 'discord', link: 'https://discord.gg/bbbkCPkdRk' },
     ],
-
-    footer: {
-      message: 'Released under the MIT License.',
-      copyright: '2025-present Trackarr',
-    },
-
-    search: {
-      provider: 'local',
-    },
-
-    outline: {
-      level: [2, 3],
-      label: 'On this page',
-    },
+    footer: { message: 'Trackarr · MIT License' },
+    search: { provider: 'local' },
+    outline: { level: 2, label: 'On this page' },
   },
-});
+})

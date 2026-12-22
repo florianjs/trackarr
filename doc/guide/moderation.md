@@ -1,0 +1,32 @@
+# Moderation and reports
+
+Moderators review what enters the catalogue and respond to concerns from members. Apply the community's published rules consistently and explain what someone can do to fix a problem.
+
+## Review a pending upload
+
+1. Open **Moderation → Pending Torrents**. Select the title to read the listing. Check the source, category, file names and description against your rules.
+2. Look for an existing copy. A proposal marked **Federation** came from a partner. It still needs a local decision and may have no local seeders.
+3. Choose **Approve** if the listing belongs in the catalogue. Otherwise choose **Reject** and enter a specific reason. For example, “This recording is already listed under Audio. Please add the missing track details to that listing.”
+4. Refresh the queue. For an approval, check the listing in the local catalogue.
+
+## Handle a report
+
+Open **Moderation → Reports** and filter for pending reports. Read the original content in context. Keep the reporter's details private.
+
+- If the report is justified, take the appropriate action on the content or member, then select **Resolve**.
+- If the report is unfounded or duplicates one already handled, select **Dismiss**.
+- If it concerns another staff member, ask an uninvolved administrator to review it.
+
+Closing a report records a decision. Removing a post or banning an account takes a separate action. An administrator can [review the staff log](./security.md#staff-audit-log).
+
+## Review a shared address
+
+Two people can share an internet connection at home, at work or on a mobile network. An address match alone cannot establish that they are the same person.
+
+In **Moderation → IP appeals**, read the explanation and compare the linked accounts. **Approve and exempt** lifts the hold and exempts the account from future checks. **Reject** keeps the hold in place and allows another appeal.
+
+A hold restricts the website, feeds and Torznab. Existing torrents may still announce. Read [community safeguards](./safeguards.md) before escalating to a ban.
+
+## Check a seeding complaint
+
+Review **Moderation → Hit & Run** against your site's required seed time. Check the completion and allow time for the client's next update. Ask for the torrent title and status message. Keep private announce links and passkeys out of reports. Share the [seeding guide](./seeding.md) if the member needs help.

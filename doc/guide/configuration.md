@@ -1,6 +1,8 @@
 # Configuration
 
-Trackarr is configured primarily through environment variables. This page covers all available options.
+For everyday changes, start in **Administration**. Use [Registration](./invitations.md) for sign-ups, [Roles](./roles.md) for permissions and [Appearance](./appearance.md) for the home page.
+
+The settings below are for the server operator. The installer writes them to `/opt/trackarr/.env`. Keep a [private backup](./backup-restore.md#what-to-back-up) before changing them.
 
 ## Environment Variables
 

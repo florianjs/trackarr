@@ -142,9 +142,9 @@ const count = (value: number) => format.format(value)
 
 <style scoped>
 .planner {
-  --ink: #06665e;
-  --wash: #edf8f5;
-  --rule: #b6d8d0;
+  --ink: var(--vp-c-text-1);
+  --wash: var(--vp-c-bg-soft);
+  --rule: var(--vp-c-border);
   border: 1px solid var(--vp-c-divider);
   border-radius: 12px;
   padding: 20px;
@@ -152,7 +152,6 @@ const count = (value: number) => format.format(value)
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
-.dark .planner { --ink: #85decf; --wash: #102723; --rule: #365853; }
 .modes { display: flex; gap: 18px; border-bottom: 1px solid var(--vp-c-divider); margin-bottom: 14px; }
 .modes button { padding: 4px 0 10px; color: var(--vp-c-text-2); border-bottom: 2px solid transparent; }
 .modes button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }

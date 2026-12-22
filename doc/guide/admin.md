@@ -1,0 +1,37 @@
+# Admin handbook
+
+As an administrator, you decide who can join, what members can share and who can act on their behalf. You also need a plan to recover the site if something goes wrong.
+
+![A lighthouse casting its beam over the waves](/art/tower.webp)
+
+## Claim the first account
+
+The first person to register on a new installation becomes the administrator. Open your site's web domain and register **before sharing the address**. If the site already has an account you did not create, stop and check the installation with the server owner.
+
+1. Choose a username and login password. Set a separate **panic password** and save it outside the server. You will need it to [restore encrypted data](./panic-mode.md).
+2. Open **Account security** and [set up two-factor authentication](./two-factor.md). Save the recovery codes when they appear.
+3. Open **Administration → Dashboard**. Check the tracker status. If it is unavailable, [check the services](./troubleshooting.md#runtime-issues) before inviting anyone.
+
+<Screenshot name="admin" caption="The dashboard shows tracker status, activity and items that need staff review." />
+
+## Prepare for your first members
+
+- **Set the rules.** Explain which content is allowed, how much seeding you expect and how to ask for a review. Make those rules easy to find on your [home page](./appearance.md).
+- **Choose who can join.** Start with [one invitation](./invitations.md). Check that the recipient can sign in and find your rules.
+- **Decide who handles reports.** Give each staff member their own account. [Choose a role](./roles.md) based on the work they actually do.
+- **Arrange recovery.** Agree with the server owner on who checks [monitoring](./monitoring.md), who keeps [backups](./backup-restore.md) and who can restore them.
+
+## Decide what to delegate
+
+| If someone needs to… | Start here |
+| --- | --- |
+| Publish their own releases | [Member permissions](./roles.md#create-a-member-role) |
+| Review uploads, reports and appeals | [Moderator duties](./moderation.md) |
+| Change site settings or appoint staff | [Administrator access](./roles.md#appoint-a-staff-member) |
+| Install updates and test recovery | [Server maintenance](./maintenance.md) |
+
+## Make commitments you can keep
+
+Publishing a [warrant canary](./warrant-canary.md) means someone must review it on schedule. [Federation](./federation.md) adds a second responsibility. Review the categories you offer and agree with each partner on how to handle interruptions. Both features can wait while you set up the community.
+
+When members start using the site, follow the [routine checklist](./maintenance.md).
