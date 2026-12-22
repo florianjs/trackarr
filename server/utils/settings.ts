@@ -1,9 +1,9 @@
 import { isDemoMode } from './demo';
-import { TRACKARR_LOGO } from '../../shared/utils/brand';
+import { resolveSiteLogo } from '../../shared/utils/brand';
 import { eq } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
-import { parseCanary, type WarrantCanary } from '../../shared/utils/canary';
+import { CANARY_SETTING, parseCanary, type WarrantCanary } from '../../shared/utils/canary';
 import { db } from '../db';
 import { settings } from '../db/schema';
 import { invalidateTracker } from '../tracker/client';
@@ -99,7 +99,7 @@ export const SETTINGS_KEYS = {
   // Paid sign-up: JSON (shared/utils/paidRegistration.ts)
   PAID_REGISTRATION: 'paid_registration',
   // Warrant canary: JSON (shared/utils/canary.ts). Absent: no canary
-  WARRANT_CANARY: 'warrant_canary',
+  WARRANT_CANARY: CANARY_SETTING,
   // Panic watchdog: JSON (shared/utils/panicWatchdog.ts). Absent: off
   PANIC_WATCHDOG: 'panic_watchdog',
 } as const;
@@ -371,7 +371,7 @@ export async function getSiteName(): Promise<string> {
  */
 export async function getSiteLogo(): Promise<string> {
   const value = await getSetting(SETTINGS_KEYS.SITE_LOGO);
-  return value || TRACKARR_LOGO;
+  return resolveSiteLogo(value);
 }
 
 /**

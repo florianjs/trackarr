@@ -1,0 +1,18 @@
+{
+  "hints": {
+    "preservation": "Open {action} to see reserved space and hosts needing replacement.",
+    "rarity": "Use {action} to find torrents that need help from members.",
+    "reseed": "Open {action} to help if you already have the files.",
+    "migrate": "Choose “{action}” to find your torrents without publishing files.",
+    "peerScopes": "Click {action} to show the trial in administrator profiles. Each administrator decides whether to join.",
+    "peerChoice": "Click {action} to learn who could see your address.",
+    "coverage": "Click {action} to see which copies are missing and what to do next.",
+    "capacity": "Choose {action} to apply these limits across all replicas of this site.",
+    "protection": "Open {action} to check both copies before publishing.",
+    "succession": "Open {action} to prepare or test a handover to two new sites.",
+    "new": "New",
+    "dismiss": "Dismiss this tip",
+    "federation": "Open {action} to choose partner trackers and the categories to share.",
+    "importedDownload": "{action} creates a .torrent file for your local account."
+  }
+}

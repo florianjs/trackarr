@@ -20,7 +20,10 @@
 
     <MemberHeading v-else-if="user?.hidden" icon="ph:lock-duotone" :title="user.username" :subtitle="t('rewards.private')" />
     <template v-else-if="user">
-      <ProfileEditor v-if="editing && me?.id === user.id" :profile="user" @cancel="closeEditor" @saved="closeEditor(); refreshProfile()" />
+      <template v-if="editing && me?.id === user.id">
+        <ProfileEditor :profile="user" @cancel="closeEditor" @saved="closeEditor(); refreshProfile()" />
+        <PeerChoices v-if="me.isAdmin && !me.twoFactorSetup" />
+      </template>
       <section v-else class="card identity mb-6 overflow-hidden" :class="{paused}">
         <ProfileBanner v-if="user.outfit?.profile_banner" class="h-36" :value="user.outfit.profile_banner" />
         <div class="card-body profile-hero flex flex-wrap items-center gap-6">

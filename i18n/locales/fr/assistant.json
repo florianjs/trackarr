@@ -1,5 +1,13 @@
 {
   "seed": {
+    "migrate": "Mon ancien tracker a disparu",
+    "migrateHint": "Vérifiez que vous faites confiance à ce site. Seul votre compte ici est utilisé. Votre ancien ratio reste sur l’ancien tracker.",
+    "migrateSteps": "Arrêtez les tâches. À hash identique, remplacez uniquement l’annonce. Sinon, ajoutez le torrent compatible à l’arrêt dans le même dossier. Forcez la vérification et attendez 100 % avant de partager.",
+    "migrateCli": "Aperçu local avec qBittorrent 5. Remplacez old.example par l’ancien domaine d’annonce. Utilisez la clé API de ce site. Vérifiez le rapport avant de confirmer.",
+    "replaceTask": "Remplacer l’annonce",
+    "addTask": "Ajouter à l’arrêt",
+    "unavailable": "Introuvable ou inaccessible",
+    "report": "Journal local",
     "title": "Cross-seed et reprise",
     "cross-seed": "Cross-seed",
     "rescue": "Reprise d’un tracker",

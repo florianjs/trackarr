@@ -1,4 +1,5 @@
-import { isKrakenMark, isTrackarrName, TRACKARR_LOGO } from '../shared/utils/brand';
+import { siteIcons } from '../app/utils/siteIcons';
+import { isTrackarrMark, isTrackarrName, resolveSiteLogo, TRACKARR_LOGO } from '../shared/utils/brand';
 import { reactive } from 'vue';
 import { copyAppearance } from '../app/composables/useAppearance';
 import { homeExcerpt, releaseExcerpt } from '../shared/utils/homeExcerpt';
@@ -121,11 +122,23 @@ describe('featured releases', () => {
 });
 
 describe('Trackarr branding', () => {
-  it('uses the Kraken by default and respects custom artwork and typography', () => {
-    expect(isKrakenMark()).toBe(true);
-    expect(isKrakenMark(TRACKARR_LOGO)).toBe(true);
-    expect(isKrakenMark(TRACKARR_LOGO, '/uploads/logo.webp')).toBe(false);
-    expect(isKrakenMark('ph:broadcast-bold')).toBe(false);
+  it('lets a custom favicon take precedence over every built-in tab icon', () => {
+    expect(siteIcons().map(icon => icon.href)).toEqual(['/favicon.png', '/favicon.ico', '/apple-touch-icon.png']);
+    expect(siteIcons('/uploads/site.webp')).toEqual([{ rel: 'icon', href: '/uploads/site.webp' }]);
+  });
+
+  it('updates the old built-in icon without replacing custom artwork', () => {
+    expect(resolveSiteLogo('trackarr:kraken')).toBe('trackarr:hydra');
+    expect(resolveSiteLogo(null)).toBe(TRACKARR_LOGO);
+    expect(resolveSiteLogo('ph:star')).toBe('ph:star');
+    expect(isTrackarrMark('trackarr:kraken', '/uploads/logo.webp')).toBe(false);
+  });
+
+  it('uses the Hydra by default and respects custom artwork and typography', () => {
+    expect(isTrackarrMark()).toBe(true);
+    expect(isTrackarrMark(TRACKARR_LOGO)).toBe(true);
+    expect(isTrackarrMark(TRACKARR_LOGO, '/uploads/logo.webp')).toBe(false);
+    expect(isTrackarrMark('ph:broadcast-bold')).toBe(false);
     expect(isTrackarrName('TRACKARR')).toBe(true);
     expect(isTrackarrName('My tracker')).toBe(false);
     expect(isTrackarrName('Trackarr', '#123456')).toBe(false);

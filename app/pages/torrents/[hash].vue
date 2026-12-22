@@ -36,6 +36,9 @@
             </i18n-t>
           </template>
         </p>
+        <p v-if="torrent.federated" class="mt-2 text-sm text-text-secondary">
+          <Icon name="ph:share-network" aria-hidden="true" /> {{ t('federation.imported') }}
+        </p>
         <div v-if="torrent.tags.length || externalLinks.length" class="mt-3 flex flex-wrap items-center gap-1.5">
           <span v-for="tag in torrent.tags" :key="tag.id" class="text-xs px-2 py-0.5 rounded-full bg-bg-tertiary border border-border text-text-secondary">
             {{ tag.name }}
@@ -53,7 +56,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary">
+        <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary" @click="downloadHint?.dismiss()">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
         </TorrentDownload>
         <NuxtLink v-if="torrent.isApproved" :to="{path:'/upload',query:{version:torrent.infoHash}}" class="btn btn-secondary">
@@ -76,6 +79,12 @@
           <Icon name="ph:trash" class="block" />
         </button>
       </div>
+      <FeatureHint
+        v-if="torrent.federated && torrent.isApproved && torrent.isActive"
+        ref="downloadHint" feature="importedDownload" class="basis-full"
+      >
+        <strong class="font-semibold text-text-primary">{{ t('torrents.detail.download') }}</strong>
+      </FeatureHint>
     </header>
 
     <ReleaseVersions v-if="torrent.versions?.length" :key="torrent.infoHash" :versions="torrent.versions"
@@ -98,7 +107,8 @@
         <button type="button" class="btn btn-secondary text-xs hover:!text-danger" :disabled="reviewing" @click="review('reject')">
           <Icon name="ph:x" aria-hidden="true" />{{ t('common.reject') }}
         </button>
-        <button type="button" class="btn btn-primary text-xs" :disabled="reviewing" @click="review('approve')">
+        <span v-if="torrent.strictHold">{{ t('protection.storage') }}</span>
+        <button v-else type="button" class="btn btn-primary text-xs" :disabled="reviewing" @click="review('approve')">
           <Icon name="ph:check" aria-hidden="true" />{{ t('common.approve') }}
         </button>
       </template>
@@ -106,6 +116,11 @@
     </section>
 
     <!-- Swarm -->
+    <details v-if="torrent.federated && torrent.isApproved && torrent.isActive && !torrent.stats.seeders"
+      class="card p-4 text-sm" data-local-seed>
+      <summary class="cursor-pointer font-medium">{{ t('monitor.noSeed') }}</summary>
+      <p class="mt-2 text-text-secondary">{{ t('monitor.seed') }}</p>
+    </details>
     <section class="card grid grid-cols-3 divide-x rtl:divide-x-reverse divide-border" :aria-label="t('torrents.detail.swarm')">
       <div class="p-4">
         <p class="text-xs text-text-muted">{{ t('common.seeders') }}</p>
@@ -309,6 +324,8 @@ interface TorrentDetail {
   size: number;
   description: string | null;
   uploaderId: string | null;
+  federated: boolean;
+  strictHold: boolean;
   uploader: { id: string; username: string } | null;
   categoryId: string | null;
   category: Category | null;
@@ -318,6 +335,7 @@ interface TorrentDetail {
   poster: string | null;
   banner: string | null;
   isApproved: boolean;
+  isActive: boolean;
   createdAt: string;
   tags: { id: string; name: string }[];
   comments: Comment[];
@@ -346,6 +364,7 @@ if (error.value || !torrent.value) {
 useHead({ title: () => torrent.value?.name ?? '' });
 
 const { user } = useUserSession();
+const downloadHint = ref<{ dismiss: () => void } | null>(null);
 const isStaff = computed(() => Boolean(user.value?.isAdmin || user.value?.isModerator));
 const canEdit = computed(() => Boolean(user.value && (torrent.value?.uploaderId === user.value.id || isStaff.value)));
 const canDeleteComment = (comment: Comment) => Boolean(user.value && (comment.authorId === user.value.id || isStaff.value));

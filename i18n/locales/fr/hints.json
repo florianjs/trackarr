@@ -1,0 +1,18 @@
+{
+  "hints": {
+    "preservation": "Ouvrez « {action} » pour voir l’espace réservé et les hébergeurs à remplacer.",
+    "rarity": "Utilisez « {action} » pour voir où demander de l’aide aux membres.",
+    "reseed": "Ouvrez « {action} » pour aider si vous possédez déjà les fichiers.",
+    "migrate": "Cliquez sur « {action} » pour retrouver vos torrents sans publier de fichiers.",
+    "peerScopes": "« {action} » affiche l’essai dans les profils des administrateurs. Chacun décide ensuite de participer.",
+    "peerChoice": "Cliquez sur « {action} » pour savoir qui pourrait voir votre adresse.",
+    "coverage": "Cliquez sur « {action} » pour voir quelles copies manquent et comment intervenir.",
+    "capacity": "Cliquez sur {action} pour appliquer ces limites à toutes les répliques du site.",
+    "protection": "Dans {action}, vérifiez les deux copies avant publication.",
+    "succession": "Ouvrez {action} pour préparer ou simuler la reprise par deux nouveaux sites.",
+    "new": "Nouveauté",
+    "dismiss": "Masquer cette astuce",
+    "federation": "Ouvrez {action} pour choisir les trackers et les catégories à partager.",
+    "importedDownload": "« {action} » crée le .torrent pour votre compte local."
+  }
+}
