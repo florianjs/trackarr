@@ -121,3 +121,26 @@ Each `http-*.json` includes two views of the observations.
 - `traffic.reads[].events` includes all completed batches and settings reloads since the last collection, including warmup and time between windows. Each event contains the kind, Unix start in microseconds, duration in nanoseconds, number of keys and completion flag. Settings events have zero keys. The summary includes events overlapping the measured requests, from the first arrival to the last handler completion. An overlap with a settings reload alone does not establish a dependency.
 
 Only the timing build adds these fields and the authenticated loopback endpoint `POST /internal/lab/reads`. The coordinator drains a bounded journal after the timed requests. It verifies rejection without credentials, rejects dropped or unfinished events and checks the SQL key totals against the loaders by kind. The synthetic workload has no competing lookups during the measured interval. No key values, SQL strings or member identifiers are collected.
+
+### Grouped and staggered torrent warmup
+
+Use the same two generators and prerequisites. This option is separate from `--shift`.
+
+```sh
+bash tests/federation/lab.sh --partition --load --generators first-alias second-alias --warmup
+```
+
+Allow about six minutes. This experiment runs eight windows on the same three trackers. Each window has 8,800 scheduled announces, catalogue synchronization and two recoveries starting two seconds into the traffic. Healthy links alternate with a one-way A to B outage. For each link state the order is grouped, staggered, staggered, grouped. Both successors should have 64 pending listings at the end.
+
+Before each window the coordinator publishes the regular torrent-cache invalidation to the disposable Redis instance. It verifies that the local seeder loads every key. This only happens during preparation. The 30-second lifetime, withdrawal rules, actual traffic schedule and generator connection limits stay the same.
+
+| Schedule | Seeder requests per site | Expected expiry relative to timed traffic |
+|---|---|---|
+| Grouped | All 32 at 3.1 s | Around 5.1 s |
+| Staggered | One every 200 ms from 0 to 6.2 s | From 2 to 8.2 s |
+
+Both schedules have the same mean fill time. Traffic starts at 28 seconds. Preparation overlaps the catalogue cooldown so that the next successful check after an outage can occur within the 90-second canary window. The driver checks the cooldown, actual initial times, 32 SQL keys and one subsequent load per torrent in every window. The measured age runs from the first seeder handler entry to the downloader handler entry that triggered the next load. Cache insertion happens after the initial entry. A reload also waits for the next announce on that torrent.
+
+Read `traffic.prefill` in each `e2e-results/federation/http-warmup/run-*/http-*.json`. The peaks count keys by SQL batch start in sliding half-open intervals of 100 ms and one second. Check the batch count too, because smoothing a peak can create more individual queries. Compare waits for the 32 loading requests separately from the percentiles for all requests. A site with fewer than 3,200 requests may have enough loads to dominate its p99.
+
+In this mode only, `report.json` compares the two warmup schedules. The existing `baseline` fields represent grouped warmup and the `recovery` fields represent staggered warmup. Both groups have simultaneous recovery. The same client and Rust latency thresholds and grouped control-spread checks apply. No production cache policy is changed.
