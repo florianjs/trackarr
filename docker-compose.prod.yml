@@ -119,6 +119,8 @@ services:
       TRACKARR_DEMO: ${TRACKARR_DEMO:-false}
       FEDERATION_PEERS: ${FEDERATION_PEERS:-}
       FEDERATION_DISABLED: ${FEDERATION_DISABLED:-}
+      # Give up on a Redis command after this many ms (empty: no limit)
+      REDIS_COMMAND_TIMEOUT_MS: ${REDIS_COMMAND_TIMEOUT_MS:-}
       TRACKARR_PRESERVATION_REPORT: ${TRACKARR_PRESERVATION_REPORT:-}
       # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
       STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
