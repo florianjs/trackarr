@@ -429,11 +429,32 @@ impl Discovery {
     }
 
     pub fn grant(&self, lease: Lease, owner: Owner, peer_id: Hash) -> bool {
+        self.grant_if(lease, owner, peer_id, |_| true)
+    }
+
+    /// Check the live local sessions of this hash and admit the new one under
+    /// the same segment lock.
+    fn grant_if(
+        &self,
+        lease: Lease,
+        owner: Owner,
+        peer_id: Hash,
+        allowed: impl Fn(&Entry<Local>) -> bool,
+    ) -> bool {
         self.with_segment(lease.hash, false, |segment, since, now| {
             if !lease.valid(since, now) {
                 return false;
             }
             expire(&mut segment.local, now);
+            if !segment
+                .local
+                .iter()
+                .flatten()
+                .filter(|e| e.lease.hash == lease.hash)
+                .all(&allowed)
+            {
+                return false;
+            }
             let admitted = admit(
                 &mut segment.local,
                 &mut segment.local_end,

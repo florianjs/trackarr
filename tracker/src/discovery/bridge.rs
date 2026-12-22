@@ -171,7 +171,12 @@ async fn control(
             checked,
             until: until_instant,
         };
-        return Ok(Json(json!({"ok":cache.grant(lease,owner,peer_id)})));
+        // The other commands name only the scope and hash. A second client under
+        // the same pair could never be reached, so refuse it until this ends.
+        let ok = cache.grant_if(lease, owner, peer_id, |e| {
+            e.lease.scope != scope || (e.value.owner == owner && e.value.peer_id == peer_id)
+        });
+        return Ok(Json(json!({"ok":ok})));
     }
     // A close racing with an announce must dirty the segment on contention,
     // just like a local stop. Never let a late delivery recreate a grant.

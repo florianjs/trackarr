@@ -74,6 +74,7 @@ export class PeerBudget {
 
 export class PeerWindow {
   private closed=false;
+  private closing?:Promise<void>;
   private running=false;
   private timer?:ReturnType<typeof setTimeout>;
   private pulled?:string;
@@ -119,8 +120,9 @@ export class PeerWindow {
   watch() {
     if (this.timer || this.closed) return;
     const run=async()=>{
-      await this.tick().catch(()=>this.close(false));
-      if (!this.closed) this.timer=setTimeout(run,750);
+      // A close the tracker did not confirm is retried until the grant expires.
+      await (this.closed ? this.close(false) : this.tick().catch(()=>this.close(false))).catch(()=>undefined);
+      if (!this.closed || (!this.closing && Date.now()<this.grant.until)) this.timer=setTimeout(run,750);
     };
     this.timer=setTimeout(run,250);
   }
@@ -177,9 +179,16 @@ export class PeerWindow {
     return reply({ref:msg.ref,addr:current.data.addr,role:'seed',until});
   }
 
-  async close(notify=true) {
-    if (this.closed) return;
+  // Stops all peer work at once. The promise is kept only once the local
+  // tracker has answered, so that a failed cleanup can be tried again.
+  close(notify=true) {
     this.closed=true;
+    return this.closing??=this.finish(notify).catch(error=>{
+      this.closing=undefined;
+      throw error;
+    });
+  }
+  private async finish(notify:boolean) {
     clearTimeout(this.timer);
     await this.options.control(this.binding,{action:'close'});
     if (notify && !federationDisabled() && this.served && Date.now()<this.grant.until && await this.options.canNotify()) {
