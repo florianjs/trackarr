@@ -55,7 +55,7 @@
   },
   "monitor": {
     "title": "Copy monitoring",
-    "scope": "One row per listing and case. Only metadata is checked. Members keep the actual files.",
+    "scope": "One row per listing and case. Only illustrated deposits include images. Members keep the shared files.",
     "attention": "Needs attention",
     "verified": "Two verified copies",
     "all": "All records",

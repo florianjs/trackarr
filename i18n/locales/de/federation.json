@@ -55,7 +55,7 @@
   },
   "monitor": {
     "title": "Kopien überwachen",
-    "scope": "Eine Zeile pro Eintrag und Vorgang. Nur Metadaten werden geprüft. Die Dateien bleiben bei den Mitgliedern.",
+    "scope": "Eine Zeile pro Eintrag und Vorgang. Nur bebilderte Hinterlegungen enthalten Bilder. Die geteilten Dateien bleiben bei den Mitgliedern.",
     "attention": "Prüfung nötig",
     "verified": "Zwei bestätigte Kopien",
     "all": "Alle Vorgänge",

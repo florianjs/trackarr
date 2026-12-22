@@ -16,7 +16,7 @@
     <p v-if="reports.length" class="text-text-secondary">{{ t('protection.scope') }}</p>
     <article v-for="item in reports" :key="item.id" class="space-y-3">
       <div class="bar">
-        <strong>{{ t('protection.'+item.scope) }}</strong>
+        <strong>{{ t(item.results[0]?.images ? 'protection.illustrated' : 'protection.'+item.scope) }}</strong>
         <code dir="ltr">{{ item.id }}</code>
       </div>
       <div v-for="row in item.results" :key="row.hash" class="record space-y-2" :class="{ good:row.state==='verified' }">

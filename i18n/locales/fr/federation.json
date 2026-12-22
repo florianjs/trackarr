@@ -55,7 +55,7 @@
   },
   "monitor": {
     "title": "Suivi des copies",
-    "scope": "Une ligne par fiche et par dossier. Seules les métadonnées sont contrôlées. Les fichiers restent chez les membres.",
+    "scope": "Une ligne par fiche et par dossier. Seuls les dépôts illustrés incluent des images. Les fichiers partagés restent chez les membres.",
     "attention": "À vérifier",
     "verified": "Deux copies vérifiées",
     "all": "Tous les dossiers",

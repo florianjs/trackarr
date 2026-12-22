@@ -71,6 +71,14 @@
         <label v-if="action==='seal'">{{ t('protection.hash') }}
           <input v-model.trim="hashes" class="input" dir="ltr" required pattern="[0-9a-fA-F]{40}" />
         </label>
+        <div v-if="action==='seal'" class="space-y-2">
+          <label class="artwork-option">
+            <input v-model="illustrated" type="checkbox" aria-describedby="artwork-help" />
+            {{ t('protection.includeImages') }}
+          </label>
+          <p id="artwork-help" class="text-sm text-text-secondary">{{ t('protection.imageHelp') }}</p>
+        </div>
+        <p v-if="incomingArt" class="text-sm font-semibold">{{ t('protection.illustrated') }}</p>
         <label v-if="action==='issue'||action==='approve'||action==='deliver'">{{ t('succession.hashes') }}
           <textarea v-model.trim="hashes" class="input" dir="ltr" required spellcheck="false" />
         </label>
@@ -127,6 +135,7 @@ const steps=['identity','issue','hold','inspect','incident','approve','deliver',
 const action=ref<typeof steps[number]>('identity');
 const panel=ref<InstanceType<typeof ProtectionPanel>>();
 const packets=ref<string[]>([]);
+const illustrated=ref(false);
 const issuing=computed(()=>action.value==='issue'||action.value==='seal');
 const createGroups=()=>[{operator:'',zone:''},{operator:'',zone:''}];
 const groups=ref(createGroups());
@@ -136,6 +145,11 @@ const blocked=computed(()=>!data.value || (!['notice','withdraw'].includes(actio
 const usesId=computed(()=>['inspect','incident','approve','deliver','withdraw'].includes(action.value));
 const needsPin=computed(()=>['hold','simulate','receive','notice','deposit'].includes(action.value));
 const caseId=ref(''),pin=ref(''),documentText=ref(''),destination=ref(''),hashes=ref(''),to=ref('');
+const incomingArt=computed(()=>{
+  if (action.value!=='deposit') return false;
+  try { return JSON.parse(documentText.value)?.grant?.body?.kind==='illustrated-v1'; }
+  catch { return false; }
+});
 const days=ref(90),waitHours=ref(24);
 const cases=ref<string[]>([]);
 const identities=ref(['','']),links=ref(['','']),approvals=ref(['','']);
@@ -147,6 +161,7 @@ watch(action,(next,old)=>{
   reset();
   if (next==='receive' && old==='simulate') return;
   groups.value=createGroups();
+  illustrated.value=false;
   documentText.value='';
   identities.value=['',''];
   approvals.value=['',''];
@@ -179,7 +194,8 @@ function command() {
     case 'identity': return {action:cmd};
     case 'inspect': return {action:cmd,id};
     case 'deposit': return {...base,link:links.value[0],pin:pin.value,packet:JSON.parse(documentText.value)};
-    case 'seal': return {...base,keepers:identities.value,groups:groups.value,links:links.value,hash:items[0],days:days.value};
+    case 'seal': return {...base,keepers:identities.value,groups:groups.value,links:links.value,hash:items[0],days:days.value,
+      ...(illustrated.value ? {illustrated:true} : {})};
     case 'issue': return {...base,groups:groups.value,keepers:identities.value,links:links.value,hashes:items,days:days.value,waitHours:waitHours.value};
     case 'hold': return {...base,link:links.value[0],pin:pin.value,grant:JSON.parse(documentText.value)};
     case 'incident': case 'withdraw': return {...base,id};
@@ -195,8 +211,10 @@ function command() {
 }
 async function run() {
   if (blocked.value || busy.value) return;
+  const withArt=(action.value==='seal' && illustrated.value) || incomingArt.value;
   if (!['identity','inspect','simulate'].includes(action.value) &&
-      !window.confirm(t('succession.'+action.value)+'\n'+t('succession.confirm'))) return;
+      !window.confirm([t('succession.'+action.value),withArt && t('protection.illustrated'),
+        t('succession.confirm')].filter(Boolean).join('\n'))) return;
   busy.value=true;
   reset();
   try {
@@ -227,6 +245,8 @@ header:dir(rtl) { background:#051224; }
 header:dir(rtl) p { max-width:none; }
 .fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:14px; }
 label { display:grid; gap:6px; font-size:14px; font-weight:600; min-width:0; }
+.artwork-option { display:flex; align-items:center; gap:10px; cursor:pointer; }
+.artwork-option input { width:18px; height:18px; flex-shrink:0; }
 .input { width:100%; min-width:0; font-weight:400; }
 textarea.input { height:96px; font:13px/1.45 monospace; resize:vertical; }
 [role=alert] { color:rgb(var(--danger)); }

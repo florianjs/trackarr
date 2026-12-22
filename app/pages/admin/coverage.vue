@@ -55,7 +55,7 @@
           <label v-if="row.id" class="text-xs">
             <input v-if="canRequestCheck(row.state)" v-model="selected" type="checkbox" :value="row.id"
               :disabled="busy" :aria-label="t('protection.recheck')+' '+row.id" />
-            {{ t('protection.'+row.scope) }} · <bdi dir="ltr" :title="row.id">{{ row.id.slice(0,8) }}</bdi>
+            {{ t(row.illustrated ? 'protection.illustrated' : 'protection.'+row.scope) }} · <bdi dir="ltr" :title="row.id">{{ row.id.slice(0,8) }}</bdi>
           </label>
         </div>
         <div>

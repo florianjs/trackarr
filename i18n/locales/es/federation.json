@@ -55,7 +55,7 @@
   },
   "monitor": {
     "title": "Supervisión de copias",
-    "scope": "Una fila por publicación y expediente. Solo se comprueban los metadatos. Los archivos permanecen con los miembros.",
+    "scope": "Una fila por publicación y expediente. Solo los depósitos ilustrados incluyen imágenes. Los miembros conservan los archivos compartidos.",
     "attention": "Por revisar",
     "verified": "Dos copias verificadas",
     "all": "Todos los registros",

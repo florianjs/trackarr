@@ -213,6 +213,15 @@ async function exercise(receiving: boolean) {
       await expect(handover).toContainText('1/2 · Protection perdue');
       await handover.locator('select').first().selectOption('seal');
       await expect(handover).toContainText('Zone de panne');
+      const art=handover.getByRole('checkbox',{name:'Inclure les images locales'});
+      await expect(art).not.toBeChecked();
+      await art.check();
+      await expect(art).toBeChecked();
+      await expect(handover).toContainText('384 Kio');
+      await handover.locator('select').first().selectOption('deposit');
+      await expect(art).toHaveCount(0);
+      await handover.locator('select').first().selectOption('seal');
+      await expect(art).not.toBeChecked();
       await expect(handover.locator('button[type="submit"]')).toBeEnabled();
       assert(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));
       await page.screenshot({path:out+'/protection-fr.png',fullPage:true});
@@ -220,6 +229,9 @@ async function exercise(receiving: boolean) {
       await page.context().addCookies([{name:'trackarr_locale',value:'ar',url:baseURL}]);
       await page.reload();
       await page.waitForLoadState('networkidle');
+      await handover.locator('select').first().selectOption('seal');
+      await expect(handover.getByRole('checkbox',{name:'تضمين الصور المحلية'})).not.toBeChecked();
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));
       await handover.locator('select').first().selectOption('deliver');
       await expect(page.locator('html')).toHaveAttribute('dir','rtl');
       await page.screenshot({path:out+'/succession-ar.png',fullPage:true});

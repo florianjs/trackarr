@@ -55,7 +55,7 @@
   },
   "monitor": {
     "title": "Monitoraggio delle copie",
-    "scope": "Una riga per pubblicazione e pratica. Si verificano solo i metadati. I file restano ai membri.",
+    "scope": "Una riga per pubblicazione e pratica. Solo i depositi illustrati includono immagini. I file condivisi rimangono presso gli utenti.",
     "attention": "Da verificare",
     "verified": "Due copie verificate",
     "all": "Tutte le pratiche",
