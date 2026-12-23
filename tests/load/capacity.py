@@ -6,6 +6,7 @@ project, no published port), plays the traffic of a growing tracker until
 pages get slow, prints an estimate and a report to share, removes everything.
 """
 import argparse
+import atexit
 import json
 import os
 import platform
@@ -13,6 +14,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -104,8 +106,9 @@ def round_down(value):
 def estimate(best, cores):
     """Members the server could hold without the load generator beside it.
 
-    Never below what was measured, never above what giving the generator's CPU
-    back can explain, and never past the one core of the Nuxt process.
+    Never above what giving the generator's CPU back can explain, and with
+    headroom on the CPU and on the one core of the Nuxt process: a size that
+    passed with a nearly full CPU is measured, but not advised.
     """
     members, cpu = best['members'], best['cpu']
     stack = sum(cpu.values())
@@ -116,7 +119,7 @@ def estimate(best, cores):
         members * CPU_BUDGET / cpu['app'],
         members * (stack + best['generator_cpu']) / stack,
     ]
-    return max(members, round_down(min(ceilings)))
+    return round_down(min(ceilings))
 
 
 UNEXPLAINED = 'response times, with CPU to spare'
@@ -416,9 +419,19 @@ class Stack:
         return subprocess.Popen([*command, K6_IMAGE, 'run', '--quiet', '--no-usage-report', f'/scripts/{script}'],
                                 stdout=log, stderr=subprocess.STDOUT)
 
-    def populate(self, low, high):
-        self.k6(K6_ANNOUNCE, 'announce.js', MODE='populate', VUS=30, USERS=high, TORRENTS=high * 2,
-                OFFSET=(low - 1) * PEERS_PER_MEMBER).wait()
+    def populate(self, members):
+        """Exactly the peers of this size, in a new tracker.
+
+        The swarm of a peer depends on the number of torrents, and peers stay
+        30 minutes: those of the previous size would be counted on top.
+        """
+        self.compose('rm', '--stop', '--force', 'tracker')
+        docker('volume', 'rm', f'{PROJECT}_tracker_data')  # the saved swarms
+        self.compose('up', '-d', '--no-build', '--no-deps', '--wait', '--wait-timeout', '120', 'tracker')
+        self.ids['tracker'] = self.compose('ps', '-q', 'tracker')
+        self.groups['tracker'] = Cgroup(self.ids['tracker'])
+        self.forget_limits()
+        self.k6(K6_ANNOUNCE, 'announce.js', MODE='populate', VUS=30, USERS=members, TORRENTS=members * 2).wait()
         with open(f'{self.out}/{K6_ANNOUNCE}.log') as f:
             log = f.read()
         ok = re.search(r'announce_ok ([0-9.]+)%', log)
@@ -433,7 +446,7 @@ class Stack:
                 down.append(service)
         return down
 
-    def measure(self, members, creds, hold=HOLD_S):
+    def measure(self, members, creds, hold=HOLD_S, torrents=None):
         load = load_for(members)
         warmup = load['ramp'] + SETTLE_S
         duration = warmup + hold
@@ -442,7 +455,7 @@ class Stack:
                 os.remove(f'{self.out}/{name}.json')
         self.forget_limits()
         kills = {s: g.oom_kills() for s, g in self.groups.items()}
-        common = {'USERS': members, 'TORRENTS': members * 2, 'WARMUP': warmup, 'DURATION': f'{duration}s'}
+        common = {'USERS': members, 'TORRENTS': torrents or members * 2, 'WARMUP': warmup, 'DURATION': f'{duration}s'}
         started = time.time()
         runs = [
             self.k6(K6_WEB, 'load.js', **common, OUT='/out/web.json', VERIFIER=creds['verifier'], WEB_VUS=load['tabs'],
@@ -506,12 +519,31 @@ class Stack:
     def remove(self):
         docker('rm', '-f', K6_WEB, K6_ANNOUNCE, check=False)
         if os.path.exists(f'{self.work}/env'):
-            self.compose('down', '-v', '--remove-orphans', '--timeout', '5')
+            try:
+                self.compose('down', '-v', '--remove-orphans', '--timeout', '5')
+            except Failure as error:
+                raise Failure(f'{error}\nPart of the Compose project {PROJECT} is still there (its settings: {self.work}).\n'
+                              'Running this test again removes it.')
 
 
 # ---------------------------------------------------------------------------
 # Run
 # ---------------------------------------------------------------------------
+def lock():
+    """One test at a time: they share the Compose project. Freed on exit."""
+    held = socket.socket(socket.AF_UNIX)
+    try:
+        held.bind(f'\0{PROJECT}')
+    except OSError:
+        raise Failure('Another capacity test is running on this server.')
+    return held
+
+
+def remove_download():
+    if os.environ.get('CAPACITY_DOWNLOAD') == ROOT:
+        shutil.rmtree(ROOT, ignore_errors=True)
+
+
 def confirm(question):
     try:
         with open('/dev/tty', 'r+') as tty:
@@ -530,8 +562,6 @@ def check_host(options):
     if version < [2, 24, 4]:
         raise Failure('This test needs Docker Compose 2.24.4 or later.')
     running = docker('ps', '--format', '{{.Names}}').split()
-    if K6_WEB in running or K6_ANNOUNCE in running:
-        raise Failure('Another capacity test is running on this server.')
     if shutil.disk_usage(docker_root()).free < 10e9:
         raise Failure('This test needs 10 GB of free disk space.')
     if meminfo('MemTotal') + meminfo('SwapTotal') < 3500:
@@ -546,6 +576,10 @@ def check_host(options):
 
 
 def main():
+    # A kill, a closed SSH session: the cleanups still run
+    for name in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(name, lambda *_: sys.exit(130))
+    atexit.register(remove_download)
     parser = argparse.ArgumentParser(prog='capacity-test.sh', description='Estimate how many Trackarr members this server can hold.')
     parser.add_argument('--yes', action='store_true', help='do not ask for confirmation')
     parser.add_argument('--max-members', type=int, default=64000, metavar='N', help='stop at this size (default: 64000)')
@@ -560,13 +594,11 @@ def main():
     say('then removes it. Expect 15 to 40 minutes with every CPU busy. Use tmux or screen over SSH.')
     say('Nothing is sent anywhere: you decide whether to share the report.')
     say()
+    held = lock()  # noqa: F841 (kept until exit)
     check_host(options)
     if not options.yes and not confirm('Start?'):
         return 1
 
-    # Ctrl+C, a closed SSH session: the cleanup below still runs
-    for name in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(name, lambda *_: sys.exit(130))
     work = tempfile.mkdtemp(prefix='trackarr-capacity-')
     stack = None
     results = []
@@ -587,11 +619,11 @@ def main():
         while (members := next_tier(results, options.max_members)) is not None:
             if members > seeded:
                 stack.seed(seeded + 1, members, creds)
-                stack.populate(seeded + 1, members)
-                if not seeded:
-                    say('  Warm-up')
-                    stack.measure(members // 2, creds, hold=30)
                 seeded = members
+            stack.populate(members)
+            if not results:
+                say('  Warm-up')
+                stack.measure(members // 2, creds, hold=30, torrents=members * 2)
             tier = stack.measure(members, creds)
             if tier['problems'] and bottleneck(tier, cores) == UNEXPLAINED:
                 # A passing hiccup (neighbour, disk, checkpoint) is not the limit
@@ -608,11 +640,9 @@ def main():
         for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(name, signal.SIG_IGN)
         say('\n3/3 Removing the throwaway stack')
-        try:
-            if stack:
-                stack.remove()
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
+        if stack:
+            stack.remove()
+        shutil.rmtree(work, ignore_errors=True)
 
     text = report(host, results, cores)
     path = os.path.abspath(f"trackarr-capacity-{time.strftime('%Y%m%d-%H%M%S')}.md")
@@ -639,7 +669,8 @@ def main():
     say('-' * 72)
     say(f'Also saved in {path}')
     if stack.app_image.startswith(PROJECT):
-        say(f'Images kept for a next run. To delete them: docker image rm {stack.app_image} {stack.tracker_image}')
+        say(f'Images and build cache kept for a next run. To delete the images: docker image rm {stack.app_image} {stack.tracker_image}')
+        say('To free the build cache of the whole server, other projects included: docker builder prune')
     return 0
 
 

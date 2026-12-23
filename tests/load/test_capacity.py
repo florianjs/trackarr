@@ -46,8 +46,10 @@ class Capacity(unittest.TestCase):
         busy = {**tier(1000)['cpu'], 'app': 0.6}
         self.assertEqual(estimate(tier(1000, cpu=busy, generator_cpu=3), cores=16), 1100)
 
-    def test_estimate_never_goes_below_the_measure(self):
-        self.assertEqual(estimate(tier(1000, generator_cpu=0), cores=1), 1000)
+    def test_estimate_keeps_headroom_even_below_the_measure(self):
+        self.assertEqual(estimate(tier(1000, generator_cpu=0), cores=1), 700)
+        busy = {**tier(1000)['cpu'], 'app': 0.8}
+        self.assertEqual(estimate(tier(1000, cpu=busy), cores=4), 870)
 
     def test_the_production_caddyfile_can_still_be_adapted(self):
         self.assertEqual(test_caddyfile().count('X-Test-Client'), 4)

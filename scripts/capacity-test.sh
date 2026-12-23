@@ -23,11 +23,11 @@ if [[ ! -f $root/tests/load/capacity.py || ! -f $root/docker-compose.prod.yml ]]
     command -v git >/dev/null || die "git is missing (apt install git)"
     root=$(mktemp -d -t trackarr-source-XXXXXX)
     trap 'rm -rf "$root"' EXIT
+    # Python removes it once done: its cleanup needs the Compose files
+    export CAPACITY_DOWNLOAD=$root
     echo "Downloading Trackarr"
     git clone --quiet --depth 1 "$REPOSITORY" "$root"
 fi
 
-# Not exec: the trap above still has to run, and only once Python has cleaned
-# up: it needs the Compose files. Python handles these signals itself.
-trap : INT TERM HUP
-python3 "$root/tests/load/capacity.py" "$@"
+# exec: Ctrl+C, a hangup or a kill reach Python directly, which cleans up
+exec python3 "$root/tests/load/capacity.py" "$@"

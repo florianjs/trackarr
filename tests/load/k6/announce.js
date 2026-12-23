@@ -14,8 +14,6 @@ const TORRENTS = Number(__ENV.TORRENTS);
 const PPU = Number(__ENV.PPU || 20);
 const PEERS = USERS * PPU;
 const SPREAD = __ENV.SPREAD === '1';
-// Populate only: peers below this index are already in the swarms
-const OFFSET = Number(__ENV.OFFSET || 0);
 const BASE = __ENV.TRACKER_URL || 'https://announce.trackarr.localhost';
 const MODE = __ENV.MODE || 'steady';
 const RATE = Number(__ENV.RATE || 10);
@@ -34,7 +32,7 @@ const scenarios = {
   populate: {
     executor: 'shared-iterations',
     vus: Number(__ENV.VUS || 300),
-    iterations: PEERS - OFFSET,
+    iterations: PEERS,
     maxDuration: '60m',
   },
   steady: {
@@ -101,7 +99,7 @@ export function peerOf(index) {
 }
 
 export default function () {
-  const position = (exec.scenario.iterationInTest + (MODE === 'populate' ? OFFSET : 0)) % PEERS;
+  const position = exec.scenario.iterationInTest % PEERS;
   // Default groups all clients of a member together. Interleave them to
   // exercise more distinct accounts per five-second accounting flush.
   const index = SPREAD ? (position % USERS) * PPU + Math.floor(position / USERS) : position;

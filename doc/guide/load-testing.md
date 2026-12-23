@@ -11,7 +11,7 @@ sudo bash capacity-test.sh
 
 If Trackarr is already installed, run `sudo ./scripts/capacity-test.sh` from its folder instead: it reuses the images when they match the version of the folder.
 
-The test starts a **throwaway Trackarr** with the production settings, adds members and peers, then doubles the traffic until pages get slow. It removes everything it started at the end, also after Ctrl+C. Only the images it built stay, for a next run. Expect 15 to 40 minutes, plus the build the first time.
+The test starts a **throwaway Trackarr** with the production settings, adds members and peers, then doubles the traffic until pages get slow. It removes everything it started at the end, also after Ctrl+C. Only Docker images and the build cache stay, for a next run: the end of the output gives the commands to delete them. Expect 15 to 40 minutes, plus the build the first time.
 
 > [!WARNING]
 > Every CPU of the server is busy during the test. An existing Trackarr keeps its data, settings and domain, but its visitors will find it slow or unreachable. Prefer a server without users.
@@ -25,7 +25,7 @@ Measured, with the load generator on the same server: 4,000 members.
 ```
 
 - **Measured** is the largest size that kept 95% of pages under 500 ms, 95% of announces under 1 second and errors under 1%.
-- **In theory** adds the CPU used by the load generator, which a real server does not run. It stays within 70% of the CPU, and within 70% of the one core the web app can use.
+- **In theory** adds the CPU used by the load generator, which a real server does not run. It stays within 70% of the CPU, and within 70% of the one core the web app can use, so it can be lower than the measured size on a busy server.
 - **A member** is 20 torrents announced every 10 minutes. 5% of the members browse at the same moment. If yours seed more or browse more, expect fewer.
 - A size that fails while the CPU is not busy is tried a second time, and the report says so.
 - The test does not measure your network, the traffic quota of your provider, or how the database behaves after years of history.
