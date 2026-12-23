@@ -305,7 +305,7 @@ rollback() {
     if [[ $TARGET == "$current" ]]; then
         [[ $REBUILD == true ]] || die "$TARGET is the version running now (--rebuild to build it again)"
     elif version_lt "$current" "$TARGET"; then
-        die "$TARGET is newer than $current. To update: git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 origin/main)\" && sudo ./scripts/install.sh"
+        die "$TARGET is newer than $current. To update: git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)\" && sudo ./scripts/install.sh"
     fi
 
     if schema_changed "$TARGET" "$current"; then
@@ -395,7 +395,7 @@ rollback() {
     log_success "Trackarr runs $TARGET"
     echo ""
     log_info "The code stays on $TARGET. Once a fixed release is out:"
-    echo -e "      ${CYAN}cd $PROJECT_DIR && git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 origin/main)\" && sudo ./scripts/install.sh${NC}"
+    echo -e "      ${CYAN}cd $PROJECT_DIR && git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)\" && sudo ./scripts/install.sh${NC}"
     echo ""
 }
 

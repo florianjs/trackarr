@@ -141,11 +141,9 @@ To update your Trackarr installation to the latest release:
 cd /opt/trackarr &&
 git checkout main &&
 git fetch --tags origin &&
-git merge --ff-only "$(git describe --tags --abbrev=0 origin/main)" &&
+git merge --ff-only "$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)" &&
 sudo ./scripts/install.sh
 ```
-
-On a fork without release tags, replace the two lines after `git checkout main` with `git pull --ff-only origin main &&`.
 
 The commands stop if Git cannot update the checkout. Running the installer separately at that point would rebuild the old copy. Use the [support report](./troubleshooting#support-report) to check for overlapping edits and version mismatches.
 

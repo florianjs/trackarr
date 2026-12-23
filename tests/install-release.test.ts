@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -114,6 +114,17 @@ describe('version set up by install.sh', () => {
     expect(branch()).toBe('main');
   });
 
+  it('keeps commits made by hand on a detached copy without main', () => {
+    setup('v1.9.0');
+    git(install, 'checkout', '-q', '--detach');
+    git(install, 'branch', '-qD', 'main');
+    git(install, 'commit', '-q', '--allow-empty', '-m', 'by hand');
+    const run = setup();
+    expect(run.status).toBe(0);
+    expect(run.out).toContain('code NOT updated');
+    expect(installed()).toBe('by hand');
+  });
+
   it('ignores a pre-release', () => {
     commit('candidate', 'v2.0.0-rc.1');
     expect(setup().status).toBe(0);
@@ -134,5 +145,41 @@ describe('version set up by install.sh', () => {
     expect(run.status).toBe(0);
     expect(run.out).toContain('No release found');
     expect(installed()).toBe('unreleased');
+  });
+});
+
+describe('documented update command', () => {
+  const merge = readFileSync(resolve('README.md'), 'utf8').match(/^git merge --ff-only .*\)"/m)?.[0] ?? '';
+  const update = () =>
+    spawnSync('bash', ['-c', `git checkout main && git fetch --tags origin && ${merge}`], { cwd: install }).status;
+
+  it.each([
+    ['doc/guide/getting-started.md', 1],
+    ['doc/guide/rollback.md', 1],
+    ['doc/guide/security.md', 1],
+    ['server/api/admin/system/update.get.ts', 1],
+    ['scripts/install.sh', 1],
+    ['scripts/rollback.sh', 2],
+  ])('is the same in %s', (file, count) => {
+    // Escaped inside the strings of the scripts
+    const text = readFileSync(resolve(file), 'utf8').replace(/\\(["$])/g, '$1');
+    expect(merge).not.toBe('');
+    expect(text.split(merge)).toHaveLength(count + 1);
+  });
+
+  it('goes to the latest release, not to a pre-release', () => {
+    setup();
+    commit('three', 'v1.11.0');
+    commit('candidate', 'v2.0.0-rc.1');
+    expect(update()).toBe(0);
+    expect(installed()).toBe('three');
+  });
+
+  it('follows main on a fork without releases', () => {
+    git(origin, 'tag', '-d', 'v1.9.0', 'v1.10.0');
+    setup();
+    commit('newer');
+    expect(update()).toBe(0);
+    expect(installed()).toBe('newer');
   });
 });

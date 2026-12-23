@@ -642,9 +642,12 @@ use_latest_release() {
         log_warn "No release found in $REPO_URL: using the main branch"
         release=origin/main
     fi
-    run "Using $release" git merge --ff-only "$release"
-    if [[ $(git rev-parse HEAD) != $(git rev-parse "$release^{commit}") ]]; then
-        log_warn "This copy is already ahead of $release: kept as it is"
+    if git merge-base --is-ancestor HEAD "$release"; then
+        run "Using $release" git merge --ff-only "$release"
+    elif git merge-base --is-ancestor "$release" HEAD; then
+        log_warn "This copy is already ahead of $release: not going back"
+    else
+        log_warn "This copy has commits that are not in $release: code NOT updated"
     fi
 }
 
@@ -652,7 +655,10 @@ use_latest_release() {
 # origin/main, past the latest release: start it from the code here instead
 create_main_here() {
     ! git rev-parse -q --verify refs/heads/main > /dev/null || return 0
-    git merge-base --is-ancestor HEAD origin/main 2> /dev/null || return 0
+    # Another branch keeps its own commits: only leave a detached copy's here
+    if git symbolic-ref -q HEAD > /dev/null; then
+        git merge-base --is-ancestor HEAD origin/main || return 0
+    fi
     run "Creating the main branch" git checkout -b main
     git branch -q --set-upstream-to=origin/main main
 }
@@ -1153,7 +1159,7 @@ setup_web_update() {
         systemctl daemon-reload >> "$LOG_FILE" 2>&1 || true
         # Without a status file, the admin panel shows the SSH commands only
         rm -f "$UPDATE_STATE_DIR/status/status.json"
-        log_info "Updates are done over SSH: ${CYAN}cd ${INSTALL_DIR} && git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 origin/main)\" && sudo ./scripts/install.sh${NC}"
+        log_info "Updates are done over SSH: ${CYAN}cd ${INSTALL_DIR} && git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)\" && sudo ./scripts/install.sh${NC}"
         return 0
     fi
 
