@@ -11,11 +11,11 @@
           :aria-pressed="model.preset === id"
           @click="choosePreset(id)"
         >
-          <div class="flex h-10 rounded overflow-hidden border border-border">
-            <div v-for="mode in modes" :key="mode" class="flex-1 flex items-end gap-1 p-1.5" :style="{ background: swatches(id)[mode].bg }">
-              <span class="h-3 w-3 rounded-full" :style="{ background: swatches(id)[mode].ink }"></span>
-              <span class="h-3 w-3 rounded-full" :style="{ background: swatches(id)[mode].free }"></span>
-              <span class="h-3 w-3 rounded-full" :style="{ background: swatches(id)[mode].seed }"></span>
+          <div class="grid grid-cols-2 h-10 rounded overflow-hidden border border-border">
+            <div v-for="mode in modes" :key="mode" class="min-w-0 flex items-end justify-center gap-1 pb-1.5" :style="{ background: swatches(id)[mode].bg }">
+              <span class="h-2.5 w-2.5 rounded-full shrink-0" :style="{ background: swatches(id)[mode].ink }"></span>
+              <span class="h-2.5 w-2.5 rounded-full shrink-0" :style="{ background: swatches(id)[mode].free }"></span>
+              <span class="h-2.5 w-2.5 rounded-full shrink-0" :style="{ background: swatches(id)[mode].seed }"></span>
             </div>
           </div>
           <p class="text-sm font-medium mt-2">{{ t(`appearance.presets.${id}`) }}</p>

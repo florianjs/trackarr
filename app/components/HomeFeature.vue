@@ -1,5 +1,5 @@
 <template>
-  <HomeShowcase part="hero" :home="home" :films="[]" :slides="slides" />
+  <HomeShowcase part="hero" :home="home" :slides="slides" />
 </template>
 
 <script setup lang="ts">

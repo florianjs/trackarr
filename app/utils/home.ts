@@ -1,4 +1,4 @@
-import { formatSize } from './format';
+import { formatAge, formatSize } from './format';
 import type { ComputedRef, InjectionKey, Ref } from 'vue';
 import { type HomeSettings } from '../../shared/utils/appearance';
 
@@ -34,9 +34,14 @@ export interface HomeFilm {
   quality?: string;
   description?: string;
   href?: string;
+  /** Same facts one by one, for the blocks where the admin picks them */
+  info?: { format?: string; year?: string; category?: string; size: number; createdAt?: string; seeders?: number; leechers?: number };
 }
 
 export interface HomePoster {
+  createdAt?: string;
+  seeders?: number;
+  leechers?: number;
   infoHash: string;
   name: string;
   poster: string | null;
@@ -48,6 +53,8 @@ export interface HomePoster {
 }
 
 export interface HomePosters {
+  /** Blocks limited to a category, by block id */
+  filtered?: Record<string, HomePoster[]>;
   latest?: HomePoster[];
   featured?: { rows: HomePoster[]; settings: Partial<HomeSettings> };
   rankings?: {
@@ -57,8 +64,11 @@ export interface HomePosters {
 }
 
 // Keep release names on the torrent page. Use only facts in the local listing.
+/** What stands for the quality of a game, an album or a book */
+const FORMAT = /\b(?:PC|PS[2-5]|Switch|Xbox|Android|macOS|Linux|FLAC|MP3|M4B|EPUB|PDF|CBZ)\b/;
+
 export function posterFilms(rows: HomePoster[]): HomeFilm[] {
-  return rows.flatMap(({ infoHash, name, poster, banner, size, category, description }) => {
+  return rows.flatMap(({ infoHash, name, poster, banner, size, category, description, createdAt, seeders, leechers }) => {
     const cover = poster && /^poster-[a-f0-9]{16}\.webp$/.test(poster) ? '/uploads/' + poster : undefined;
     const backdrop = banner && /^banner-[a-f0-9]{16}\.webp$/.test(banner) ? '/uploads/' + banner : undefined;
     const image = cover || backdrop;
@@ -73,8 +83,24 @@ export function posterFilms(rows: HomePoster[]): HomeFilm[] {
       href: '/torrents/' + infoHash,
       details: [year?.[0], category, formatSize(size)].filter((value): value is string => !!value),
       quality: quality?.[0],
+      info: { format: label.match(FORMAT)?.[0], year: year?.[0], category: category ?? undefined, size, createdAt, seeders, leechers },
     }];
   });
+}
+
+/** The badge on a picture: the video quality, or the platform or file format */
+export function filmBadge({ quality, info }: HomeFilm, wanted: readonly string[]): string | undefined {
+  return (wanted.includes('quality') && quality) || (wanted.includes('format') && info?.format) || undefined;
+}
+
+/** The other chosen facts as short texts. Seeders and leechers have a badge too. */
+export function filmFacts({ info }: HomeFilm, wanted: readonly string[]): string[] {
+  if (!info) return [];
+  const texts: Record<string, string | undefined> = {
+    year: info.year, category: info.category, size: formatSize(info.size),
+    age: info.createdAt && formatAge(info.createdAt),
+  };
+  return wanted.flatMap((name) => texts[name] || []);
 }
 
 export function homeSlides(home: HomeSettings, films: HomeFilm[], banner: string | null, greeting: string, locale = ''): HomeFilm[] {

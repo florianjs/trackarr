@@ -1,11 +1,15 @@
 <template>
   <ShellAppSidebar
     :open="sidebarOpen" :compact="compact" @toggle="compact = !compact" :branding="branding" :preview="preview"
+    :groups="groups" :position="position" :show-version="layout.nav.showVersion"
     @close="sidebarOpen = false" @preview="(path, label) => emit('preview', path, label)"
   />
 
-  <div class="app-content min-h-screen flex flex-col" :class="compact ? 'lg:ps-[72px]' : 'lg:ps-60'">
+  <div class="app-content min-h-screen flex flex-col" :class="offset">
+    <ShellTopMenu v-if="position === 'top'" :groups="groups" :branding="branding" :preview="preview"
+      @preview="(path, label) => emit('preview', path, label)" />
     <header
+      :data-edit="preview ? 'bar' : undefined"
       class="app-bar sticky top-0 z-20 h-14 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b border-border bg-bg-primary/90 backdrop-blur"
       :class="admin ? 'admin-bar' : resolveHeader(home)"
     >
@@ -26,8 +30,10 @@
         <span class="sm:hidden">{{ t('common.admin') }}</span>
       </NuxtLink>
 
+      <template v-for="entry in bar.main" :key="entry.id">
       <!-- Search opens the command palette (⌘K or /) -->
       <button
+        v-if="entry.id === 'search'"
         type="button"
         class="compact-search flex-1 min-w-0 max-w-md flex items-center gap-2.5 h-9 px-3 rounded border border-border bg-bg-secondary text-sm text-text-muted hover:border-border-hover transition-colors"
         @click="emit('search')"
@@ -40,12 +46,20 @@
         <kbd class="hidden md:block ms-auto text-2xs num border border-border rounded px-1.5 py-0.5">{{ shortcut }}</kbd>
       </button>
 
-      <HomeSiteStats v-if="!admin" />
-      <NuxtLink v-else to="/" :aria-label="t('admin.layout.visit')" class="ms-auto flex items-center gap-2 text-text-secondary hover:text-text-primary py-2">
+      <HomeSiteStats v-else-if="entry.id === 'stats'" />
+      <ShellBarLink v-else-if="isMenuLink(entry)" :link="entry" @click.capture="follow($event, entry)" />
+      <slot v-else :name="entry.id" />
+      </template>
+
+      <NuxtLink v-if="admin" to="/" :aria-label="t('admin.layout.visit')" class="ms-auto flex items-center gap-2 text-text-secondary hover:text-text-primary py-2">
         <span class="hidden sm:inline">{{ t('admin.layout.visit') }}</span><Icon name="ph:arrow-up-right" class="text-base rtl:-scale-x-100" />
       </NuxtLink>
       <div class="flex items-center gap-2 sm:gap-4" :class="admin ? 'sm:ms-2 sm:border-s sm:border-border sm:ps-4' : 'ms-auto'">
-        <slot name="tools" />
+        <template v-for="entry in bar.tail" :key="entry.id">
+          <ShellBarLink v-if="isMenuLink(entry)" :link="entry" @click.capture="follow($event, entry)" />
+          <slot v-else :name="entry.id" />
+        </template>
+        <slot name="account" />
       </div>
     </header>
     <slot />
@@ -54,6 +68,7 @@
 
 <script setup lang="ts">
 import { resolveHeader, type HomeSettings } from '~~/shared/utils/appearance';
+import { barEntries, isMenuLink, splitBar, type MenuLink } from '~~/shared/utils/siteLayout';
 import type { HomeBranding } from '~/utils/home';
 
 const props = defineProps<{
@@ -67,9 +82,27 @@ const route = useRoute();
 const navigation = useAdminNavigation();
 const admin = computed(() => !props.preview && navigation.active.value);
 
-const compact = props.preview ? ref(false) : useCookie<boolean>('trackarr_compact_menu', {
-  default: () => false, sameSite: 'lax', maxAge: 31536000,
+const appearance = useAppearance();
+const layout = computed(() => appearance.value.layout);
+// The admin area keeps its own fixed shell, whatever happens to the member one
+const position = computed(() => (admin.value ? 'start' : layout.value.nav.position));
+const bar = computed(() => (admin.value ? splitBar([{ id: 'search' }]) : splitBar(barEntries(layout.value))));
+const { groups } = useSiteMenu(() => props.branding, props.preview);
+const offset = computed(() => {
+  if (position.value === 'top') return '';
+  if (position.value === 'end') return compact.value ? 'lg:pe-[72px]' : 'lg:pe-60';
+  return compact.value ? 'lg:ps-[72px]' : 'lg:ps-60';
 });
+function follow(event: MouseEvent, link: MenuLink) {
+  if (!props.preview) return;
+  event.preventDefault();
+  emit('preview', link.url, link.label);
+}
+
+const compact = props.preview ? ref(layout.value.nav.collapsed) : useCookie<boolean>('trackarr_compact_menu', {
+  default: () => layout.value.nav.collapsed, sameSite: 'lax', maxAge: 31536000,
+});
+if (props.preview) watch(() => layout.value.nav.collapsed, (value) => (compact.value = value));
 const sidebarOpen = ref(false);
 watch(() => route.fullPath, () => (sidebarOpen.value = false));
 

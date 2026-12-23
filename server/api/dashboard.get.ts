@@ -3,6 +3,9 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { getStatsMany, type TorrentStats } from '../redis/cache';
 import { getUserActivity } from '../redis/userActivity';
+import { homeSections } from '../../shared/utils/appearance';
+import { SWARM_POOL, filteredTorrents, latestTorrents } from '../utils/homeTorrents';
+import { blockOptions } from '../../shared/utils/homeOptions';
 import { sanitizeRichText } from '../utils/sanitize';
 import { homePosters } from '../utils/homePosters';
 import { getAppearance, getBonusSettings, getWelcomeMessage } from '../utils/settings';
@@ -19,19 +22,11 @@ const accountQuery = db.select({
     where ${hnrTracking.userId} = ${sql.placeholder('userId')} and ${hnrTracking.isHnr})`,
 }).from(users).where(eq(users.id, sql.placeholder('userId'))).limit(1).prepare('dashboard_account');
 
-const latestQuery = db.query.torrents.findMany({
-  where: and(eq(schema.torrents.isActive, true), eq(schema.torrents.isApproved, true)),
-  columns: { infoHash: true, name: true, size: true, createdAt: true },
-  with: { category: { columns: { name: true } } },
-  orderBy: [desc(schema.torrents.createdAt)],
-  limit: 8,
-}).prepare('dashboard_latest');
-
 const bountiesQuery = db.query.bounties.findMany({
   where: eq(schema.bounties.status, 'open'),
   columns: { id: true, title: true, totalPoints: true },
   orderBy: [desc(schema.bounties.totalPoints)],
-  limit: 5,
+  limit: sql.placeholder('limit'),
 }).prepare('dashboard_bounties');
 
 const topicsQuery = db.query.forumTopics.findMany({
@@ -41,33 +36,41 @@ const topicsQuery = db.query.forumTopics.findMany({
     category: { columns: { name: true } },
   },
   orderBy: [desc(schema.forumTopics.updatedAt)],
-  limit: 5,
+  limit: sql.placeholder('limit'),
 }).prepare('dashboard_topics');
+
+/** How many rows the published page needs. The editor tries any setting: all of them. */
+async function listLimits(published: boolean) {
+  if (!published) return { latest: SWARM_POOL, bounties: 15, forum: 15 };
+  const rows = homeSections((await getAppearance()).home);
+  const count = <B extends 'latest' | 'bounties' | 'forum'>(id: B) => blockOptions(id, rows.find((row) => row.id === id)?.options).count;
+  const swarm = rows.some((row) => row.visible && (row.id === 'popular' || row.id === 'rescue'));
+  return { latest: swarm ? SWARM_POOL : count('latest'), bounties: count('bounties'), forum: count('forum') };
+}
 
 export default defineEventHandler(event => readDashboard(event, getQuery(event).home === '1'));
 
 export async function readDashboard(event: H3Event, includePosters: boolean) {
   const { user } = await requireAuthSession(event);
+  const limits = await listLimits(includePosters);
 
-  const [[account], activity, bonus, welcome, latest, bounties, topics, posters] =
+  const [[account], activity, bonus, welcome, latest, bounties, topics, posters, lists] =
     await Promise.all([
       accountQuery.execute({ userId: user.id }),
       getUserActivity(user.id).catch(() => ({ seeding: 0, leeching: 0 })),
       getBonusSettings(),
       getWelcomeMessage(),
-      latestQuery.execute(),
-      bountiesQuery.execute(),
-      topicsQuery.execute(),
+      latestTorrents(limits.latest),
+      bountiesQuery.execute({ limit: limits.bounties }),
+      topicsQuery.execute({ limit: limits.forum }),
       // A poster outage must not replace real balances and HnR with zeros.
       includePosters
         ? getAppearance().then(({ home }) => homePosters(home)).catch(() => undefined)
         : undefined,
+      includePosters
+        ? getAppearance().then(({ home }) => filteredTorrents(home)).catch(() => undefined)
+        : undefined,
     ]);
-
-  // Without Redis the page still renders, with empty swarm counts
-  const stats = await getStatsMany(latest.map((t) => t.infoHash)).catch(
-    () => new Map<string, TorrentStats>()
-  );
 
   return {
     posters,
@@ -82,12 +85,8 @@ export async function readDashboard(event: H3Event, includePosters: boolean) {
     },
     // Admin-written note (Admin > Branding), rendered as rich text
     welcomeMessage: welcome.trim() ? sanitizeRichText(welcome) : null,
-    latest: latest.map((t) => ({
-      ...t,
-      category: t.category?.name ?? null,
-      seeders: stats.get(t.infoHash)?.seeders ?? 0,
-      leechers: stats.get(t.infoHash)?.leechers ?? 0,
-    })),
+    latest,
+    lists,
     bounties: bonus.enabled ? bounties : [],
     topics: topics.map((t) => ({
       id: t.id,

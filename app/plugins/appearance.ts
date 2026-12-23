@@ -13,6 +13,16 @@ export default defineNuxtPlugin({
     const { data } = await useAsyncData('appearance', usePageLoader<Appearance>('/api/appearance'));
     if (data.value) appearance.value = data.value;
 
+    // The menus and block options are only served to members: read them once signed in
+    if (import.meta.client) {
+      const { user } = useUserSession();
+      watch(() => user.value?.id, async (id) => {
+        if (!id) return;
+        const next = await $fetch<Appearance>('/api/appearance').catch(() => null);
+        if (next && user.value?.id === id) appearance.value = { ...appearance.value, layout: next.layout, home: next.home };
+      });
+    }
+
     useHead({
       style: [{ key: 'appearance', textContent: computed(() => buildThemeCss(appearance.value)) }],
     });

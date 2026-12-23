@@ -56,12 +56,13 @@ export function useAdminNavigation() {
       section('emergency', 'admin.panic.title', 'lock-key', ['remotePanic.title', 'canary.admin.title']),
     ],
     '/admin/branding': [
-      section('home', 'appearance.tabs.home', 'house'),
+      section('home', 'appearance.tabs.home', 'house', ['shoutbox.title']),
       section('identity', 'admin.branding.title', 'paint-brush'),
       section('footer', 'admin.footer.title', 'link'),
     ],
     '/admin/appearance': [
       section('theme', 'appearance.tabs.theme', 'palette', ['appearance.theme.colors']),
+      section('layout', 'appearance.tabs.layout', 'layout', ['appearance.layout.menu', 'appearance.layout.bar', 'appearance.layout.account']),
       section('typography', 'appearance.tabs.typography', 'text-aa'),
       section('images', 'appearance.tabs.images', 'image'),
       section('login', 'appearance.tabs.login', 'sign-in'),

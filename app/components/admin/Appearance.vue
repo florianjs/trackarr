@@ -18,6 +18,9 @@
       <div class="card-body transition-opacity" :class="{ 'opacity-60': saving }" :inert="saving">
         <AdminAppearanceTheme v-if="current === 'theme'" v-model="draft" />
         <AdminAppearanceTypography v-else-if="current === 'typography'" v-model="draft" />
+        <AdminEditorGate v-else-if="current === 'layout'">
+          <AdminAppearanceLayout v-model="draft" />
+        </AdminEditorGate>
         <AdminAppearanceImages v-else-if="current === 'images'" :appearance="saved" @uploaded="onImage" />
         <AdminAppearanceLogin v-else-if="current === 'login'" v-model="draft" />
         <AdminAppearanceTexts v-else-if="current === 'texts'" v-model="draft" />
@@ -29,6 +32,7 @@
 <script setup lang="ts">
 import { useNotificationStore } from '~/stores/notifications';
 import type { Appearance } from '~~/shared/utils/appearance';
+import { siteLayoutSchema } from '~~/shared/utils/siteLayout';
 
 const { t } = useI18n();
 const notifications = useNotificationStore();
@@ -54,6 +58,10 @@ function discard() {
 
 const saving = ref(false);
 async function save() {
+  if (!siteLayoutSchema.safeParse(draft.value.layout).success) {
+    notifications.error(t('appearance.saveFailed'), t('appearance.layout.invalid'));
+    return;
+  }
   saving.value = true;
   const textsChanged = JSON.stringify(draft.value.texts) !== JSON.stringify(saved.value.texts);
   try {

@@ -32,6 +32,7 @@ describe('home design', () => {
     const list = posterFilms([release, ...[null, 'https://remote/image.jpg', '../file.png'].map(poster => ({ ...release, poster }))]);
     expect(list).toEqual([{
       name: 'Nord', image: '/uploads/' + poster, href: '/torrents/abc', details: ['2025', 'Film', '1.0 KB'], quality: '1080p',
+      info: { year: '2025', category: 'Film', size: 1024 },
     }]);
   });
 

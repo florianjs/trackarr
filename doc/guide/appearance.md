@@ -4,7 +4,7 @@
 
 ## Theme
 
-- **Presets**: Trackarr, Midnight, Forest, Sunset, Monochrome and High contrast. Each one sets both the light and the dark theme.
+- **Presets**: 18 ready-made themes, from Trackarr and Midnight to Ocean, Neon, Coffee, Paper or Pure black (for OLED screens). Each one sets both the light and the dark theme.
 - **Colours**: adjust any of the 15 colours of the light and dark themes (backgrounds, borders, text, buttons, and the meaningful colours: accent/freeleech, upload, download, errors). Picking a preset clears the colours set by hand.
 - **Corners**: from square to round, for buttons, fields and cards.
 
@@ -33,6 +33,36 @@ The rankings compare completed downloads and comment counts among the latest 100
 The designs only load images from this site. Leave `TMDB_API_KEY` unset to keep the separate poster import tools disabled. The database on your server stores uploads.
 
 During local development, sign in and open `/` to compare all five designs on the member dashboard. The palette button collapses the selector. Use the sliders to try a different header or reset to the site settings. The choice lasts for the browser session, including reloads. It never updates the site settings. Production builds omit these controls from the dashboard.
+
+### Visual editor
+
+**Open the visual editor** (from **Home design** or **Menus and top bar**) shows the real site next to its settings. Click a block to select it, drag it to move it, and switch between computer, tablet and phone. Nothing changes for members until you publish. It is the default way to edit on a computer: **Edit as a list** opens the plain list described below, which small screens show directly.
+
+Each block has its own options. Those left alone keep the usual look:
+
+- **Content**: title, "See all" link, number of items, details shown (quality, platform, year, size, seeders, leechers...). Every list of torrents can be limited to one or more categories; a category includes its subcategories.
+- **Movement**: poster rows scroll with arrows, by themselves, continuously, or become a grid. Moving rows stop under the pointer, have a pause button, and stay still for members who asked their system for less motion.
+- **Appearance**: size, format, height, columns, spacing and place of the titles, depending on the block.
+- **Placement**: space above, and computers or phones only.
+
+Up to four poster rows can be shown, for example one per category. The most downloaded and most commented blocks rank the 100 latest illustrated torrents (of the chosen categories, if any).
+
+### Blocks
+
+**Admin Panel → Branding → Home design** lists every block of the home page. Drag them to change the order, switch them on or off, and pick **Full width** or **Half width**. Two half blocks in a row sit side by side on wide screens. The hero, account summary and poster shelf always take the whole row.
+
+The **Shoutbox** block puts the chat on the home page. It is off by default and not recommended on busy sites: every open home page keeps asking the server for new messages. To limit the cost, the block asks nothing until it is on screen, stops when the tab is hidden, and checks every 8 seconds instead of 4. The dedicated page stays available.
+
+## Menus and top bar
+
+**Admin Panel → Appearance → Menus and top bar** arranges the member area. **Full screen preview** shows the result before you save.
+
+- **Main menu**: place it at the start, at the end or across the top. Reorder entries, move them between groups, rename them, change their icon, hide them, and add your own groups. Phones always use the side menu.
+- **Top bar**: choose and order the search, site activity, freeleech badge and transfer meter.
+- **Account menu**: choose and order the shop, profile and integrations links. The passkey, theme, language, security and sign out always stay.
+- **Links**: add your own links in all three places, to a page of the site (`/forum/...`) or another site (`https://...`). Other sites open in a new tab. Only signed-in members receive these links.
+
+Hiding an entry only removes the link: the page behind it keeps its own permissions and stays reachable by address. **Administration** cannot be hidden from administrators, and the admin area keeps its own menu. Names you type are shown in every language; use **Texts** to change a name language by language. An entry added by a later version appears in its default group.
 
 ## Typography
 

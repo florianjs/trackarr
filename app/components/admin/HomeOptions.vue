@@ -1,6 +1,6 @@
 <template>
   <div class="editor member-page space-y-4">
-    <AdminHomeSections v-model="home" />
+    <AdminHomeSections v-if="!banner" v-model="home" />
     <section class="card">
       <div class="card-body space-y-4">
         <div class="flex flex-wrap gap-3 justify-between items-center">
@@ -119,7 +119,7 @@
         </div>
       </div>
     </section>
-    <details class="card">
+    <details v-if="!banner" class="card">
       <summary class="cursor-pointer card-body font-medium">{{ t('appearance.home.header') }}</summary>
       <div class="card-body border-t border-border space-y-4">
         <label>{{ t('appearance.home.header') }}
@@ -138,6 +138,8 @@ import { flattenCategories } from '~~/shared/utils/categoryTree';
 import { HOME_HEADERS, type HomeSettings } from '~~/shared/utils/appearance';
 import { previewLanguageKey, homeSlides, posterFilms, type HomePoster } from '~/utils/home';
 
+/** Banner: only the options of the featured banner */
+defineProps<{ banner?: boolean }>();
 const modes = ['auto', 'manual'] as const;
 const home = defineModel<HomeSettings>({ required: true });
 const appearance = useAppearance();
