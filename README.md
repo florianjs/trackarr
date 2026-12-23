@@ -19,7 +19,7 @@
 
 **New in 2.3** · Use the [visual editor](https://florianjs.github.io/trackarr/guide/appearance.html#visual-editor) to rearrange the home page and menus. Start with one of eight templates and preview it on a phone before publishing.
 
-<br clear="both">
+<br clear="both"><br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/public/screens/dashboard.webp">
