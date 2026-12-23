@@ -38,6 +38,8 @@ During local development, sign in and open `/` to compare all five designs on th
 
 **Open the visual editor** (from **Home design** or **Menus and top bar**) shows the real site next to its settings. Click a block to select it, drag it to move it, and switch between computer, tablet and phone. Nothing changes for members until you publish. It is the default way to edit on a computer: **Edit as a list** opens the plain list described below, which small screens show directly.
 
+**Templates** offers eight ready-made looks. One click changes the blocks, colours, fonts and menu position; your links, texts, images and block options are kept. **Undo** brings the previous look back.
+
 Each block has its own options. Those left alone keep the usual look:
 
 - **Content**: title, "See all" link, number of items, details shown (quality, platform, year, size, seeders, leechers...). Every list of torrents can be limited to one or more categories; a category includes its subcategories.
