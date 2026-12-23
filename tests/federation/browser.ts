@@ -93,9 +93,9 @@ async function exercise(receiving: boolean) {
       assert.equal((await fetch(api+'/pairing',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,401);
       await page.goto('/');
       await page.waitForLoadState('networkidle');
-      const brand = page.locator('img[src="/images/trackarr-hydra.webp"]');
-      await brand.first().evaluate((img:HTMLImageElement) => img.decode());
-      await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href','/favicon.png');
+      const brand = page.locator('.trackarr-mark');
+      await expect(brand.first()).toBeVisible();
+      await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href','/favicon.svg');
       for (const [name,value] of Object.entries({
         Username:'marin_lab',Password:'PrivateLab123!', 'Confirm Password':'PrivateLab123!',
         'Panic Password':'RecoveryLab123!', 'Confirm Panic Password':'RecoveryLab123!',
@@ -148,7 +148,7 @@ async function exercise(receiving: boolean) {
       }
       await page.context().addCookies([{name:'trackarr_locale',value:'fr',url:baseURL}]);
       await page.goto('/admin');
-      await page.locator('#app-sidebar .brand img[src="/images/trackarr-hydra.webp"]').screenshot({path:out+'/hydra.png'});
+      await page.locator('#app-sidebar .brand .trackarr-mark').screenshot({path:out+'/kraken.png'});
       const hint = page.locator('[data-hint="federation"]');
       await expect(hint).toContainText('Ouvrez Fédération');
       await hint.screenshot({path:out+'/hint-admin-fr.png'});

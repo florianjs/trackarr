@@ -4,7 +4,7 @@ export function siteIcons(custom?: string | null) {
     return [{ rel: 'icon', href: custom }];
   }
   return [
-    { rel: 'icon', href: '/favicon.png', type: 'image/png' },
+    { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
     { rel: 'alternate icon', href: '/favicon.ico', sizes: 'any' },
     { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
   ];

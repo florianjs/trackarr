@@ -123,18 +123,18 @@ describe('featured releases', () => {
 
 describe('Trackarr branding', () => {
   it('lets a custom favicon take precedence over every built-in tab icon', () => {
-    expect(siteIcons().map(icon => icon.href)).toEqual(['/favicon.png', '/favicon.ico', '/apple-touch-icon.png']);
+    expect(siteIcons().map(icon => icon.href)).toEqual(['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
     expect(siteIcons('/uploads/site.webp')).toEqual([{ rel: 'icon', href: '/uploads/site.webp' }]);
   });
 
   it('updates the old built-in icon without replacing custom artwork', () => {
-    expect(resolveSiteLogo('trackarr:kraken')).toBe('trackarr:hydra');
+    expect(resolveSiteLogo('trackarr:hydra')).toBe('trackarr:kraken');
     expect(resolveSiteLogo(null)).toBe(TRACKARR_LOGO);
     expect(resolveSiteLogo('ph:star')).toBe('ph:star');
-    expect(isTrackarrMark('trackarr:kraken', '/uploads/logo.webp')).toBe(false);
+    expect(isTrackarrMark('trackarr:hydra', '/uploads/logo.webp')).toBe(false);
   });
 
-  it('uses the Hydra by default and respects custom artwork and typography', () => {
+  it('uses the Kraken by default and respects custom artwork and typography', () => {
     expect(isTrackarrMark()).toBe(true);
     expect(isTrackarrMark(TRACKARR_LOGO)).toBe(true);
     expect(isTrackarrMark(TRACKARR_LOGO, '/uploads/logo.webp')).toBe(false);
