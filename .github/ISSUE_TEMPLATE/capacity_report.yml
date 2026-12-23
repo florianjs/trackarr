@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you! Your result helps others pick a server. No report yet? [Run the capacity test](https://florianjs.github.io/trackarr/guide/load-testing.html), it does not touch an existing Trackarr.
+        Thank you! Your result helps others pick a server. No report yet? [Run the capacity test](https://florianjs.github.io/trackarr/guide/test-your-server.html), it does not touch an existing Trackarr.
 
         **Issues are public.** The report holds the CPU model, RAM, system and measurements, with no hostname or IP address.
   - type: textarea

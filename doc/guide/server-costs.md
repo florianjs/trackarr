@@ -11,6 +11,8 @@ import AnnounceRate from '../.vitepress/theme/AnnounceRate.vue'
 
 Choose a monthly budget or enter **1 to 500,000 registered members**. This guide uses Trackarr v2 measurements including the post-release optimizations. At 20 peers per member, the first two server examples cost **€8.26/month for 2,250 members** and **€14.50/month for 3,015 members**. Larger estimates project CPU costs beyond the tested workloads.
 
+Already have a server, or trying one out? [Test how many members it can hold](./test-your-server) with one command.
+
 <ServerBudget />
 
 ## How much bandwidth for tracker renewals?
