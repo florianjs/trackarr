@@ -39,6 +39,8 @@ Enter your domains, certificate email and monitoring credentials. Check the summ
 
 If setup stops, check `/var/log/trackarr-install.log` and [installation troubleshooting](./troubleshooting.md#installation-issues). Running the installer again keeps existing data and secrets.
 
+The installer sets up the latest release. To run the development version instead, with changes that are not released yet, use `sudo BRANCH=main ./install.sh`.
+
 ::: details Unattended installation and payment options
 For an unattended install, pass the values as environment variables:
 
@@ -133,12 +135,13 @@ Open `https://your-domain.com` to access your tracker.
 
 ## Updating
 
-To update your Trackarr installation to the latest version:
+To update your Trackarr installation to the latest release:
 
 ```bash
 cd /opt/trackarr &&
 git checkout main &&
-git pull --ff-only origin main &&
+git fetch --tags origin &&
+git merge --ff-only "$(git describe --tags --abbrev=0 origin/main)" &&
 sudo ./scripts/install.sh
 ```
 

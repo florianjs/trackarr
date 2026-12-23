@@ -16,7 +16,14 @@ export default defineEventHandler(async (event) => {
     success: true,
     directory: INSTALL_DIR,
     // "git checkout main": after a rollback the copy sits on a release, not on a branch
-    commands: [`cd ${INSTALL_DIR}`, 'git checkout main', 'git pull --ff-only origin main', 'sudo ./scripts/install.sh'],
+    // The latest release, not the tip of main; a copy already past it does not go back
+    commands: [
+      `cd ${INSTALL_DIR}`,
+      'git checkout main',
+      'git fetch --tags origin',
+      'git merge --ff-only "$(git describe --tags --abbrev=0 origin/main)"',
+      'sudo ./scripts/install.sh',
+    ],
     web: await getWebUpdateStatus(),
   };
 });
