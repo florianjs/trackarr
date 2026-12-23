@@ -51,6 +51,8 @@ exit 90
       ...process.env,
       BACKUP_DIR: backups,
       BACKUP_RETENTION_DAYS: '0',
+      BACKUP_UPLOADS: 'false',
+      BACKUP_AGE_RECIPIENT: '',
       MOCK_DOCKER_MODE: mode,
       PATH: `${bin}:${process.env.PATH}`,
     },
