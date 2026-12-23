@@ -43,6 +43,9 @@ jobs:
       - name: Test
         run: npx vitest run
 
+      - name: Test the payments on a disposable PostgreSQL
+        run: bash tests/payments/run.sh
+
       - name: Test the load tooling
         run: python3 -m unittest discover -s tests/load -p 'test_*.py'
 
