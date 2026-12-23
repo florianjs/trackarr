@@ -2,12 +2,15 @@
 
 The tooling of the load audit behind the [Server Sizing](../../doc/guide/server-sizing.md) guide. It plays, against a real install, the traffic of a tracker of a given size: announces, open browser tabs, logins and Torznab requests.
 
-**Only against a disposable test server.** It fills the database with fake accounts and changes Caddy so that the client address comes from a header.
+To know what your own server can hold, run `scripts/capacity-test.sh`: it needs none of the steps below and leaves an existing install alone.
+
+**The rest is only for a disposable test server.** It fills the database with fake accounts and changes Caddy so that the client address comes from a header.
 
 ## What is here
 
 | File | Role |
 | --- | --- |
+| `capacity.py`, `capacity.yml` | The one-command estimate of `scripts/capacity-test.sh`, on a throwaway stack. See the [guide](../../doc/guide/load-testing.md#capacity-test). Tests: `python3 -m unittest test_capacity` from this folder. |
 | `edge/run.sh` | Compare HTTPS reverse proxies against a fixed private response with no live tracker or public listener. |
 | `prepare-server.sh` | Test-only Caddy change (one IP per simulated member), pulls k6 |
 | `seed.sql`, `seed.sh` | Fake data, additive: `./seed.sh 1 1000` then `./seed.sh 1001 10000` |

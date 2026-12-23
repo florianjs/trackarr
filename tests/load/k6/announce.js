@@ -151,7 +151,7 @@ export function handleSummary(data) {
   // Built-in timings cover the whole run, including warm-up. These
   // percentiles describe different samples and must not be added together.
   const p95 = (name) => data.metrics[name]?.values?.['p(95)']?.toFixed(1) ?? 'n/a';
-  return { stdout: [
+  const result = { stdout: [
     line,
     ...networkSummary(data.metrics, 'announce'),
     `announce_all_p95_ms connect=${p95('http_req_connecting')} tls=${p95('http_req_tls_handshaking')} http=${p95('http_req_duration')}`,
@@ -159,4 +159,6 @@ export function handleSummary(data) {
     `announce_http_reqs ${requests.count} (${requests.rate.toFixed(1)}/s including warm-up and drain)`,
     `announce_dropped ${dropped}`,
   ].join('\n') + '\n' };
+  if (__ENV.OUT) result[__ENV.OUT] = JSON.stringify({ announce_total_ms: t, announce_ok: ok, requests: requests.count, dropped });
+  return result;
 }
