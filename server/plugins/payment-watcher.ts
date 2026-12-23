@@ -5,6 +5,7 @@ import { getPaidRegistration } from '../utils/settings';
 import { parseCheckInterval } from '../../shared/utils/paidRegistration';
 import {
   listOpenInvoices,
+  purgeCutoffFor,
   purgeUnpaidAccounts,
   refreshInvoice,
 } from '../utils/payments/invoices';
@@ -32,12 +33,15 @@ export default defineNitroPlugin(() => {
 
       const config = await getPaidRegistration();
       const invoices = await listOpenInvoices();
+      // One cutoff for the cycle: an account the purge below may delete is
+      // the one its invoice check knew about
+      const purgeCutoff = purgeCutoffFor(config.pendingDays);
 
       // One at a time: public APIs (mempool.space, Solana RPC) rate-limit
       const failedUsers = new Set<string>();
       for (const invoice of invoices) {
         try {
-          await refreshInvoice(invoice, config);
+          await refreshInvoice(invoice, config, purgeCutoff);
         } catch (err) {
           failedUsers.add(invoice.userId);
           console.error(
@@ -47,7 +51,7 @@ export default defineNitroPlugin(() => {
         }
       }
 
-      const purged = await purgeUnpaidAccounts(config.pendingDays, [...failedUsers]);
+      const purged = await purgeUnpaidAccounts(config.pendingDays, [...failedUsers], purgeCutoff);
       if (purged > 0) console.log(`[Payments] Deleted ${purged} unpaid account(s)`);
     } catch (err) {
       console.error('[Payments] Watcher failed:', err);

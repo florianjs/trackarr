@@ -99,8 +99,6 @@ const XNO_NEXT_TAG_KEY = 'payments_xno_next_tag';
 // A Nano amount is not handed out again while an invoice with it may still be
 // paid: open invoices, and any invoice from the last 30 days
 const XNO_AMOUNT_REUSE_MS = 30 * 86_400_000;
-// Nano invoices of accounts this close to the purge cutoff skip the shared readings
-const XNO_FRESH_MARGIN_MS = 3_600_000;
 // Amounts handed out in the last 30 days ("raw:ms,raw:ms"), kept apart from the
 // invoices: purging an unpaid account deletes its invoice, but its amount must
 // stay reserved in case the payment still arrives
@@ -263,9 +261,15 @@ async function isSolReference(keys: string[]): Promise<boolean> {
   return Boolean(row);
 }
 
+/** Accounts created before this date may be purged (see purgeUnpaidAccounts) */
+export function purgeCutoffFor(pendingDays: number, now = Date.now()): Date {
+  return new Date(now - pendingDays * 86_400_000);
+}
+
 async function readChain(
   invoice: RegistrationPayment,
-  config: PaidRegistrationConfig
+  config: PaidRegistrationConfig,
+  purgeCutoff?: Date
 ): Promise<ChainReceipt> {
   // Only money sent for this invoice: block timestamps may lag up to 2 h
   const notBefore = Math.floor(invoice.createdAt.getTime() / 1000) - 7200;
@@ -291,15 +295,13 @@ async function readChain(
     case 'xno': {
       // An account the watcher may purge in this cycle is checked on fresh
       // readings, so a transfer sent in the last seconds still saves it. The
-      // hour of margin covers an account that reaches the purge cutoff while
-      // the cycle is still running (the purge computes its own cutoff later).
+      // watcher passes the cutoff its purge will use, so both decisions agree.
       const [owner] = await db
         .select({ createdAt: users.createdAt })
         .from(users)
         .where(eq(users.id, invoice.userId));
       const purgeable =
-        !!owner &&
-        owner.createdAt.getTime() <= Date.now() - config.pendingDays * 86_400_000 + XNO_FRESH_MARGIN_MS;
+        !!owner && owner.createdAt.getTime() <= (purgeCutoff ?? purgeCutoffFor(config.pendingDays)).getTime();
       return checkXnoInvoice(
         config.xno.rpcUrl,
         invoice.address,
@@ -349,11 +351,13 @@ export async function activateAccount(
 /** Read the chain for one open invoice, store the amounts, unlock if paid */
 export async function refreshInvoice(
   invoice: RegistrationPayment,
-  config: PaidRegistrationConfig
+  config: PaidRegistrationConfig,
+  /** The watcher's purge cutoff for this cycle */
+  purgeCutoff?: Date
 ): Promise<RegistrationPayment> {
   if (!(OPEN_STATUSES as readonly string[]).includes(invoice.status)) return invoice;
 
-  const receipt = await readChain(invoice, config);
+  const receipt = await readChain(invoice, config, purgeCutoff);
   const status = invoiceStatus(BigInt(invoice.amount), receipt.confirmed, receipt.unconfirmed);
   const [updated] = await db
     .update(registrationPayments)
@@ -405,9 +409,9 @@ export async function listOpenInvoices(): Promise<RegistrationPayment[]> {
  */
 export async function purgeUnpaidAccounts(
   pendingDays: number,
-  skipUserIds: string[] = []
+  skipUserIds: string[] = [],
+  cutoff: Date = purgeCutoffFor(pendingDays)
 ): Promise<number> {
-  const cutoff = new Date(Date.now() - pendingDays * 86_400_000);
   const stale = await db
     .select({ id: users.id })
     .from(users)
