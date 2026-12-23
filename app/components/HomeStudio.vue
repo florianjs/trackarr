@@ -1,9 +1,11 @@
 <template>
   <div ref="studio" :data-design="home.design" class="studio bg-bg-primary text-text-primary">
     <ShellFrame :home="home" :branding="branding ?? null" preview @search="open('info')" @preview="navigate">
-      <template #tools>
+      <template #transfer>
         <ShellTransferMeter preview class="hidden sm:flex" :uploaded="account.uploaded" :downloaded="account.downloaded" :freeleech="false" />
-        <button type="button" class="flex items-center gap-2 rounded btn-ghost p-1" :aria-label="t('shell.user.open')" @click="open('settings')">
+      </template>
+      <template #account>
+        <button type="button" class="flex items-center gap-2 rounded btn-ghost p-1" :aria-label="t('shell.user.open')" @click="open(locked ? 'info' : 'settings')">
           <span class="w-7 h-7 bg-bg-tertiary border border-border rounded-full grid place-items-center">
             <Icon name="ph:user" class="text-text-muted" />
           </span>
@@ -17,7 +19,7 @@
       </div>
     </ShellFrame>
     <div class="fixed bottom-4 end-4 z-30 flex gap-2">
-      <button class="btn btn-secondary" @click="open('settings')"><Icon name="ph:sliders" />{{ t('appearance.tabs.home') }}</button>
+      <button class="btn btn-secondary" v-if="!locked" @click="open('settings')"><Icon name="ph:sliders" />{{ t('appearance.tabs.home') }}</button>
       <button class="btn btn-primary" @click="emit('close')">{{ t('common.close') }}</button>
     </div>
     <dialog ref="panel" class="panel" @click.self="panel?.close()">
@@ -36,6 +38,8 @@ import type { HomeSettings } from '~~/shared/utils/appearance';
 import type { HomeBranding, DashboardAccount } from '~/utils/home';
 
 const emit = defineEmits<{ close: [] }>();
+/** Locked: shows the layout being edited, without the home settings */
+defineProps<{ locked?: boolean }>();
 const home = defineModel<HomeSettings>({ required: true });
 const { t } = useI18n();
 const { user } = useUserSession();

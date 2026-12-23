@@ -41,6 +41,7 @@ export default defineConfig({
         glossary: 'Glossary',
         'getting-started': 'Install Trackarr',
         'server-costs': 'Server size & costs',
+        'test-your-server': 'Test your server',
         configuration: 'Configuration',
       }),
       section('Administration', {

@@ -43,6 +43,9 @@ jobs:
       - name: Test
         run: npx vitest run
 
+      - name: Test the load tooling
+        run: python3 -m unittest discover -s tests/load -p 'test_*.py'
+
       - name: Check federation certificate renewal and expiry on loopback
         run: bash tests/federation/tls.sh
 

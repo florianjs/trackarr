@@ -1,0 +1,47 @@
+name: 📊 Capacity report
+description: Share the result of scripts/capacity-test.sh to improve the server sizing guide
+title: '[CAPACITY] '
+labels: ['benchmark']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Your result helps others pick a server. No report yet? [Run the capacity test](https://florianjs.github.io/trackarr/guide/test-your-server.html), it does not touch an existing Trackarr.
+
+        **Issues are public.** The report holds the CPU model, RAM, system and measurements, with no hostname or IP address.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Paste everything printed between the two lines, starting with "Trackarr capacity report".
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and plan
+      placeholder: Hetzner CX33, home server, ...
+    validations:
+      required: true
+  - type: input
+    id: price
+    attributes:
+      label: Monthly price
+      placeholder: 6 € including VAT
+  - type: dropdown
+    id: cpu
+    attributes:
+      label: CPU
+      options:
+        - Shared vCPU
+        - Dedicated vCPU
+        - Dedicated server
+        - Home server
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything that may have changed the result, for example other services running on the server.

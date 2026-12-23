@@ -1,6 +1,7 @@
 <template>
   <p v-if="failed" role="alert">{{ t('appearance.home.loadFailed') }}</p>
   <fieldset v-else-if="draft" :disabled="busy" class="min-w-0">
+    <AdminEditorGate>
     <AdminHomeOptions v-model="draft" />
     <div class="publish member-page">
       <span class="text-xs me-auto flex items-center gap-2" role="status">
@@ -17,6 +18,7 @@
         <Icon name="ph:broadcast" />{{ t('appearance.home.publish') }}
       </button>
     </div>
+    </AdminEditorGate>
     <Teleport to="body">
     <dialog ref="preview" :aria-label="t('appearance.home.preview')" @close="opened = false"
       class="m-0 max-w-none max-h-none h-dvh w-screen bg-bg-primary text-text-primary">

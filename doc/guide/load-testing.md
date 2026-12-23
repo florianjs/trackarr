@@ -1,5 +1,10 @@
 # Load Testing
 
+<span id="capacity-test"></span><span id="share-your-result"></span>
+
+> [!TIP]
+> To know how many members your server can hold, [test your server](./test-your-server) with one command. This page is for contributors who want to play a precise load.
+
 Trackarr ships the tooling of its load audits in `tests/load/`. It plays the traffic of a tracker of a given size against a real install: announces, open browser tabs, logins and Torznab requests, each simulated member with its own IP address.
 
 > [!WARNING]

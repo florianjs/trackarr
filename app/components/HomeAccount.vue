@@ -2,28 +2,28 @@
   <!-- Greeting -->
   <div :class="{ intro: modern }" class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h2 v-if="modern" class="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{{ greeting }}</h2>
-      <h1 v-else class="text-2xl font-semibold tracking-tight">{{ greeting }}</h1>
-      <p v-if="memberSince" class="text-sm text-text-muted mt-0.5">
+      <h2 v-if="modern && options.greeting" class="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{{ greeting }}</h2>
+      <h1 v-else-if="options.greeting" class="text-2xl font-semibold tracking-tight">{{ greeting }}</h1>
+      <p v-if="memberSince && options.since" class="text-sm text-text-muted mt-0.5">
         {{ t('dashboard.memberSince', { date: memberSince }) }}
       </p>
     </div>
-    <div class="flex flex-wrap gap-2">
-      <NuxtLink to="/torrents" :title="t('dashboard.browse')" class="btn btn-secondary">
+    <div v-if="options.buttons.length" class="flex flex-wrap gap-2">
+      <NuxtLink v-if="options.buttons.includes('browse')" to="/torrents" :title="t('dashboard.browse')" class="btn btn-secondary">
         <Icon name="ph:files" aria-hidden="true" /><span>{{ t('dashboard.browse') }}</span>
       </NuxtLink>
-      <NuxtLink to="/upload/assistant" :title="t('assistant.entry')" class="btn btn-secondary">
+      <NuxtLink v-if="options.buttons.includes('assistant')" to="/upload/assistant" :title="t('assistant.entry')" class="btn btn-secondary">
         <Icon name="ph:magic-wand" aria-hidden="true" /><span>{{ t('assistant.entry') }}</span>
       </NuxtLink>
-      <NuxtLink to="/upload" class="btn btn-primary">
+      <NuxtLink v-if="options.buttons.includes('upload')" to="/upload" class="btn btn-primary">
         <Icon name="ph:upload-simple" aria-hidden="true" />{{ t('dashboard.upload') }}
       </NuxtLink>
     </div>
   </div>
 
   <!-- Account strip: the numbers a member checks every visit -->
-  <section :class="{ compact: modern }" class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:rtl:divide-x-reverse divide-border" :aria-label="t('dashboard.account')">
-    <div class="p-4 col-span-2 md:col-span-1">
+  <section v-if="options.stats.length" :class="{ compact: modern }" class="card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x md:rtl:divide-x-reverse divide-border" :aria-label="t('dashboard.account')">
+    <div v-if="options.stats.includes('ratio')" class="p-4 col-span-2 md:col-span-1">
       <p class="text-xs text-text-muted">{{ t('shell.meter.ratio') }}</p>
       <p class="num text-3xl font-medium mt-1" :class="ratioClass">{{ ratioLabel }}</p>
       <p class="num text-xs mt-1 space-x-3 rtl:space-x-reverse">
@@ -31,7 +31,7 @@
         <span class="text-leech">↓ {{ formatSize(account.downloaded) }}</span>
       </p>
     </div>
-    <div class="p-4">
+    <div v-if="options.stats.includes('seeding')" class="p-4">
       <p class="text-xs text-text-muted">{{ t('dashboard.seeding') }}</p>
       <p class="num text-3xl font-medium mt-1">{{ account.seeding }}</p>
       <p class="text-xs text-text-muted mt-1">
@@ -39,7 +39,7 @@
       </p>
     </div>
     <NuxtLink
-      v-if="account.points !== null"
+      v-if="account.points !== null && options.stats.includes('points')"
       to="/shop"
       class="p-4 hover:bg-bg-hover/60 transition-colors"
     >
@@ -48,6 +48,7 @@
       <p class="text-xs text-text-muted mt-1">{{ t('dashboard.spendPoints') }}</p>
     </NuxtLink>
     <NuxtLink
+      v-if="options.stats.includes('hnr')"
       :to="user ? `/users/${user.id}` : '/'"
       class="p-4 hover:bg-bg-hover/60 transition-colors"
     >
@@ -62,11 +63,13 @@
 
 <script setup lang="ts">
 import type { DashboardAccount } from '~/utils/home';
+import type { BlockOptions } from '~~/shared/utils/homeOptions';
 
 const props = defineProps<{
   account: DashboardAccount;
   modern: boolean;
   greeting: string;
+  options: BlockOptions<'account'>;
 }>();
 const { t, locale } = useI18n();
 const { user } = useUserSession();

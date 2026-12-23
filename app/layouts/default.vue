@@ -10,10 +10,10 @@
     <ShellFeedback />
     <TrophyToast v-if="user && branding?.trophiesEnabled !== false" :key="user.id" />
     <ShellFrame :home="home" :branding="branding ?? null" @search="paletteOpen = true">
-      <template #tools>
+      <template #freeleech>
         <ClientOnly>
           <span
-            v-if="freeleech && !admin"
+            v-if="freeleech"
             class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-free/15 text-free text-xs font-medium"
             :title="freeleechLabel"
           >
@@ -21,16 +21,18 @@
             <span class="hidden sm:inline">{{ freeleechLabel }}</span>
           </span>
         </ClientOnly>
-
+      </template>
+      <template #transfer>
         <ShellTransferMeter
-          v-if="user && !admin"
+          v-if="user"
           class="hidden sm:flex"
           :uploaded="transfer?.uploaded ?? user.uploaded"
           :downloaded="transfer?.downloaded ?? user.downloaded"
           :freeleech="Boolean(freeleech)"
           @refresh="refreshStats"
         />
-
+      </template>
+      <template #account>
         <ShellUserMenu @logout="handleLogout" />
       </template>
 

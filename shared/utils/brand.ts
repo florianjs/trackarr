@@ -1,8 +1,8 @@
-export const TRACKARR_LOGO = 'trackarr:hydra';
+export const TRACKARR_LOGO = 'trackarr:kraken';
 
-// The original built-in mark was saved as an icon name on existing sites.
+// Sites that saved the short-lived Hydra mark go back to the Kraken.
 export function resolveSiteLogo(logo?: string | null) {
-  return !logo || logo === 'trackarr:kraken' ? TRACKARR_LOGO : logo;
+  return !logo || logo === 'trackarr:hydra' ? TRACKARR_LOGO : logo;
 }
 
 export function isTrackarrMark(logo?: string, image?: string | null) {

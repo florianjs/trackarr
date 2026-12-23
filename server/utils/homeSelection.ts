@@ -1,4 +1,4 @@
-import { categoryBranch } from './categoryBranch';
+import { categoryBranch, categoryBranches } from './categoryBranch';
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { HomeSelection } from '../../shared/utils/appearance';
 import { releaseExcerpt } from '../../shared/utils/homeExcerpt';
@@ -13,7 +13,7 @@ const visible = and(eq(torrents.isApproved, true), eq(torrents.isActive, true),
 function illustrated() {
   return db.select({
     infoHash: torrents.infoHash, name: torrents.name, size: torrents.size,
-    poster: torrents.poster, banner: torrents.banner, category: categories.name,
+    poster: torrents.poster, banner: torrents.banner, category: categories.name, createdAt: torrents.createdAt,
     description: sql<string | null>`left(${torrents.description}, 1200)`,
   }).from(torrents).leftJoin(categories, eq(categories.id, torrents.categoryId));
 }
@@ -29,6 +29,13 @@ export async function searchIllustrated(search: string) {
   if (!search) return (await recent.execute()).map(excerpt);
   const match = ilike(torrents.name, '%' + escapeLike(search) + '%');
   const rows = await illustrated().where(and(visible, match)).orderBy(desc(torrents.createdAt), torrents.infoHash).limit(24);
+  return rows.map(excerpt);
+}
+
+/** Latest illustrated torrents of some categories */
+export async function illustratedIn(ids: string[]) {
+  const rows = await illustrated().where(and(visible, inArray(torrents.categoryId, await categoryBranches(ids))))
+    .orderBy(desc(torrents.createdAt), torrents.infoHash).limit(24);
   return rows.map(excerpt);
 }
 

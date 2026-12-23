@@ -32,6 +32,7 @@ describe('home design', () => {
     const list = posterFilms([release, ...[null, 'https://remote/image.jpg', '../file.png'].map(poster => ({ ...release, poster }))]);
     expect(list).toEqual([{
       name: 'Nord', image: '/uploads/' + poster, href: '/torrents/abc', details: ['2025', 'Film', '1.0 KB'], quality: '1080p',
+      info: { year: '2025', category: 'Film', size: 1024 },
     }]);
   });
 
@@ -47,6 +48,12 @@ describe('home design', () => {
     expect(homeSchema.parse(settings)).toEqual(settings);
     expect(homeSchema.safeParse({ ...settings, blur: 65 }).success).toBe(false);
     expect(homeSchema.safeParse({ ...settings, bannerHash: '../foreign' }).success).toBe(false);
+  });
+
+  it('reads the platform or file format whatever its case', () => {
+    const format = (name: string) => posterFilms([{ ...release, name }])[0]?.info?.format;
+    expect([format('Album.flac'), format('Game.XBOX'), format('Tool.MacOS.v2')]).toEqual(['FLAC', 'Xbox', 'macOS']);
+    expect(format('Nord.2025.1080p.WEB')).toBeUndefined();
   });
 
   it('uses the five latest films, falls back without inventing releases, and honours a manual banner', () => {
@@ -123,18 +130,18 @@ describe('featured releases', () => {
 
 describe('Trackarr branding', () => {
   it('lets a custom favicon take precedence over every built-in tab icon', () => {
-    expect(siteIcons().map(icon => icon.href)).toEqual(['/favicon.png', '/favicon.ico', '/apple-touch-icon.png']);
+    expect(siteIcons().map(icon => icon.href)).toEqual(['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
     expect(siteIcons('/uploads/site.webp')).toEqual([{ rel: 'icon', href: '/uploads/site.webp' }]);
   });
 
   it('updates the old built-in icon without replacing custom artwork', () => {
-    expect(resolveSiteLogo('trackarr:kraken')).toBe('trackarr:hydra');
+    expect(resolveSiteLogo('trackarr:hydra')).toBe('trackarr:kraken');
     expect(resolveSiteLogo(null)).toBe(TRACKARR_LOGO);
     expect(resolveSiteLogo('ph:star')).toBe('ph:star');
-    expect(isTrackarrMark('trackarr:kraken', '/uploads/logo.webp')).toBe(false);
+    expect(isTrackarrMark('trackarr:hydra', '/uploads/logo.webp')).toBe(false);
   });
 
-  it('uses the Hydra by default and respects custom artwork and typography', () => {
+  it('uses the Kraken by default and respects custom artwork and typography', () => {
     expect(isTrackarrMark()).toBe(true);
     expect(isTrackarrMark(TRACKARR_LOGO)).toBe(true);
     expect(isTrackarrMark(TRACKARR_LOGO, '/uploads/logo.webp')).toBe(false);

@@ -1,0 +1,46 @@
+# Throwaway stack of scripts/capacity-test.sh, on top of docker-compose.prod.yml:
+# same images, settings and limits as production, but no published port, no
+# fixed container name and no subnet of its own, so that it never meets a real
+# install on the same host. Needs Docker Compose 2.24.4 or later.
+services:
+  caddy:
+    container_name: !reset null
+    restart: "no"
+    ports: !reset []
+    extra_hosts: ["trackarr.localhost:127.0.0.1"]
+    volumes: !override
+      - ${CAPACITY_CADDYFILE:?}:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - caddy_logs:/var/log/caddy
+  app:
+    image: ${CAPACITY_APP_IMAGE:?}
+    container_name: !reset null
+    restart: "no"
+    volumes: !override
+      - uploads_data:/app/public/uploads
+    networks: !override
+      trackarr-public:
+      trackarr-internal:
+        aliases: [trackarr-app] # the name the Caddyfile uses
+  tracker:
+    image: ${CAPACITY_TRACKER_IMAGE:?}
+    container_name: !reset null
+    restart: "no"
+    networks: !override
+      trackarr-internal:
+        aliases: [trackarr-tracker]
+  postgres:
+    container_name: !reset null
+    restart: "no"
+  pgbouncer:
+    container_name: !reset null
+    restart: "no"
+  redis:
+    container_name: !reset null
+    restart: "no"
+  beszel:
+    profiles: [unused]
+networks:
+  trackarr-internal:
+    ipam: !reset null

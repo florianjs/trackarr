@@ -250,9 +250,19 @@
 .app-content > .glass + .showcase-page:has(.modern-dashboard > .hero:first-child) { --overlap: 56px; margin-top: -56px }
 .app-content > .floating + .showcase-page:has(.modern-dashboard > .hero:first-child) { --overlap: 68px; margin-top: -68px }
 
-.modern-dashboard { padding-bottom:32px }
-.modern-dashboard > :not(.edge) { margin-inline:var(--gutter) }
+.modern-dashboard { display:flex; flex-wrap:wrap; column-gap:20px; padding:0 var(--gutter) 32px }
+.modern-dashboard > * { flex:0 0 100%; min-width:0 }
+.modern-dashboard > .edge { flex-basis:calc(100% + 2*var(--gutter)); margin-inline:calc(-1*var(--gutter)) }
+/* Two half blocks share a row. One alone, or next to an empty block, fills it. */
+@container (min-width:900px) {
+  .modern-dashboard > .half { flex:1 1 calc(50% - 10px) }
+}
 .modern-dashboard > * { margin-top:28px }
+.modern-dashboard > .room-none { margin-top:0 }
+.modern-dashboard > .room-small { margin-top:12px }
+.modern-dashboard > .room-large { margin-top:64px }
+@container (max-width:740px) { .modern-dashboard > .only-computer { display:none } }
+@container (min-width:740.02px) { .modern-dashboard > .only-phone { display:none } }
 .modern-dashboard > :is(.hero,.summary):first-child,.modern-dashboard > .hero + .summary { margin-top:0 }
 
 /* The member shell shares the selected design across routes. Keep Classic

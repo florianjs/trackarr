@@ -1,6 +1,6 @@
 import { getAppearance } from '../../utils/settings';
 import { requireAuthSession } from '../../utils/adminAuth';
-import { latestPosters } from '../../utils/homePosters';
+import { latestPosters, withSwarm } from '../../utils/homePosters';
 
 /**
  * GET /api/posters/latest (issue #168)
@@ -12,5 +12,6 @@ export default defineEventHandler(async (event) => {
   const include = getQuery(event).include;
   const selected = typeof include === 'string' && /^[a-f0-9]{40}$/.test(include)
     ? include : home.source === 'manual' ? home.bannerHash : undefined;
-  return latestPosters(selected);
+  const rows = await latestPosters(selected);
+  return getQuery(event).swarm === '1' ? withSwarm(rows) : rows;
 });

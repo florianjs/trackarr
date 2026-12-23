@@ -58,4 +58,15 @@ describe('security middleware', () => {
       "form-action 'self'", "base-uri 'self'", 'upgrade-insecure-requests',
     ]) expect(policy).toContain(directive);
   });
+
+  it('lets only our own pages frame the editor canvas, and no other page', async () => {
+    const canvas = await headersFor('/admin/canvas?x=1');
+    expect(canvas['X-Frame-Options']).toBe('SAMEORIGIN');
+    expect(canvas['Content-Security-Policy']).toContain("frame-ancestors 'self'");
+    for (const path of ['/admin/editor', '/admin/canvas/x', '/?to=/admin/canvas']) {
+      const headers = await headersFor(path);
+      expect(headers['X-Frame-Options']).toBe('DENY');
+      expect(headers['Content-Security-Policy']).toContain("frame-ancestors 'none'");
+    }
+  });
 });
