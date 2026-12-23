@@ -55,33 +55,18 @@
           </div>
         </div>
 
-        <div class="py-1 border-b border-border">
-          <NuxtLink
-            to="/shop"
-            class="flex items-center justify-between px-4 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover"
-            role="menuitem"
-            @click="open = false"
-          >
-            <span class="flex items-center gap-2"><Icon name="ph:coins" class="text-text-muted" />{{ t('shell.nav.shop') }}</span>
-            <span v-if="points !== null" class="num text-xs text-free">{{ t('shell.user.points', { n: Math.floor(points).toLocaleString(locale) }) }}</span>
-          </NuxtLink>
-          <NuxtLink
-            v-if="user"
-            :to="`/users/${user.id}`"
+        <div v-if="entries.length" class="py-1 border-b border-border">
+          <ShellMenuLink
+            v-for="item in entries"
+            :key="item.id"
+            :item="item"
             class="flex items-center gap-2 px-4 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover"
             role="menuitem"
             @click="open = false"
           >
-            <Icon name="ph:user" class="text-text-muted" />{{ t('shell.nav.profile') }}
-          </NuxtLink>
-          <NuxtLink
-            to="/integrations"
-            class="flex items-center gap-2 px-4 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover"
-            role="menuitem"
-            @click="open = false"
-          >
-            <Icon name="ph:plugs-connected" class="text-text-muted" />{{ t('integrations.nav') }}
-          </NuxtLink>
+            <Icon :name="item.icon" class="text-text-muted" /><span class="truncate">{{ item.text }}</span>
+            <span v-if="item.id === 'shop' && points !== null" class="ms-auto num text-xs text-free">{{ t('shell.user.points', { n: Math.floor(points).toLocaleString(locale) }) }}</span>
+          </ShellMenuLink>
         </div>
 
         <div class="px-4 py-3 border-b border-border space-y-2.5">
@@ -130,9 +115,23 @@
 </template>
 
 <script setup lang="ts">
+import { accountEntries, isMenuLink } from '~~/shared/utils/siteLayout';
+import { linkItem, type MenuItem } from '~/composables/useSiteMenu';
+
 const emit = defineEmits<{ logout: [] }>();
 const { t, locale } = useI18n();
 const { user } = useUserSession();
+
+// Links chosen by the admin. Passkey, security and sign out always stay.
+const appearance = useAppearance();
+const entries = computed<MenuItem[]>(() => accountEntries(appearance.value.layout)
+  .filter((entry) => !entry.hidden)
+  .map((entry) => {
+    if (isMenuLink(entry)) return linkItem(entry);
+    if (entry.id === 'integrations') return { id: entry.id, to: '/integrations', text: t('integrations.nav'), icon: 'ph:plugs-connected' };
+    if (entry.id === 'profile') return { id: entry.id, to: `/users/${user.value?.id ?? ''}`, text: t('shell.nav.profile'), icon: 'ph:user' };
+    return { id: entry.id, to: '/shop', text: t('shell.nav.shop'), icon: 'ph:coins' };
+  }));
 
 const root = ref<HTMLElement | null>(null);
 const open = ref(false);

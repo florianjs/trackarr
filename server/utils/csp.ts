@@ -11,7 +11,10 @@ export function createCspNonce(): string {
   return randomBytes(16).toString('base64');
 }
 
-export function buildCsp(nonce?: string, dev = import.meta.dev): string {
+/** The page the visual editor shows in a frame: the only one our own pages may embed */
+export const isFramedPage = (path: string) => path.split('?')[0] === '/admin/canvas';
+
+export function buildCsp(nonce?: string, dev = import.meta.dev, framed = false): string {
   // 'wasm-unsafe-eval': WebAssembly for the upload assistant (MediaInfo,
   // ffmpeg). It allows compiling wasm, not eval() of JavaScript
   const scriptSrc = dev
@@ -29,7 +32,7 @@ export function buildCsp(nonce?: string, dev = import.meta.dev): string {
     "media-src 'self' blob:",
     "font-src 'self' data:",
     dev ? "connect-src 'self' ws://127.0.0.1:9777/__ws ws://localhost:9777/__ws" : "connect-src 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${framed ? "'self'" : "'none'"}`,
     "base-uri 'self'",
     "form-action 'self'",
     // Safari otherwise requests Vite assets over HTTPS from the HTTP dev server.

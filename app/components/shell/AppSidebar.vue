@@ -9,9 +9,14 @@
 
   <aside
     :id="preview ? 'preview-sidebar' : 'app-sidebar'"
+    :data-edit="preview ? 'menu' : undefined"
     @keydown.esc.stop="emit('close')"
-    class="fixed inset-y-0 start-0 z-50 w-60 flex flex-col bg-bg-secondary border-e border-border transition-transform lg:translate-x-0 lg:rtl:translate-x-0 lg:z-30"
-    :class="[{ compact, 'admin-sidebar': admin }, open ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full invisible lg:visible']"
+    class="fixed inset-y-0 z-50 w-60 flex flex-col bg-bg-secondary border-border transition-transform lg:translate-x-0 lg:rtl:translate-x-0 lg:z-30"
+    :class="[
+      { compact, 'admin-sidebar': admin, 'lg:hidden': position === 'top' },
+      position === 'end' ? 'end-0 border-s at-end' : 'start-0 border-e',
+      open ? 'translate-x-0' : ['invisible lg:visible', position === 'end' ? 'translate-x-full rtl:-translate-x-full' : '-translate-x-full rtl:translate-x-full'],
+    ]"
     :aria-label="t('shell.menu.label')"
   >
     <!-- Brand -->
@@ -43,7 +48,7 @@
       </NuxtLink>
       <button type="button" class="collapse-nav hidden lg:grid place-items-center btn-ghost shrink-0"
         :aria-expanded="!compact" :aria-label="toggleLabel" :title="toggleLabel" @click="emit('toggle')">
-        <Icon :name="compact ? 'ph:caret-right-bold' : 'ph:sidebar-simple'" class="rtl:-scale-x-100" />
+        <Icon :name="compact ? 'ph:caret-right-bold' : 'ph:sidebar-simple'" :class="position === 'end' ? 'ltr:-scale-x-100' : 'rtl:-scale-x-100'" />
       </button>
       <button
         type="button"
@@ -57,65 +62,58 @@
 
     <!-- Navigation -->
     <nav class="flex-1 overflow-y-auto px-2 py-3 space-y-5">
-      <div v-for="group in visibleGroups" :key="group.label">
-        <p v-if="group.label" class="px-2 mb-1 text-xs text-text-muted">{{ t(group.label) }}</p>
+      <div v-for="group in visibleGroups" :key="group.id">
+        <p v-if="group.text" class="px-2 mb-1 text-xs text-text-muted">{{ group.text }}</p>
         <ul :class="admin ? undefined : 'space-y-1.5'">
-          <li v-for="item in group.items" :key="item.to">
-            <NuxtLink
-              :to="item.to"
+          <li v-for="item in group.items" :key="item.id" :data-edit="preview ? 'nav:' + item.id : undefined">
+            <ShellMenuLink
+              :item="item"
               class="group relative flex items-center gap-2.5 px-2 py-1.5 rounded text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
               :class="isActive(item) && 'bg-bg-hover text-text-primary font-medium'"
-              :title="compact ? t(item.label) : undefined"
+              :title="compact ? item.text : undefined"
               :aria-current="isActive(item) ? 'page' : undefined"
-              prefetch-on="interaction"
               :no-prefetch="preview"
-              @click.capture="follow($event, item.to, item.label)"
+              @click.capture="follow($event, item.to, item.text)"
             >
               <Icon
                 :name="item.icon"
                 class="text-base shrink-0"
                 :class="isActive(item) ? 'text-text-primary' : 'text-text-muted group-hover:text-text-secondary'"
               />
-              <span class="nav-name truncate">{{ t(item.label) }}</span>
+              <span class="nav-name truncate">{{ item.text }}</span>
+              <Icon v-if="item.external && !compact" name="ph:arrow-up-right" class="ms-auto text-xs opacity-60 rtl:-scale-x-100" aria-hidden="true" />
               <span
                 v-if="item.badge === 'messages' && unread > 0"
                 class="unread ms-auto num text-2xs min-w-[1.25rem] h-5 px-1.5 rounded-full bg-white text-black flex items-center justify-center"
                 :aria-label="t('messages.unreadCount', { n: unread }, unread)"
               >{{ unread > 99 ? '99+' : unread }}</span>
-            </NuxtLink>
+            </ShellMenuLink>
           </li>
         </ul>
       </div>
     </nav>
 
-    <div class="version shrink-0 px-4 py-3 border-t border-border text-xs text-text-muted num">
+    <div v-if="showVersion || admin" class="version shrink-0 px-4 py-3 border-t border-border text-xs text-text-muted num">
       v{{ appVersion }}
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
+import type { NavPosition } from '~~/shared/utils/siteLayout';
 import { isTrackarrMark, isTrackarrName } from '~~/shared/utils/brand';
 import type { HomeBranding } from '~/utils/home';
-
-interface NavItem {
-  to: string;
-  label: string;
-  icon: string;
-  exact?: boolean;
-  badge?: 'messages';
-}
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-  staff?: 'mod' | 'admin';
-}
+import type { MenuGroup, MenuItem } from '~/composables/useSiteMenu';
 
 const props = defineProps<{
   open: boolean;
   compact: boolean;
   preview?: boolean;
   branding: HomeBranding | null;
+  groups: MenuGroup[];
+  /** Which side of the page; 'top' keeps this menu for small screens only */
+  position: NavPosition;
+  showVersion: boolean;
 }>();
 const defaultMark = computed(() => isTrackarrMark(props.branding?.siteLogo, props.branding?.siteLogoImage));
 const emit = defineEmits<{ toggle: []; close: []; preview: [path: string, label: string] }>();
@@ -135,54 +133,17 @@ const { user } = useUserSession();
 const appVersion = useRuntimeConfig().public.appVersion;
 const { count: unread } = useUnreadMessages();
 
-const groups = computed<NavGroup[]>(() => [
-  {
-    label: 'shell.groups.browse',
-    items: [
-      { to: '/', label: 'shell.nav.home', icon: 'ph:house', exact: true },
-      { to: '/torrents', label: 'shell.nav.torrents', icon: 'ph:files' },
-      { to: '/upload', label: 'torrents.list.upload', icon: 'ph:upload-simple' },
-      { to: '/bounties', label: 'shell.nav.bounties', icon: 'ph:target' },
-    ],
-  },
-  {
-    label: 'shell.groups.community',
-    items: [
-      { to: '/forum', label: 'shell.nav.forum', icon: 'ph:chats-circle' },
-      ...(props.branding?.shoutboxEnabled
-        ? [{ to: '/shoutbox', label: 'shoutbox.nav', icon: 'ph:chat-teardrop-dots' }]
-        : []),
-    ],
-  },
-  {
-    label: 'shell.groups.account',
-    items: [
-      { to: '/messages', label: 'messages.nav', icon: 'ph:chat-circle-text', badge: 'messages' },
-      ...(props.branding?.trophiesEnabled === false ? [] : [{ to: '/trophies', label: 'rewards.title', icon: 'ph:trophy' }]),
-      { to: '/shop', label: 'shell.nav.shop', icon: 'ph:coins' },
-      { to: '/invites', label: 'shell.nav.invites', icon: 'ph:envelope-simple' },
-      ...(user.value || props.preview ? [{ to: `/users/${user.value?.id ?? "preview"}`, label: 'shell.nav.profile', icon: 'ph:user' }] : []),
-    ],
-  },
-  {
-    label: 'shell.groups.staff',
-    staff: 'mod',
-    items: [
-      { to: '/mod', label: 'shell.nav.mod', icon: 'ph:shield' },
-      ...(user.value?.isAdmin ? [{ to: '/admin', label: 'shell.nav.admin', icon: 'ph:gear-six' }] : []),
-    ],
-  },
-]);
-
 const navigation = useAdminNavigation();
 const admin = computed(() => !props.preview && user.value?.isAdmin && navigation.active.value);
-const visibleGroups = computed<NavGroup[]>(() =>
-  admin.value ? navigation.groups.value : groups.value.filter(
-    (g) => !g.staff || user.value?.isAdmin || user.value?.isModerator
-  )
-);
+const visibleGroups = computed<MenuGroup[]>(() => admin.value
+  ? navigation.groups.value.map((group) => ({
+      id: group.label,
+      text: group.label && t(group.label),
+      items: group.items.map(({ to, icon, label, exact }) => ({ id: to, to, icon, exact, text: t(label) })),
+    }))
+  : props.groups);
 
-function isActive(item: NavItem): boolean {
+function isActive(item: MenuItem): boolean {
   if (props.preview) return item.to === '/';
   return item.exact ? route.path === item.to : route.path === item.to || route.path.startsWith(`${item.to}/`);
 }
@@ -198,6 +159,7 @@ function isActive(item: NavItem): boolean {
     position:absolute; inset-inline-end:-11px; top:17px; width:22px; height:22px; border-radius:50%;
     color:var(--site-tone,rgb(var(--ink))); font-size:11px; background:rgb(var(--surface)); border:1px solid rgb(var(--line-strong))
   }
+  .at-end.compact .collapse-nav { inset-inline:-11px auto }
   .compact .collapse-nav:hover { background:rgb(var(--hover)) }
   .compact nav { padding:14px 12px }
   .compact nav > div+div { margin-top:12px; padding-top:12px; border-top:1px solid rgb(var(--line)) }

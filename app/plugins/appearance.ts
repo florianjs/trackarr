@@ -13,6 +13,20 @@ export default defineNuxtPlugin({
     const { data } = await useAsyncData('appearance', usePageLoader<Appearance>('/api/appearance'));
     if (data.value) appearance.value = data.value;
 
+    // The menus and block options are only served to members: read them once signed in
+    if (import.meta.client) {
+      const { user } = useUserSession();
+      let reading: Promise<void> | undefined;
+      const read = async (id: string) => {
+        const next = await $fetch<Appearance>('/api/appearance').catch(() => null);
+        if (next && user.value?.id === id) appearance.value = { ...appearance.value, layout: next.layout, home: next.home };
+      };
+      watch(() => user.value?.id, (id) => { reading = id ? read(id) : undefined; }, { flush: 'sync' });
+      // No page opens before: the admin editors copy these settings, and would
+      // save the defaults served to visitors over the real ones
+      useRouter().beforeResolve(async () => { await reading; });
+    }
+
     useHead({
       style: [{ key: 'appearance', textContent: computed(() => buildThemeCss(appearance.value)) }],
     });

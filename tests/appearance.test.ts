@@ -90,6 +90,26 @@ describe('palettes', () => {
     }
   });
 
+  it('every preset stays readable in both themes', () => {
+    const luminance = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const contrast = (a: string, b: string) => {
+      const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
+      return (x + 0.05) / (y + 0.05);
+    };
+    for (const preset of Object.keys(THEME_PRESETS)) {
+      for (const [mode, palette] of Object.entries(resolvePalettes({ ...DEFAULT_APPEARANCE, preset }))) {
+        for (const back of [palette.bg, palette.surface]) {
+          for (const [token, least] of [['ink', 7], ['ink-2', 4.5], ['ink-3', 4], ['free', 4], ['seed', 3], ['leech', 3], ['danger', 3]] as const) {
+            expect(contrast(palette[token], back), `${preset} ${mode} ${token}`).toBeGreaterThanOrEqual(least);
+          }
+        }
+        expect(contrast(palette.contrast, palette['contrast-inv']), `${preset} ${mode} button`).toBeGreaterThanOrEqual(7);
+      }
+    }
+  });
+
   it('applies preset then admin colours', () => {
     const a = { ...DEFAULT_APPEARANCE, preset: 'midnight', colors: { light: { free: '#123456' }, dark: {} } };
     const { light, dark } = resolvePalettes(a);

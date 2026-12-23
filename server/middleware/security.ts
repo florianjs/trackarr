@@ -16,7 +16,7 @@ import { isHoneypotPath } from '../utils/honeypot';
 import { SecurityAlertType, sendSecurityAlert } from '../utils/alerts';
 import { getIpBan } from '../utils/bannedIps';
 import { readAuthUser, sessionRejection } from '../utils/adminAuth';
-import { buildCsp } from '../utils/csp';
+import { buildCsp, isFramedPage } from '../utils/csp';
 import { checkSession } from '../utils/sessionRules';
 import {
   bodyProblem,
@@ -70,18 +70,19 @@ function isValidPath(pathname: string): boolean {
  * Apply security headers to response
  */
 function applySecurityHeaders(event: any): void {
+  const framed = isFramedPage(event.path || '');
   const headers: Record<string, string> = {
     // Session pages, API keys and personalised downloads must not be stored.
     // Public assets and public capabilities set their own policy.
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
+    'X-Frame-Options': framed ? 'SAMEORIGIN' : 'DENY',
     'X-XSS-Protection': '1; mode=block',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'X-DNS-Prefetch-Control': 'off',
     // Content Security Policy - pages get a nonce (server/plugins/csp-nonce.ts)
-    'Content-Security-Policy': buildCsp(),
+    'Content-Security-Policy': buildCsp(undefined, undefined, framed),
   };
 
   // Add HSTS in production

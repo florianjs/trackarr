@@ -1,11 +1,11 @@
 <template>
-  <section class="chat" :aria-label="t('shoutbox.title')">
+  <section ref="root" class="chat" :class="{ embedded }" :aria-label="t('shoutbox.title')">
     <aside class="rooms card">
-      <h1 class="flex items-center gap-2 font-semibold text-xl">
+      <component :is="embedded ? 'h2' : 'h1'" class="room-title flex items-center gap-2 font-semibold text-xl">
         <Icon name="ph:chats-circle-duotone" class="text-free text-2xl" />
         {{ t('shoutbox.title') }}
-      </h1>
-      <h2 class="text-xs font-medium text-text-muted">{{ t('shoutbox.channels') }}</h2>
+      </component>
+      <p class="room-label text-xs font-medium text-text-muted">{{ t('shoutbox.channels') }}</p>
       <nav :aria-label="t('shoutbox.channels')">
         <button v-for="c in channels" :key="c.id" type="button" class="room"
           :aria-pressed="c.id === activeId" :aria-label="c.name"
@@ -180,6 +180,7 @@
 </template>
 
 <script setup lang="ts">
+import { useElementVisibility } from '@vueuse/core';
 import { createPollSchedule } from '~/utils/polling';
 
 interface Channel {
@@ -215,7 +216,9 @@ interface Feed {
 type FeedResponse = { version: string | null } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
 
 const MAX_LENGTH = 500;
-const POLL_MS = 4000;
+// On the home page every open dashboard polls: ask half as often there
+const props = defineProps<{ embedded?: boolean }>();
+const POLL_MS = props.embedded ? 8000 : 4000;
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '👀', '🙏', '👏', '💯', '🚀', '🤔', '😍', '👎', '✅'];
 const MUTE_DURATIONS = [10, 60, 1440, 10080] as const;
 const STORAGE_KEY = 'shoutbox:channel';
@@ -353,7 +356,7 @@ function selectChannel(id: string) {
   if (id === activeId.value) return;
   activeId.value = id;
   const slug = channels.value.find(channel => channel.id === id)?.slug;
-  if (slug) navigateTo({ path: route.path, query: { ...route.query, channel: slug } }, { replace: true });
+  if (slug && !props.embedded) navigateTo({ path: route.path, query: { ...route.query, channel: slug } }, { replace: true });
   try {
     localStorage.setItem(STORAGE_KEY, id);
   } catch {
@@ -485,19 +488,26 @@ const formatFull = (iso: string) =>
 // empty response
 // ---------------------------------------------------------------------------
 
+const root = ref<HTMLElement | null>(null);
+// Embedded: nothing is asked until the block scrolls into view
+const onScreen = useElementVisibility(root);
+const watching = () => document.visibilityState === 'visible' && (!props.embedded || onScreen.value);
 let poll: ReturnType<typeof setInterval> | undefined;
 let channelsPoll: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   // Timers first: if the member leaves before the channels load, onUnmounted
   // still finds and clears them
   poll = setInterval(() => {
-    if (document.visibilityState === 'visible' && feedPoll.due()) loadFeed(false);
+    if (watching() && feedPoll.due()) loadFeed(false);
   }, POLL_MS);
   // Rights, new channels and mutes change rarely
   channelsPoll = setInterval(() => {
-    if (document.visibilityState === 'visible') loadChannels();
+    if (watching()) loadChannels();
   }, 60_000);
-  loadChannels();
+  if (!props.embedded) loadChannels();
+});
+watch(onScreen, (visible) => {
+  if (props.embedded && visible && !channels.value.length) loadChannels();
 });
 onUnmounted(() => {
   feedPoll.reset();
@@ -515,8 +525,8 @@ onUnmounted(() => {
 .chat { display:grid; grid-template-columns:clamp(210px,19vw,286px) minmax(0,1fr); gap:18px; height:calc(100dvh - 8rem); min-height:26rem }
 .rooms,.conversation { min-height:0; display:flex; flex-direction:column; overflow:hidden }
 .rooms { padding:14px; gap:8px }
-.rooms h1 { padding:8px 8px 20px; letter-spacing:-.03em }
-.rooms h2 { padding:0 10px 4px; letter-spacing:.06em; text-transform:uppercase }
+.room-title { padding:8px 8px 20px; letter-spacing:-.03em }
+.room-label { padding:0 10px 4px; letter-spacing:.06em; text-transform:uppercase }
 .rooms nav { display:flex; flex-direction:column; gap:5px; overflow:auto }
 .room { text-align:start; display:flex; align-items:center; gap:12px; padding:13px 10px; border-radius:var(--room-radius, var(--radius)); color:rgb(var(--ink-2)); transition:background .2s }
 .room:hover { background:rgb(var(--hover)) }
@@ -540,7 +550,7 @@ onUnmounted(() => {
 @media (max-width:767px) {
   .chat { display:flex; flex-direction:column; gap:10px; height:calc(100dvh - 6.5rem); min-height:20rem }
   .rooms { padding:6px; flex:none }
-  .rooms h1,.rooms h2,.room .text-xs { display:none }
+  .room-title,.room-label,.room .text-xs { display:none }
   .rooms nav { flex-direction:row }
   .room { max-width:85%; flex:none; gap:7px; padding:9px 12px }
   .conversation { flex:1 }
@@ -548,4 +558,12 @@ onUnmounted(() => {
   .feed { padding:8px 4px }
   .composer { padding:8px }
 }
+
+.chat.embedded { display:flex; flex-direction:column; gap:10px; height:var(--chat-height,32rem); min-height:0 }
+.embedded .rooms { padding:8px 14px; flex:none; flex-direction:row; align-items:center; gap:16px }
+.embedded .room-title { padding:0; font-size:16px; flex:none }
+.embedded .room-label,.embedded .room .text-xs,.embedded .conversation header { display:none }
+.embedded .rooms nav { flex-direction:row; min-width:0 }
+.embedded .room { flex:none; gap:7px; padding:7px 11px }
+.embedded .conversation { flex:1 }
 </style>

@@ -76,6 +76,8 @@
 
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core';
+import { isExternalUrl } from '~~/shared/utils/siteLayout';
+import type { HomeBranding } from '~/utils/home';
 
 interface PaletteItem {
   key: string;
@@ -105,21 +107,11 @@ const active = ref(0);
 const loading = ref(false);
 const torrents = ref<TorrentHit[]>([]);
 
-const pages = computed(() => [
-  { key: 'home', label: t('shell.nav.home'), icon: 'ph:house', to: '/' },
-  { key: 'torrents', label: t('shell.nav.torrents'), icon: 'ph:files', to: '/torrents' },
-  { key: 'bounties', label: t('shell.nav.bounties'), icon: 'ph:target', to: '/bounties' },
-  { key: 'forum', label: t('shell.nav.forum'), icon: 'ph:chats-circle', to: '/forum' },
-  { key: 'messages', label: t('messages.nav'), icon: 'ph:chat-circle-text', to: '/messages' },
-  { key: 'shop', label: t('shell.nav.shop'), icon: 'ph:coins', to: '/shop' },
-  { key: 'invites', label: t('shell.nav.invites'), icon: 'ph:envelope-simple', to: '/invites' },
-  ...(user.value?.isAdmin || user.value?.isModerator
-    ? [{ key: 'mod', label: t('shell.nav.mod'), icon: 'ph:shield', to: '/mod' }]
-    : []),
-  ...(user.value?.isAdmin
-    ? [{ key: 'admin', label: t('shell.nav.admin'), icon: 'ph:gear-six', to: '/admin' }]
-    : []),
-]);
+// Same entries and names as the menu, so a hidden page is not offered here
+const { data: branding } = useSharedFetch<HomeBranding>('/api/branding');
+const { groups } = useSiteMenu(() => branding.value);
+const pages = computed(() => groups.value.flatMap(group => group.items)
+  .map(({ id, text, icon, to }) => ({ key: id, label: text, icon, to, meta: '' })));
 
 function normalize(value: string) {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -196,7 +188,8 @@ function move(delta: number) {
 function choose(item: PaletteItem | undefined) {
   if (!item) return;
   close();
-  router.push(item.to);
+  if (isExternalUrl(item.to)) window.open(item.to, '_blank', 'noopener,noreferrer');
+  else router.push(item.to);
 }
 
 function close() {
