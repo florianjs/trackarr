@@ -7,6 +7,7 @@
   </picture>
 </a>
 
+<img src="doc/public/releases/v2.3.0.webp" width="100%" alt="Trackarr v2.3.0 — Brineborn Cartographer. The Kraken moves a lighthouse island into place on a sea chart.">
 
 [![Node.js](https://img.shields.io/badge/Node.js-26+-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?style=flat&logo=nuxtdotjs&logoColor=white)](https://nuxt.com/)
