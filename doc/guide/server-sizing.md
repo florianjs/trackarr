@@ -27,7 +27,7 @@ const releases = [
 
 # Trackarr benchmarks {#server-sizing}
 
-These **v2 tests from 20–21 December 2026** measure browsing, tracker traffic and memory separately. For a monthly price, [estimate your server budget for up to 500,000 members](./server-costs). To test your own server, [run the capacity test](./load-testing#capacity-test) and share its report.
+These **v2 tests from 20–21 December 2026** measure browsing, tracker traffic and memory separately. For a monthly price, [estimate your server budget for up to 500,000 members](./server-costs). To test your own server, [run the capacity test](./test-your-server) and share its report.
 
 ## Browsing under load {#v20-costs}
 
