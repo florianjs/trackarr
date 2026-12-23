@@ -50,6 +50,12 @@ describe('home design', () => {
     expect(homeSchema.safeParse({ ...settings, bannerHash: '../foreign' }).success).toBe(false);
   });
 
+  it('reads the platform or file format whatever its case', () => {
+    const format = (name: string) => posterFilms([{ ...release, name }])[0]?.info?.format;
+    expect([format('Album.flac'), format('Game.XBOX'), format('Tool.MacOS.v2')]).toEqual(['FLAC', 'Xbox', 'macOS']);
+    expect(format('Nord.2025.1080p.WEB')).toBeUndefined();
+  });
+
   it('uses the five latest films, falls back without inventing releases, and honours a manual banner', () => {
     const films = posterFilms(Array(8).fill(release));
     expect(homeSlides(home, films, null, 'Welcome')).toHaveLength(5);

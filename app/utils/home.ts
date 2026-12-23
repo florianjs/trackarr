@@ -65,7 +65,12 @@ export interface HomePosters {
 
 // Keep release names on the torrent page. Use only facts in the local listing.
 /** What stands for the quality of a game, an album or a book */
-const FORMAT = /\b(?:PC|PS[2-5]|Switch|Xbox|Android|macOS|Linux|FLAC|MP3|M4B|EPUB|PDF|CBZ)\b/;
+const FORMATS = ['PC', 'PS2', 'PS3', 'PS4', 'PS5', 'Switch', 'Xbox', 'Android', 'macOS', 'Linux', 'FLAC', 'MP3', 'M4B', 'EPUB', 'PDF', 'CBZ'];
+const FORMAT = new RegExp(`\\b(?:${FORMATS.join('|')})\\b`, 'i');
+function formatOf(label: string) {
+  const found = label.match(FORMAT)?.[0].toLowerCase();
+  return FORMATS.find((name) => name.toLowerCase() === found);
+}
 
 export function posterFilms(rows: HomePoster[]): HomeFilm[] {
   return rows.flatMap(({ infoHash, name, poster, banner, size, category, description, createdAt, seeders, leechers }) => {
@@ -83,7 +88,7 @@ export function posterFilms(rows: HomePoster[]): HomeFilm[] {
       href: '/torrents/' + infoHash,
       details: [year?.[0], category, formatSize(size)].filter((value): value is string => !!value),
       quality: quality?.[0],
-      info: { format: label.match(FORMAT)?.[0], year: year?.[0], category: category ?? undefined, size, createdAt, seeders, leechers },
+      info: { format: formatOf(label), year: year?.[0], category: category ?? undefined, size, createdAt, seeders, leechers },
     }];
   });
 }

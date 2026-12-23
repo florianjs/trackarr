@@ -160,7 +160,7 @@
           <div
             class="w-10 h-10 bg-bg-tertiary border border-border rounded flex items-center justify-center shrink-0"
           >
-            <TrackarrMark v-if="siteLogo===TRACKARR_LOGO" class="size-6" />
+            <TrackarrMark v-if="isTrackarrMark(siteLogo)" class="size-6" />
             <Icon v-else :name="siteLogo" class="text-xl text-text-secondary" />
           </div>
         </div>

@@ -7,7 +7,8 @@
           <ToggleSwitch :model-value="Boolean(values[name])" :aria-label="label(name)" @update:model-value="set(name, $event)" />
         </label>
         <label v-else-if="field.kind === 'text'">{{ label(name) }}
-          <input class="input mt-1" type="text" :maxlength="field.max" :value="values[name]" :placeholder="t('appearance.options.titleHint')" @input="set(name, ($event.target as HTMLInputElement).value)" />
+          <input class="input mt-1" type="text" :maxlength="field.max" :value="typing?.name === name ? typing.value : values[name]" :placeholder="t('appearance.options.titleHint')"
+            @input="type(name, ($event.target as HTMLInputElement).value)" @blur="typing = undefined" />
         </label>
         <label v-else-if="field.kind === 'range'">
           <span class="line">{{ label(name) }}<output class="num">{{ field.unit === 's' ? t('appearance.options.seconds', { n: values[name] }) : values[name] }}</output></span>
@@ -63,6 +64,13 @@ const groups = computed(() => {
 
 function set(name: string, value: StoredOptions[string]) {
   model.value = cleanOptions(props.block, { ...model.value, [name]: value });
+}
+
+// The stored title is trimmed: show what is typed, or a space would vanish at once
+const typing = ref<{ name: string; value: string }>();
+function type(name: string, value: string) {
+  typing.value = { name, value };
+  set(name, value);
 }
 
 // Main categories are buttons, their children wait in a list: a site has dozens
