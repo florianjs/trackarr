@@ -99,6 +99,8 @@ const XNO_NEXT_TAG_KEY = 'payments_xno_next_tag';
 // A Nano amount is not handed out again while an invoice with it may still be
 // paid: open invoices, and any invoice from the last 30 days
 const XNO_AMOUNT_REUSE_MS = 30 * 86_400_000;
+// Nano invoices of accounts this close to the purge cutoff skip the shared readings
+const XNO_FRESH_MARGIN_MS = 3_600_000;
 // Amounts handed out in the last 30 days ("raw:ms,raw:ms"), kept apart from the
 // invoices: purging an unpaid account deletes its invoice, but its amount must
 // stay reserved in case the payment still arrives
@@ -288,13 +290,16 @@ async function readChain(
       );
     case 'xno': {
       // An account the watcher may purge in this cycle is checked on fresh
-      // readings, so a transfer sent in the last seconds still saves it
+      // readings, so a transfer sent in the last seconds still saves it. The
+      // hour of margin covers an account that reaches the purge cutoff while
+      // the cycle is still running (the purge computes its own cutoff later).
       const [owner] = await db
         .select({ createdAt: users.createdAt })
         .from(users)
         .where(eq(users.id, invoice.userId));
       const purgeable =
-        !!owner && owner.createdAt.getTime() <= Date.now() - config.pendingDays * 86_400_000;
+        !!owner &&
+        owner.createdAt.getTime() <= Date.now() - config.pendingDays * 86_400_000 + XNO_FRESH_MARGIN_MS;
       return checkXnoInvoice(
         config.xno.rpcUrl,
         invoice.address,
