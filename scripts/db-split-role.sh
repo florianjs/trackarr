@@ -130,7 +130,10 @@ echo ""
 echo -e "  ${BOLD}Trackarr · database role split${NC}"
 echo ""
 
-POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps -q postgres 2> /dev/null | head -n 1)
+if ! POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps -q postgres); then
+    die "Could not query Docker Compose for the database container"
+fi
+POSTGRES_CONTAINER=${POSTGRES_CONTAINER%%$'\n'*}
 [[ -n $POSTGRES_CONTAINER ]] \
     && [[ $(docker inspect -f '{{.State.Running}}' "$POSTGRES_CONTAINER" 2> /dev/null || true) == true ]] \
     || die "The database container is not running: ${COMPOSE[*]} up -d postgres"
@@ -259,8 +262,13 @@ check_role() {
 
 # The app container's own DB_USER tells whether it runs with what .env says
 containers_are_current() {
-    local running_as
-    grep -qx app <<< "$RUNNING" || return 0
+    local app_container running_as
+    if ! app_container=$("${COMPOSE[@]}" ps -q app); then
+        die "Could not query Docker Compose for the app container"
+    fi
+    app_container=${app_container%%$'\n'*}
+    [[ -n $app_container ]] || return 0
+    [[ $(docker inspect -f '{{.State.Running}}' "$app_container" 2> /dev/null || true) == true ]] || return 0
     # shellcheck disable=SC2016  # expanded by the shell inside the container
     running_as=$("${COMPOSE[@]}" exec -T app sh -c 'printf %s "$DB_USER"' 2> /dev/null || true)
     [[ -z $running_as || $running_as == "$APP_ROLE" ]]

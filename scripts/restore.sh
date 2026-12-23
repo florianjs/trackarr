@@ -185,7 +185,10 @@ echo ""
 echo -e "  ${BOLD}Trackarr · restore${NC}"
 echo ""
 
-POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps -q postgres 2> /dev/null | head -n 1)
+if ! POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps -q postgres); then
+    die "Could not query Docker Compose for the database container"
+fi
+POSTGRES_CONTAINER=${POSTGRES_CONTAINER%%$'\n'*}
 [[ -n $POSTGRES_CONTAINER ]] \
     && [[ $(docker inspect -f '{{.State.Running}}' "$POSTGRES_CONTAINER" 2> /dev/null || true) == true ]] \
     || die "The database container is not running: ${COMPOSE[*]} up -d postgres"

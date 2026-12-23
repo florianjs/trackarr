@@ -15,6 +15,15 @@ describe('database container checks', () => {
 
     expect(source).not.toContain('ps --status running --services');
     expect(source).toContain('ps -q postgres');
+    expect(source).toContain('Could not query Docker Compose');
     expect(source).toContain("docker inspect -f '{{.State.Running}}'");
+  });
+
+  it('keeps role-split app container state detection independent', () => {
+    const source = readFileSync(resolve('scripts/db-split-role.sh'), 'utf8');
+
+    expect(source).not.toContain('grep -qx app <<< "$RUNNING"');
+    expect(source).toContain('ps -q app');
+    expect(source).toContain('containers_are_current');
   });
 });
