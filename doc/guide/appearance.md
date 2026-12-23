@@ -62,7 +62,7 @@ The **Shoutbox** block puts the chat on the home page. It is off by default and 
 - **Account menu**: choose and order the shop, profile and integrations links. The passkey, theme, language, security and sign out always stay.
 - **Links**: add your own links in all three places, to a page of the site (`/forum/...`) or another site (`https://...`). Other sites open in a new tab. Only signed-in members receive these links.
 
-Hiding an entry only removes the link: the page behind it keeps its own permissions and stays reachable by address. **Administration** cannot be hidden from administrators, and the admin area keeps its own menu. Names you type are shown in every language; use **Texts** to change a name language by language. An entry added by a later version appears in its default group.
+Hiding an entry only removes the link: the page behind it keeps its own permissions and stays reachable by address. **Administration** cannot be hidden from administrators, and the admin area keeps its own menu. Names you type are shown in every language. To change the name of a built-in entry language by language, leave its name empty here and use **Texts**; the names of your own links cannot be translated. An entry added by a later version appears in its default group.
 
 ## Typography
 

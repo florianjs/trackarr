@@ -14,13 +14,13 @@
       </div>
       <NuxtLink v-if="options.link" :to="all">{{ t('dashboard.seeAll') }}<Icon name="ph:arrow-right" class="rtl:-scale-x-100" /></NuxtLink>
     </div>
-    <div class="window" @pointerenter="held = true" @pointerleave="held = false" @focusin="held = true" @focusout="held = false">
-      <!-- The endless strip shows the list twice, the copy being out of reach -->
+    <div class="window" @pointerenter="pointed = true" @pointerleave="pointed = false" @focusin="focused = true" @focusout="focused = false">
+      <!-- The endless strip shows the list twice: the copy takes clicks, but not the keyboard -->
       <ul v-for="copy in marquee ? 2 : 1" :key="copy" :ref="(el) => { if (copy === 1) list = el as HTMLElement }" class="covers"
         :class="{ paused: held || !playing }" :style="{ animationDuration: shown.length * pace[options.speed] + 's' }"
-        :aria-hidden="copy > 1 || undefined" :inert="copy > 1">
+        :aria-hidden="copy > 1 || undefined">
         <li v-for="film in shown" :key="film.href">
-          <NuxtLink :to="film.href!" :title="film.name">
+          <NuxtLink :to="film.href!" :title="film.name" :tabindex="copy > 1 ? -1 : undefined">
             <div class="cover">
               <img :src="options.shape === 'wide' ? film.backdrop || film.image : film.image" alt="" loading="lazy" />
               <b v-if="filmBadge(film, options.facts)">{{ filmBadge(film, options.facts) }}</b>
@@ -69,7 +69,9 @@ const gaps = { small: '8px', normal: 'clamp(12px,1.45cqw,32px)', large: 'clamp(1
 const pace = { slow: 9, normal: 6, fast: 3.5 };
 const list = ref<HTMLElement>();
 const overflow = ref(false);
-const held = ref(false);
+const pointed = ref(false);
+const focused = ref(false);
+const held = computed(() => pointed.value || focused.value);
 const playing = ref(true);
 const calm = ref(false);
 const marquee = computed(() => options.value.scroll === 'marquee' && !calm.value);

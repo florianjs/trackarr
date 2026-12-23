@@ -191,6 +191,8 @@ if (import.meta.client) {
   useEventListener(document.documentElement, 'pointerleave', () => { hover.value = ''; });
   useEventListener(document, 'click', (event) => {
     if (inTools(event.target) || (unfolds(event.target) && !dragged)) return;
+    // The account menu opens for real, to check its entries
+    if (!dragged && event.target instanceof Element && event.target.closest('[data-edit=bar] [aria-haspopup=menu]')) return send({ type: 'select', key: 'account' });
     event.preventDefault();
     event.stopPropagation();
     if (!dragged) send({ type: 'select', key: keyAt(event.target) || 'style' });

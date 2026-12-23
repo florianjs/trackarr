@@ -5,8 +5,8 @@
       <NuxtLink to="/admin/branding" class="btn btn-ghost" :aria-label="t('common.close')"><Icon name="ph:x" /></NuxtLink>
       <h1>{{ t('appearance.editor.title') }}</h1>
       <div class="group">
-        <button type="button" class="btn btn-ghost" :disabled="!canUndo" :aria-label="t('appearance.editor.undo')" :title="t('appearance.editor.undo')" @click="travel(-1)"><Icon name="ph:arrow-u-up-left" /></button>
-        <button type="button" class="btn btn-ghost" :disabled="!canRedo" :aria-label="t('appearance.editor.redo')" :title="t('appearance.editor.redo')" @click="travel(1)"><Icon name="ph:arrow-u-up-right" /></button>
+        <button type="button" class="btn btn-ghost" :disabled="!canUndo || saving" :aria-label="t('appearance.editor.undo')" :title="t('appearance.editor.undo')" @click="travel(-1)"><Icon name="ph:arrow-u-up-left" /></button>
+        <button type="button" class="btn btn-ghost" :disabled="!canRedo || saving" :aria-label="t('appearance.editor.redo')" :title="t('appearance.editor.redo')" @click="travel(1)"><Icon name="ph:arrow-u-up-right" /></button>
       </div>
       <div class="group devices" role="group" :aria-label="t('appearance.editor.screen')">
         <button v-for="(icon, id) in deviceIcons" :key="id" type="button" class="btn btn-ghost" :aria-pressed="device === id"
@@ -118,6 +118,7 @@ function record() {
   at.value = steps.value.length - 1;
 }
 function travel(by: -1 | 1) {
+  if (saving.value) return;
   record(); // A change made less than a pause ago
   const step = steps.value[at.value + by];
   if (!step) return;

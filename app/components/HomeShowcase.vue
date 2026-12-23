@@ -17,7 +17,7 @@
               :aria-hidden="i !== index" :title="slide.name">{{ slide.name }}</component>
             <div v-if="facts[i]!.length || badge(slide)" class="facts" :aria-hidden="i !== index">
               <span v-for="fact in facts[i]" :key="fact" data-allow-mismatch="text">{{ fact }}</span>
-              <b v-if="badge(slide)">{{ slide.quality }}</b>
+              <b v-if="badge(slide)">{{ badge(slide) }}</b>
             </div>
             <p v-if="slide.description && options.description" :aria-hidden="i !== index" dir="auto">{{ slide.description }}</p>
           </template>
