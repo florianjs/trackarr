@@ -185,8 +185,9 @@ echo ""
 echo -e "  ${BOLD}Trackarr · restore${NC}"
 echo ""
 
-RUNNING=$("${COMPOSE[@]}" ps --status running --services 2> /dev/null || true)
-grep -qx postgres <<< "$RUNNING" \
+POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps -q postgres 2> /dev/null | head -n 1)
+[[ -n $POSTGRES_CONTAINER ]] \
+    && [[ $(docker inspect -f '{{.State.Running}}' "$POSTGRES_CONTAINER" 2> /dev/null || true) == true ]] \
     || die "The database container is not running: ${COMPOSE[*]} up -d postgres"
 
 # Decrypts and reads the whole file before anything is dropped
