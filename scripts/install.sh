@@ -628,9 +628,9 @@ configure_firewall() {
 # =============================================================================
 
 # The latest release published on the main branch, empty when there is none
-# (a fork without tags)
+# (a fork without tags). Pre-releases (v2.0.0-rc.1) do not count.
 latest_release() {
-    git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main 2> /dev/null || true
+    git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || true
 }
 
 # Puts the local main branch on the latest release. Only forward: a copy that
@@ -648,9 +648,21 @@ use_latest_release() {
     fi
 }
 
+# Without a local main branch, "git checkout main" makes one at the tip of
+# origin/main, past the latest release: start it from the code here instead
+create_main_here() {
+    ! git rev-parse -q --verify refs/heads/main > /dev/null || return 0
+    git merge-base --is-ancestor HEAD origin/main 2> /dev/null || return 0
+    run "Creating the main branch" git checkout -b main
+    git branch -q --set-upstream-to=origin/main main
+}
+
 download_repository() {
     if [[ -n $BRANCH ]]; then
         run "Downloading Trackarr ($BRANCH)" git clone --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR"
+        cd "$INSTALL_DIR"
+        # A release, not a branch: the main branch starts there
+        git symbolic-ref -q HEAD > /dev/null || create_main_here
         return
     fi
     run "Downloading Trackarr" git clone --branch main "$REPO_URL" "$INSTALL_DIR"
@@ -675,7 +687,9 @@ setup_repository() {
         if [[ -n $BRANCH ]]; then
             run "Updating $INSTALL_DIR ($BRANCH)" bash -c "git fetch origin && git checkout '$BRANCH' && git pull origin '$BRANCH'"
         else
-            run "Updating $INSTALL_DIR" bash -c "git fetch --tags origin && git checkout main"
+            run "Updating $INSTALL_DIR" git fetch --tags origin
+            create_main_here
+            run "Switching to the main branch" git checkout main
             use_latest_release
         fi
     elif [[ -d "$INSTALL_DIR" ]] && [[ "$(ls -A "$INSTALL_DIR")" ]]; then

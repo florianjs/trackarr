@@ -98,6 +98,28 @@ describe('version set up by install.sh', () => {
     expect(branch()).toBe('main');
   });
 
+  it('goes from a given release to the latest one, not past it', () => {
+    setup('v1.9.0');
+    expect(branch()).toBe('main');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+  });
+
+  it('starts main from the code here when the copy has no main branch', () => {
+    setup('v1.9.0');
+    git(install, 'checkout', '-q', '--detach');
+    git(install, 'branch', '-qD', 'main');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+    expect(branch()).toBe('main');
+  });
+
+  it('ignores a pre-release', () => {
+    commit('candidate', 'v2.0.0-rc.1');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+  });
+
   it('ignores a release that is not on main', () => {
     git(origin, 'checkout', '-qb', 'side');
     commit('side', 'v9.0.0');
