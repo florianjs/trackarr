@@ -3,6 +3,7 @@ import { db, schema } from '../db';
 import type { ShoutViewer } from '../utils/shoutboxRules';
 import { homeAnnouncements } from '../utils/shoutbox';
 import type { AuthUserState } from '../utils/adminAuth';
+import { recordPresence } from '../utils/onlineMembers';
 import { unreadCount } from '../utils/unreadCount';
 import { getFreeleechState, getAnnouncementMessage, getAnnouncementType, getSetting, isAnnouncementEnabled, SETTINGS_KEYS } from '../utils/settings';
 
@@ -15,6 +16,7 @@ export default defineEventHandler(async event => {
     unreadCount(user.id).catch(() => null),
     getFreeleechState().catch(() => null),
     memberAnnouncements(viewer).catch(() => ({ site: null, channel: null })),
+    recordPresence(user.id).catch(() => undefined),
   ]);
   return {
     unread,

@@ -1347,6 +1347,9 @@
     }
   },
   "dashboard": {
+    "online": "Membres en ligne",
+    "onlineWindow": "Actifs ces deux dernières minutes",
+    "onlineEmpty": "Aucun membre visible en ligne.",
     "greeting": {
       "morning": "Bonjour, {name}",
       "afternoon": "Bon après-midi, {name}",

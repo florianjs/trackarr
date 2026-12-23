@@ -1347,6 +1347,9 @@
     }
   },
   "dashboard": {
+    "online": "الأعضاء المتصلون",
+    "onlineWindow": "نشطوا خلال الدقيقتين الماضيتين",
+    "onlineEmpty": "لا يوجد أعضاء ظاهرون متصلون حاليًا.",
     "greeting": {
       "morning": "صباح الخير، {name}",
       "afternoon": "مساء الخير، {name}",
