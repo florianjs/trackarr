@@ -443,6 +443,23 @@ export async function purgeUnpaidAccounts(
   for (const { id } of stale) {
     try {
       const deleted = await db.transaction(async (tx) => {
+        // The list above was read without a lock: a payment credited since then
+        // keeps the account. Its invoices first, then the user, in the order
+        // activateAccount takes them.
+        const invoices = await tx
+          .select({
+            received: registrationPayments.received,
+            unconfirmed: registrationPayments.unconfirmed,
+            status: registrationPayments.status,
+          })
+          .from(registrationPayments)
+          .where(eq(registrationPayments.userId, id))
+          .orderBy(registrationPayments.id)
+          .for('update');
+        const credited = invoices.some(
+          (i) => i.received !== '0' || i.unconfirmed !== '0' || i.status === 'confirming' || i.status === 'paid'
+        );
+        if (credited) return false;
         // Row lock: an unlock running now waits, so the check below holds
         // until the delete (paid in the meantime means kept, invite included)
         const [locked] = await tx
