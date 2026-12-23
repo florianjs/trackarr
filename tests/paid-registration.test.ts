@@ -546,6 +546,30 @@ describe('nano', () => {
     }
   });
 
+  it('reads the account again for a fresh check', async () => {
+    const amount = 10n ** 30n + XNO_TAG_UNIT;
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      calls.push(body.action);
+      const reply =
+        body.action === 'account_history'
+          ? { history: [{ type: 'receive', amount: '1', height: '10', hash: 'Y', confirmed: 'true' }] }
+          : { blocks: '' };
+      return new Response(JSON.stringify(reply));
+    });
+    try {
+      const rpc = 'https://rpc.invalid/fresh';
+      await checkXnoInvoice(rpc, GENESIS, amount, 50, 0);
+      await checkXnoInvoice(rpc, GENESIS, amount, 50, 0); // shared reading
+      expect(calls).toEqual(['receivable', 'account_history']);
+      await checkXnoInvoice(rpc, GENESIS, amount, 50, 0, true);
+      expect(calls).toEqual(['receivable', 'account_history', 'receivable', 'account_history']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('counts pending transfers seen after the invoice', () => {
     const amount = 2n * 10n ** 30n;
     const receipt = sumNanoReceivable(

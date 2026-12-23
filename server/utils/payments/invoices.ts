@@ -286,14 +286,24 @@ async function readChain(
         invoice.solReference,
         isSolReference
       );
-    case 'xno':
+    case 'xno': {
+      // An account the watcher may purge in this cycle is checked on fresh
+      // readings, so a transfer sent in the last seconds still saves it
+      const [owner] = await db
+        .select({ createdAt: users.createdAt })
+        .from(users)
+        .where(eq(users.id, invoice.userId));
+      const purgeable =
+        !!owner && owner.createdAt.getTime() <= Date.now() - config.pendingDays * 86_400_000;
       return checkXnoInvoice(
         config.xno.rpcUrl,
         invoice.address,
         BigInt(invoice.amount),
         invoice.xnoHeight ?? 0,
-        notBefore
+        notBefore,
+        purgeable
       );
+    }
     default:
       throw new Error(`Unknown currency: ${invoice.currency}`);
   }

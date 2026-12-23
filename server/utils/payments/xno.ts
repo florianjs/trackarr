@@ -213,8 +213,11 @@ type ReceivableList = { blocks?: Record<string, string> | '' };
  * in between is in the list (and blocks_info then reports it received) or in
  * the page, never in neither
  */
-function newestReadings(rpcUrl: string, address: string) {
-  return sharedRead(`newest|${rpcUrl}|${address}`, async () => {
+function newestReadings(rpcUrl: string, address: string, fresh: boolean) {
+  const key = `newest|${rpcUrl}|${address}`;
+  // A fresh check reads the account now (and refreshes the shared entry)
+  if (fresh) sharedReads.delete(key);
+  return sharedRead(key, async () => {
     // Below one tag unit is dust: no invoice amount is that small
     const receivable = await nanoRpc<ReceivableList>(rpcUrl, {
       action: 'receivable',
@@ -233,9 +236,11 @@ export async function checkXnoInvoice(
   address: string,
   amount: bigint,
   startHeight: number,
-  notBefore: number
+  notBefore: number,
+  /** Skip the shared readings: an overdue invoice must not be judged on a reading up to 20 s old */
+  fresh = false
 ): Promise<ChainReceipt> {
-  const newest = await newestReadings(rpcUrl, address);
+  const newest = await newestReadings(rpcUrl, address, fresh);
 
   // History, newest first, down to the height the invoice started at. Only the
   // newest page is shared: older pages are read by old invoices only
