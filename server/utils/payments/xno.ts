@@ -284,6 +284,9 @@ export async function checkXnoInvoice(
     unconfirmed: received.unconfirmed + pending.unconfirmed,
     txids: [...received.txids, ...pending.txids],
   };
+  // A matching send was received after the shared readings were taken: they
+  // are stale, so whatever this check reports, the next one reads them again
+  if (receivedDuringCheck > 0) sharedReads.delete(`newest|${rpcUrl}|${address}`);
   // A partial read is not proof that nothing arrived: report a failed check
   // (the watcher then keeps the account) unless the invoice is already paid
   const receivableComplete = receivableBlocks.length < RECEIVABLE_COUNT;
@@ -297,8 +300,6 @@ export async function checkXnoInvoice(
   // A matching send was received after the (possibly cached) history page was
   // read: it is in neither reading, so retry rather than report nothing
   if (total.confirmed < amount && receivedDuringCheck > 0) {
-    // The shared readings are stale now: the retry reads them again
-    sharedReads.delete(`newest|${rpcUrl}|${address}`);
     throw new Error('a matching transfer was received during the check, check again');
   }
   return total;

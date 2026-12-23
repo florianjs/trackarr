@@ -504,6 +504,37 @@ describe('nano', () => {
         txids: ['R'],
       });
       expect(retried).toEqual(['receivable', 'account_history']);
+      // Same with a full receivable list: the list error comes first, and the
+      // readings are still dropped, so the retry sees the receive
+      let reads = 0;
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        const body = JSON.parse(init.body);
+        if (body.action === 'receivable') reads++;
+        const receivedNow = reads > 1;
+        const reply =
+          body.action === 'account_history'
+            ? {
+                history: [
+                  receivedNow
+                    ? { type: 'receive', amount: amount.toString(), height: '51', hash: 'R', confirmed: 'true' }
+                    : { type: 'receive', amount: '1', height: '10', hash: 'Y', confirmed: 'true' },
+                ],
+              }
+            : body.action === 'receivable'
+              ? {
+                  blocks: Object.fromEntries([
+                    ...(receivedNow ? [] : [['S', amount.toString()]]),
+                    ...Array.from({ length: 1000 - (receivedNow ? 0 : 1) }, (_, i) => [`H${i}`, '5']),
+                  ]),
+                }
+              : { blocks: { S: { amount: amount.toString(), local_timestamp: '100', confirmed: 'true', receivable: '0' } } };
+        return new Response(JSON.stringify(reply));
+      });
+      await expect(checkXnoInvoice('https://rpc.invalid/e', GENESIS, amount, 50, 0)).rejects.toThrow(/list incomplete/);
+      await expect(checkXnoInvoice('https://rpc.invalid/e', GENESIS, amount, 50, 0)).resolves.toMatchObject({
+        confirmed: amount,
+        txids: ['R'],
+      });
       stub({ history: 'short', receivable: 999 });
       await expect(checkXnoInvoice('https://rpc.invalid/c', GENESIS, amount, 50, 0)).resolves.toEqual({
         confirmed: 0n,
