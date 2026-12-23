@@ -63,9 +63,10 @@ command -v docker > /dev/null || die "Docker is not installed"
 
 cd "$PROJECT_DIR"
 COMPOSE=(docker compose -f "$COMPOSE_FILE")
-RUNNING=$("${COMPOSE[@]}" ps --status running --services 2> /dev/null || true)
-grep -qx postgres <<< "$RUNNING" \
-    || die "The database container is not running (${COMPOSE[*]} ps)"
+POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps --status running -q postgres) \
+    || die "Could not query Docker Compose for the database container"
+[[ -n $POSTGRES_CONTAINER ]] \
+    || die "The database container is not running: ${COMPOSE[*]} up -d postgres"
 
 echo ""
 echo -e "  ${BOLD}Trackarr · two-factor reset${NC}"

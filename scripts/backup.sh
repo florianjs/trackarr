@@ -132,9 +132,10 @@ chmod 700 "$BACKUP_DIR"
 
 cd "$PROJECT_DIR"
 COMPOSE=(docker compose -f "$COMPOSE_FILE")
-RUNNING=$("${COMPOSE[@]}" ps --status running --services 2> /dev/null || true)
-grep -qx postgres <<< "$RUNNING" \
-    || die "The database container is not running (${COMPOSE[*]} ps)"
+POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps --status running -q postgres) \
+    || die "Could not query Docker Compose for the database container"
+[[ -n $POSTGRES_CONTAINER ]] \
+    || die "The database container is not running: ${COMPOSE[*]} up -d postgres"
 
 STAMP=$(date -u +%Y%m%d-%H%M%S)
 # Two runs in the same second: never write over an existing backup
