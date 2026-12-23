@@ -370,6 +370,42 @@
         "hnr": "Hit & run"
       },
       "addCategory": "Ajouter une sous-catégorie"
+    },
+    "templates": {
+      "title": "Modèles",
+      "hint": "Change en un clic les blocs, les couleurs, les polices et la place du menu. Vos liens, textes, images et options de blocs sont conservés. Annuler ramène l’apparence précédente, et les membres ne voient rien avant la publication.",
+      "shipped": {
+        "name": "Trackarr",
+        "text": "L’apparence d’origine."
+      },
+      "community": {
+        "name": "Communauté",
+        "text": "Shoutbox et forum côte à côte, juste sous la bannière."
+      },
+      "streaming": {
+        "name": "Streaming",
+        "text": "Menu en haut, barre flottante, affiches partout."
+      },
+      "portal": {
+        "name": "Portail",
+        "text": "Sans bannière : catégories, nouveautés et listes utiles d’abord."
+      },
+      "compact": {
+        "name": "Compact",
+        "text": "Menu en icônes, angles droits, monochrome : tout en listes."
+      },
+      "magazine": {
+        "name": "Magazine",
+        "text": "Titres à empattements, tons chauds, menu de l’autre côté."
+      },
+      "help": {
+        "name": "Entraide",
+        "text": "Met en avant les torrents à sauver et les demandes."
+      },
+      "minimal": {
+        "name": "Minimal",
+        "text": "L’essentiel : recherche, bannière, derniers ajouts."
+      }
     }
   }
 }

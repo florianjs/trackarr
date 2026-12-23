@@ -370,6 +370,42 @@
         "hnr": "Hit & run"
       },
       "addCategory": "Añadir una subcategoría"
+    },
+    "templates": {
+      "title": "Plantillas",
+      "hint": "Cambia con un clic los bloques, los colores, las fuentes y la posición del menú. Se conservan sus enlaces, textos, imágenes y opciones de bloques. Deshacer recupera el aspecto anterior y los miembros no ven nada hasta que publique.",
+      "shipped": {
+        "name": "Trackarr",
+        "text": "El aspecto original."
+      },
+      "community": {
+        "name": "Comunidad",
+        "text": "Shoutbox y foro lado a lado, justo debajo del banner."
+      },
+      "streaming": {
+        "name": "Streaming",
+        "text": "Menú arriba, barra flotante, carteles por todas partes."
+      },
+      "portal": {
+        "name": "Portal",
+        "text": "Sin banner: primero categorías, novedades y listas útiles."
+      },
+      "compact": {
+        "name": "Compacto",
+        "text": "Menú de iconos, esquinas rectas, monocromo: todo en listas."
+      },
+      "magazine": {
+        "name": "Revista",
+        "text": "Títulos con serifa, tonos cálidos, menú al otro lado."
+      },
+      "help": {
+        "name": "Ayuda mutua",
+        "text": "Destaca los torrents por rescatar y las peticiones."
+      },
+      "minimal": {
+        "name": "Mínimo",
+        "text": "Lo esencial: búsqueda, banner, últimos torrents."
+      }
     }
   }
 }

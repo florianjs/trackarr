@@ -370,6 +370,42 @@
         "hnr": "Hit & Run"
       },
       "addCategory": "Unterkategorie hinzufügen"
+    },
+    "templates": {
+      "title": "Vorlagen",
+      "hint": "Ändert Blöcke, Farben, Schriften und Menüposition mit einem Klick. Ihre Links, Texte, Bilder und Blockoptionen bleiben erhalten. Rückgängig stellt das vorherige Aussehen wieder her, und Mitglieder sehen bis zur Veröffentlichung nichts.",
+      "shipped": {
+        "name": "Trackarr",
+        "text": "Das ursprüngliche Aussehen."
+      },
+      "community": {
+        "name": "Community",
+        "text": "Shoutbox und Forum nebeneinander, direkt unter dem Banner."
+      },
+      "streaming": {
+        "name": "Streaming",
+        "text": "Menü oben, schwebende Leiste, überall Poster."
+      },
+      "portal": {
+        "name": "Portal",
+        "text": "Ohne Banner: zuerst Kategorien, Neuheiten und nützliche Listen."
+      },
+      "compact": {
+        "name": "Kompakt",
+        "text": "Symbolmenü, eckige Kanten, einfarbig: alles als Listen."
+      },
+      "magazine": {
+        "name": "Magazin",
+        "text": "Serifentitel, warme Töne, Menü auf der anderen Seite."
+      },
+      "help": {
+        "name": "Gegenseitige Hilfe",
+        "text": "Stellt gefährdete Torrents und Anfragen in den Vordergrund."
+      },
+      "minimal": {
+        "name": "Minimal",
+        "text": "Das Wesentliche: Suche, Banner, neueste Torrents."
+      }
     }
   }
 }

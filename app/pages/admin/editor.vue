@@ -71,6 +71,7 @@
           </label>
           <AdminAppearanceLayout :key="area" v-model="draft" v-model:editing="editing" :only="area" />
         </template>
+        <AdminSiteTemplates v-else-if="area === 'templates'" v-model="draft" />
         <template v-else>
           <h2><Icon name="ph:palette" />{{ t('appearance.editor.style') }}</h2>
           <AdminAppearanceTheme v-model="draft" />
@@ -185,6 +186,7 @@ const editing = ref('');
 const shown = ref<string[]>();
 const area = computed(() => keyId(selected.value, 'nav') ? 'menu' : selected.value);
 const parts = computed(() => [
+  { key: 'templates', icon: 'ph:layout', text: t('appearance.templates.title') },
   { key: 'style', icon: 'ph:palette', text: t('appearance.editor.style') },
   { key: 'menu', icon: 'ph:sidebar-simple', text: t('appearance.layout.menu') },
   { key: 'bar', icon: 'ph:browser', text: t('appearance.layout.bar') },

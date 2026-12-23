@@ -1,0 +1,38 @@
+<template>
+  <section class="space-y-4">
+    <h2 class="flex items-center gap-2 text-base font-semibold"><Icon name="ph:layout" />{{ t('appearance.templates.title') }}</h2>
+    <p class="text-text-secondary">{{ t('appearance.templates.hint') }}</p>
+    <button v-for="id in SITE_TEMPLATE_IDS" :key="id" type="button" class="template" :data-template="id"
+      :aria-pressed="current === id" @click="appearance = applyTemplate(appearance, id)">
+      <img :src="`/images/templates/${id}.webp`" alt="" width="640" height="400" loading="lazy" />
+      <strong>{{ t(`appearance.templates.${id}.name`) }}</strong>
+      <span>{{ t(`appearance.templates.${id}.text`) }}</span>
+      <span v-if="withShoutbox(id)" class="warn">{{ t('appearance.layout.shoutboxWarning') }}</span>
+    </button>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { applyTemplate, SITE_TEMPLATE_IDS, type SiteTemplateId } from '~/utils/siteTemplates';
+import { DEFAULT_APPEARANCE, type Appearance } from '~~/shared/utils/appearance';
+
+const appearance = defineModel<Appearance>({ required: true });
+const { t } = useI18n();
+const withShoutbox = (id: SiteTemplateId) =>
+  applyTemplate(DEFAULT_APPEARANCE, id).home.sections?.some((row) => row.id === 'shoutbox' && row.visible);
+// Pressed until something the template sets is changed by hand
+const current = computed(() => {
+  const now = JSON.stringify(appearance.value);
+  return SITE_TEMPLATE_IDS.find((id) => JSON.stringify(applyTemplate(appearance.value, id)) === now);
+});
+</script>
+
+<style scoped>
+.template { display:block; width:100%; padding:8px 8px 12px; border-radius:12px; text-align:start; border:1px solid rgb(var(--line)) }
+.template:hover { background:rgb(var(--hover)) }
+.template[aria-pressed=true] { border-color:rgb(var(--free)); box-shadow:0 0 0 1px rgb(var(--free)) }
+.template img { width:100%; height:auto; aspect-ratio:8/5; border-radius:7px; background:rgb(var(--raised)) }
+.template strong { display:block; margin:10px 4px 2px; font-weight:600 }
+.template span { display:block; margin-inline:4px; font-size:13px; color:rgb(var(--ink-2)) }
+.template .warn { margin-top:6px; color:rgb(var(--leech)) }
+</style>

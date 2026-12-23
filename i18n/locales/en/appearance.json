@@ -370,6 +370,42 @@
         "hnr": "Hit & run"
       },
       "addCategory": "Add a subcategory"
+    },
+    "templates": {
+      "title": "Templates",
+      "hint": "Changes the blocks, colours, fonts and menu position in one click. Your links, texts, images and block options are kept. Undo brings the previous look back, and members see nothing until you publish.",
+      "shipped": {
+        "name": "Trackarr",
+        "text": "The shipped look."
+      },
+      "community": {
+        "name": "Community",
+        "text": "Shoutbox and forum side by side, right under the banner."
+      },
+      "streaming": {
+        "name": "Streaming",
+        "text": "Menu on top, floating bar, posters everywhere."
+      },
+      "portal": {
+        "name": "Portal",
+        "text": "No banner: categories, new torrents and useful lists first."
+      },
+      "compact": {
+        "name": "Compact",
+        "text": "Icon menu, square corners, monochrome: everything as lists."
+      },
+      "magazine": {
+        "name": "Magazine",
+        "text": "Serif titles, warm tones, menu on the other side."
+      },
+      "help": {
+        "name": "Mutual aid",
+        "text": "Puts torrents to rescue and requests first."
+      },
+      "minimal": {
+        "name": "Minimal",
+        "text": "The essentials: search, banner, latest torrents."
+      }
     }
   }
 }
