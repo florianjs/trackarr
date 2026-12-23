@@ -16,12 +16,14 @@ import {
   statAdjustments,
   bounties,
   registrationPayments,
+  settings,
   ipAppeals,
   shoutMutes,
   adminActions,
   uploads,
   torrentScreenshots,
 } from '../../../db/schema';
+import { XNO_RESERVED_KEY } from '../../../utils/payments/xno';
 import { logAdminAction } from '../../../utils/adminLog';
 import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
 import { getClientIP, protectEndpoint } from '../../../utils/rateLimit';
@@ -423,8 +425,20 @@ export default defineEventHandler(async (event) => {
             address: decryptOrKeep(payment.address, key, legacyIv) ?? payment.address,
             txids: decryptListOrKeep(payment.txids, key, legacyIv),
             solReference: decryptOrKeep(payment.solReference, key, legacyIv),
+            ...(payment.currency === 'xno' && {
+              amount: decryptOrKeep(payment.amount, key, legacyIv) ?? payment.amount,
+              received: decryptOrKeep(payment.received, key, legacyIv) ?? payment.received,
+              unconfirmed: decryptOrKeep(payment.unconfirmed, key, legacyIv) ?? payment.unconfirmed,
+            }),
           })
           .where(eq(registrationPayments.id, payment.id));
+      }
+      const [reserved] = await tx.select().from(settings).where(eq(settings.key, XNO_RESERVED_KEY));
+      if (reserved) {
+        await tx
+          .update(settings)
+          .set({ value: decryptOrKeep(reserved.value, key, legacyIv) ?? reserved.value })
+          .where(eq(settings.key, XNO_RESERVED_KEY));
       }
 
       const allAppeals = await tx.select().from(ipAppeals);

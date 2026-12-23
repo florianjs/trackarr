@@ -5,6 +5,7 @@
  * the account is unlocked (users.payment_pending = false).
  */
 
+import { randomInt } from 'node:crypto';
 import { and, eq, gt, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { invitations, registrationPayments, settings, users } from '../../db/schema';
@@ -21,15 +22,16 @@ import type { ChainReceipt } from './http';
 import { checkBtcAddress, deriveBtcAddress, nextReceiveIndex } from './btc';
 import { checkXmrSubaddress, createXmrSubaddress, moneroRpcUrl } from './xmr';
 import { checkSolReference, newSolReference } from './sol';
-import { checkXnoInvoice, pickXnoAmount, xnoConfirmedHeight } from './xno';
+import { checkXnoInvoice, pickXnoAmount, XNO_RESERVED_KEY, XNO_TAG_SLOTS, xnoConfirmedHeight } from './xno';
 import { invalidateTrackerUsers } from '../../tracker/client';
 
 export type RegistrationPayment = typeof registrationPayments.$inferSelect;
 
 // Serializes BTC index allocation across requests and nodes
 const BTC_INDEX_LOCK_ID = 7_202_611;
-// Serializes XNO amount allocation across requests and nodes
-const XNO_AMOUNT_LOCK_ID = 7_202_612;
+// Serializes XNO amount allocation across requests and nodes. An id of its own:
+// 7_202_612 is panic mode
+const XNO_AMOUNT_LOCK_ID = 7_202_630;
 
 const OPEN_STATUSES = ['pending', 'confirming'] as const;
 
@@ -94,15 +96,17 @@ async function takeBtcIndex(tx: Tx): Promise<number> {
   return index;
 }
 
-// Next Nano amount tag, kept in the settings table like the Bitcoin index
-const XNO_NEXT_TAG_KEY = 'payments_xno_next_tag';
 // A Nano amount is not handed out again while an invoice with it may still be
 // paid: open invoices, and any invoice from the last 30 days
 const XNO_AMOUNT_REUSE_MS = 30 * 86_400_000;
-// Amounts handed out in the last 30 days ("raw:ms,raw:ms"), kept apart from the
-// invoices: purging an unpaid account deletes its invoice, but its amount must
-// stay reserved in case the payment still arrives
-const XNO_RESERVED_KEY = 'payments_xno_reserved';
+// A paid amount stays taken for a year: the wallet may receive that transfer
+// months later, and it would then pay a newer invoice of the same amount
+const XNO_PAID_REUSE_MS = 365 * 86_400_000;
+
+/** Panic mode encrypts the amounts of Nano invoices: they are no numbers then */
+function isSealed(invoice: Pick<RegistrationPayment, 'amount'>): boolean {
+  return !/^\d+$/.test(invoice.amount);
+}
 
 function parseXnoReserved(value: string | undefined, since: number): Map<string, number> {
   const reserved = new Map<string, number>();
@@ -114,19 +118,23 @@ function parseXnoReserved(value: string | undefined, since: number): Map<string,
 }
 
 /**
- * Nano invoice: the price plus the first free tag. Call under
+ * Nano invoice: the price plus a free tag, from a random start (tags given in
+ * order would tell which invoice came first, even with the amounts encrypted).
+ * The amounts handed out in the last 30 days are kept in a setting, apart from
+ * the invoices: purging an unpaid account deletes its invoice, but its amount
+ * must stay reserved in case the payment still arrives. Call under
  * XNO_AMOUNT_LOCK_ID, inside the transaction that stores the invoice.
  */
 async function takeXnoAmount(tx: Tx, price: bigint): Promise<bigint> {
-  const [stored] = await tx
-    .select({ value: settings.value })
-    .from(settings)
-    .where(eq(settings.key, XNO_NEXT_TAG_KEY));
   const now = Date.now();
   const [reservedRow] = await tx
     .select({ value: settings.value })
     .from(settings)
     .where(eq(settings.key, XNO_RESERVED_KEY));
+  // Encrypted by panic mode: which amounts are taken is unknown until the restore
+  if (reservedRow && !/^[\d:,]*$/.test(reservedRow.value)) {
+    throw new Error('Nano amounts are encrypted (panic mode)');
+  }
   const reserved = parseXnoReserved(reservedRow?.value, now - XNO_AMOUNT_REUSE_MS);
   const recent = await tx
     .select({ amount: registrationPayments.amount })
@@ -136,25 +144,24 @@ async function takeXnoAmount(tx: Tx, price: bigint): Promise<bigint> {
         eq(registrationPayments.currency, 'xno'),
         or(
           inArray(registrationPayments.status, [...OPEN_STATUSES]),
-          gt(registrationPayments.createdAt, new Date(now - XNO_AMOUNT_REUSE_MS))
+          gt(registrationPayments.createdAt, new Date(now - XNO_AMOUNT_REUSE_MS)),
+          and(
+            eq(registrationPayments.status, 'paid'),
+            gt(registrationPayments.createdAt, new Date(now - XNO_PAID_REUSE_MS))
+          )
         )
       )
     );
 
-  const start = /^\d+$/.test(stored?.value ?? '') ? Number(stored!.value) : 1;
   const taken = new Set([...recent.map((r) => r.amount), ...reserved.keys()]);
-  const picked = pickXnoAmount(price, start, taken);
+  const picked = pickXnoAmount(price, randomInt(1, XNO_TAG_SLOTS + 1), taken);
   if (!picked) throw new Error('Every Nano amount tag is in use, try again later');
   reserved.set(picked.amount.toString(), now);
-  for (const [key, value] of [
-    [XNO_NEXT_TAG_KEY, String(picked.tag + 1)],
-    [XNO_RESERVED_KEY, [...reserved].map(([raw, at]) => `${raw}:${at}`).join(',')],
-  ] as const) {
-    await tx
-      .insert(settings)
-      .values({ key, value })
-      .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
-  }
+  const value = [...reserved].map(([raw, at]) => `${raw}:${at}`).join(',');
+  await tx
+    .insert(settings)
+    .values({ key: XNO_RESERVED_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
   return picked.amount;
 }
 
@@ -293,6 +300,7 @@ async function readChain(
         isSolReference
       );
     case 'xno': {
+      if (isSealed(invoice)) throw new Error('Invoice amount is encrypted (panic mode)');
       // An account the watcher may purge in this cycle is checked on fresh
       // readings, so a transfer sent in the last seconds still saves it. The
       // watcher passes the cutoff its purge will use, so both decisions agree.
@@ -461,24 +469,31 @@ export async function purgeUnpaidAccounts(
 /** What the payment page shows for one invoice (amounts as decimal strings) */
 export function invoiceView(invoice: RegistrationPayment) {
   const currency = invoice.currency as PaymentCurrency;
-  const amount = BigInt(invoice.amount);
-  const seen = BigInt(invoice.received) + BigInt(invoice.unconfirmed);
-  const due = amount > seen ? amount - seen : 0n;
-  return {
+  const base = {
     id: invoice.id,
     currency,
     address: invoice.address,
     reference: invoice.solReference,
-    amount: fromAtomic(amount, currency),
-    received: fromAtomic(invoice.received, currency),
-    unconfirmed: fromAtomic(invoice.unconfirmed, currency),
-    due: fromAtomic(due, currency),
     status: invoice.status,
-    uri: paymentUri(currency, invoice.address, fromAtomic(due > 0n ? due : amount, currency), invoice.solReference),
     txids: invoice.txids,
     createdAt: invoice.createdAt,
     checkedAt: invoice.checkedAt,
     paidAt: invoice.paidAt,
+  };
+  // The admin list must still open while panic mode is active
+  if (isSealed(invoice)) {
+    return { ...base, amount: '?', received: '?', unconfirmed: '?', due: '?', uri: '' };
+  }
+  const amount = BigInt(invoice.amount);
+  const seen = BigInt(invoice.received) + BigInt(invoice.unconfirmed);
+  const due = amount > seen ? amount - seen : 0n;
+  return {
+    ...base,
+    amount: fromAtomic(amount, currency),
+    received: fromAtomic(invoice.received, currency),
+    unconfirmed: fromAtomic(invoice.unconfirmed, currency),
+    due: fromAtomic(due, currency),
+    uri: paymentUri(currency, invoice.address, fromAtomic(due > 0n ? due : amount, currency), invoice.solReference),
   };
 }
 

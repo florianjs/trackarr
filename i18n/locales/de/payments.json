@@ -53,7 +53,7 @@
       "solRpcUrl": "Solana-RPC",
       "xnoAddress": "Empfangsadresse (nano_...)",
       "xnoRpcUrl": "Nano-Node-RPC",
-      "xnoHint": "Jede Rechnung verlangt den Preis plus einen kleinen Zusatz (bis 0,009999 XNO), der sie identifiziert. Der Server liest das Konto nur über diesen RPC.",
+      "xnoHint": "Jede Rechnung verlangt den Preis plus einen kleinen Zusatz (bis 0,009999 XNO), der sie identifiziert. Der Server liest das Konto nur über diesen RPC. Der voreingestellte öffentliche Knoten erlaubt 5.000 Anfragen pro Tag, danach werden Zahlungen bis zum Zurücksetzen des Limits nicht erkannt: Nutze für eine gut besuchte Seite einen eigenen Knoten.",
       "saveFailed": "Einstellungen konnten nicht gespeichert werden",
       "pendingTitle": "Gesperrte Konten",
       "noPending": "Kein Konto wartet auf Zahlung",

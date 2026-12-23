@@ -20,6 +20,8 @@ import {
   pickXnoAmount,
   sumNanoReceivable,
   sumNanoReceives,
+  receivableThreshold,
+  XNO_TAG_MAX,
   XNO_TAG_SLOTS,
   XNO_TAG_UNIT,
 } from '../server/utils/payments/xno';
@@ -383,9 +385,51 @@ describe('nano', () => {
     // A different price can land on an amount in use: skipped as well
     const other = price + XNO_TAG_UNIT;
     expect(pickXnoAmount(other, 1, new Set([(other + XNO_TAG_UNIT).toString()]))?.tag).toBe(2);
+    // Every small tag in use: a larger one rather than no invoice
+    const tags = (n: number) => new Set(Array.from({ length: n }, (_, i) => (price + BigInt(i + 1) * XNO_TAG_UNIT).toString()));
+    expect(pickXnoAmount(price, 500, tags(XNO_TAG_SLOTS))?.tag).toBe(XNO_TAG_SLOTS + 1);
     // Every tag in use
-    const all = new Set(Array.from({ length: XNO_TAG_SLOTS }, (_, i) => (price + BigInt(i + 1) * XNO_TAG_UNIT).toString()));
-    expect(pickXnoAmount(price, 1, all)).toBeNull();
+    expect(pickXnoAmount(price, 1, tags(XNO_TAG_MAX))).toBeNull();
+  });
+
+  it('lists only pending transfers of about the invoice amount', () => {
+    expect(receivableThreshold(10n ** 30n + XNO_TAG_UNIT)).toBe(10n ** 30n);
+    expect(receivableThreshold(25n * 10n ** 30n)).toBe(10n ** 31n);
+    expect(receivableThreshold(XNO_TAG_UNIT)).toBe(XNO_TAG_UNIT);
+  });
+
+  it('finds a payment behind a thousand worthless transfers', async () => {
+    const amount = 10n ** 30n + 7n * XNO_TAG_UNIT;
+    const sent: [string, bigint][] = [
+      ...Array.from({ length: 1000 }, (_, i): [string, bigint] => [`DUST${i}`, XNO_TAG_UNIT]),
+      ['PAID', amount],
+    ];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      const reply =
+        body.action === 'account_history'
+          ? { history: '' }
+          : body.action === 'receivable'
+            ? {
+                blocks: Object.fromEntries(
+                  sent
+                    .filter(([, raw]) => raw >= BigInt(body.threshold))
+                    .slice(0, Number(body.count))
+                    .map(([hash, raw]) => [hash, raw.toString()])
+                ),
+              }
+            : { blocks: { PAID: { amount: amount.toString(), local_timestamp: '100', confirmed: 'true', receivable: '1' } } };
+      return new Response(JSON.stringify(reply));
+    });
+    try {
+      await expect(checkXnoInvoice('https://rpc.invalid/dust', GENESIS, amount, 0, 0)).resolves.toEqual({
+        confirmed: amount,
+        unconfirmed: 0n,
+        txids: ['PAID'],
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('counts only receives of the exact amount above the start height', () => {

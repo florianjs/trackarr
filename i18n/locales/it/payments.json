@@ -53,7 +53,7 @@
       "solRpcUrl": "RPC Solana",
       "xnoAddress": "Indirizzo di ricezione (nano_...)",
       "xnoRpcUrl": "RPC di un nodo Nano",
-      "xnoHint": "Ogni fattura chiede il prezzo più un piccolo contrassegno (fino a 0,009999 XNO) che la identifica. Il server legge l'account solo tramite questo RPC.",
+      "xnoHint": "Ogni fattura chiede il prezzo più un piccolo contrassegno (fino a 0,009999 XNO) che la identifica. Il server legge l'account solo tramite questo RPC. Il nodo pubblico predefinito consente 5.000 richieste al giorno; oltre, i pagamenti non vengono rilevati fino al ripristino del limite: usa un tuo nodo per un sito molto frequentato.",
       "saveFailed": "Impossibile salvare le impostazioni",
       "pendingTitle": "Account bloccati",
       "noPending": "Nessun account in attesa di pagamento",

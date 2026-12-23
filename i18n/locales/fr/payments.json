@@ -53,7 +53,7 @@
       "solRpcUrl": "RPC Solana",
       "xnoAddress": "Adresse de réception (nano_...)",
       "xnoRpcUrl": "RPC d'un nœud Nano",
-      "xnoHint": "Chaque facture demande le prix plus une petite marque (jusqu'à 0,009999 XNO) qui l'identifie. Le serveur ne fait que lire le compte via ce RPC.",
+      "xnoHint": "Chaque facture demande le prix plus une petite marque (jusqu'à 0,009999 XNO) qui l'identifie. Le serveur ne fait que lire le compte via ce RPC. Le nœud public par défaut accepte 5 000 requêtes par jour ; au-delà, les paiements ne sont plus détectés jusqu'à la remise à zéro : utilisez votre propre nœud pour un site fréquenté.",
       "saveFailed": "Impossible d'enregistrer les réglages",
       "pendingTitle": "Comptes verrouillés",
       "noPending": "Aucun compte en attente de paiement",

@@ -53,7 +53,7 @@
       "solRpcUrl": "Solana RPC",
       "xnoAddress": "收款地址 (nano_...)",
       "xnoRpcUrl": "Nano 节点 RPC",
-      "xnoHint": "每张账单要求支付价格加上一个用于识别的小额尾数（最多 0.009999 XNO）。服务器只通过此 RPC 读取账户。",
+      "xnoHint": "每张账单要求支付价格加上一个用于识别的小额尾数（最多 0.009999 XNO）。服务器只通过此 RPC 读取账户。默认公共节点每天限 5,000 次请求，超出后在限额重置前无法检测到付款：访问量大的站点请使用自己的节点。",
       "saveFailed": "无法保存设置",
       "pendingTitle": "锁定的账户",
       "noPending": "没有等待付款的账户",

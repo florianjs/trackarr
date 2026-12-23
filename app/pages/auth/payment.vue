@@ -22,7 +22,7 @@
           <p class="block text-xs font-medium text-text-muted uppercase tracking-wider mb-2">
             {{ t('payments.page.chooseCurrency') }}
           </p>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid gap-2" :class="status.options.length === 4 ? 'grid-cols-2' : 'grid-cols-3'">
             <button
               v-for="option in status.options"
               :key="option.currency"

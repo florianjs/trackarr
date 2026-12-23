@@ -16,6 +16,7 @@ import {
   statAdjustments,
   bounties,
   registrationPayments,
+  settings,
   ipAppeals,
   shoutMutes,
   adminActions,
@@ -28,6 +29,7 @@ import { purgePanicRedisData } from './panicPurge';
 import { protectFederation } from './panicFederation';
 import { invalidateBannedIps } from './bannedIps';
 import { SETTINGS_KEYS, deleteSetting, forgetSetting } from './settings';
+import { XNO_RESERVED_KEY } from './payments/xno';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../tracker/client';
 
 /** How the data key of a run can be found again on restore */
@@ -314,8 +316,9 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
 
     // =====================================================================
     // Encrypt sign-up payments: addresses, transaction ids and Solana
-    // references tie a member to an on-chain payment. Amounts, indexes and
-    // statuses stay (the watcher is paused, see plugins/payment-watcher.ts).
+    // references tie a member to an on-chain payment. So does the amount of a
+    // Nano invoice, unique to it. Other amounts, indexes and statuses stay
+    // (the watcher is paused, see plugins/payment-watcher.ts).
     // =====================================================================
     const allPayments = await tx.select().from(registrationPayments);
     for (const payment of allPayments) {
@@ -325,8 +328,21 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
           address: encryptField(payment.address, key)!,
           txids: encryptList(payment.txids, key),
           solReference: encryptField(payment.solReference, key),
+          ...(payment.currency === 'xno' && {
+            amount: encrypt(payment.amount, key),
+            received: encrypt(payment.received, key),
+            unconfirmed: encrypt(payment.unconfirmed, key),
+          }),
         })
         .where(eq(registrationPayments.id, payment.id));
+    }
+    // The same amounts, with the time each was handed out
+    const [reserved] = await tx.select().from(settings).where(eq(settings.key, XNO_RESERVED_KEY));
+    if (reserved) {
+      await tx
+        .update(settings)
+        .set({ value: encrypt(reserved.value, key) })
+        .where(eq(settings.key, XNO_RESERVED_KEY));
     }
 
     // =====================================================================

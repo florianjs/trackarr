@@ -53,7 +53,7 @@
       "solRpcUrl": "Solana RPC",
       "xnoAddress": "Receiving address (nano_...)",
       "xnoRpcUrl": "Nano node RPC",
-      "xnoHint": "Each invoice asks for the price plus a small tag (up to 0.009999 XNO) that identifies it. The server only reads the account through this RPC.",
+      "xnoHint": "Each invoice asks for the price plus a small tag (up to 0.009999 XNO) that identifies it. The server only reads the account through this RPC. The default public node allows 5,000 requests a day, after which payments are not detected until the limit resets: use your own node for a busy site.",
       "saveFailed": "Could not save the settings",
       "pendingTitle": "Locked accounts",
       "noPending": "No account is waiting for payment",

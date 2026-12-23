@@ -19,6 +19,11 @@ const TIMEOUT_MS = 10_000;
 export const XNO_TAG_UNIT = 10n ** 24n;
 /** Tags 1..9999: at most 0.009999 XNO on top of the price */
 export const XNO_TAG_SLOTS = 9999;
+/** Once those are all in use, tags go on up to here (0.099999 XNO) rather than refuse sign-ups */
+export const XNO_TAG_MAX = 99_999;
+
+/** Setting that keeps the amounts handed out lately ("raw:ms,raw:ms"), sealed by panic mode */
+export const XNO_RESERVED_KEY = 'payments_xno_reserved';
 
 const ALPHABET = '13456789abcdefghijkmnopqrstuwxyz';
 const ADDRESS = /^(?:nano|xrb)_[13][13-9a-km-uw-z]{59}$/;
@@ -56,16 +61,17 @@ export function isNanoAddress(value: string): boolean {
 
 /**
  * Amount for a new invoice: the price plus the first free tag, starting at
- * `start` and wrapping around. `taken` holds the amounts (raw, decimal text)
- * other invoices may still be paid with. Null when every tag is in use.
+ * `start` and wrapping around, then the larger tags when the small ones are
+ * all in use. `taken` holds the amounts (raw, decimal text) other invoices may
+ * still be paid with. Null when every tag is in use.
  */
 export function pickXnoAmount(
   price: bigint,
   start: number,
   taken: Set<string>
 ): { amount: bigint; tag: number } | null {
-  for (let i = 0; i < XNO_TAG_SLOTS; i++) {
-    const tag = ((Math.max(start, 1) - 1 + i) % XNO_TAG_SLOTS) + 1;
+  for (let i = 0; i < XNO_TAG_MAX; i++) {
+    const tag = i < XNO_TAG_SLOTS ? ((Math.max(start, 1) - 1 + i) % XNO_TAG_SLOTS) + 1 : i + 1;
     const amount = price + BigInt(tag) * XNO_TAG_UNIT;
     if (!taken.has(amount.toString())) return { amount, tag };
   }
@@ -208,22 +214,30 @@ async function historyPage(rpcUrl: string, address: string, head?: string): Prom
 type ReceivableList = { blocks?: Record<string, string> | '' };
 
 /**
+ * Smallest pending transfer worth listing for an invoice: its amount rounded
+ * down to a power of ten, so invoices of about the same price share one
+ * reading. The list is capped: with a lower threshold, a thousand worthless
+ * transfers would fill it and hide the real payments.
+ */
+export function receivableThreshold(amount: bigint): bigint {
+  return 10n ** BigInt(amount.toString().length - 1);
+}
+
+/**
  * The receivable list, then the newest history page, read together and shared
  * by every invoice: the list is never newer than the page, so a send received
  * in between is in the list (and blocks_info then reports it received) or in
  * the page, never in neither
  */
-function newestReadings(rpcUrl: string, address: string, fresh: boolean) {
-  const key = `newest|${rpcUrl}|${address}`;
+function newestReadings(key: string, rpcUrl: string, address: string, threshold: bigint, fresh: boolean) {
   // A fresh check reads the account now (and refreshes the shared entry)
   if (fresh) sharedReads.delete(key);
   return sharedRead(key, async () => {
-    // Below one tag unit is dust: no invoice amount is that small
     const receivable = await nanoRpc<ReceivableList>(rpcUrl, {
       action: 'receivable',
       account: address,
       count: String(RECEIVABLE_COUNT),
-      threshold: XNO_TAG_UNIT.toString(),
+      threshold: threshold.toString(),
     });
     const history = await historyPage(rpcUrl, address);
     return { receivable, history };
@@ -240,7 +254,9 @@ export async function checkXnoInvoice(
   /** Skip the shared readings: an overdue invoice must not be judged on a reading up to 20 s old */
   fresh = false
 ): Promise<ChainReceipt> {
-  const newest = await newestReadings(rpcUrl, address, fresh);
+  const threshold = receivableThreshold(amount);
+  const readingsKey = `newest|${rpcUrl}|${address}|${threshold}`;
+  const newest = await newestReadings(readingsKey, rpcUrl, address, threshold, fresh);
 
   // History, newest first, down to the height the invoice started at. Only the
   // newest page is shared: older pages are read by old invoices only
@@ -291,7 +307,7 @@ export async function checkXnoInvoice(
   };
   // A matching send was received after the shared readings were taken: they
   // are stale, so whatever this check reports, the next one reads them again
-  if (receivedDuringCheck > 0) sharedReads.delete(`newest|${rpcUrl}|${address}`);
+  if (receivedDuringCheck > 0) sharedReads.delete(readingsKey);
   // A partial read is not proof that nothing arrived: report a failed check
   // (the watcher then keeps the account) unless the invoice is already paid
   const receivableComplete = receivableBlocks.length < RECEIVABLE_COUNT;
