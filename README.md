@@ -143,7 +143,8 @@ sudo bash capacity-test.sh
 ```bash
 cd /opt/trackarr &&
 git checkout main &&
-git pull --ff-only origin main &&
+git fetch --tags origin &&
+git merge --ff-only "$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)" &&
 sudo ./scripts/install.sh
 ```
 

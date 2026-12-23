@@ -16,7 +16,8 @@ set -Ee
 # =============================================================================
 INSTALL_DIR="${INSTALL_DIR:-/opt/trackarr}"
 REPO_URL="${REPO_URL:-https://github.com/florianjs/trackarr.git}"
-BRANCH="${BRANCH:-main}"
+# Empty: the latest release. "main" is the development version.
+BRANCH="${BRANCH:-}"
 LOG_FILE="${LOG_FILE:-/var/log/trackarr-install.log}"
 DOCS_URL="https://florianjs.github.io/trackarr"
 
@@ -625,6 +626,63 @@ configure_firewall() {
 # =============================================================================
 # CLONE OR UPDATE REPOSITORY
 # =============================================================================
+
+# The latest release published on the main branch, empty when there is none
+# (a fork without tags). Pre-releases (v2.0.0-rc.1) do not count.
+latest_release() {
+    git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || true
+}
+
+# Puts the local main branch on the latest release. Only forward: a copy that
+# is already past it stays there, its database may have changed since.
+use_latest_release() {
+    local release
+    release=$(latest_release)
+    if [[ -z $release ]]; then
+        log_warn "No release found in $REPO_URL: using the main branch"
+        release=origin/main
+    fi
+    if git merge-base --is-ancestor HEAD "$release"; then
+        run "Using $release" git merge --ff-only "$release"
+    elif git merge-base --is-ancestor "$release" HEAD; then
+        log_warn "This copy is already ahead of $release: not going back"
+    else
+        log_warn "This copy has commits that are not in $release: code NOT updated"
+    fi
+}
+
+# Without a local main branch, "git checkout main" makes one at the tip of
+# origin/main, past the latest release: start it from the code here instead
+create_main_here() {
+    ! git rev-parse -q --verify refs/heads/main > /dev/null || return 0
+    # Another branch keeps its own commits: only leave a detached copy's here
+    if git symbolic-ref -q HEAD > /dev/null; then
+        git merge-base --is-ancestor HEAD origin/main || return 0
+    fi
+    run "Creating the main branch" git checkout -b main
+    git branch -q --set-upstream-to=origin/main main
+}
+
+download_repository() {
+    if [[ -n $BRANCH ]]; then
+        run "Downloading Trackarr ($BRANCH)" git clone --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR"
+        cd "$INSTALL_DIR"
+        # A release, not a branch: the main branch starts there
+        git symbolic-ref -q HEAD > /dev/null || create_main_here
+        return
+    fi
+    run "Downloading Trackarr" git clone --branch main "$REPO_URL" "$INSTALL_DIR"
+    cd "$INSTALL_DIR"
+    local release
+    release=$(latest_release)
+    if [[ -z $release ]]; then
+        log_warn "No release found in $REPO_URL: using the main branch"
+        return
+    fi
+    # Still on the main branch, so that the documented update works
+    run "Using $release" git reset --hard "$release"
+}
+
 setup_repository() {
     step "Getting Trackarr"
 
@@ -632,7 +690,14 @@ setup_repository() {
         log_success "Using this copy: $INSTALL_DIR"
     elif [[ -d "$INSTALL_DIR/.git" ]]; then
         cd "$INSTALL_DIR"
-        run "Updating $INSTALL_DIR ($BRANCH)" bash -c "git fetch origin && git checkout '$BRANCH' && git pull origin '$BRANCH'"
+        if [[ -n $BRANCH ]]; then
+            run "Updating $INSTALL_DIR ($BRANCH)" bash -c "git fetch origin && git checkout '$BRANCH' && git pull origin '$BRANCH'"
+        else
+            run "Updating $INSTALL_DIR" git fetch --tags origin
+            create_main_here
+            run "Switching to the main branch" git checkout main
+            use_latest_release
+        fi
     elif [[ -d "$INSTALL_DIR" ]] && [[ "$(ls -A "$INSTALL_DIR")" ]]; then
         # Check if Dockerfile exists (valid installation)
         if [[ -f "$INSTALL_DIR/Dockerfile" ]]; then
@@ -644,10 +709,10 @@ setup_repository() {
             read -rp "  Delete everything in $INSTALL_DIR and download Trackarr there? (type 'yes'): " reclone
             [[ $reclone == "yes" ]] || die "Aborted: choose another INSTALL_DIR or empty this one"
             rm -rf "$INSTALL_DIR"
-            run "Downloading Trackarr ($BRANCH)" git clone --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR"
+            download_repository
         fi
     else
-        run "Downloading Trackarr ($BRANCH)" git clone --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR"
+        download_repository
     fi
 
     cd "$INSTALL_DIR"
@@ -1094,7 +1159,7 @@ setup_web_update() {
         systemctl daemon-reload >> "$LOG_FILE" 2>&1 || true
         # Without a status file, the admin panel shows the SSH commands only
         rm -f "$UPDATE_STATE_DIR/status/status.json"
-        log_info "Updates are done over SSH: ${CYAN}cd ${INSTALL_DIR} && git pull origin main && sudo ./scripts/install.sh${NC}"
+        log_info "Updates are done over SSH: ${CYAN}cd ${INSTALL_DIR} && git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)\" && sudo ./scripts/install.sh${NC}"
         return 0
     fi
 
@@ -1448,7 +1513,8 @@ Environment variables:
                       panel (kept on re-runs); otherwise updates over SSH
   INSTALL_DIR         Installation directory (default: /opt/trackarr)
   REPO_URL            Git repository URL
-  BRANCH              Git branch to check out (default: main)
+  BRANCH              Git branch or tag to install (default: the latest
+                      release; main is the development version)
   LOG_FILE            Detailed log (default: /var/log/trackarr-install.log)
   NO_COLOR            Disable colors
 

@@ -1,0 +1,185 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+const SCRIPT = resolve('scripts/install.sh');
+
+let work: string;
+let origin: string;
+let install: string;
+
+function git(cwd: string, ...args: string[]) {
+  return execFileSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args],
+    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+  ).trim();
+}
+
+function commit(name: string, tag?: string) {
+  writeFileSync(join(origin, 'version'), name);
+  git(origin, 'add', '.');
+  git(origin, 'commit', '-qm', name);
+  if (tag) git(origin, 'tag', tag);
+}
+
+/** Runs setup_repository, as the downloaded installer does */
+function setup(branch = '') {
+  const run = spawnSync('bash', ['-c', 'source "$1"; RUNNING_FROM_REPO=""; setup_repository', 'bash', SCRIPT], {
+    cwd: work,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      INSTALL_DIR: install,
+      REPO_URL: origin,
+      BRANCH: branch,
+      LOG_FILE: join(work, 'log'),
+      NO_COLOR: '1',
+    },
+  });
+  return { status: run.status, out: run.stdout + run.stderr };
+}
+
+const installed = () => git(install, 'log', '-1', '--format=%s');
+const branch = () => git(install, 'rev-parse', '--abbrev-ref', 'HEAD');
+
+beforeEach(() => {
+  work = mkdtempSync(join(tmpdir(), 'trackarr-install-'));
+  origin = join(work, 'origin');
+  install = join(work, 'install');
+  git(work, 'init', '-q', '-b', 'main', origin);
+  commit('one', 'v1.9.0');
+  commit('two', 'v1.10.0');
+  commit('unreleased');
+});
+afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+describe('version set up by install.sh', () => {
+  it('installs the latest release, on the main branch', () => {
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+    expect(branch()).toBe('main');
+  });
+
+  it('installs the development version with BRANCH=main', () => {
+    expect(setup('main').status).toBe(0);
+    expect(installed()).toBe('unreleased');
+  });
+
+  it('installs a given release with BRANCH=<tag>', () => {
+    expect(setup('v1.9.0').status).toBe(0);
+    expect(installed()).toBe('one');
+  });
+
+  it('updates to the new release, not past it', () => {
+    setup();
+    commit('three', 'v1.11.0');
+    commit('unreleased again');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('three');
+    expect(branch()).toBe('main');
+  });
+
+  it('leaves a copy ahead of the latest release where it is', () => {
+    setup('main');
+    const run = setup();
+    expect(run.status).toBe(0);
+    expect(run.out).toContain('already ahead of v1.10.0');
+    expect(installed()).toBe('unreleased');
+  });
+
+  it('goes forward again after a rollback', () => {
+    setup();
+    git(install, 'checkout', '-q', '--detach', 'v1.9.0');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+    expect(branch()).toBe('main');
+  });
+
+  it('goes from a given release to the latest one, not past it', () => {
+    setup('v1.9.0');
+    expect(branch()).toBe('main');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+  });
+
+  it('starts main from the code here when the copy has no main branch', () => {
+    setup('v1.9.0');
+    git(install, 'checkout', '-q', '--detach');
+    git(install, 'branch', '-qD', 'main');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+    expect(branch()).toBe('main');
+  });
+
+  it('keeps commits made by hand on a detached copy without main', () => {
+    setup('v1.9.0');
+    git(install, 'checkout', '-q', '--detach');
+    git(install, 'branch', '-qD', 'main');
+    git(install, 'commit', '-q', '--allow-empty', '-m', 'by hand');
+    const run = setup();
+    expect(run.status).toBe(0);
+    expect(run.out).toContain('code NOT updated');
+    expect(installed()).toBe('by hand');
+  });
+
+  it('ignores a pre-release', () => {
+    commit('candidate', 'v2.0.0-rc.1');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+  });
+
+  it('ignores a release that is not on main', () => {
+    git(origin, 'checkout', '-qb', 'side');
+    commit('side', 'v9.0.0');
+    git(origin, 'checkout', '-q', 'main');
+    expect(setup().status).toBe(0);
+    expect(installed()).toBe('two');
+  });
+
+  it('uses main when the repository has no release', () => {
+    git(origin, 'tag', '-d', 'v1.9.0', 'v1.10.0');
+    const run = setup();
+    expect(run.status).toBe(0);
+    expect(run.out).toContain('No release found');
+    expect(installed()).toBe('unreleased');
+  });
+});
+
+describe('documented update command', () => {
+  const merge = readFileSync(resolve('README.md'), 'utf8').match(/^git merge --ff-only .*\)"/m)?.[0] ?? '';
+  const update = () =>
+    spawnSync('bash', ['-c', `git checkout main && git fetch --tags origin && ${merge}`], { cwd: install }).status;
+
+  it.each([
+    ['doc/guide/getting-started.md', 1],
+    ['doc/guide/rollback.md', 1],
+    ['doc/guide/security.md', 1],
+    ['server/api/admin/system/update.get.ts', 1],
+    ['scripts/install.sh', 1],
+    ['scripts/rollback.sh', 2],
+  ])('is the same in %s', (file, count) => {
+    // Escaped inside the strings of the scripts
+    const text = readFileSync(resolve(file), 'utf8').replace(/\\(["$])/g, '$1');
+    expect(merge).not.toBe('');
+    expect(text.split(merge)).toHaveLength(count + 1);
+  });
+
+  it('goes to the latest release, not to a pre-release', () => {
+    setup();
+    commit('three', 'v1.11.0');
+    commit('candidate', 'v2.0.0-rc.1');
+    expect(update()).toBe(0);
+    expect(installed()).toBe('three');
+  });
+
+  it('follows main on a fork without releases', () => {
+    git(origin, 'tag', '-d', 'v1.9.0', 'v1.10.0');
+    setup();
+    commit('newer');
+    expect(update()).toBe(0);
+    expect(installed()).toBe('newer');
+  });
+});
