@@ -1,0 +1,8 @@
+{
+  "replies": {
+    "replyTo": "{name} に返信",
+    "replyingTo": "{name} への返信",
+    "cancel": "返信をキャンセル",
+    "view": "{name} のメッセージへ移動"
+  }
+}

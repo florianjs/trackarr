@@ -1,5 +1,6 @@
 import { equippedStyles } from '../../../utils/cosmetics';
 import { memberStyles } from '../../../utils/trophies';
+import { postQuotes } from '../../../utils/replies';
 import { sharingRatio } from '../../../../shared/utils/trophies';
 import { db } from '~~/server/db';
 import { forumTopics, forumPosts } from '~~/server/db/schema';
@@ -77,7 +78,7 @@ export default defineEventHandler(async (event) => {
 
   // Only aggregate activity for authors on this page.
   const authors = [...new Set(posts.map(post => post.authorId))];
-  const [postActivity, topicActivity, styles, outfits] = await Promise.all([
+  const [postActivity, topicActivity, styles, outfits, quotes] = await Promise.all([
     authors.length
       ? db.select({ author: forumPosts.authorId, total: count() })
           .from(forumPosts).where(inArray(forumPosts.authorId, authors)).groupBy(forumPosts.authorId)
@@ -88,6 +89,7 @@ export default defineEventHandler(async (event) => {
       : [],
     memberStyles(authors),
     equippedStyles(authors),
+    postQuotes(posts, limit),
   ]);
   const postCounts = new Map(postActivity.map(row => [row.author, row.total]));
   const topicCounts = new Map(topicActivity.map(row => [row.author, row.total]));
@@ -112,6 +114,7 @@ export default defineEventHandler(async (event) => {
       };
       return {
         ...post,
+        quote: post.replyTo ? quotes.get(post.replyTo) : undefined,
         author: {
           ...author,
           ...(canSeeShowcase ? { outfit: outfits.get(post.authorId) } : {}),

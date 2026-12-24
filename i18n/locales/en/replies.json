@@ -1,0 +1,8 @@
+{
+  "replies": {
+    "replyTo": "Reply to {name}",
+    "replyingTo": "Replying to {name}",
+    "cancel": "Cancel the reply",
+    "view": "Go to the message from {name}"
+  }
+}

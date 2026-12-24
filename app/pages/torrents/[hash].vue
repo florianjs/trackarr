@@ -161,15 +161,25 @@
             {{ t('torrents.detail.comments', { n: torrent.commentPagination.total }, torrent.commentPagination.total) }}
           </h2>
           <ul v-if="torrent.comments.length" class="divide-y divide-border">
-            <li v-for="comment in torrent.comments" :key="comment.id" class="px-4 py-3 group">
+            <li v-for="comment in torrent.comments" :id="`comment-${comment.id}`" :key="comment.id" class="px-4 py-3 group">
               <div class="flex items-baseline gap-2">
                 <NuxtLink v-if="comment.author" :to="`/users/${comment.author.id}`" class="text-sm font-medium hover:underline underline-offset-2">{{ comment.author.username }}</NuxtLink>
                 <span class="text-xs text-text-muted" :title="formatDate(comment.createdAt)">{{ formatAge(comment.createdAt) }}</span>
                 <span v-if="comment.updatedAt && comment.updatedAt !== comment.createdAt" class="text-xs text-text-muted">{{ t('torrents.detail.edited') }}</span>
                 <button
+                  v-if="comment.author"
+                  type="button"
+                  class="ms-auto p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                  :title="t('replies.replyTo', { name: comment.author.username })"
+                  :aria-label="t('replies.replyTo', { name: comment.author.username })"
+                  @click="startReply(comment.id, comment.author.username)"
+                >
+                  <Icon name="ph:arrow-bend-up-left" class="block text-sm rtl:-scale-x-100" />
+                </button>
+                <button
                   v-if="canEditComment(comment)"
                   type="button"
-                  class="ms-auto p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  class="p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100"
                   :title="t('common.edit')"
                   :aria-label="t('common.edit')"
                   @click="startCommentEdit(comment)"
@@ -179,7 +189,6 @@
                 <button
                   v-if="canDeleteComment(comment)"
                   type="button"
-                  :class="canEditComment(comment) ? '' : 'ms-auto'"
                   class="p-1 rounded text-text-muted hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100"
                   :title="t('common.delete')"
                   :aria-label="t('common.delete')"
@@ -188,6 +197,8 @@
                   <Icon name="ph:trash" class="block text-sm" />
                 </button>
               </div>
+              <ReplyQuote v-if="comment.quote" :quote="comment.quote" class="mt-1" :to="{ query: { ...route.query, commentsPage: comment.quote.page }, hash: `#comment-${comment.quote.id}` }"
+                @click="jump(`comment-${comment.quote.id}`)" />
               <form v-if="editingComment === comment.id" class="mt-2 space-y-2" @submit.prevent="saveCommentEdit(comment.id)">
                 <textarea v-model="commentDraft" rows="3" maxlength="5000" class="input w-full resize-y" :aria-label="t('common.edit')" />
                 <div class="flex justify-end gap-2">
@@ -200,9 +211,11 @@
           </ul>
           <ListPagination v-model:page="commentsPage" class="px-4" :pages="torrent.commentPagination.pages" anchor="comments" />
           <form class="p-4 border-t border-border first:border-t-0" @submit.prevent="postComment">
+            <ReplyingTo class="mb-2" :name="replyingTo?.name" @cancel="replyingTo = null" />
             <label class="sr-only" for="comment-body">{{ t('torrents.detail.commentPlaceholder') }}</label>
             <textarea
               id="comment-body"
+              ref="commentField"
               v-model="newComment"
               rows="3"
               maxlength="5000"
@@ -316,6 +329,7 @@ interface Comment {
   updatedAt?: string;
   authorId: string;
   author: { id: string; username: string } | null;
+  quote?: import('~~/shared/utils/replies').Quote;
 }
 interface TorrentDetail {
   versions?: import('~~/shared/utils/mediaVersions').Version[];
@@ -424,15 +438,26 @@ async function copyHash() {
 const newComment = ref('');
 const posting = ref(false);
 const commentError = ref<string | null>(null);
+const commentField = ref<HTMLTextAreaElement | null>(null);
+const replyingTo = ref<{ id: string; name: string } | null>(null);
+const jump = useReplyJump(() => torrent.value);
+
+function startReply(id: string, name: string) {
+  replyingTo.value = { id, name };
+  commentField.value?.focus();
+}
 
 async function postComment() {
   if (!newComment.value.trim()) return;
   posting.value = true;
+  const reply = replyingTo.value;
   commentError.value = null;
   try {
-    await $fetch(`/api/torrents/${hash}/comments`, { method: 'POST', body: { content: newComment.value.trim() } });
+    await $fetch(`/api/torrents/${hash}/comments`, { method: 'POST', body: { content: newComment.value.trim(), replyTo: reply?.id } });
     notifyTrophyProgress();
     newComment.value = '';
+    // Unless another message was picked meanwhile
+    if (replyingTo.value === reply) replyingTo.value = null;
     if (commentsPage.value !== 1) commentsPage.value = 1;
     else await refresh();
   } catch (err) {

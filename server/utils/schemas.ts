@@ -6,6 +6,7 @@
 import { BlockList, isIP } from 'net';
 import { z } from 'zod/v4';
 import { sortFields, sortOptions } from '../../shared/utils/catalogFilters';
+import { replyToSchema } from '../../shared/utils/replies';
 import { isReservedUsername } from '../../shared/utils/userModeration';
 
 // ============================================================================
@@ -141,6 +142,7 @@ export const torrentCommentSchema = z.object({
     .trim()
     .min(1, 'Comment cannot be empty')
     .max(5000, 'Comment too long'),
+  replyTo: replyToSchema,
 });
 
 // ============================================================================
@@ -334,6 +336,7 @@ export const forumTopicSchema = z.object({
 export const forumPostSchema = z.object({
   content: z.string().min(1, 'Content is required').max(50000),
   topicId: z.uuid('Invalid topic ID'),
+  replyTo: replyToSchema,
 });
 
 export const forumTopicUpdateSchema = z.object({

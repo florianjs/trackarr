@@ -1,7 +1,7 @@
 import pkg from './package.json';
 
 // One translation file per area, in i18n/locales/<code>/ (issue #43)
-const LOCALE_FILES = ['app.json', 'shop.json', 'messages.json', 'shoutbox.json', 'integrations.json', 'appearance.json', 'payments.json', 'assistant.json', 'safeguards.json', 'updates.json', 'twofactor.json', 'remotepanic.json', 'canary.json', 'federation.json', 'hints.json', 'succession.json', 'watchlist.json', 'profilePrivacy.json'];
+const LOCALE_FILES = ['app.json', 'shop.json', 'messages.json', 'shoutbox.json', 'integrations.json', 'appearance.json', 'payments.json', 'assistant.json', 'safeguards.json', 'updates.json', 'twofactor.json', 'remotepanic.json', 'canary.json', 'federation.json', 'hints.json', 'succession.json', 'watchlist.json', 'replies.json', 'profilePrivacy.json'];
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({

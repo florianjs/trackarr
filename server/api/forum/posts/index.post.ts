@@ -5,6 +5,7 @@ import { forumPosts, forumTopics } from '~~/server/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { validateBody, forumPostSchema } from '~~/server/utils/schemas';
+import { checkPostReply } from '~~/server/utils/replies';
 import { filterPublicText } from '~~/server/utils/slurFilter';
 
 export default defineEventHandler(async (event) => {
@@ -33,6 +34,8 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  await checkPostReply(topic.id, body.replyTo);
+
   const content = await filterPublicText(body.content);
 
   return await db.transaction(async (tx) => {
@@ -43,6 +46,7 @@ export default defineEventHandler(async (event) => {
         topicId: body.topicId,
         authorId: session.user.id,
         content,
+        replyTo: body.replyTo,
       })
       .returning();
 

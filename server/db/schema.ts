@@ -7,6 +7,7 @@ import {
   boolean,
   index,
   uniqueIndex,
+  type AnyPgColumn,
   customType,
   doublePrecision,
   jsonb,
@@ -478,11 +479,13 @@ export const forumPosts = pgTable(
       .notNull()
       .references(() => users.id),
     content: text('content').notNull(),
+    // The post this one answers, in the same topic
+    replyTo: text('reply_to').references((): AnyPgColumn => forumPosts.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   // Posts of a topic in order, their count, the last post of each topic
-  (table) => [index('forum_posts_topic_idx').on(table.topicId, table.createdAt), index('forum_posts_author_idx').on(table.authorId)]
+  (table) => [index('forum_posts_reply_idx').on(table.replyTo).where(sql`${table.replyTo} is not null`), index('forum_posts_topic_idx').on(table.topicId, table.createdAt), index('forum_posts_author_idx').on(table.authorId)]
 );
 
 // ============================================================================
@@ -499,11 +502,13 @@ export const torrentComments = pgTable(
       .notNull()
       .references(() => users.id),
     content: text('content').notNull(),
+    // The comment this one answers, on the same torrent
+    replyTo: text('reply_to').references((): AnyPgColumn => torrentComments.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   // Comments of a torrent, in order
-  (table) => [index('torrent_comments_author_idx').on(table.authorId), index('torrent_comments_torrent_idx').on(table.torrentId, table.createdAt)]
+  (table) => [index('torrent_comments_reply_idx').on(table.replyTo).where(sql`${table.replyTo} is not null`), index('torrent_comments_author_idx').on(table.authorId), index('torrent_comments_torrent_idx').on(table.torrentId, table.createdAt)]
 );
 
 // ============================================================================
@@ -1167,12 +1172,14 @@ export const shoutMessages = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     body: text('body').notNull(),
+    // The message this one answers, in the same channel
+    replyTo: text('reply_to').references((): AnyPgColumn => shoutMessages.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     // Soft delete: the line stays, the text is never sent again
     deletedAt: timestamp('deleted_at'),
     deletedBy: text('deleted_by'),
   },
-  (table) => [index('shout_messages_channel_idx').on(table.channelId, table.createdAt)]
+  (table) => [index('shout_messages_reply_idx').on(table.replyTo).where(sql`${table.replyTo} is not null`), index('shout_messages_channel_idx').on(table.channelId, table.createdAt)]
 );
 
 export const shoutReactions = pgTable(
