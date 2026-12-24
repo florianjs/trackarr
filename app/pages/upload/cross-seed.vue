@@ -158,20 +158,19 @@ function choose(files?: FileList | null) {
   const settings = config.value;
   client = new SeedClient(mode.value, config.value.source, config.value.importPerMinute, '', '', bulk.value);
   run(async signal => {
-    let scanned: SeedRow[] = [];
-    const scan = async () => { scanned = await client.scan(list.map(file => ({
+    const scanned = await client.scan(list.map(file => ({
       name: file.name,
       async read() {
         if (file.size > MAX_TORRENT_BYTES) throw new Error('Too large');
         return new Uint8Array(await file.arrayBuffer());
       },
-    })), signal, done => { showProgress(done, list.length, 0); }); };
+    })), signal, done => { progress.value = done + ' / ' + list.length; },
     // One lost lookup must not throw away thousands of files
-    await runQueue([scan], read => read(), {
+    lookup => runQueue([lookup], ask => ask(), {
       signal,
       onFailed: (_, e) => { throw e; },
       waiting: (_, seconds) => showProgress(list.length, list.length, seconds, 'seed.retry'),
-    });
+    }));
     // Reading a file ignores the signal: do not bring back a cancelled list
     signal.throwIfAborted();
     rows.value = scanned;

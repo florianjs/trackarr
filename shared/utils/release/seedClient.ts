@@ -50,7 +50,8 @@ export class SeedClient {
   }
 
   // Keep file handles, not hundreds of decoded piece lists, in the queue.
-  async scan(inputs: SeedInput[], signal: AbortSignal, progress?: (done: number) => void): Promise<SeedRow[]> {
+  async scan(inputs: SeedInput[], signal: AbortSignal, progress?: (done: number) => void,
+    attempt = (lookup: () => Promise<void>) => lookup()): Promise<SeedRow[]> {
     const rows: SeedRow[] = [];
     const seen = new Set<string>();
     for (const [done, input] of inputs.entries()) {
@@ -65,14 +66,18 @@ export class SeedClient {
       }
     }
     const unique = rows.filter(r => r.status === 'missing');
-    for (let i = 0; i < unique.length; i += 200) {
-      const batch = unique.slice(i, i + 200);
+    // The site takes 200 hashes. Bulk upload sends two per file: the content index
+    // may be empty on an upgraded site, so the original hash has to be asked for.
+    const size = this.acceptOwn ? 100 : 200;
+    for (let i = 0; i < unique.length; i += size) await attempt(async () => {
+      const batch = unique.slice(i, i + size);
       await waitUntil(this.lastLookup + 1050, signal);
       this.lastLookup = Date.now();
       const response = await this.request('/api/torrents/matches', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          hashes: batch.map(r => r.preview!.hash),
+          hashes: [...new Set(batch.flatMap(r => this.acceptOwn
+            ? [r.preview!.hash, r.preview!.original] : [r.preview!.hash]))],
           fingerprints: this.mode === 'rescue' ? [] : batch.map(r => r.preview!.fingerprint),
         }),
       }, signal);
@@ -91,7 +96,7 @@ export class SeedClient {
           row.status = 'same';
         }
       }
-    }
+    });
     return rows;
   }
 

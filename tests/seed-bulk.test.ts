@@ -36,6 +36,30 @@ describe('bulk upload of torrents made for this site', () => {
     expect((await new SeedClient('cross-seed', source, 10).scan([file], signal))[0]!.status).toBe('missing');
   });
 
+  it('finds the original hash without the optional content index, 200 hashes at a time', async () => {
+    const files = Array.from({ length: 101 }, (_, i) => {
+      const data = bencode.encode({ info: { length: 4, name: `Movie.${i}.mkv`, 'piece length': 16384,
+        pieces: createHash('sha1').update(String(i)).digest(), private: 1, source: 'OLD' } });
+      return { name: `${i}.torrent`, read: async () => new Uint8Array(data) };
+    });
+    const asked: string[][] = [];
+    const reads = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
+      const { hashes } = JSON.parse(init.body) as { hashes: string[] };
+      asked.push(hashes);
+      if (asked.length === 2) return new Response(null, { status: 502 });
+      return json(hashes.map(hash => ({ hash, fingerprint: null, approved: true })));
+    }));
+    const originals = await Promise.all(files.map(async f => prepareSeed(await f.read(), 'cross-seed', source).original));
+    // The second lookup fails once: only that lookup is made again
+    const rows = await bulk().scan(files.map(f => ({ ...f, read: () => { reads(); return f.read(); } })), signal, undefined,
+      lookup => lookup().catch(lookup));
+    expect(asked.map(h => h.length)).toEqual([200, 2, 2]);
+    expect(asked.flat()).toEqual(expect.arrayContaining(originals));
+    expect(rows.every(row => row.status === 'matched')).toBe(true);
+    expect(reads).toHaveBeenCalledTimes(101);
+  });
+
   it('keeps refusing them in the cross-seed mode', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(listed)));
     const [row] = await new SeedClient('cross-seed', source, 10).scan([input], signal);
