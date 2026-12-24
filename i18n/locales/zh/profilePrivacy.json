@@ -6,7 +6,7 @@
   "sections": {
     "lastSeen": "最后访问时间",
     "stats": "传输统计、发布数量和加入日期",
-    "uploads": "发布列表",
+    "uploads": "个人资料中的发布列表",
     "trophiesShowcase": "奖杯与展示",
     "bio": "个人简介",
     "forumStats": "论坛统计"
@@ -15,5 +15,6 @@
     "members": "会员",
     "staff": "仅工作人员",
     "onlyMe": "仅自己"
-  }
+  },
+  "uploadsScope": "此设置仅隐藏个人资料中的列表。你的用户名仍可能作为发布者出现在种子列表中。"
 }

@@ -47,6 +47,7 @@
               </select>
             </label>
           </div>
+          <p class="text-sm text-text-secondary">{{ t('profilePrivacy.uploadsScope') }}</p>
           <p class="text-sm text-text-secondary">
             {{ t(privateProfile ? 'profilePrivacy.hiddenPreview' : 'profilePrivacy.preview', {
               visible: memberVisibleCount, total: profilePrivacySections.length,

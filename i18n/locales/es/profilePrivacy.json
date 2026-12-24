@@ -6,7 +6,7 @@
   "sections": {
     "lastSeen": "Última conexión",
     "stats": "Estadísticas, número de subidas y fecha de registro",
-    "uploads": "Lista de subidas",
+    "uploads": "Subidas en mi perfil",
     "trophiesShowcase": "Trofeos y exhibición",
     "bio": "Biografía",
     "forumStats": "Estadísticas del foro"
@@ -15,5 +15,6 @@
     "members": "Miembros",
     "staff": "Solo el equipo",
     "onlyMe": "Solo yo"
-  }
+  },
+  "uploadsScope": "Esto solo oculta la lista de tu perfil. Tu nombre puede seguir apareciendo como uploader en los listados de torrents."
 }
