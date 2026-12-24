@@ -266,18 +266,20 @@ async function handlePostReply() {
   if (!topic.value || !replyContent.value.trim()) return;
 
   posting.value = true;
+  const reply = replyingTo.value;
   try {
     await $fetch('/api/forum/posts', {
       method: 'POST',
       body: {
         topicId: topic.value.id,
         content: replyContent.value,
-        replyTo: replyingTo.value?.id,
+        replyTo: reply?.id,
       },
     });
     notifyTrophyProgress();
     replyContent.value = '';
-    replyingTo.value = null;
+    // Unless another message was picked meanwhile
+    if (replyingTo.value === reply) replyingTo.value = null;
     // Show the reply: it is on the last page, which may be a new one
     const { total, limit } = topic.value.pagination;
     const last = lastPage(total, limit, 1);

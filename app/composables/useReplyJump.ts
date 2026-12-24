@@ -14,7 +14,13 @@ export function useReplyJump(loaded: () => unknown) {
     showMessage(element);
   }
 
-  if (import.meta.client) watch(loaded, show, { flush: 'post' });
+  if (import.meta.client) {
+    watch(loaded, async () => {
+      await show();
+      // Moved to another page meanwhile: a later load must not jump by surprise
+      target = '';
+    }, { flush: 'post' });
+  }
   return (id: string) => {
     target = id;
     void show();

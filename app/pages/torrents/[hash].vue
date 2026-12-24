@@ -449,12 +449,14 @@ function startReply(id: string, name: string) {
 async function postComment() {
   if (!newComment.value.trim()) return;
   posting.value = true;
+  const reply = replyingTo.value;
   commentError.value = null;
   try {
-    await $fetch(`/api/torrents/${hash}/comments`, { method: 'POST', body: { content: newComment.value.trim(), replyTo: replyingTo.value?.id } });
+    await $fetch(`/api/torrents/${hash}/comments`, { method: 'POST', body: { content: newComment.value.trim(), replyTo: reply?.id } });
     notifyTrophyProgress();
     newComment.value = '';
-    replyingTo.value = null;
+    // Unless another message was picked meanwhile
+    if (replyingTo.value === reply) replyingTo.value = null;
     if (commentsPage.value !== 1) commentsPage.value = 1;
     else await refresh();
   } catch (err) {

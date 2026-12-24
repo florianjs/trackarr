@@ -411,15 +411,17 @@ async function send() {
   const body = draft.value.trim();
   if (!body || !activeId.value || sending.value) return;
   const channelId = activeId.value;
+  const reply = replyingTo.value;
   sending.value = true;
   error.value = '';
   try {
-    await $fetch(`/api/shoutbox/channels/${activeId.value}/messages`, { method: 'POST', body: { body, replyTo: replyingTo.value?.id } });
+    await $fetch(`/api/shoutbox/channels/${activeId.value}/messages`, { method: 'POST', body: { body, replyTo: reply?.id } });
     if (active.value?.slug === 'announcements') void refreshNuxtData('member-notices');
     drafts.delete(channelId);
     if (channelId !== activeId.value) return;
     draft.value = '';
-    replyingTo.value = null;
+    // Unless another message was picked meanwhile
+    if (replyingTo.value === reply) replyingTo.value = null;
     stickToBottom.value = true;
     await loadFeed(false);
   } catch (err) {
@@ -440,7 +442,7 @@ function startReply(m: Shout) {
 }
 
 /** Show the message a reply quotes, loading earlier ones when needed */
-const MAX_LOOKBACK = 10;
+const MAX_LOOKBACK = 20;
 async function showOriginal(id: string) {
   const channelId = activeId.value;
   for (let i = 0; i <= MAX_LOOKBACK; i++) {
@@ -448,7 +450,7 @@ async function showOriginal(id: string) {
     const element = document.getElementById(`shout-${id}`);
     if (element) return showMessage(element);
     const before = feed.value?.messages[0]?.id;
-    if (!feed.value?.hasMore || loadingOlder.value) return;
+    if (i === MAX_LOOKBACK || !feed.value?.hasMore || loadingOlder.value) return;
     await loadOlder();
     // Failed, or the member moved to another channel
     if (channelId !== activeId.value || feed.value?.messages[0]?.id === before) return;
