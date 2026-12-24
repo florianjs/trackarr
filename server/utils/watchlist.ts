@@ -8,8 +8,8 @@ const published = and(eq(t.isActive, true), eq(t.isApproved, true));
 /** When members could first see a release: approval can come days after the upload */
 const publishedAt = sql`coalesce(${t.approvedAt}, ${t.createdAt})`;
 const isNewUpload = sql<boolean>`${publishedAt} > coalesce(${w.lastViewedAt}, ${w.createdAt})`;
-// An uploader who made their profile private is no longer followed from here
-const isHidden = sql<boolean>`coalesce(${p.privateProfile}, false)`;
+// An uploader who hid their profile, or its uploads, is no longer followed from here
+export const isHidden = sql<boolean>`(coalesce(${p.privateProfile}, false) or coalesce(${p.profilePrivacy}->>'uploads', 'members') <> 'members')`;
 
 export interface Viewer { id: string; isAdmin?: boolean; isModerator?: boolean }
 

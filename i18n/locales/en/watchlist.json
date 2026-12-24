@@ -14,7 +14,7 @@
       "uploader": "You do not follow anyone yet. Use the Follow button on an uploader's profile."
     },
     "newUploads": "{count} new upload | {count} new uploads",
-    "unavailable": "This profile is now private.",
+    "unavailable": "This member now hides their uploads.",
     "toggle": {
       "torrent": "Save to watchlist",
       "uploader": "Follow uploader"

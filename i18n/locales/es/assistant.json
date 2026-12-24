@@ -20,7 +20,7 @@
     "bulk": "Categoría de la selección",
     "tmdb": "Envía los títulos seleccionados a TMDB para obtener sinopsis y carteles. Revisa las coincidencias dudosas antes de publicar.",
     "qbit": "Configura QBITTORRENT_URL, QBITTORRENT_USERNAME y QBITTORRENT_PASSWORD localmente. La CLI añade los torrents aprobados detenidos en qBittorrent 5 y solicita una verificación.",
-    "limit": "Máximo 1000 torrents y 64 MB por ZIP. Usa la CLI para lotes mayores.",
+    "limit": "Máximo {count} torrents a la vez. Usa la CLI para lotes mayores.",
     "recheck": "Añade el torrent en pausa, elige la carpeta de datos y fuerza la verificación. Reanuda al 100 %.",
     "replace": "Sustituye la URL de anuncio solo en torrents privados confirmados en este tracker.",
     "secret": "No compartas estos archivos. Contienen tu passkey.",
@@ -35,7 +35,16 @@
     "failed": "Error al subir",
     "request": "Error de solicitud (HTTP {status}). Comprueba tus permisos e inténtalo de nuevo.",
     "error": "Comprueba la conexión y los archivos e inténtalo de nuevo.",
-    "wait": "Límite alcanzado · se reanuda en {seconds} s"
+    "wait": "Límite alcanzado · se reanuda en {seconds} s",
+    "bulkTitle": "Subida masiva",
+    "bulkIntro": "Publica muchos archivos .torrent existentes de una vez. Elige una carpeta: también se leen las subcarpetas y se reconocen los lanzamientos que ya están en el catálogo.",
+    "bulkReview": "Las categorías y descripciones se sugieren a partir de los nombres. Revísalas antes de publicar.",
+    "bulkResume": "Si detienes el proceso o cierras la pestaña, elige de nuevo la misma carpeta. Lo ya publicado se omite.",
+    "bulkTime": "Selección: {count} · al menos {minutes} min con tu límite de subida",
+    "keepOpen": "Mantén esta pestaña abierta y visible.",
+    "leave": "Hay subidas en curso que se detendrán si sales de esta página. ¿Salir de todos modos?",
+    "retry": "Problema de conexión o del servidor · nuevo intento en {seconds} s",
+    "zipPartial": "Archivos sin descargar: {count}. Inténtalo de nuevo para obtenerlos."
   },
   "assistant": {
     "import": "Importar un .torrent",

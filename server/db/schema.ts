@@ -12,6 +12,7 @@ import {
   jsonb,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
+import type { PartialProfilePrivacy } from '../../shared/utils/profilePrivacy';
 
 // Custom type for bytea (binary data)
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -1217,6 +1218,7 @@ export type NewPanicState = typeof panicState.$inferInsert;
 export const memberPreferences = pgTable('member_preferences', {
   userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   privateProfile: boolean('private_profile').notNull().default(false),
+  profilePrivacy: jsonb('profile_privacy').$type<PartialProfilePrivacy>().notNull().default({}),
   bio: text('bio').notNull().default(''),
   titleId: text('title_id'),
   frameId: text('frame_id'),

@@ -14,7 +14,7 @@
       "uploader": "Vous ne suivez personne. Utilisez le bouton Suivre sur le profil d'un uploadeur."
     },
     "newUploads": "{count} nouvel upload | {count} nouveaux uploads",
-    "unavailable": "Ce profil est devenu privé.",
+    "unavailable": "Ce membre masque désormais ses uploads.",
     "toggle": {
       "torrent": "Enregistrer dans ma liste",
       "uploader": "Suivre l'uploadeur"

@@ -20,7 +20,7 @@
     "bulk": "Category for selection",
     "tmdb": "Send the selected film and series titles to TMDB for synopses and posters. Review ambiguous matches before publishing.",
     "qbit": "Set QBITTORRENT_URL, QBITTORRENT_USERNAME and QBITTORRENT_PASSWORD locally. The CLI adds approved matches stopped to qBittorrent 5 and requests a recheck.",
-    "limit": "Up to 1000 torrents and 64 MB per ZIP. Use the CLI for larger batches.",
+    "limit": "Up to {count} torrents at a time. Use the CLI for larger batches.",
     "recheck": "Add the new torrent paused, select the existing data folder and force a recheck. Resume at 100%.",
     "replace": "Replace the announce URL only for private torrents confirmed on this tracker.",
     "secret": "Keep these files private. They contain your passkey.",
@@ -35,7 +35,16 @@
     "failed": "Upload failed",
     "request": "Request failed (HTTP {status}). Check your access and try again.",
     "error": "Check your connection and files, then try again.",
-    "wait": "Rate limit · resuming in {seconds} s"
+    "wait": "Rate limit · resuming in {seconds} s",
+    "bulkTitle": "Bulk upload",
+    "bulkIntro": "Publish many existing .torrent files at once. Choose a folder: subfolders are read too, and releases already in the catalogue are recognised.",
+    "bulkReview": "Categories and descriptions are suggested from the names. Check them before publishing.",
+    "bulkResume": "If you stop or close the tab, choose the same folder again. Published releases are skipped.",
+    "bulkTime": "Selected: {count} · at least {minutes} min at your upload limit",
+    "keepOpen": "Keep this tab open and visible.",
+    "leave": "Uploads are still running and stop if you leave this page. Leave anyway?",
+    "retry": "Connection or server problem · new try in {seconds} s",
+    "zipPartial": "Files not downloaded: {count}. Try again to get them."
   },
   "assistant": {
     "import": "Import a .torrent",

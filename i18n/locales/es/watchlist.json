@@ -14,7 +14,7 @@
       "uploader": "Aún no sigues a nadie. Usa el botón Seguir en el perfil de un uploader."
     },
     "newUploads": "{count} subida nueva | {count} subidas nuevas",
-    "unavailable": "Este perfil ahora es privado.",
+    "unavailable": "Este miembro ahora oculta sus subidas.",
     "toggle": {
       "torrent": "Guardar en mi lista",
       "uploader": "Seguir al uploader"

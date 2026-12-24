@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../../db';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { validateBody } from '../../utils/schemas';
-import { visibleTo } from '../../utils/watchlist';
+import { isHidden, visibleTo } from '../../utils/watchlist';
 import { WATCHLIST_LIMIT, watchTargetSchema } from '../../../shared/utils/watchlist';
 
 /** POST /api/watchlist: save a torrent or follow an uploader. Safe to repeat. */
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
     target = { torrentId: row.id };
   } else {
     if (targetId === user.id) throw createError({ statusCode: 400, message: 'You cannot follow yourself' });
-    const [row] = await db.select({ id: u.id, hidden: p.privateProfile }).from(u)
+    const [row] = await db.select({ id: u.id, hidden: isHidden }).from(u)
       .leftJoin(p, eq(p.userId, u.id)).where(eq(u.id, targetId)).limit(1);
     if (!row) throw createError({ statusCode: 404, message: 'User not found' });
     if (row.hidden) throw createError({ statusCode: 403, message: 'Private profile' });

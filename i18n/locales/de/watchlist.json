@@ -14,7 +14,7 @@
       "uploader": "Du folgst noch niemandem. Nutze die Schaltfläche Folgen im Profil eines Uploaders."
     },
     "newUploads": "{count} neuer Upload | {count} neue Uploads",
-    "unavailable": "Dieses Profil ist jetzt privat.",
+    "unavailable": "Dieses Mitglied verbirgt jetzt seine Uploads.",
     "toggle": {
       "torrent": "Auf die Merkliste setzen",
       "uploader": "Uploader folgen"

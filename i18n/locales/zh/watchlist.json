@@ -14,7 +14,7 @@
       "uploader": "你还没有关注任何人。请在上传者的个人资料页点击“关注”。"
     },
     "newUploads": "{count} 个新上传 | {count} 个新上传",
-    "unavailable": "此个人资料已设为私密。",
+    "unavailable": "该会员现已隐藏其发布内容。",
     "toggle": {
       "torrent": "收藏到关注列表",
       "uploader": "关注上传者"
