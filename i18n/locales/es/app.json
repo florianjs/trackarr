@@ -1247,6 +1247,8 @@
       "taglineDefault": "Texto por defecto",
       "resetTagline": "Usar el predeterminado",
       "resetLinks": "Restaurar enlaces por defecto",
+      "iconSize": "Tamaño de los iconos",
+      "iconSizeDescription": "Tamaño en píxeles de los iconos del pie de página.",
       "save": "Guardar pie de página",
       "saved": "Guardado",
       "invalid": "Cada enlace necesita una etiqueta y una URL http(s) o mailto."

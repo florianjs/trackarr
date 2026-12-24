@@ -13,7 +13,9 @@ import {
   type FreeleechState,
 } from '../../shared/utils/freeleech';
 import {
+  DEFAULT_FOOTER_ICON_SIZE,
   DEFAULT_FOOTER_LINKS,
+  parseFooterIconSize,
   parseFooterLinks,
   type FooterLink,
 } from '../../shared/utils/footerLinks';
@@ -53,6 +55,7 @@ export const SETTINGS_KEYS = {
   AUTH_SUBTITLE: 'auth_subtitle',
   FOOTER_TEXT: 'footer_text',
   FOOTER_LINKS: 'footer_links', // JSON array of { icon, label, url }
+  FOOTER_ICON_SIZE: 'footer_icon_size', // icon size in px (12-32)
   FOOTER_TAGLINE: 'footer_tagline',
   PAGE_TITLE_SUFFIX: 'page_title_suffix',
   WELCOME_MESSAGE: 'welcome_message',
@@ -649,6 +652,12 @@ export async function getFooterLinks(): Promise<FooterLink[]> {
   } catch {
     return DEFAULT_FOOTER_LINKS;
   }
+}
+
+/** Footer icon size in pixels; the default when unset or invalid */
+export async function getFooterIconSize(): Promise<number> {
+  const value = await getSetting(SETTINGS_KEYS.FOOTER_ICON_SIZE);
+  return parseFooterIconSize(value) ?? DEFAULT_FOOTER_ICON_SIZE;
 }
 
 /**

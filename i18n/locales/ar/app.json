@@ -1247,6 +1247,8 @@
       "taglineDefault": "النص الافتراضي",
       "resetTagline": "استخدام الافتراضي",
       "resetLinks": "استعادة الروابط الافتراضية",
+      "iconSize": "حجم الأيقونات",
+      "iconSizeDescription": "حجم أيقونات التذييل بالبكسل.",
       "save": "حفظ التذييل",
       "saved": "تم الحفظ",
       "invalid": "يحتاج كل رابط إلى تسمية ورابط http(s) أو mailto."

@@ -63,7 +63,7 @@
           />
           <span v-if="footerTagline" class="text-text-muted/80">{{ footerTagline }}</span>
         </div>
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4" :style="{ fontSize: `${footerIconSize}px` }">
           <!-- Yellow canary: here while the warrant canary stands, gone otherwise -->
           <NuxtLink
             v-if="canaryAlive"
@@ -72,7 +72,7 @@
             :aria-label="canaryTitle"
             class="text-yellow-400 hover:text-yellow-300 transition-colors"
           >
-            <Icon name="ph:bird-fill" class="block text-lg" />
+            <Icon name="ph:bird-fill" class="block" />
           </NuxtLink>
           <a
             v-for="link in footerLinks"
@@ -84,7 +84,7 @@
             :aria-label="link.label"
             class="text-text-muted hover:text-text-primary transition-colors"
           >
-            <Icon :name="link.icon" class="block text-lg" />
+            <Icon :name="link.icon" class="block" />
           </a>
         </div>
       </footer>
@@ -159,6 +159,7 @@ const { data: branding } = await useSharedFetch<{
   footerText: string | null;
   pageTitleSuffix: string | null;
   footerLinks?: FooterLink[];
+  footerIconSize?: number;
   footerTagline?: string | null;
   trophiesEnabled?: boolean;
   demoMode?: boolean;
@@ -186,6 +187,9 @@ const canaryTitle = computed(() =>
 // Footer links and tagline are editable by admins (Admin > Branding)
 const footerLinks = computed(
   () => branding.value?.footerLinks ?? DEFAULT_FOOTER_LINKS
+);
+const footerIconSize = computed(
+  () => parseFooterIconSize(branding.value?.footerIconSize) ?? DEFAULT_FOOTER_ICON_SIZE
 );
 const footerTagline = computed(() => {
   const tagline = branding.value?.footerTagline;

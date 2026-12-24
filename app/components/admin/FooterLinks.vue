@@ -92,6 +92,33 @@
         </div>
       </div>
 
+      <!-- Icon size -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-text-muted">{{ t('admin.footer.iconSize') }}</p>
+          <output class="text-xs text-text-secondary tabular-nums">{{ iconSize }} px</output>
+        </div>
+        <p class="text-xs text-text-muted">{{ t('admin.footer.iconSizeDescription') }}</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <input
+            v-model.number="iconSize"
+            type="range"
+            :min="MIN_FOOTER_ICON_SIZE"
+            :max="MAX_FOOTER_ICON_SIZE"
+            step="1"
+            class="flex-1 min-w-[180px]"
+            :aria-label="t('admin.footer.iconSize')"
+          />
+          <div
+            class="flex items-center gap-3 rounded border border-border bg-bg-tertiary/50 px-3 py-2 text-text-muted"
+            :style="{ fontSize: `${iconSize}px` }"
+            aria-hidden="true"
+          >
+            <Icon v-for="icon in SIZE_PREVIEW_ICONS" :key="icon" :name="icon" class="block" />
+          </div>
+        </div>
+      </div>
+
       <div class="flex items-center gap-3">
         <button class="btn btn-primary !py-2 text-xs" :disabled="saving" @click="save">
           {{ t('admin.footer.save') }}
@@ -108,11 +135,15 @@ import type { FooterLink } from '~~/shared/utils/footerLinks';
 
 const { t } = useI18n();
 
-const { data } = await useFetch<{ links: FooterLink[]; tagline: string | null }>(
+// Example icons next to the size slider, matching the footer's sizing
+const SIZE_PREVIEW_ICONS = ['ph:instagram-logo', 'ph:pinterest-logo', 'ph:x-logo', 'ph:discord-logo'];
+
+const { data } = await useFetch<{ links: FooterLink[]; tagline: string | null; iconSize: number }>(
   '/api/admin/footer'
 );
 
 const links = ref<FooterLink[]>((data.value?.links ?? DEFAULT_FOOTER_LINKS).map((l) => ({ ...l })));
+const iconSize = ref<number>(parseFooterIconSize(data.value?.iconSize) ?? DEFAULT_FOOTER_ICON_SIZE);
 const useDefaultTagline = ref(data.value?.tagline == null);
 const tagline = ref(data.value?.tagline ?? '');
 const saving = ref(false);
@@ -126,21 +157,26 @@ function move(index: number, delta: number) {
 
 async function save() {
   error.value = null;
-  if (parseFooterLinks(links.value) === null) {
+  if (parseFooterLinks(links.value) === null || parseFooterIconSize(iconSize.value) === null) {
     error.value = t('admin.footer.invalid');
     return;
   }
 
   saving.value = true;
   try {
-    const res = await $fetch<{ links: FooterLink[]; tagline: string | null }>('/api/admin/footer', {
-      method: 'PUT',
-      body: {
-        links: links.value,
-        tagline: useDefaultTagline.value ? null : tagline.value,
-      },
-    });
+    const res = await $fetch<{ links: FooterLink[]; tagline: string | null; iconSize: number }>(
+      '/api/admin/footer',
+      {
+        method: 'PUT',
+        body: {
+          links: links.value,
+          iconSize: iconSize.value,
+          tagline: useDefaultTagline.value ? null : tagline.value,
+        },
+      }
+    );
     links.value = res.links.map((l) => ({ ...l }));
+    iconSize.value = parseFooterIconSize(res.iconSize) ?? DEFAULT_FOOTER_ICON_SIZE;
     // The site footer reads /api/branding
     await refreshNuxtData();
     saved.value = true;
