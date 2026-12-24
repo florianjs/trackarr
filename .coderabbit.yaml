@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_approvals:
+    # Mark the pull request as "Changes requested" while blocking findings are
+    # open, then approve once they are resolved and the last commit is reviewed
+    enabled: true
+    # Smaller findings stay plain comments
+    min_blocking_severity: major
+    # Authors cannot lift the block on their own pull request
+    allow_author_approval: false
