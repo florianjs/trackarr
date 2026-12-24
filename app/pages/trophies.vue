@@ -58,8 +58,12 @@ const { celebrate, condition } = useTrophyToast();
 const notices = useNotificationStore();
 const profile = computed(() => '/users/' + user.value?.id + '?edit=1');
 const { data, error, refresh } = await useFetch('/api/trophies');
-if (error.value?.statusCode === 404) throw createError({ statusCode: 404 });
-const items = computed(() => data.value?.items ?? []);
+// When the site-wide trophy switch is off, /api/trophies returns 404. Points-
+// only quests and milestones must still be visible, so do not abort the page:
+// hide the trophy list but keep the quest card and the points summary.
+const trophiesOff = computed(() => error.value?.statusCode === 404);
+if (error.value && !trophiesOff.value) throw createError({ statusCode: error.value.statusCode });
+const items = computed(() => trophiesOff.value ? [] : data.value?.items ?? []);
 type Entry = typeof items.value[number];
 const filter = ref(useRoute().query.tab === 'shop' ? 'shop' : 'all');
 const tabs = [

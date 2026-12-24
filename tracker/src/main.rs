@@ -167,8 +167,23 @@ async fn main() {
     )
     .await;
 
-    // Credit earned since the last flush must not be lost on restart
-    tracker.flush().await;
+    // Credit earned since the last flush must not be lost on restart. Retry
+    // until the flush succeeds so pending quest writes are not lost on exit.
+    // The separate accounting commit is idempotent: replaying it is safe.
+    let flush_deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        match tracker.ledger.flush(&tracker.pool).await {
+            Ok(_) => break,
+            Err(err) if std::time::Instant::now() < flush_deadline => {
+                tracing::warn!("shutdown flush failed, retrying: {err}");
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+            Err(err) => {
+                tracing::error!("shutdown flush failed after retry deadline: {err}");
+                break;
+            }
+        }
+    }
     if let Some(path) = &tracker.config.snapshot_path {
         match tracker.save_snapshot(path) {
             Ok(count) => tracing::info!("saved {count} peers to {}", path.display()),

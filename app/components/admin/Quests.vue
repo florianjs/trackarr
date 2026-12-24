@@ -27,6 +27,7 @@
           <input v-model.trim="step.trophyId" class="input text-center" type="text" :placeholder="t('quests.trophyIdPlaceholder')" />
         </template>
       </div>
+      <p class="text-xs text-text-secondary">{{ t('quests.milestoneHelp') }}</p>
       <button class="btn btn-primary" :disabled="busy" @click="saveSettings">{{ t('common.save') }}</button>
     </div>
 

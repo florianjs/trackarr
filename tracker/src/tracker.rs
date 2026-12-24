@@ -656,6 +656,10 @@ impl Tracker {
                     tracing::error!("settings reload failed: {err}");
                 }
             }
+            Invalidation::PurgeLedgerUser(user_id) => {
+                self.ledger.purge_user(&user_id);
+                tracing::debug!("purged pending ledger entries for user {user_id}");
+            }
         }
     }
 

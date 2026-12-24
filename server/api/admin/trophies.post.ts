@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../../db';
-import { trophies, uploads } from '../../db/schema';
+import { quests, trophies, uploads } from '../../db/schema';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { requireAdminSession } from '../../utils/adminAuth';
 import { logAdminAction } from '../../utils/adminLog';
 import { memberImage } from '../../utils/memberImage';
 import { validateBody } from '../../utils/schemas';
 import { trophySchema } from '../../../shared/utils/trophies';
+import { getSetting, SETTINGS_KEYS } from '../../utils/settings';
 
 const mutation = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), item: trophySchema }),
@@ -56,6 +57,23 @@ export default defineEventHandler(async event => {
     if (body.action === 'toggle') {
       const [updated] = await tx.update(trophies).set({ enabled: body.enabled }).where(where).returning();
       return updated!;
+    }
+    // A trophy already assigned as a quest or milestone reward cannot be
+    // reclassified to shop-bought (price) or discovered (secret), otherwise a
+    // member could receive ownership without paying or discovering it.
+    if (body.action !== 'delete' && (body.item.metric === 'price' || body.item.secret === true)) {
+      const [usedAsQuest] = await tx.select({ id: quests.id }).from(quests)
+        .where(eq(quests.rewardTrophyId, current.id)).limit(1);
+      if (usedAsQuest) {
+        throw createError({ statusCode: 400, message: 'Trophy is used as a quest reward and cannot be reclassified' });
+      }
+      const ladderRaw = await getSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, tx);
+      if (ladderRaw) {
+        const ladder = JSON.parse(ladderRaw);
+        if (Array.isArray(ladder) && ladder.some((step: { trophyId: string | null }) => step.trophyId === current.id)) {
+          throw createError({ statusCode: 400, message: 'Trophy is used as a milestone reward and cannot be reclassified' });
+        }
+      }
     }
     const image = next?.name ?? (body.action === 'delete' || body.removeImage ? null : current.image);
     const [updated] = await tx.update(trophies).set(body.action === 'delete'

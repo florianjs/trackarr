@@ -150,6 +150,16 @@ impl Ledger {
         self.lock().merge(pending);
     }
 
+    /// Remove every pending entry for a user: used when an account is deleted
+    /// so a later flush cannot recreate quest or seed activity for it.
+    pub fn purge_user(&self, user_id: &Arc<str>) {
+        let mut pending = self.lock();
+        pending.users.remove(user_id);
+        pending.seed_time.retain(|(u, _), _| u != user_id);
+        pending.daily_seed.retain(|(u, _), _| u != user_id);
+        pending.reseed_answers.retain(|(u, _, _), _| u != user_id);
+    }
+
     pub async fn flush(&self, pool: &Pool) -> Result<usize, String> {
         let pending = self.take();
         if pending.is_empty() {
@@ -302,7 +312,10 @@ async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
         // Exclude answers whose parent torrent was deleted after the answer
         // entered the ledger but before the flush. Otherwise the foreign key
         // on reseed_answers.torrent_id fails and rolls back the entire batch,
-        // blocking unrelated accounting forever.
+        // blocking unrelated accounting forever. Also exclude answers whose
+        // Source Watch call has been cancelled: the ledger checks call
+        // eligibility at the durable handoff so a cancelled reseed call cannot
+        // award quest credit even if the tracker's cache is stale.
         let statement = tx
             .prepare_cached(
                 "WITH incoming(user_id, torrent_id, call_until, day) AS ( \
@@ -311,6 +324,8 @@ async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
                    SELECT i.user_id, i.torrent_id, i.call_until, i.day \
                    FROM incoming i \
                    INNER JOIN torrents t ON t.id = i.torrent_id \
+                   INNER JOIN source_watch sw ON sw.torrent_id = i.torrent_id \
+                      AND sw.call_until IS NOT NULL AND sw.call_until = i.call_until \
                  ), inserted AS ( \
                    INSERT INTO reseed_answers (user_id, torrent_id, call_until, day) \
                    SELECT user_id, torrent_id, call_until, DATE '1970-01-01' + day FROM valid \
