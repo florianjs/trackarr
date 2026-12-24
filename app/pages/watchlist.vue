@@ -80,6 +80,7 @@ interface Category {
   subcategories?: Category[];
 }
 interface Watchlist {
+  type: WatchType;
   at: string;
   counts: { torrents: number; newTorrents: number; uploaders: number; newUploads: number };
   pagination: { page: number; limit: number; total: number; pages: number };
@@ -133,10 +134,12 @@ const fresh = computed(() => (type.value === 'torrent' ? data.value?.counts.newT
 // the visit is only recorded on the way out, with the date it began.
 const opened = new Set<WatchType>();
 let startedAt: string | undefined;
-watch([type, data], () => {
+// The previous tab stays in `data` while the next one loads: only what the
+// server answered was seen.
+watch(data, () => {
   if (!import.meta.client || !data.value) return;
   startedAt ??= data.value.at;
-  opened.add(type.value);
+  opened.add(data.value.type);
 }, { immediate: true });
 function leave() {
   if (!startedAt || !opened.size) return;

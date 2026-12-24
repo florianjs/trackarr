@@ -1,11 +1,11 @@
-import { desc, inArray } from 'drizzle-orm';
+import { and, desc, inArray } from 'drizzle-orm';
 import { schema } from '../../db';
 import { getStatsMany } from '../../redis/cache';
 import { catalogPage } from '../../utils/catalogPage';
 import { categoryBranch } from '../../utils/categoryBranch';
 import { versionCounts } from '../../utils/releaseVersions';
 import { validateQuery } from '../../utils/schemas';
-import { followedUploaders, latestUploads, savedTorrents } from '../../utils/watchlist';
+import { followedUploaders, latestUploads, savedTorrents, visibleTo } from '../../utils/watchlist';
 import { sortSaved, watchlistQuerySchema } from '../../../shared/utils/watchlist';
 
 /**
@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     const open = page.filter((row) => !row.hidden).map((row) => row.id);
     const uploads = open.length ? await latestUploads(open) : [];
     return {
-      at, counts, pagination: pagination(matching.length), torrents: [],
+      type: query.type, at, counts, pagination: pagination(matching.length), torrents: [],
       uploaders: page.map((row) => ({
         ...row,
         avatarUrl: row.hidden ? null : row.avatarUrl,
@@ -56,7 +56,7 @@ export default defineEventHandler(async (event) => {
   const page = sortSaved(matching, query.sort, allStats).slice(offset, offset + query.limit);
   const hashes = page.map((row) => row.infoHash);
   const rows = hashes.length
-    ? await catalogPage(inArray(schema.torrents.infoHash, hashes), desc(schema.torrents.createdAt), hashes.length, 0)
+    ? await catalogPage(and(inArray(schema.torrents.infoHash, hashes), visibleTo(user)), desc(schema.torrents.createdAt), hashes.length, 0)
     : [];
   const [versions, stats] = await Promise.all([
     versionCounts(rows.filter((row) => row.isActive && row.isApproved)),
@@ -65,7 +65,7 @@ export default defineEventHandler(async (event) => {
   const byHash = new Map(rows.map((row) => [row.infoHash, row]));
 
   return {
-    at, counts, pagination: pagination(matching.length), uploaders: [],
+    type: query.type, at, counts, pagination: pagination(matching.length), uploaders: [],
     torrents: page.flatMap(({ infoHash, isNew }) => {
       const row = byHash.get(infoHash);
       if (!row) return [];
