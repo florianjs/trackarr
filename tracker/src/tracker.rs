@@ -391,10 +391,11 @@ impl Tracker {
         // An announce spanning midnight must not push all seconds into the later day.
         if seeding_credit.seconds > 0 {
             let mut remaining = seeding_credit.seconds;
-            let mut cursor = outcome
-                .previous
-                .as_ref()
-                .map_or(now.saturating_sub(seeding_credit.seconds * 1000), |p| p.updated_at);
+            // Anchor at the start of the credited trailing window. The cap in
+            // `seeding_credit` already bounds how far back it reaches; walking
+            // from `previous.updated_at` would credit a second peer's seconds
+            // to the wrong day when its last update predates the window.
+            let mut cursor = now.saturating_sub(seeding_credit.seconds * 1000);
             while remaining > 0 {
                 let day = ledger::utc_day(cursor);
                 let day_end_ms = (day as u64 + 1) * ledger::DAY_MS;

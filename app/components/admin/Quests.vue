@@ -11,13 +11,14 @@
         </label>
         <label class="flex items-center gap-2 text-sm"><input v-model="settings.autoClaim" type="checkbox" /> Auto-claim completed quests</label>
       </div>
-      <div class="grid grid-cols-7 gap-1 text-xs">
-        <span class="font-semibold text-text-muted">Days</span>
-        <span class="font-semibold text-text-muted">Points</span>
-        <span class="font-semibold text-text-muted">Trophy</span>
+      <div class="grid grid-cols-3 gap-1 text-xs">
+        <span class="font-semibold text-text-muted">{{ t('quests.milestoneDays') }}</span>
+        <span class="font-semibold text-text-muted">{{ t('quests.milestonePoints') }}</span>
+        <span class="font-semibold text-text-muted">{{ t('quests.milestoneTrophy') }}</span>
         <template v-for="step in settings.ladder" :key="step.days">
+          <span class="text-center">{{ step.days }}</span>
           <input v-model.number="step.rewardPoints" class="input text-center" type="number" min="0" :max="500" />
-          <input v-model.trim="step.trophyId" class="input text-center" type="text" placeholder="Trophy ID" />
+          <input v-model.trim="step.trophyId" class="input text-center" type="text" :placeholder="t('quests.trophyIdPlaceholder')" />
         </template>
       </div>
       <button class="btn btn-primary" :disabled="busy" @click="saveSettings">{{ t('common.save') }}</button>
@@ -53,10 +54,23 @@ const { t } = useI18n();
 const notices = useNotificationStore();
 const busy = ref(false);
 const { data: settings, refresh: refreshSettings } = await useFetch<any>('/api/admin/quests/settings');
-const { data: quests, pending: questsPending, error: questsError } = await useFetch<any[]>('/api/admin/quests');
+const { data: quests, pending: questsPending, error: questsError, refresh } = await useFetch<any[]>('/api/admin/quests');
 const refreshQuests = () => { questsError.value = undefined; void refresh(); };
 const draft = reactive({ name: '', description: '', cadence: 'daily', metric: 'seed_seconds', target: 3600, rewardPoints: 0, rewardTrophyId: null as string | null, enabled: true, sortOrder: 0 });
-async function saveSettings() { busy.value = true; try { await $fetch('/api/admin/quests/settings', { method: 'PUT', body: settings.value }); await refreshSettings(); notices.success(t('common.saved')); } catch { notices.error(t('common.error')); } finally { busy.value = false; } }
+async function saveSettings() {
+  busy.value = true;
+  try {
+    // An emptied trophy input must be sent as null, not '': the settings
+    // schema accepts null but rejects empty strings.
+    const ladder = settings.value.ladder.map(step => ({
+      ...step,
+      trophyId: step.trophyId === '' ? null : step.trophyId,
+    }));
+    await $fetch('/api/admin/quests/settings', { method: 'PUT', body: { ...settings.value, ladder } });
+    await refreshSettings();
+    notices.success(t('common.saved'));
+  } catch { notices.error(t('common.error')); } finally { busy.value = false; }
+}
 async function create() { busy.value = true; try { await $fetch('/api/admin/quests', { method: 'POST', body: draft }); Object.assign(draft, { name: '', description: '', target: 3600, rewardPoints: 0, rewardTrophyId: null }); await refresh(); } catch { notices.error(t('common.error')); } finally { busy.value = false; } }
 async function update(quest: any) { busy.value = true; try { await $fetch(`/api/admin/quests/${quest.id}`, { method: 'PUT', body: { name: quest.name, description: quest.description, cadence: quest.cadence, metric: quest.metric, target: quest.target, rewardPoints: quest.rewardPoints, rewardTrophyId: quest.rewardTrophyId, enabled: quest.enabled, sortOrder: quest.sortOrder } }); } catch { notices.error(t('common.error')); await refresh(); } finally { busy.value = false; } }
 async function remove(id: string) { if (!await requestConfirmation(t('common.delete'))) return; busy.value = true; try { await $fetch(`/api/admin/quests/${id}`, { method: 'DELETE' }); await refresh(); } catch { notices.error(t('common.error')); } finally { busy.value = false; } }

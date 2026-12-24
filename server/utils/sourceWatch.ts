@@ -66,6 +66,9 @@ export async function collectSources(database:Database, feed:WatchFeed, now = Da
   const boot = now - (status?.uptimeSeconds ?? 0) * 1000;
   const valid = status?.published && status.updatedAt >= boot - 2000 &&
     status.updatedAt <= now + 2000 && now - status.updatedAt <= pulseTTL;
+  // Torrents whose reseed call the collector clears this scan: evict their
+  // tracker cache row after each transaction commits.
+  const clearedCalls = new Set<string>();
   for (let pass = 0; pass < 8; pass++) {
     const more = await database.transaction(async tx => {
       let state = await stateOf(tx,true);
@@ -104,7 +107,14 @@ export async function collectSources(database:Database, feed:WatchFeed, now = Da
         const changes = rows.flatMap(({id,hash}, i) => {
           const {seeders,completed} = readings[i]!;
           if (![seeders,completed].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid source counters');
-          return kept.has(hash) ? [{torrentId:id,...observe(saved.get(id),now,state.epoch,seeders,completed)}] : [];
+          const previous = saved.get(id);
+          const entry = kept.has(hash) ? [{torrentId:id,...observe(saved.get(id),now,state.epoch,seeders,completed)}] : [];
+          const newCall = entry[0]?.callUntil ?? null;
+          const previousCall = previous?.callUntil ?? null;
+          // A reseed call that just ended: the tracker caches call_until for up
+          // to 30 s, so evict it once this transaction commits.
+          if (previousCall && previousCall > now && !newCall) clearedCalls.add(hash);
+          return entry;
         });
         if (changes.length) await tx.insert(w).values(changes).onConflictDoUpdate({target:w.torrentId,set:{
           measured:sql`excluded.measured`,history:sql`excluded.history`,alert:sql`excluded.alert`,
@@ -119,6 +129,10 @@ export async function collectSources(database:Database, feed:WatchFeed, now = Da
       await save(tx,state);
       return state.cursor !== null;
     });
+    // Publish cache eviction for cleared reseed calls after the transaction
+    // commits, as changeWatch does.
+    for (const hash of clearedCalls) invalidateTrackerTorrentCache(hash);
+    clearedCalls.clear();
     if (!more) break;
   }
 }
