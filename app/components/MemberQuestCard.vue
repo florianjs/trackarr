@@ -15,7 +15,7 @@
     <div class="grid grid-cols-7 gap-1" :aria-label="t('quests.thisWeek')">
       <span v-for="day in data.week" :key="day.day" class="h-2 rounded-full" :class="[day.qualified ? 'bg-success' : 'bg-border', day.isToday ? 'ring-2 ring-current ring-offset-1' : '']" :title="day.day" />
     </div>
-    <div class="grid grid-cols-8 gap-1" aria-label="{{ t('quests.bestStreak') }}">
+    <div class="grid grid-cols-8 gap-1" :aria-label="t('quests.bestStreak')">
       <template v-for="(day, index) in data.days" :key="day.day"><span class="h-2 rounded-full" :class="day.qualified ? 'bg-success' : 'bg-border'" :title="day.day" /></template>
     </div>
     <template v-for="cadence in ['daily', 'weekly']" :key="cadence">
@@ -41,3 +41,16 @@ const { data, refresh } = await useFetch<any>('/api/quests');
 const format = (n: number) => Math.round(n).toLocaleString();
 async function claim(questId: string) { await $fetch('/api/quests/claim', { method: 'POST', body: { questId } }); await refresh(); }
 </script>
+<style scoped>
+.meter {
+  height: 8px;
+  width: 100%;
+  background-color: rgb(var(--surface));
+  border-radius: 4px;
+  overflow: hidden;
+}
+.meter > div {
+  height: 100%;
+  background-color: rgb(var(--seed));
+}
+</style>

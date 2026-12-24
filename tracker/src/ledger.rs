@@ -264,14 +264,21 @@ async fn write(pool: &Pool, pending: &Pending) -> Result<(), String> {
             call_untils.push(*call_until);
             days.push(i32::try_from(*day).unwrap_or(i32::MAX));
         }
-        // Dedupe happens in the insert; only newly recorded answers count.
+        // Exclude answers whose parent torrent was deleted after the answer
+        // entered the ledger but before the flush. Otherwise the foreign key
+        // on reseed_answers.torrent_id fails and rolls back the entire batch,
+        // blocking unrelated accounting forever.
         let statement = tx
             .prepare_cached(
                 "WITH incoming(user_id, torrent_id, call_until, day) AS ( \
                    SELECT * FROM unnest($1::text[], $2::text[], $3::int8[], $4::int4[]) \
+                 ), valid AS ( \
+                   SELECT i.user_id, i.torrent_id, i.call_until, i.day \
+                   FROM incoming i \
+                   INNER JOIN torrents t ON t.id = i.torrent_id \
                  ), inserted AS ( \
                    INSERT INTO reseed_answers (user_id, torrent_id, call_until, day) \
-                   SELECT user_id, torrent_id, call_until, DATE '1970-01-01' + day FROM incoming \
+                   SELECT user_id, torrent_id, call_until, DATE '1970-01-01' + day FROM valid \
                    ON CONFLICT (user_id, torrent_id, call_until) DO NOTHING \
                    RETURNING user_id, day \
                  ) \

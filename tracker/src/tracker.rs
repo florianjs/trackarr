@@ -386,17 +386,33 @@ impl Tracker {
             SeedingCredit::default()
         };
         let bonus = seeding_credit.points;
-        let day = ledger::utc_day(now);
+
+        // Split credited seed time at UTC midnight so each day gets its share.
+        // An announce spanning midnight must not push all seconds into the later day.
         if seeding_credit.seconds > 0 {
-            self.ledger
-                .add_daily_seed(&user.id, day, seeding_credit.seconds as i64);
+            let mut remaining = seeding_credit.seconds;
+            let mut cursor = outcome
+                .previous
+                .as_ref()
+                .map_or(now.saturating_sub(seeding_credit.seconds * 1000), |p| p.updated_at);
+            while remaining > 0 {
+                let day = ledger::utc_day(cursor);
+                let day_end_ms = (day as u64 + 1) * ledger::DAY_MS;
+                let seconds_in_day =
+                    (day_end_ms.saturating_sub(cursor) / 1000).min(remaining) as i64;
+                if seconds_in_day > 0 {
+                    self.ledger.add_daily_seed(&user.id, day, seconds_in_day);
+                }
+                remaining = remaining.saturating_sub(seconds_in_day as u64);
+                cursor = day_end_ms;
+            }
             if seeding {
                 if let Some(call_until) = torrent
                     .call_until
                     .filter(|until| *until > 0 && (*until as u64) > now)
                 {
                     self.ledger
-                        .add_reseed_answer(&user.id, &torrent.id, call_until, day);
+                        .add_reseed_answer(&user.id, &torrent.id, call_until, ledger::utc_day(now));
                 }
             }
         }
@@ -631,7 +647,7 @@ impl Tracker {
                 self.swarms.remove_swarm(&info_hash);
             }
             Invalidation::TorrentCache(info_hash) => {
-                self.lookups.invalidate_torrent(&info_hash)
+                self.lookups.invalidate_torrent(&info_hash).await
             }
             Invalidation::Settings => {
                 if let Err(err) = self.reload_settings().await {

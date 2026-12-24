@@ -41,6 +41,11 @@ export function invalidateTrackerTorrent(infoHash: string): void {
   invalidateTracker(`torrent:${infoHash.toLowerCase()}`);
 }
 
+/** Reseed-call changed: evict only the cached row, keep the swarm */
+export function invalidateTrackerTorrentCache(infoHash: string): void {
+  invalidateTracker(`torrent-cache:${infoHash.toLowerCase()}`);
+}
+
 const INTERNAL_TIMEOUT_MS = 2000;
 
 /** GET on the tracker's private API; null when it cannot be reached */

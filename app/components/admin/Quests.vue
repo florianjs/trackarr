@@ -11,8 +11,23 @@
         </label>
         <label class="flex items-center gap-2 text-sm"><input v-model="settings.autoClaim" type="checkbox" /> Auto-claim completed quests</label>
       </div>
+      <div class="grid grid-cols-7 gap-1 text-xs">
+        <span class="font-semibold text-text-muted">Days</span>
+        <span class="font-semibold text-text-muted">Points</span>
+        <span class="font-semibold text-text-muted">Trophy</span>
+        <template v-for="step in settings.ladder" :key="step.days">
+          <input v-model.number="step.rewardPoints" class="input text-center" type="number" min="0" :max="500" />
+          <input v-model.trim="step.trophyId" class="input text-center" type="text" placeholder="Trophy ID" />
+        </template>
+      </div>
       <button class="btn btn-primary" :disabled="busy" @click="saveSettings">{{ t('common.save') }}</button>
     </div>
+
+    <div v-if="questsError" class="card card-body text-center text-red-400 text-sm space-y-2">
+      {{ t('quests.loadFailed') }}
+      <button class="btn btn-secondary" @click="refreshQuests">{{ t('common.refresh') }}</button>
+    </div>
+
     <form class="card card-body grid gap-3 sm:grid-cols-4" @submit.prevent="create">
       <input v-model.trim="draft.name" class="input" required maxlength="80" placeholder="Name" />
       <select v-model="draft.cadence" class="input"><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
@@ -24,12 +39,12 @@
       <button class="btn btn-primary" :disabled="busy" type="submit">{{ t('common.add') }}</button>
     </form>
     <div class="card divide-y divide-border">
-      <div v-for="quest in quests" :key="quest.id" class="p-3 flex flex-wrap items-center gap-3">
+      <div v-for="quest in quests ?? []" :key="quest.id" class="p-3 flex flex-wrap items-center gap-3">
         <div class="min-w-0 flex-1"><strong>{{ quest.name }}</strong><p class="text-xs text-text-secondary">{{ quest.cadence }} · {{ quest.metric }} · {{ quest.target }} · {{ quest.rewardPoints }} pts</p></div>
         <label class="flex items-center gap-2 text-sm"><input v-model="quest.enabled" type="checkbox" @change="update(quest)" /> Enabled</label>
         <button class="btn text-red-400" :disabled="busy" @click="remove(quest.id)">{{ t('common.delete') }}</button>
       </div>
-      <p v-if="!quests.length" class="p-4 text-sm text-text-secondary">{{ t('quests.noQuests') }}</p>
+      <p v-if="!(quests ?? []).length" class="p-4 text-sm text-text-secondary">{{ t('quests.noQuests') }}</p>
     </div>
   </div>
 </template>
@@ -38,10 +53,11 @@ const { t } = useI18n();
 const notices = useNotificationStore();
 const busy = ref(false);
 const { data: settings, refresh: refreshSettings } = await useFetch<any>('/api/admin/quests/settings');
-const { data: quests, refresh } = await useFetch<any[]>('/api/admin/quests');
+const { data: quests, pending: questsPending, error: questsError } = await useFetch<any[]>('/api/admin/quests');
+const refreshQuests = () => { questsError.value = undefined; void refresh(); };
 const draft = reactive({ name: '', description: '', cadence: 'daily', metric: 'seed_seconds', target: 3600, rewardPoints: 0, rewardTrophyId: null as string | null, enabled: true, sortOrder: 0 });
 async function saveSettings() { busy.value = true; try { await $fetch('/api/admin/quests/settings', { method: 'PUT', body: settings.value }); await refreshSettings(); notices.success(t('common.saved')); } catch { notices.error(t('common.error')); } finally { busy.value = false; } }
 async function create() { busy.value = true; try { await $fetch('/api/admin/quests', { method: 'POST', body: draft }); Object.assign(draft, { name: '', description: '', target: 3600, rewardPoints: 0, rewardTrophyId: null }); await refresh(); } catch { notices.error(t('common.error')); } finally { busy.value = false; } }
-async function update(quest: any) { busy.value = true; try { await $fetch(`/api/admin/quests/${quest.id}`, { method: 'PUT', body: quest }); } catch { notices.error(t('common.error')); await refresh(); } finally { busy.value = false; } }
+async function update(quest: any) { busy.value = true; try { await $fetch(`/api/admin/quests/${quest.id}`, { method: 'PUT', body: { name: quest.name, description: quest.description, cadence: quest.cadence, metric: quest.metric, target: quest.target, rewardPoints: quest.rewardPoints, rewardTrophyId: quest.rewardTrophyId, enabled: quest.enabled, sortOrder: quest.sortOrder } }); } catch { notices.error(t('common.error')); await refresh(); } finally { busy.value = false; } }
 async function remove(id: string) { if (!await requestConfirmation(t('common.delete'))) return; busy.value = true; try { await $fetch(`/api/admin/quests/${id}`, { method: 'DELETE' }); await refresh(); } catch { notices.error(t('common.error')); } finally { busy.value = false; } }
 </script>

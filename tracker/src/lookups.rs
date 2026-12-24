@@ -317,8 +317,8 @@ impl Lookups {
         self.torrents.invalidate_all();
     }
 
-    pub fn invalidate_torrent(&self, info_hash: &Hash) {
-        self.torrents.invalidate(info_hash);
+    pub async fn invalidate_torrent(&self, info_hash: &Hash) {
+        self.torrents.invalidate(info_hash).await;
     }
 }
 

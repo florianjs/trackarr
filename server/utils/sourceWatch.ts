@@ -5,7 +5,7 @@ import { settings, sourceWatch as w, torrents as t, panicState } from '../db/sch
 import { classify, HOUR, observe, watchSorts, type WatchPage } from '../../shared/utils/sourceWatch';
 import { PANIC_LOCK_ID } from './panic';
 import { readPreservation } from './preservation';
-import { invalidateTrackerTorrent } from '../tracker/client';
+import { invalidateTrackerTorrentCache } from '../tracker/client';
 
 type Database = typeof db;
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -150,7 +150,7 @@ export async function changeWatch(database:Database, cmd:Exclude<Command,{action
     await tx.update(w).set({callUntil:cmd.enable ? now + 24*HOUR : null}).where(eq(w.torrentId,row.id));
     return { ok: true, changedHash: row.hash };
   });
-  if (result.changedHash) invalidateTrackerTorrent(result.changedHash);
+  if (result.changedHash) invalidateTrackerTorrentCache(result.changedHash);
   return result.ok;
 }
 
