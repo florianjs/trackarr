@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <MemberHeading icon="ph:trophy-duotone" :title="t('rewards.title')" :subtitle="t('rewards.intro')">
-      <span class="member-chip"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(data?.points ?? 0) }) }}</span>
+      <span class="member-chip"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(trophiesOff.value ? bonusPoints.value : data?.points ?? 0) }) }}</span>
       <NuxtLink :to="profile" class="btn btn-secondary"><Icon name="ph:user-circle" />{{ t('rewards.edit') }}</NuxtLink>
     </MemberHeading>
     <MemberQuestCard />
@@ -11,7 +11,7 @@
         {{ t(tab.label) }} <span class="num opacity-75">{{ items.filter(tab.test).length + (tab.hidden ? data?.hidden ?? 0 : 0) }}</span>
       </button>
     </div>
-    <p v-if="error" role="alert">{{ t('common.error') }} <button class="btn" @click="refresh()">{{ t('common.refresh') }}</button></p>
+    <p v-if="error && !trophiesOff.value" role="alert">{{ t('common.error') }} <button class="btn" @click="refresh()">{{ t('common.refresh') }}</button></p>
     <p v-else-if="!visible.length && !mysteries" class="card p-6 text-text-secondary">{{ t('bonus.shop.noItems') }}</p>
     <div class="collection">
       <article v-for="item in visible" :key="item.id" class="card reward" :style="{ '--gem': frameColor(item.icon) }">
@@ -64,6 +64,14 @@ const { data, error, refresh } = await useFetch('/api/trophies');
 const trophiesOff = computed(() => error.value?.statusCode === 404);
 if (error.value && !trophiesOff.value) throw createError({ statusCode: error.value.statusCode });
 const items = computed(() => trophiesOff.value ? [] : data.value?.items ?? []);
+// When trophies are disabled the /api/trophies endpoint returns 404, so the
+// points chip would show 0. Fetch the live balance from the bonus endpoint
+// instead so the displayed balance stays accurate.
+const bonusPoints = ref(0);
+if (trophiesOff.value) {
+  const { data: bonusData } = await useFetch('/api/bonus/me?summary=1');
+  bonusPoints.value = bonusData.value?.points ?? 0;
+}
 type Entry = typeof items.value[number];
 const filter = ref(useRoute().query.tab === 'shop' ? 'shop' : 'all');
 const tabs = [

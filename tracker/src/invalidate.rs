@@ -40,10 +40,8 @@ pub fn parse_message(message: &str) -> Option<Invalidation> {
             if let Some(hex) = other.strip_prefix("torrent-cache:") {
                 return parse_hex_hash(hex).map(Invalidation::TorrentCache);
             }
-            if let Some(user_id) = other.strip_prefix("purge-ledger-user:") {
-                if !user_id.is_empty() {
-                    return Some(Invalidation::PurgeLedgerUser(Arc::from(user_id)));
-                }
+            if let Some(user_id) = other.strip_prefix("purge-ledger-user:") if !user_id.is_empty() {
+                return Some(Invalidation::PurgeLedgerUser(Arc::from(user_id)));
             }
             None
         }

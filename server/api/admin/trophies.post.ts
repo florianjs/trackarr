@@ -9,7 +9,7 @@ import { logAdminAction } from '../../utils/adminLog';
 import { memberImage } from '../../utils/memberImage';
 import { validateBody } from '../../utils/schemas';
 import { trophySchema } from '../../../shared/utils/trophies';
-import { getSetting, SETTINGS_KEYS } from '../../utils/settings';
+import { getSetting, getSettingFresh, SETTINGS_KEYS } from '../../utils/settings';
 
 const mutation = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), item: trophySchema }),
@@ -67,7 +67,7 @@ export default defineEventHandler(async event => {
       if (usedAsQuest) {
         throw createError({ statusCode: 400, message: 'Trophy is used as a quest reward and cannot be reclassified' });
       }
-      const ladderRaw = await getSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, tx);
+      const ladderRaw = await getSettingFresh(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, tx);
       if (ladderRaw) {
         const ladder = JSON.parse(ladderRaw);
         if (Array.isArray(ladder) && ladder.some((step: { trophyId: string | null }) => step.trophyId === current.id)) {

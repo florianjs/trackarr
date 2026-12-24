@@ -168,9 +168,9 @@ async fn main() {
     .await;
 
     // Credit earned since the last flush must not be lost on restart. Retry
-    // until the flush succeeds so pending quest writes are not lost on exit.
-    // The separate accounting commit is idempotent: replaying it is safe.
-    let flush_deadline = std::time::Instant::now() + Duration::from_secs(30);
+    // the ledger flush, but leave enough of the 30 s stop grace period to
+    // persist the peer snapshot afterwards.
+    let flush_deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
         match tracker.ledger.flush(&tracker.pool).await {
             Ok(_) => break,
@@ -183,6 +183,14 @@ async fn main() {
                 break;
             }
         }
+    }
+    // Flush Redis-backed queues before exit so in-memory events and completed
+    // counts are persisted even when the ledger flush retries fail.
+    if let Err(err) = tracker.events.flush(&tracker.redis).await {
+        tracing::warn!("shutdown events flush failed: {err}");
+    }
+    if let Err(err) = tracker.completed.flush(&tracker.redis).await {
+        tracing::warn!("shutdown completed flush failed: {err}");
     }
     if let Some(path) = &tracker.config.snapshot_path {
         match tracker.save_snapshot(path) {
