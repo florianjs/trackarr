@@ -407,14 +407,15 @@ impl Tracker {
                 remaining = remaining.saturating_sub(seconds_in_day as u64);
                 cursor = day_end_ms;
             }
-            if seeding {
-                if let Some(call_until) = torrent
-                    .call_until
-                    .filter(|until| *until > 0 && (*until as u64) > now)
-                {
-                    self.ledger
-                        .add_reseed_answer(&user.id, &torrent.id, call_until, ledger::utc_day(now));
-                }
+            // Credit a reseed answer for the seeding announce while the call
+            // is still open; the ledger deduplicates by user, torrent and call.
+            if let Some(call_until) = seeding
+                .then_some(torrent.call_until)
+                .flatten()
+                .filter(|until| *until > 0 && (*until as u64) > now)
+            {
+                self.ledger
+                    .add_reseed_answer(&user.id, &torrent.id, call_until, ledger::utc_day(now));
             }
         }
 

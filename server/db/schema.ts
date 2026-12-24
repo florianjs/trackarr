@@ -1231,7 +1231,6 @@ export const memberPreferences = pgTable('member_preferences', {
   titleId: text('title_id'),
   frameId: text('frame_id'),
   profileScene: text('profile_scene').$type<import('../../shared/utils/profileScenes').SceneChoice>().notNull().default('auto'),
-  profilePrivacy: jsonb('profile_privacy').notNull().default({}),
   dismissedAt: timestamp('dismissed_at'),
   dismissedSite: text('dismissed_site'),
   filters: jsonb('filters').notNull().default([]),

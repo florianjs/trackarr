@@ -20,7 +20,7 @@ import {
   setSetting,
   type SettingsExecutor,
 } from './settings';
-import { requireTrophies } from './trophies';
+import { requireTrophies, trophiesEnabled } from './trophies';
 import {
   MAX_ENABLED_QUESTS_PER_CADENCE,
   QUEST_REWARD_POINTS_MAX,
@@ -126,9 +126,18 @@ export async function validateRewardAssignments(
     seen.add(id);
   };
 
+  // Trophies being (re)configured by this request: shop-bought, discovered or
+  // otherwise earned trophies may not be handed out as quest/milestone rewards.
+  const newTrophies = new Set<string>();
+  const takeNew = (id: string | null | undefined) => {
+    if (!id) return;
+    newTrophies.add(id);
+    take(id);
+  };
+
   const ladder = input.ladder ?? (await getQuestSettings(conn)).ladder;
-  for (const step of ladder) take(step.trophyId);
-  if (input.quest) take(input.quest.rewardTrophyId);
+  for (const step of ladder) takeNew(step.trophyId);
+  if (input.quest) takeNew(input.quest.rewardTrophyId);
 
   const rows = await conn.select({ id: quests.id, rewardTrophyId: quests.rewardTrophyId }).from(quests);
   for (const row of rows) {
@@ -138,11 +147,15 @@ export async function validateRewardAssignments(
 
   const ids = [...seen];
   if (!ids.length) return;
-  const found = await conn.select({ id: trophies.id }).from(trophies)
+  const found = await conn.select({ id: trophies.id, metric: trophies.metric, secret: trophies.secret }).from(trophies)
     .where(and(inArray(trophies.id, ids), eq(trophies.deleted, false)));
   const foundSet = new Set(found.map(row => row.id));
   const missing = ids.find(id => !foundSet.has(id));
   if (missing) throw createError({ statusCode: 400, message: 'Unknown trophy' });
+  // Trophies bought in the shop (metric 'price'), discovered in secret, or
+  // earned another way cannot be handed out as quest or milestone rewards.
+  const forbidden = found.find(row => newTrophies.has(row.id) && (row.metric === 'price' || row.secret === true));
+  if (forbidden) throw createError({ statusCode: 400, message: 'Trophy cannot be used as a quest or milestone reward' });
 }
 
 export async function assertEnabledQuestCap(
@@ -375,6 +388,9 @@ export async function evaluateMemberQuests(
   nowMs = Date.now(),
   manualQuestId?: string
 ): Promise<QuestState & { claimed?: boolean; autoClaimed: string[] }> {
+  // The site-wide trophy switch gates every trophy grant. Quests and milestones
+  // can award points while it is off, but never a trophy.
+  if (!(await trophiesEnabled(tx))) throw createError({ statusCode: 404 });
   const settings = await getQuestSettings(tx);
   const bonus = await getBonusSettings(tx);
   const mode = effectiveRewardsMode(settings.mode, bonus.enabled);

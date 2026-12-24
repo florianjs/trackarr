@@ -159,17 +159,39 @@ impl Ledger {
             + pending.seed_time.len()
             + pending.daily_seed.len()
             + pending.reseed_answers.len();
-        match write(pool, &pending).await {
-            Ok(()) => Ok(count),
-            Err(err) => {
-                self.restore(pending);
+        // The existing accounting (ratios, bonus points, HnR) commits
+        // independently of the quest tables, which may not exist yet if the
+        // tracker starts before the migration has run. A quest-table failure
+        // must not roll back unrelated accounting, and a restart must not lose
+        // the failed quest writes.
+        let accounting = writeAccounting(pool, &pending).await;
+        let quests = writeQuests(pool, &pending).await;
+        match (accounting, quests) {
+            (Ok(()), Ok(())) => Ok(count),
+            (Err(err), _) | (_, Err(err)) => {
+                let mut toRestore = Pending::default();
+                if accounting.is_err() {
+                    toRestore.users = pending.users.clone();
+                    toRestore.seed_time = pending.seed_time.clone();
+                }
+                if quests.is_err() {
+                    toRestore.daily_seed = pending.daily_seed.clone();
+                    toRestore.reseed_answers = pending.reseed_answers.clone();
+                }
+                self.restore(toRestore);
                 Err(err)
             }
         }
     }
 }
 
-async fn write(pool: &Pool, pending: &Pending) -> Result<(), String> {
+/// Existing accounting: user ratios, bonus points and HnR seed time. These
+/// tables always exist, so this transaction must commit even when the quest
+/// tables have not been migrated yet.
+async fn writeAccounting(pool: &Pool, pending: &Pending) -> Result<(), String> {
+    if pending.users.is_empty() && pending.seed_time.is_empty() {
+        return Ok(());
+    }
     let mut client = pool.get().await.map_err(|e| e.to_string())?;
     // Both or neither: a retry must not apply the users half twice
     let tx = client.transaction().await.map_err(|e| e.to_string())?;
@@ -220,7 +242,7 @@ async fn write(pool: &Pool, pending: &Pending) -> Result<(), String> {
                    completed_at = CASE WHEN h.seed_time + v.secs >= h.required_seed_time THEN now() ELSE h.completed_at END \
                  FROM unnest($1::text[], $2::text[], $3::int4[]) AS v(user_id, torrent_id, secs) \
                  WHERE h.user_id = v.user_id AND h.torrent_id = v.torrent_id \
-                   AND h.is_exempt = false AND h.completed_at IS NULL",
+                    AND h.is_exempt = false AND h.completed_at IS NULL",
             )
             .await
             .map_err(|e| e.to_string())?;
@@ -228,6 +250,19 @@ async fn write(pool: &Pool, pending: &Pending) -> Result<(), String> {
             .await
             .map_err(|e| e.to_string())?;
     }
+
+    tx.commit().await.map_err(|e| e.to_string())
+}
+
+/// Quest writes: daily seed activity and reseed answers. These tables may not
+/// exist yet, so they run in their own transaction and never roll back the
+/// accounting above.
+async fn writeQuests(pool: &Pool, pending: &Pending) -> Result<(), String> {
+    if pending.daily_seed.is_empty() && pending.reseed_answers.is_empty() {
+        return Ok(());
+    }
+    let mut client = pool.get().await.map_err(|e| e.to_string())?;
+    let tx = client.transaction().await.map_err(|e| e.to_string())?;
 
     if !pending.daily_seed.is_empty() {
         let mut user_ids = Vec::with_capacity(pending.daily_seed.len());

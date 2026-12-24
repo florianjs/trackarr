@@ -18,17 +18,24 @@
     <div class="grid grid-cols-8 gap-1" :aria-label="t('quests.bestStreak')">
       <template v-for="(day, index) in data.days" :key="day.day"><span class="h-2 rounded-full" :class="day.qualified ? 'bg-success' : 'bg-border'" :title="day.day" /></template>
     </div>
+    <div v-if="claimError" class="text-center text-red-400 text-sm">{{ claimError }}</div>
     <template v-for="cadence in ['daily', 'weekly']" :key="cadence">
       <div v-if="data.quests.some(q => q.cadence === cadence)" class="space-y-2">
         <h3 class="text-sm font-semibold">{{ t('quests.' + cadence) }}</h3>
         <div v-for="quest in data.quests.filter(q => q.cadence === cadence)" :key="quest.id" class="rounded border border-border p-3">
-          <div class="flex justify-between gap-2">
-            <span class="font-medium">{{ quest.name }}</span>
-            <button v-if="quest.claimable" class="btn btn-primary !py-1 text-xs" @click="claim(quest.id)">{{ t('quests.claim') }}</button>
-            <span v-else-if="quest.claimed" class="text-success text-sm">{{ t('quests.claimed') }}</span>
+          <div class="flex justify-between gap-2 items-start">
+            <div class="flex-1 min-w-0">
+              <span class="font-medium">{{ quest.name }}</span>
+              <span v-if="quest.effectiveRewards.trophyId" class="ml-2 text-xs text-text-secondary" title="Trophy reward">🏆 {{ quest.effectiveRewards.trophyId }}</span>
+              <button v-if="quest.claimable" class="btn btn-primary !py-1 text-xs mt-2" @click="claim(quest.id)">{{ t('quests.claim') }}</button>
+              <span v-else-if="quest.claimed" class="text-success text-sm mt-2">{{ t('quests.claimed') }}</span>
+              <p v-if="quest.description" class="text-xs text-text-secondary mt-1">{{ quest.description }}</p>
+            </div>
+            <div class="text-right">
+              <div class="mt-2 text-xs flex justify-between"><span>{{ formatProgress(quest.progress, quest.unit) }} / {{ formatProgress(quest.target, quest.unit) }}</span><span v-if="quest.effectiveRewards.points > 0">{{ quest.effectiveRewards.points }} pts</span></div>
+              <span v-if="quest.effectiveRewards.trophyId && !quest.effectiveRewards.points" class="text-xs text-text-secondary block">{{ t('quests.trophyOnly') }}</span>
+            </div>
           </div>
-          <p v-if="quest.description" class="text-xs text-text-secondary">{{ quest.description }}</p>
-          <div class="mt-2 text-xs flex justify-between"><span>{{ format(quest.progress) }} / {{ format(quest.target) }}</span><span>{{ quest.effectiveRewards.points }} pts</span></div>
           <div role="progressbar" :aria-valuenow="quest.progress" :aria-valuemax="quest.target" class="meter"><div :style="{ width: Math.min(100, quest.progress / quest.target * 100) + '%' }" /></div>
         </div>
       </div>
@@ -37,9 +44,71 @@
 </template>
 <script setup lang="ts">
 const { t } = useI18n();
-const { data, refresh } = await useFetch<any>('/api/quests');
+const { data, refresh } = await useFetch<QuestState>('/api/quests');
+const claimError = ref<string | null>(null);
 const format = (n: number) => Math.round(n).toLocaleString();
-async function claim(questId: string) { await $fetch('/api/quests/claim', { method: 'POST', body: { questId } }); await refresh(); }
+const formatProgress = (value: number, unit: string) => {
+  if (unit === 'seconds') {
+    const hours = value / 3600;
+    if (hours >= 1) return hours.toFixed(1) + ' h';
+    return Math.round(value / 60) + ' min';
+  }
+  return format(value);
+};
+async function claim(questId: string) {
+  claimError.value = null;
+  try {
+    await $fetch('/api/quests/claim', { method: 'POST', body: { questId } });
+    await refresh();
+  } catch (err) {
+    claimError.value = t('quests.claimFailed');
+  }
+}
+interface QuestReward {
+  points: number;
+  trophyId: string | null;
+  hasReward: boolean;
+}
+interface QuestEntry {
+  id: string;
+  name: string;
+  description: string;
+  cadence: string;
+  metric: string;
+  target: number;
+  sortOrder: number;
+  unit: 'seconds' | 'count' | 'points';
+  progress: number;
+  complete: boolean;
+  claimed: boolean;
+  claimable: boolean;
+  periodStart: string;
+  rewardPoints: number;
+  rewardTrophyId: string | null;
+  effectiveRewards: QuestReward;
+}
+interface Streak {
+  current: number;
+  longest: number;
+  best: number;
+  today: string;
+  todayQualified: boolean;
+  qualifiedCount: number;
+}
+interface QuestState {
+  mode: string;
+  bonusEnabled: boolean;
+  autoClaim: boolean;
+  thresholdSeconds: number;
+  streak: Streak;
+  days: { day: string; seedSeconds: number; qualified: boolean }[];
+  week: { day: string; seedSeconds: number; qualified: boolean; isToday: boolean }[];
+  ladder: { days: number; rewardPoints: number; trophyId: string | null; effectivePoints: number; effectiveTrophyId: string | null; hasReward: boolean; reached: boolean; granted: boolean }[];
+  next: { days: number; effectivePoints: number; effectiveTrophyId: string | null; hasReward: boolean } | null;
+  grants: number[];
+  quests: QuestEntry[];
+  autoClaimed: string[];
+}
 </script>
 <style scoped>
 .meter {
