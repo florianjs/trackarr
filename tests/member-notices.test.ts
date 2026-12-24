@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  presence: vi.fn(async (_id: string) => {}),
   preferences: vi.fn(),
   messages: vi.fn(),
   unread: vi.fn(),
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   enabled: vi.fn(),
 }));
 
+vi.mock('../server/utils/onlineMembers', () => ({ recordPresence: mocks.presence }));
 vi.mock('../server/db', () => ({
   db: { query: { memberPreferences: { findFirst: mocks.preferences } } },
   schema: { memberPreferences: { userId: 'user_id' } },
@@ -45,9 +47,19 @@ describe('member bar', () => {
       site: null, channel: null, unread: 3, freeleech: { active: false, until: null },
     });
     expect((await notices('bob')).unread).toBe(0);
+    expect(mocks.presence.mock.calls).toEqual([['alice'], ['bob']]);
     expect(mocks.unread.mock.calls).toEqual([['alice'], ['bob']]);
     expect(mocks.messages).toHaveBeenLastCalledWith({ id: 'bob', isModerator: false, roleId: 'member' });
     expect(mocks.preferences).not.toHaveBeenCalled();
+  });
+
+  it('does not wait for the presence record', async () => {
+    mocks.presence.mockReturnValueOnce(new Promise(() => {}));
+    mocks.messages.mockResolvedValue([]);
+    mocks.enabled.mockResolvedValue(false);
+    mocks.freeleech.mockResolvedValue({ active: false, until: null });
+    mocks.unread.mockResolvedValue(2);
+    expect((await notices('alice')).unread).toBe(2);
   });
 
   it('still applies site and channel dismissals per account', async () => {
@@ -68,6 +80,7 @@ describe('member bar', () => {
     mocks.enabled.mockResolvedValue(false);
     mocks.messages.mockRejectedValueOnce(new Error('channel unavailable')).mockResolvedValue([]);
     mocks.freeleech.mockResolvedValue({ active: false, until: null });
+    mocks.presence.mockRejectedValueOnce(new Error('presence unavailable'));
     mocks.unread.mockResolvedValue(7);
     expect(await notices('alice')).toMatchObject({
       site: null, channel: null, unread: 7, freeleech: { active: false },

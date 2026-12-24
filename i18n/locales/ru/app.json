@@ -1349,6 +1349,9 @@
     }
   },
   "dashboard": {
+    "online": "Участники онлайн",
+    "onlineWindow": "Активны за последние две минуты",
+    "onlineEmpty": "Нет видимых участников онлайн.",
     "greeting": {
       "morning": "Доброе утро, {name}",
       "afternoon": "Добрый день, {name}",

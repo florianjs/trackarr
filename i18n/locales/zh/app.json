@@ -1349,6 +1349,9 @@
     }
   },
   "dashboard": {
+    "online": "在线成员",
+    "onlineWindow": "最近两分钟内活跃",
+    "onlineEmpty": "暂无可见的在线成员。",
     "greeting": {
       "morning": "早上好，{name}",
       "afternoon": "下午好，{name}",
