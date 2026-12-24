@@ -55,8 +55,8 @@
     </form>
     <div class="card divide-y divide-border">
       <div v-for="quest in quests" :key="quest.id" class="p-3 flex flex-wrap items-center gap-3">
-        <div class="min-w-0 flex-1"><strong>{{ quest.name }}</strong><p class="text-xs text-text-secondary">{{ quest.cadence }} · {{ quest.metric }} · {{ quest.target }} · {{ quest.rewardPoints }} pts</p></div>
-        <label class="flex items-center gap-2 text-sm"><input v-model="quest.enabled" type="checkbox" @change="update(quest)" /> {{ t('common.enabled') }}</label>
+        <div class="min-w-0 flex-1"><strong>{{ quest.name }}</strong><p class="text-xs text-text-secondary">{{ t('quests.' + quest.cadence) }} · {{ t('quests.' + quest.metric) }} · {{ quest.target }} · {{ quest.rewardPoints }} {{ t('quests.points') }}</p></div>
+        <label class="flex items-center gap-2 text-sm"><input v-model="quest.enabled" type="checkbox" @change="update(quest)" :disabled="busy" /> {{ t('common.enabled') }}</label>
         <button class="btn text-red-400" :disabled="busy" @click="remove(quest.id)">{{ t('common.delete') }}</button>
       </div>
       <p v-if="quests.length === 0" class="p-4 text-sm text-text-secondary">{{ t('quests.noQuests') }}</p>

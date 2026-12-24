@@ -5,8 +5,8 @@
       <span class="text-sm text-text-secondary">{{ t('quests.thisWeek') }}</span>
     </div>
     <div class="grid grid-cols-2 gap-3 text-sm">
-      <div><span class="text-text-secondary">{{ t('quests.currentStreak') }}</span><strong class="block text-xl">{{ data.streak.current }} {{ t('quests.days') }}</strong></div>
-      <div><span class="text-text-secondary">{{ t('quests.bestStreak') }}</span><strong class="block text-xl">{{ data.streak.longest }} {{ t('quests.days') }}</strong></div>
+      <div><span class="text-text-secondary">{{ t('quests.currentStreak') }}</span><strong class="block text-xl">{{ t('quests.days', { count: data.streak.current }) }}</strong></div>
+      <div><span class="text-text-secondary">{{ t('quests.bestStreak') }}</span><strong class="block text-xl">{{ t('quests.days', { count: data.streak.longest }) }}</strong></div>
     </div>
     <div v-if="data.next" class="space-y-1 text-sm">
       <div class="flex justify-between"><span>{{ t('quests.next', { days: data.next.days }) }}</span><span>{{ data.streak.longest }} / {{ data.next.days }}</span></div>
@@ -26,13 +26,13 @@
           <div class="flex justify-between gap-2 items-start">
             <div class="flex-1 min-w-0">
               <span class="font-medium">{{ quest.name }}</span>
-              <span v-if="quest.effectiveRewards.trophyId" class="ml-2 text-xs text-text-secondary" title="Trophy reward">🏆 {{ quest.effectiveRewards.trophyId }}</span>
+              <span v-if="quest.effectiveRewards.trophyId" class="ml-2 text-xs text-text-secondary" :title="t('quests.trophyReward')">🏆 {{ quest.effectiveRewards.trophyId }}</span>
               <button v-if="quest.claimable" class="btn btn-primary !py-1 text-xs mt-2" @click="claim(quest.id)">{{ t('quests.claim') }}</button>
               <span v-else-if="quest.claimed" class="text-success text-sm mt-2">{{ t('quests.claimed') }}</span>
               <p v-if="quest.description" class="text-xs text-text-secondary mt-1">{{ quest.description }}</p>
             </div>
             <div class="text-right">
-              <div class="mt-2 text-xs flex justify-between"><span>{{ formatProgress(quest.progress, quest.unit) }} / {{ formatProgress(quest.target, quest.unit) }}</span><span v-if="quest.effectiveRewards.points > 0">{{ quest.effectiveRewards.points }} pts</span></div>
+              <div class="mt-2 text-xs flex justify-between"><span>{{ formatProgress(quest.progress, quest.unit) }} / {{ formatProgress(quest.target, quest.unit) }}</span><span v-if="quest.effectiveRewards.points > 0">{{ quest.effectiveRewards.points }} {{ t('quests.points') }}</span></div>
               <span v-if="quest.effectiveRewards.trophyId && !quest.effectiveRewards.points" class="text-xs text-text-secondary block">{{ t('quests.trophyOnly') }}</span>
             </div>
           </div>
@@ -50,8 +50,8 @@ const format = (n: number) => Math.round(n).toLocaleString();
 const formatProgress = (value: number, unit: string) => {
   if (unit === 'seconds') {
     const hours = value / 3600;
-    if (hours >= 1) return hours.toFixed(1) + ' h';
-    return Math.round(value / 60) + ' min';
+    if (hours >= 1) return hours.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' ' + t('quests.hours');
+    return Math.round(value / 60).toLocaleString() + ' ' + t('quests.minutes');
   }
   return format(value);
 };

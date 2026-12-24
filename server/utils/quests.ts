@@ -181,6 +181,7 @@ export async function saveQuestSettings(
   input: z.infer<typeof questSettingsInputSchema>
 ): Promise<QuestSettings> {
   const ladder = normalizeMilestoneLadder(input.ladder);
+  await lockQuestRewards(tx);
   await validateRewardAssignments(tx, { ladder });
   await setSetting(SETTINGS_KEYS.STREAKS_MODE, input.mode, tx);
   await setSetting(SETTINGS_KEYS.QUESTS_AUTO_CLAIM, String(input.autoClaim), tx);
@@ -388,15 +389,16 @@ export async function evaluateMemberQuests(
   nowMs = Date.now(),
   manualQuestId?: string
 ): Promise<QuestState & { claimed?: boolean; autoClaimed: string[] }> {
-  // The site-wide trophy switch gates every trophy grant. Quests and milestones
-  // can award points while it is off, but never a trophy.
-  if (!(await trophiesEnabled(tx))) throw createError({ statusCode: 404 });
+  // The site-wide trophy switch gates trophy grants only. Quests and milestones
+  // can award points while it is off, but never a trophy. When the switch is
+  // off every trophy is treated as unavailable so no trophy is granted.
+  const trophiesOn = await trophiesEnabled(tx);
   const settings = await getQuestSettings(tx);
   const bonus = await getBonusSettings(tx);
   const mode = effectiveRewardsMode(settings.mode, bonus.enabled);
   if (!mode) throw createError({ statusCode: 404 });
 
-  const available = await availableTrophies(tx);
+  const available = trophiesOn ? await availableTrophies(tx) : new Set<string>();
   const rows = await loadActivityRows(tx, userId);
   const streaks = computeStreaks(rows, settings.thresholdSeconds, nowMs);
 

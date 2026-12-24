@@ -164,22 +164,22 @@ impl Ledger {
         // tracker starts before the migration has run. A quest-table failure
         // must not roll back unrelated accounting, and a restart must not lose
         // the failed quest writes.
-        let accounting = writeAccounting(pool, &pending).await;
-        let quests = writeQuests(pool, &pending).await;
-        match (accounting, quests) {
+        let accounting = write_accounting(pool, &pending).await;
+        let quests = write_quests(pool, &pending).await;
+        match (&accounting, &quests) {
             (Ok(()), Ok(())) => Ok(count),
             (Err(err), _) | (_, Err(err)) => {
-                let mut toRestore = Pending::default();
+                let mut to_restore = Pending::default();
                 if accounting.is_err() {
-                    toRestore.users = pending.users.clone();
-                    toRestore.seed_time = pending.seed_time.clone();
+                    to_restore.users = pending.users.clone();
+                    to_restore.seed_time = pending.seed_time.clone();
                 }
                 if quests.is_err() {
-                    toRestore.daily_seed = pending.daily_seed.clone();
-                    toRestore.reseed_answers = pending.reseed_answers.clone();
+                    to_restore.daily_seed = pending.daily_seed.clone();
+                    to_restore.reseed_answers = pending.reseed_answers.clone();
                 }
-                self.restore(toRestore);
-                Err(err)
+                self.restore(to_restore);
+                Err(err.clone())
             }
         }
     }
@@ -188,7 +188,7 @@ impl Ledger {
 /// Existing accounting: user ratios, bonus points and HnR seed time. These
 /// tables always exist, so this transaction must commit even when the quest
 /// tables have not been migrated yet.
-async fn writeAccounting(pool: &Pool, pending: &Pending) -> Result<(), String> {
+async fn write_accounting(pool: &Pool, pending: &Pending) -> Result<(), String> {
     if pending.users.is_empty() && pending.seed_time.is_empty() {
         return Ok(());
     }
@@ -257,7 +257,7 @@ async fn writeAccounting(pool: &Pool, pending: &Pending) -> Result<(), String> {
 /// Quest writes: daily seed activity and reseed answers. These tables may not
 /// exist yet, so they run in their own transaction and never roll back the
 /// accounting above.
-async fn writeQuests(pool: &Pool, pending: &Pending) -> Result<(), String> {
+async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
     if pending.daily_seed.is_empty() && pending.reseed_answers.is_empty() {
         return Ok(());
     }
