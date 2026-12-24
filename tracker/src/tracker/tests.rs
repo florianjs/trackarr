@@ -45,6 +45,7 @@ async fn fixture(snapshot_path: Option<PathBuf>) -> (Tracker, AnnounceRequest, I
                 is_approved: true,
                 uploader_id: Some("uploader".into()),
                 size: 1_000_000,
+                call_until: None,
             },
         )
         .await;

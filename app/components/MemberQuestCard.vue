@@ -1,0 +1,43 @@
+<template>
+  <section v-if="data" class="card p-4 space-y-4" aria-labelledby="quest-card-title">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="quest-card-title" class="font-semibold">{{ t('quests.title') }}</h2>
+      <span class="text-sm text-text-secondary">{{ t('quests.thisWeek') }}</span>
+    </div>
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <div><span class="text-text-secondary">{{ t('quests.currentStreak') }}</span><strong class="block text-xl">{{ data.streak.current }} {{ t('quests.days') }}</strong></div>
+      <div><span class="text-text-secondary">{{ t('quests.bestStreak') }}</span><strong class="block text-xl">{{ data.streak.longest }} {{ t('quests.days') }}</strong></div>
+    </div>
+    <div v-if="data.next" class="space-y-1 text-sm">
+      <div class="flex justify-between"><span>{{ t('quests.next', { days: data.next.days }) }}</span><span>{{ data.streak.longest }} / {{ data.next.days }}</span></div>
+      <div role="progressbar" :aria-valuenow="data.streak.longest" :aria-valuemax="data.next.days" class="meter"><div :style="{ width: Math.min(100, data.streak.longest / data.next.days * 100) + '%' }" /></div>
+    </div>
+    <div class="grid grid-cols-7 gap-1" :aria-label="t('quests.thisWeek')">
+      <span v-for="day in data.week" :key="day.day" class="h-2 rounded-full" :class="[day.qualified ? 'bg-success' : 'bg-border', day.isToday ? 'ring-2 ring-current ring-offset-1' : '']" :title="day.day" />
+    </div>
+    <div class="grid grid-cols-8 gap-1" aria-label="{{ t('quests.bestStreak') }}">
+      <template v-for="(day, index) in data.days" :key="day.day"><span class="h-2 rounded-full" :class="day.qualified ? 'bg-success' : 'bg-border'" :title="day.day" /></template>
+    </div>
+    <template v-for="cadence in ['daily', 'weekly']" :key="cadence">
+      <div v-if="data.quests.some(q => q.cadence === cadence)" class="space-y-2">
+        <h3 class="text-sm font-semibold">{{ t('quests.' + cadence) }}</h3>
+        <div v-for="quest in data.quests.filter(q => q.cadence === cadence)" :key="quest.id" class="rounded border border-border p-3">
+          <div class="flex justify-between gap-2">
+            <span class="font-medium">{{ quest.name }}</span>
+            <button v-if="quest.claimable" class="btn btn-primary !py-1 text-xs" @click="claim(quest.id)">{{ t('quests.claim') }}</button>
+            <span v-else-if="quest.claimed" class="text-success text-sm">{{ t('quests.claimed') }}</span>
+          </div>
+          <p v-if="quest.description" class="text-xs text-text-secondary">{{ quest.description }}</p>
+          <div class="mt-2 text-xs flex justify-between"><span>{{ format(quest.progress) }} / {{ format(quest.target) }}</span><span>{{ quest.effectiveRewards.points }} pts</span></div>
+          <div role="progressbar" :aria-valuenow="quest.progress" :aria-valuemax="quest.target" class="meter"><div :style="{ width: Math.min(100, quest.progress / quest.target * 100) + '%' }" /></div>
+        </div>
+      </div>
+    </template>
+  </section>
+</template>
+<script setup lang="ts">
+const { t } = useI18n();
+const { data, refresh } = await useFetch<any>('/api/quests');
+const format = (n: number) => Math.round(n).toLocaleString();
+async function claim(questId: string) { await $fetch('/api/quests/claim', { method: 'POST', body: { questId } }); await refresh(); }
+</script>

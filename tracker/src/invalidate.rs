@@ -20,6 +20,8 @@ pub enum Invalidation {
     Torrents,
     /// Torrent deleted: its swarm goes too
     Torrent(Hash),
+    /// Torrent row changed where the swarm is unaffected (e.g. source-watch call)
+    TorrentCache(Hash),
     Settings,
 }
 
@@ -29,8 +31,11 @@ pub fn parse_message(message: &str) -> Option<Invalidation> {
         "torrents" => Some(Invalidation::Torrents),
         "settings" => Some(Invalidation::Settings),
         other => {
-            let hex = other.strip_prefix("torrent:")?;
-            parse_hex_hash(hex).map(Invalidation::Torrent)
+            if let Some(hex) = other.strip_prefix("torrent:") {
+                return parse_hex_hash(hex).map(Invalidation::Torrent);
+            }
+            let hex = other.strip_prefix("torrent-cache:")?;
+            parse_hex_hash(hex).map(Invalidation::TorrentCache)
         }
     }
 }
@@ -84,13 +89,19 @@ mod tests {
         assert_eq!(parse_message("users"), Some(Invalidation::Users));
         assert_eq!(parse_message("torrents\n"), Some(Invalidation::Torrents));
         assert_eq!(parse_message("settings"), Some(Invalidation::Settings));
+        let hash = [
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab,
+            0xcd, 0xef, 0x01, 0x23, 0x45, 0x67,
+        ];
         assert_eq!(
             parse_message("torrent:0123456789abcdef0123456789ABCDEF01234567"),
-            Some(Invalidation::Torrent([
-                0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab,
-                0xcd, 0xef, 0x01, 0x23, 0x45, 0x67
-            ]))
+            Some(Invalidation::Torrent(hash))
         );
+        assert_eq!(
+            parse_message("torrent-cache:0123456789abcdef0123456789ABCDEF01234567"),
+            Some(Invalidation::TorrentCache(hash))
+        );
+        assert_eq!(parse_message("torrent-cache:abc"), None);
         assert_eq!(parse_message("torrent:abc"), None);
         assert_eq!(
             parse_message("torrent:zz23456789abcdef0123456789abcdef01234567"),

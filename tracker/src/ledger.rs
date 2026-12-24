@@ -24,16 +24,30 @@ impl UserDelta {
     }
 }
 
+/// UTC days since the Unix epoch for a Unix timestamp in milliseconds.
+pub const DAY_MS: u64 = 86_400_000;
+
+pub fn utc_day(now_ms: u64) -> i64 {
+    (now_ms / DAY_MS) as i64
+}
+
 #[derive(Default)]
 pub struct Pending {
     pub users: HashMap<Arc<str>, UserDelta>,
     /// (user id, torrent id) → seconds seeded
     pub seed_time: HashMap<(Arc<str>, Arc<str>), i64>,
+    /// (user id, UTC day) -> eligible seed seconds
+    pub daily_seed: HashMap<(Arc<str>, i64), i64>,
+    /// (user id, torrent id, call_until) -> UTC day of the answer
+    pub reseed_answers: HashMap<(Arc<str>, Arc<str>, i64), i64>,
 }
 
 impl Pending {
     fn is_empty(&self) -> bool {
-        self.users.is_empty() && self.seed_time.is_empty()
+        self.users.is_empty()
+            && self.seed_time.is_empty()
+            && self.daily_seed.is_empty()
+            && self.reseed_answers.is_empty()
     }
 
     fn merge(&mut self, other: Pending) {
@@ -42,6 +56,19 @@ impl Pending {
         }
         for (key, seconds) in other.seed_time {
             *self.seed_time.entry(key).or_default() += seconds;
+        }
+        for (key, seconds) in other.daily_seed {
+            *self.daily_seed.entry(key).or_default() += seconds;
+        }
+        for (key, day) in other.reseed_answers {
+            self.reseed_answers
+                .entry(key)
+                .and_modify(|earliest| {
+                    if day < *earliest {
+                        *earliest = day;
+                    }
+                })
+                .or_insert(day);
         }
     }
 }
@@ -75,10 +102,38 @@ impl Ledger {
             .or_default() += seconds;
     }
 
+    pub fn add_daily_seed(&self, user_id: &Arc<str>, day: i64, seconds: i64) {
+        if seconds <= 0 {
+            return;
+        }
+        *self
+            .lock()
+            .daily_seed
+            .entry((user_id.clone(), day))
+            .or_default() += seconds;
+    }
+
+    /// One answer per member, torrent and call; the first day seen wins.
+    pub fn add_reseed_answer(
+        &self,
+        user_id: &Arc<str>,
+        torrent_id: &Arc<str>,
+        call_until: i64,
+        day: i64,
+    ) {
+        self.lock()
+            .reseed_answers
+            .entry((user_id.clone(), torrent_id.clone(), call_until))
+            .or_insert(day);
+    }
+
     /// Rows waiting for the next flush
     pub fn pending_len(&self) -> usize {
         let pending = self.lock();
-        pending.users.len() + pending.seed_time.len()
+        pending.users.len()
+            + pending.seed_time.len()
+            + pending.daily_seed.len()
+            + pending.reseed_answers.len()
     }
 
     /// Credit not written yet, so ratio checks are not behind
@@ -100,7 +155,10 @@ impl Ledger {
         if pending.is_empty() {
             return Ok(0);
         }
-        let count = pending.users.len() + pending.seed_time.len();
+        let count = pending.users.len()
+            + pending.seed_time.len()
+            + pending.daily_seed.len()
+            + pending.reseed_answers.len();
         match write(pool, &pending).await {
             Ok(()) => Ok(count),
             Err(err) => {
@@ -171,6 +229,64 @@ async fn write(pool: &Pool, pending: &Pending) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
 
+    if !pending.daily_seed.is_empty() {
+        let mut user_ids = Vec::with_capacity(pending.daily_seed.len());
+        let mut days = Vec::with_capacity(pending.daily_seed.len());
+        let mut seconds = Vec::with_capacity(pending.daily_seed.len());
+        for ((user, day), secs) in &pending.daily_seed {
+            user_ids.push(user.as_ref());
+            days.push(i32::try_from(*day).unwrap_or(i32::MAX));
+            seconds.push(*secs);
+        }
+        let statement = tx
+            .prepare_cached(
+                "INSERT INTO member_daily_activity (user_id, day, seed_seconds) \
+                 SELECT v.user_id, DATE '1970-01-01' + v.day, v.seconds \
+                 FROM unnest($1::text[], $2::int4[], $3::int8[]) AS v(user_id, day, seconds) \
+                 ON CONFLICT (user_id, day) DO UPDATE SET \
+                   seed_seconds = member_daily_activity.seed_seconds + EXCLUDED.seed_seconds",
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+        tx.execute(&statement, &[&user_ids, &days, &seconds])
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+
+    if !pending.reseed_answers.is_empty() {
+        let mut user_ids = Vec::with_capacity(pending.reseed_answers.len());
+        let mut torrent_ids = Vec::with_capacity(pending.reseed_answers.len());
+        let mut call_untils = Vec::with_capacity(pending.reseed_answers.len());
+        let mut days = Vec::with_capacity(pending.reseed_answers.len());
+        for ((user, torrent, call_until), day) in &pending.reseed_answers {
+            user_ids.push(user.as_ref());
+            torrent_ids.push(torrent.as_ref());
+            call_untils.push(*call_until);
+            days.push(i32::try_from(*day).unwrap_or(i32::MAX));
+        }
+        // Dedupe happens in the insert; only newly recorded answers count.
+        let statement = tx
+            .prepare_cached(
+                "WITH incoming(user_id, torrent_id, call_until, day) AS ( \
+                   SELECT * FROM unnest($1::text[], $2::text[], $3::int8[], $4::int4[]) \
+                 ), inserted AS ( \
+                   INSERT INTO reseed_answers (user_id, torrent_id, call_until, day) \
+                   SELECT user_id, torrent_id, call_until, DATE '1970-01-01' + day FROM incoming \
+                   ON CONFLICT (user_id, torrent_id, call_until) DO NOTHING \
+                   RETURNING user_id, day \
+                 ) \
+                 INSERT INTO member_daily_activity (user_id, day, reseed_answers) \
+                 SELECT user_id, day, count(*)::int FROM inserted GROUP BY user_id, day \
+                 ON CONFLICT (user_id, day) DO UPDATE SET \
+                   reseed_answers = member_daily_activity.reseed_answers + EXCLUDED.reseed_answers",
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+        tx.execute(&statement, &[&user_ids, &torrent_ids, &call_untils, &days])
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+
     tx.commit().await.map_err(|e| e.to_string())
 }
 
@@ -232,6 +348,10 @@ mod tests {
         ledger.add_user(&user, UserDelta::default());
         ledger.add_seed_time(&user, &torrent, 30);
         ledger.add_seed_time(&user, &torrent, 30);
+        ledger.add_daily_seed(&user, 10, 30);
+        ledger.add_daily_seed(&user, 10, 15);
+        ledger.add_daily_seed(&user, 10, -5);
+        ledger.add_reseed_answer(&user, &torrent, 999, 12);
         assert_eq!(
             ledger.pending_user(&user),
             UserDelta {
@@ -244,6 +364,11 @@ mod tests {
         let taken = ledger.take();
         assert_eq!(ledger.pending_user(&user), UserDelta::default());
         assert_eq!(taken.seed_time[&(user.clone(), torrent.clone())], 60);
+        assert_eq!(taken.daily_seed[&(user.clone(), 10)], 45);
+        assert_eq!(
+            taken.reseed_answers[&(user.clone(), torrent.clone(), 999)],
+            12
+        );
 
         // A failed flush puts them back, merged with newer deltas
         ledger.add_user(
@@ -254,6 +379,8 @@ mod tests {
                 bonus: 0.0,
             },
         );
+        ledger.add_daily_seed(&user, 10, 5);
+        ledger.add_reseed_answer(&user, &torrent, 999, 11);
         ledger.restore(taken);
         assert_eq!(
             ledger.pending_user(&user),
@@ -263,5 +390,20 @@ mod tests {
                 bonus: 0.75
             }
         );
+        let merged = ledger.take();
+        assert_eq!(merged.daily_seed[&(user.clone(), 10)], 50);
+        assert_eq!(
+            merged.reseed_answers[&(user.clone(), torrent.clone(), 999)],
+            11,
+            "restored answers keep the earliest day"
+        );
+    }
+
+    #[test]
+    fn day_indexes_are_utc_days() {
+        assert_eq!(utc_day(0), 0);
+        assert_eq!(utc_day(DAY_MS - 1), 0);
+        assert_eq!(utc_day(DAY_MS), 1);
+        assert_eq!(utc_day(1_735_689_600_000), 20_089);
     }
 }

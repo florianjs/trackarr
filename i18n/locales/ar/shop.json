@@ -56,7 +56,9 @@
       "bounty_contribute": "مساهمة في طلب مكافأة",
       "bounty_reward": "جائزة طلب مكافأة",
       "bounty_refund": "استرداد طلب مكافأة",
-      "admin": "تعديل"
+      "admin": "تعديل",
+      "quest_reward": "مكافأة المهمة",
+      "streak_milestone": "إنجاز السلسلة"
     },
     "avatar": {
       "title": "الصورة الرمزية",

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const metrics = ['gib', 'uploads', 'ratio', 'posts', 'topics', 'days', 'bounties', 'comments', 'filters', 'night', 'bio', 'purchases', 'categories', 'avatar', 'price'] as const;
+export const metrics = ['gib', 'uploads', 'ratio', 'posts', 'topics', 'days', 'bounties', 'comments', 'filters', 'night', 'bio', 'purchases', 'categories', 'avatar', 'streak', 'price'] as const;
 export type Metric = typeof metrics[number];
 export const trophyIconCount = 34;
 export const trophySchema = z.object({

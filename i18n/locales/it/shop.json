@@ -56,7 +56,9 @@
       "bounty_contribute": "Contributo a una taglia",
       "bounty_reward": "Ricompensa della taglia",
       "bounty_refund": "Rimborso della taglia",
-      "admin": "Rettifica"
+      "admin": "Rettifica",
+      "quest_reward": "Ricompensa missione",
+      "streak_milestone": "Traguardo serie"
     },
     "avatar": {
       "title": "Avatar",

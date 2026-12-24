@@ -5,6 +5,7 @@ import { settings, sourceWatch as w, torrents as t, panicState } from '../db/sch
 import { classify, HOUR, observe, watchSorts, type WatchPage } from '../../shared/utils/sourceWatch';
 import { PANIC_LOCK_ID } from './panic';
 import { readPreservation } from './preservation';
+import { invalidateTrackerTorrent } from '../tracker/client';
 
 type Database = typeof db;
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -134,21 +135,23 @@ const recent = (state: State, now:number) => sql<boolean>`coalesce(
   and ${synchronized(now)}, false)`;
 
 export async function changeWatch(database:Database, cmd:Exclude<Command,{action:'list'}>, now = Date.now()) {
-  return database.transaction(async tx => {
+  const result = await database.transaction(async tx => {
     const state = await stateOf(tx,true);
-    if (!state) return false;
+    if (!state) return { ok: false, changedHash: null as string | null };
     if (cmd.action === 'toggle') {
       if (cmd.enable && !state.epoch) await save(tx,empty(now));
       if (!cmd.enable) await tx.delete(settings).where(eq(settings.key,watchKey));
-      return true;
+      return { ok: true, changedHash: null };
     }
-    const [row] = await tx.select({id:t.id, until:w.callUntil}).from(t).innerJoin(w,eq(w.torrentId,t.id))
+    const [row] = await tx.select({id:t.id, hash:t.infoHash, until:w.callUntil}).from(t).innerJoin(w,eq(w.torrentId,t.id))
       .where(and(eq(t.infoHash,cmd.hash),visible,cmd.enable ? and(recent(state,now),eq(w.alert,true)) : undefined));
-    if (!row) return false;
-    if (cmd.enable && row.until && row.until > now) return true;
+    if (!row) return { ok: false, changedHash: null };
+    if (cmd.enable && row.until && row.until > now) return { ok: true, changedHash: null };
     await tx.update(w).set({callUntil:cmd.enable ? now + 24*HOUR : null}).where(eq(w.torrentId,row.id));
-    return true;
+    return { ok: true, changedHash: row.hash };
   });
+  if (result.changedHash) invalidateTrackerTorrent(result.changedHash);
+  return result.ok;
 }
 
 export async function watchPage(database:Database, cmd:Extract<Command,{action:'list'}>, now = Date.now()):Promise<WatchPage|null> {

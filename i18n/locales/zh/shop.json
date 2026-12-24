@@ -56,7 +56,9 @@
       "bounty_contribute": "追加悬赏",
       "bounty_reward": "悬赏奖励",
       "bounty_refund": "悬赏退还",
-      "admin": "管理员调整"
+      "admin": "管理员调整",
+      "quest_reward": "任务奖励",
+      "streak_milestone": "连续天数里程碑"
     },
     "avatar": {
       "title": "头像",

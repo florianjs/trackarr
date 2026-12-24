@@ -56,7 +56,9 @@
       "bounty_contribute": "Взнос в заказ",
       "bounty_reward": "Награда за заказ",
       "bounty_refund": "Возврат за заказ",
-      "admin": "Корректировка"
+      "admin": "Корректировка",
+      "quest_reward": "Награда за задание",
+      "streak_milestone": "Рубеж серии"
     },
     "avatar": {
       "title": "Аватар",

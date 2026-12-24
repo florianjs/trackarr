@@ -1,0 +1,537 @@
+import { z } from 'zod';
+import { and, asc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
+import { db } from '../db';
+import {
+  bounties,
+  bountyContributions,
+  memberDailyActivity,
+  memberTrophies,
+  questClaims,
+  quests,
+  streakMilestoneGrants,
+  trophies,
+  type Quest,
+} from '../db/schema';
+import { changeBonusPoints, type Tx } from './bonus';
+import {
+  SETTINGS_KEYS,
+  getBonusSettings,
+  getSetting,
+  setSetting,
+  type SettingsExecutor,
+} from './settings';
+import { requireTrophies } from './trophies';
+import {
+  MAX_ENABLED_QUESTS_PER_CADENCE,
+  QUEST_REWARD_POINTS_MAX,
+  STREAKS_MODES,
+  STREAK_MILESTONE_REWARD_POINTS_MAX,
+  computeStreaks,
+  currentWeekKeys,
+  dayKeyFromNumber,
+  effectiveReward,
+  effectiveRewardsMode,
+  isQualifiedSeedDay,
+  milestoneLadderSchema,
+  nextMilestone,
+  normalizeMilestoneLadder,
+  parseAutoClaim,
+  parseMilestoneLadder,
+  parseStreaksMode,
+  parseThresholdSeconds,
+  pendingMilestoneGrants,
+  periodBounds,
+  periodStartKey,
+  questComplete,
+  questMetricSchema,
+  questCadenceSchema,
+  questProgressValue,
+  questUnit,
+  recentDayKeys,
+  serializeMilestoneLadder,
+  utcDayKey,
+  type QuestCadence,
+  type QuestMetric,
+  type StreakMilestone,
+  type StreaksMode,
+} from '../../shared/utils/quests';
+
+// ============================================================================
+// Settings
+// ============================================================================
+
+export interface QuestSettings {
+  mode: StreaksMode;
+  autoClaim: boolean;
+  thresholdSeconds: number;
+  ladder: StreakMilestone[];
+}
+
+export async function getQuestSettings(executor: SettingsExecutor = db): Promise<QuestSettings> {
+  const [mode, autoClaim, threshold, ladder] = await Promise.all([
+    getSetting(SETTINGS_KEYS.STREAKS_MODE, executor),
+    getSetting(SETTINGS_KEYS.QUESTS_AUTO_CLAIM, executor),
+    getSetting(SETTINGS_KEYS.STREAK_THRESHOLD_SECONDS, executor),
+    getSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, executor),
+  ]);
+  return {
+    mode: parseStreaksMode(mode),
+    autoClaim: parseAutoClaim(autoClaim),
+    thresholdSeconds: parseThresholdSeconds(threshold),
+    ladder: parseMilestoneLadder(ladder),
+  };
+}
+
+export const questSettingsInputSchema = z.object({
+  mode: z.enum(STREAKS_MODES),
+  autoClaim: z.boolean(),
+  thresholdSeconds: z.number().int().min(0).max(7 * 86400),
+  ladder: milestoneLadderSchema,
+}).strict();
+
+export const questInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(500).default(''),
+  cadence: questCadenceSchema,
+  metric: questMetricSchema,
+  target: z.number().finite().positive().max(1_000_000_000),
+  rewardPoints: z.number().int().min(0).max(QUEST_REWARD_POINTS_MAX).default(0),
+  rewardTrophyId: z.preprocess(value => value === '' ? null : value, z.string().trim().min(1).max(64).nullable().default(null)),
+  enabled: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(100_000).default(0),
+}).strict().refine(quest => quest.rewardPoints > 0 || !!quest.rewardTrophyId, 'A quest needs a reward');
+
+export async function requireQuests(executor: SettingsExecutor = db): Promise<QuestSettings> {
+  await requireTrophies(executor);
+  const settings = await getQuestSettings(executor);
+  if (settings.mode === 'off') throw createError({ statusCode: 404 });
+  return settings;
+}
+
+/** Serializes reward assignment edits so one trophy never rewards two things. */
+export async function lockQuestRewards(tx: Tx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(7202665)`);
+}
+
+export async function validateRewardAssignments(
+  conn: SettingsExecutor,
+  input: { ladder?: StreakMilestone[]; quest?: { id?: string; rewardTrophyId: string | null } }
+): Promise<void> {
+  const seen = new Set<string>();
+  const take = (id: string | null | undefined) => {
+    if (!id) return;
+    if (seen.has(id)) {
+      throw createError({ statusCode: 400, message: 'A trophy can only be attached to one quest or milestone' });
+    }
+    seen.add(id);
+  };
+
+  const ladder = input.ladder ?? (await getQuestSettings(conn)).ladder;
+  for (const step of ladder) take(step.trophyId);
+  if (input.quest) take(input.quest.rewardTrophyId);
+
+  const rows = await conn.select({ id: quests.id, rewardTrophyId: quests.rewardTrophyId }).from(quests);
+  for (const row of rows) {
+    if (input.quest?.id && row.id === input.quest.id) continue;
+    take(row.rewardTrophyId);
+  }
+
+  const ids = [...seen];
+  if (!ids.length) return;
+  const found = await conn.select({ id: trophies.id }).from(trophies)
+    .where(and(inArray(trophies.id, ids), eq(trophies.deleted, false)));
+  const foundSet = new Set(found.map(row => row.id));
+  const missing = ids.find(id => !foundSet.has(id));
+  if (missing) throw createError({ statusCode: 400, message: 'Unknown trophy' });
+}
+
+export async function assertEnabledQuestCap(
+  conn: SettingsExecutor,
+  cadence: QuestCadence,
+  enabled: boolean,
+  excludeId?: string
+): Promise<void> {
+  if (!enabled) return;
+  const rows = await conn.select({ id: quests.id }).from(quests)
+    .where(and(eq(quests.enabled, true), eq(quests.cadence, cadence)));
+  const enabledCount = rows.filter(row => row.id !== excludeId).length;
+  if (enabledCount >= MAX_ENABLED_QUESTS_PER_CADENCE) {
+    throw createError({
+      statusCode: 400,
+      message: `At most ${MAX_ENABLED_QUESTS_PER_CADENCE} enabled ${cadence} quests are allowed`,
+    });
+  }
+}
+
+export async function saveQuestSettings(
+  tx: Tx,
+  input: z.infer<typeof questSettingsInputSchema>
+): Promise<QuestSettings> {
+  const ladder = normalizeMilestoneLadder(input.ladder);
+  await validateRewardAssignments(tx, { ladder });
+  await setSetting(SETTINGS_KEYS.STREAKS_MODE, input.mode, tx);
+  await setSetting(SETTINGS_KEYS.QUESTS_AUTO_CLAIM, String(input.autoClaim), tx);
+  await setSetting(SETTINGS_KEYS.STREAK_THRESHOLD_SECONDS, String(input.thresholdSeconds), tx);
+  await setSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, serializeMilestoneLadder(ladder), tx);
+  return { mode: input.mode, autoClaim: input.autoClaim, thresholdSeconds: input.thresholdSeconds, ladder };
+}
+
+// ============================================================================
+// Activity counters
+// ============================================================================
+
+/** Count an approved upload on the approval UTC day, in the approval transaction. */
+export async function recordApprovedUpload(
+  tx: Tx,
+  uploaderId: string | null | undefined,
+  nowMs = Date.now()
+): Promise<void> {
+  if (!uploaderId) return;
+  const day = utcDayKey(nowMs);
+  await tx.insert(memberDailyActivity).values({ userId: uploaderId, day, approvedUploads: 1 })
+    .onConflictDoUpdate({
+      target: [memberDailyActivity.userId, memberDailyActivity.day],
+      set: { approvedUploads: sql`${memberDailyActivity.approvedUploads} + 1` },
+    });
+}
+
+interface ActivityRow {
+  day: string;
+  seedSeconds: number;
+  approvedUploads: number;
+  reseedAnswers: number;
+}
+
+async function loadActivityRows(conn: SettingsExecutor, userId: string): Promise<ActivityRow[]> {
+  return conn.select({
+    day: memberDailyActivity.day,
+    seedSeconds: memberDailyActivity.seedSeconds,
+    approvedUploads: memberDailyActivity.approvedUploads,
+    reseedAnswers: memberDailyActivity.reseedAnswers,
+  }).from(memberDailyActivity)
+    .where(eq(memberDailyActivity.userId, userId))
+    .orderBy(asc(memberDailyActivity.day));
+}
+
+function sumActivity(rows: readonly ActivityRow[], startKey: string, endKey: string) {
+  let seedSeconds = 0;
+  let approvedUploads = 0;
+  let reseedAnswers = 0;
+  for (const row of rows) {
+    if (row.day < startKey || row.day >= endKey) continue;
+    seedSeconds += row.seedSeconds;
+    approvedUploads += row.approvedUploads;
+    reseedAnswers += row.reseedAnswers;
+  }
+  return { seedSeconds, approvedUploads, reseedAnswers };
+}
+
+async function loadBountyPoints(conn: SettingsExecutor, userId: string, nowMs: number) {
+  const weekly = periodBounds('weekly', nowMs);
+  const daily = periodBounds('daily', nowMs);
+  const rows = await conn.select({ amount: bountyContributions.amount, createdAt: bountyContributions.createdAt })
+    .from(bountyContributions)
+    .innerJoin(bounties, eq(bounties.id, bountyContributions.bountyId))
+    .where(and(
+      eq(bountyContributions.userId, userId),
+      gte(bountyContributions.createdAt, weekly.start),
+      lt(bountyContributions.createdAt, weekly.end),
+      ne(bounties.status, 'cancelled')
+    ));
+  let dailyPoints = 0;
+  let weeklyPoints = 0;
+  for (const row of rows) {
+    const at = row.createdAt.getTime();
+    if (at < weekly.startMs || at >= weekly.endMs) continue;
+    weeklyPoints += row.amount;
+    if (at >= daily.startMs && at < daily.endMs) dailyPoints += row.amount;
+  }
+  return { daily: dailyPoints, weekly: weeklyPoints };
+}
+
+async function availableTrophies(conn: SettingsExecutor): Promise<Set<string>> {
+  const rows = await conn.select({ id: trophies.id }).from(trophies)
+    .where(and(eq(trophies.enabled, true), eq(trophies.deleted, false)));
+  return new Set(rows.map(row => row.id));
+}
+
+// ============================================================================
+// Evaluation, claims and card state
+// ============================================================================
+
+function questReward(
+  quest: { rewardPoints: number; rewardTrophyId: string | null },
+  mode: 'full' | 'trophies_only',
+  available: Set<string>
+) {
+  return effectiveReward({
+    rewardPoints: quest.rewardPoints,
+    trophyId: quest.rewardTrophyId,
+    trophyAvailable: quest.rewardTrophyId ? available.has(quest.rewardTrophyId) : false,
+  }, mode);
+}
+
+function questPeriodProgress(
+  quest: Pick<Quest, 'cadence' | 'metric'>,
+  rows: readonly ActivityRow[],
+  bounty: { daily: number; weekly: number },
+  nowMs: number
+) {
+  const bounds = periodBounds(quest.cadence, nowMs);
+  const activity = sumActivity(rows, bounds.startKey, bounds.endKey);
+  const points = quest.cadence === 'daily' ? bounty.daily : bounty.weekly;
+  return {
+    bounds,
+    activity,
+    progress: questProgressValue(quest.metric, activity, points),
+  };
+}
+
+async function claimCompletedQuest(
+  tx: Tx,
+  userId: string,
+  quest: Quest,
+  rows: readonly ActivityRow[],
+  bounty: { daily: number; weekly: number },
+  mode: 'full' | 'trophies_only',
+  available: Set<string>,
+  nowMs: number
+): Promise<boolean> {
+  const reward = questReward(quest, mode, available);
+  if (!reward.hasReward) return false;
+  const { bounds, progress } = questPeriodProgress(quest, rows, bounty, nowMs);
+  if (!questComplete(progress, quest.target)) return false;
+  const [inserted] = await tx.insert(questClaims).values({
+    userId,
+    questId: quest.id,
+    periodStart: bounds.startKey,
+  }).onConflictDoNothing().returning({ questId: questClaims.questId });
+  if (!inserted) return false;
+  if (reward.points > 0) {
+    await changeBonusPoints(tx, {
+      userId,
+      amount: reward.points,
+      type: 'quest_reward',
+      description: quest.name,
+      refId: `${quest.id}:${bounds.startKey}`,
+    });
+  }
+  if (reward.trophyId) {
+    await tx.insert(memberTrophies).values({ userId, trophyId: reward.trophyId }).onConflictDoNothing();
+  }
+  return true;
+}
+
+export interface QuestState {
+  mode: 'full' | 'trophies_only';
+  bonusEnabled: boolean;
+  autoClaim: boolean;
+  thresholdSeconds: number;
+  streak: {
+    current: number;
+    longest: number;
+    best: number;
+    today: string;
+    todayQualified: boolean;
+    qualifiedCount: number;
+  };
+  days: { day: string; seedSeconds: number; qualified: boolean }[];
+  week: { day: string; seedSeconds: number; qualified: boolean; isToday: boolean }[];
+  ladder: {
+    days: number;
+    rewardPoints: number;
+    trophyId: string | null;
+    effectivePoints: number;
+    effectiveTrophyId: string | null;
+    hasReward: boolean;
+    reached: boolean;
+    granted: boolean;
+  }[];
+  next: { days: number; effectivePoints: number; effectiveTrophyId: string | null; hasReward: boolean } | null;
+  grants: number[];
+  quests: {
+    id: string;
+    name: string;
+    description: string;
+    cadence: QuestCadence;
+    metric: QuestMetric;
+    target: number;
+    sortOrder: number;
+    unit: 'seconds' | 'count' | 'points';
+    progress: number;
+    complete: boolean;
+    claimed: boolean;
+    claimable: boolean;
+    periodStart: string;
+    rewardPoints: number;
+    rewardTrophyId: string | null;
+    effectiveRewards: { points: number; trophyId: string | null; hasReward: boolean };
+  }[];
+}
+
+export async function evaluateMemberQuests(
+  tx: Tx,
+  userId: string,
+  nowMs = Date.now(),
+  manualQuestId?: string
+): Promise<QuestState & { claimed?: boolean; autoClaimed: string[] }> {
+  const settings = await getQuestSettings(tx);
+  const bonus = await getBonusSettings(tx);
+  const mode = effectiveRewardsMode(settings.mode, bonus.enabled);
+  if (!mode) throw createError({ statusCode: 404 });
+
+  const available = await availableTrophies(tx);
+  const rows = await loadActivityRows(tx, userId);
+  const streaks = computeStreaks(rows, settings.thresholdSeconds, nowMs);
+
+  // Grant reached, configured milestones once. A failed credit rolls back the
+  // grant row with it, and concurrent requests cannot double-pay.
+  const grantedRows = await tx.select({ days: streakMilestoneGrants.days }).from(streakMilestoneGrants)
+    .where(eq(streakMilestoneGrants.userId, userId));
+  const granted = new Set<number>(grantedRows.map(row => row.days));
+  const due = pendingMilestoneGrants(settings.ladder, streaks.longest, granted, mode, id => available.has(id));
+  for (const grant of due) {
+    const [row] = await tx.insert(streakMilestoneGrants).values({ userId, days: grant.days })
+      .onConflictDoNothing().returning({ days: streakMilestoneGrants.days });
+    if (!row) continue;
+    granted.add(grant.days);
+    if (grant.rewardPoints > 0) {
+      await changeBonusPoints(tx, {
+        userId,
+        amount: grant.rewardPoints,
+        type: 'streak_milestone',
+        description: `Streak milestone: ${grant.days} days`,
+        refId: `streak:${grant.days}`,
+      });
+    }
+    if (grant.trophyId) {
+      await tx.insert(memberTrophies).values({ userId, trophyId: grant.trophyId }).onConflictDoNothing();
+    }
+  }
+
+  const questRows = await tx.select().from(quests).where(eq(quests.enabled, true))
+    .orderBy(asc(quests.sortOrder), asc(quests.createdAt), asc(quests.id));
+  const bounty = await loadBountyPoints(tx, userId, nowMs);
+
+  const autoClaimed: string[] = [];
+  if (settings.autoClaim) {
+    for (const quest of questRows) {
+      if (await claimCompletedQuest(tx, userId, quest, rows, bounty, mode, available, nowMs)) {
+        autoClaimed.push(quest.id);
+      }
+    }
+  }
+
+  let manualClaimed: boolean | undefined;
+  if (manualQuestId !== undefined) {
+    const quest = questRows.find(row => row.id === manualQuestId);
+    if (!quest) throw createError({ statusCode: 404 });
+    const reward = questReward(quest, mode, available);
+    if (!reward.hasReward) throw createError({ statusCode: 404 });
+    const { progress } = questPeriodProgress(quest, rows, bounty, nowMs);
+    if (!questComplete(progress, quest.target)) throw createError({ statusCode: 403 });
+    manualClaimed = await claimCompletedQuest(tx, userId, quest, rows, bounty, mode, available, nowMs);
+    if (autoClaimed.includes(quest.id)) manualClaimed = true;
+  }
+
+  const daily = periodBounds('daily', nowMs);
+  const weekly = periodBounds('weekly', nowMs);
+  const claimedRows = await tx.select({
+    questId: questClaims.questId,
+    periodStart: questClaims.periodStart,
+  }).from(questClaims).where(and(
+    eq(questClaims.userId, userId),
+    inArray(questClaims.periodStart, [...new Set([daily.startKey, weekly.startKey])])
+  ));
+  const claimedKeys = new Set(claimedRows.map(row => `${row.questId}:${row.periodStart}`));
+
+  const byDay = new Map(rows.map(row => [row.day, row]));
+  const dayState = (day: string) => {
+    const seedSeconds = byDay.get(day)?.seedSeconds ?? 0;
+    return { day, seedSeconds, qualified: isQualifiedSeedDay(seedSeconds, settings.thresholdSeconds) };
+  };
+  const today = dayKeyFromNumber(Math.floor(nowMs / 86_400_000));
+  const week = currentWeekKeys(nowMs).map(day => ({ ...dayState(day), isToday: day === today }));
+
+  const ladder = settings.ladder.map(step => {
+    const reward = effectiveReward({
+      rewardPoints: step.rewardPoints,
+      trophyId: step.trophyId,
+      trophyAvailable: step.trophyId ? available.has(step.trophyId) : false,
+    }, mode);
+    return {
+      days: step.days,
+      rewardPoints: step.rewardPoints,
+      trophyId: step.trophyId,
+      effectivePoints: reward.points,
+      effectiveTrophyId: reward.trophyId,
+      hasReward: reward.hasReward,
+      reached: streaks.longest >= step.days,
+      granted: granted.has(step.days),
+    };
+  });
+  const nextStep = nextMilestone(settings.ladder, streaks.longest);
+  const next = nextStep ? (() => {
+    const step = ladder.find(item => item.days === nextStep.days)!;
+    return {
+      days: step.days,
+      effectivePoints: step.effectivePoints,
+      effectiveTrophyId: step.effectiveTrophyId,
+      hasReward: step.hasReward,
+    };
+  })() : null;
+
+  const visibleQuests: QuestState['quests'] = [];
+  for (const quest of questRows) {
+    const reward = questReward(quest, mode, available);
+    if (!reward.hasReward) continue;
+    const { bounds, progress } = questPeriodProgress(quest, rows, bounty, nowMs);
+    const complete = questComplete(progress, quest.target);
+    const claimed = claimedKeys.has(`${quest.id}:${bounds.startKey}`);
+    visibleQuests.push({
+      id: quest.id,
+      name: quest.name,
+      description: quest.description,
+      cadence: quest.cadence,
+      metric: quest.metric,
+      target: quest.target,
+      sortOrder: quest.sortOrder,
+      unit: questUnit(quest.metric),
+      progress,
+      complete,
+      claimed,
+      claimable: complete && !claimed,
+      periodStart: bounds.startKey,
+      rewardPoints: reward.points,
+      rewardTrophyId: reward.trophyId,
+      effectiveRewards: {
+        points: reward.points,
+        trophyId: reward.trophyId,
+        hasReward: reward.hasReward,
+      },
+    });
+  }
+
+  return {
+    mode,
+    bonusEnabled: bonus.enabled,
+    autoClaim: settings.autoClaim,
+    thresholdSeconds: settings.thresholdSeconds,
+    streak: {
+      current: streaks.current,
+      longest: streaks.longest,
+      best: streaks.best,
+      today: streaks.today,
+      todayQualified: streaks.todayQualified,
+      qualifiedCount: streaks.qualifiedCount,
+    },
+    days: recentDayKeys(nowMs, 56).map(dayState),
+    week,
+    ladder,
+    next,
+    grants: [...granted].sort((a, b) => a - b),
+    quests: visibleQuests,
+    ...(manualQuestId !== undefined ? { claimed: manualClaimed ?? false } : {}),
+    autoClaimed,
+  };
+}

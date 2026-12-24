@@ -441,6 +441,7 @@
     "night": "UTC 0 至 5 点的论坛帖子",
     "bioLength": "简介字符数",
     "purchases": "积分购买次数",
+    "streak": "最长做种连续天数",
     "categories": "已批准上传的不同分类",
     "avatar": "已添加头像",
 

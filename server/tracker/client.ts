@@ -9,7 +9,7 @@
 
 import { readOptionalSecret } from '../utils/secrets';
 
-export type TrackerInvalidation = 'users' | 'torrents' | 'settings' | `torrent:${string}`;
+export type TrackerInvalidation = 'users' | 'torrents' | 'settings' | `torrent:${string}` | `torrent-cache:${string}`;
 
 // ioredis prefixes keys, not pub/sub channels: add the prefix ourselves
 function invalidationChannel(): string {

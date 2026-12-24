@@ -1,10 +1,11 @@
-import { SETTINGS_KEYS, getSettingFresh } from './settings';
+import { SETTINGS_KEYS, getSetting, getSettingFresh } from './settings';
 import { sql, countDistinct, and, count, eq, inArray, asc } from 'drizzle-orm';
 import { db } from '../db';
-import { users, torrentComments, bonusTransactions, memberPreferences, trophies, memberTrophies, forumPosts, forumTopics, bounties, torrents } from '../db/schema';
+import { users, torrentComments, bonusTransactions, memberPreferences, trophies, memberTrophies, forumPosts, forumTopics, bounties, torrents, memberDailyActivity } from '../db/schema';
 import { defaultTrophies, withTrophyLabel } from '../db/defaultTrophies';
 import { ratioProgress, type Progress } from '../../shared/utils/trophies';
 import type { PartialProfilePrivacy } from '../../shared/utils/profilePrivacy';
+import { computeStreaks, parseThresholdSeconds } from '../../shared/utils/quests';
 import type { Tx } from './bonus';
 
 export async function trophiesEnabled(conn: typeof db | Tx = db) {
@@ -24,7 +25,7 @@ export async function trophyCatalogue(includeDisabled = false) {
 }
 
 export async function trophyProgress(conn: typeof db | Tx, id: string): Promise<Progress> {
-  const [[account], [uploads], [posts], [topics], [filled], [comments], [purchases]] = await Promise.all([
+  const [[account], [uploads], [posts], [topics], [filled], [comments], [purchases], seedDays, threshold] = await Promise.all([
     conn.select({ up: users.uploaded, down: users.downloaded, joined: users.createdAt,
       avatar: users.avatarUrl, filters: memberPreferences.filters, bio: memberPreferences.bio,
     }).from(users).leftJoin(memberPreferences, eq(memberPreferences.userId, users.id)).where(eq(users.id, id)),
@@ -34,6 +35,9 @@ export async function trophyProgress(conn: typeof db | Tx, id: string): Promise<
     conn.select({ n: count() }).from(bounties).where(and(eq(bounties.filledById, id), eq(bounties.status, 'filled'))),
     conn.select({ n: count() }).from(torrentComments).where(eq(torrentComments.authorId, id)),
     conn.select({ n: count() }).from(bonusTransactions).where(and(eq(bonusTransactions.userId, id), eq(bonusTransactions.type, 'purchase'))),
+    conn.select({ day: memberDailyActivity.day, seedSeconds: memberDailyActivity.seedSeconds })
+      .from(memberDailyActivity).where(eq(memberDailyActivity.userId, id)),
+    getSetting(SETTINGS_KEYS.STREAK_THRESHOLD_SECONDS, conn),
   ]);
   if (!account) throw createError({ statusCode: 404 });
   return {
@@ -42,6 +46,7 @@ export async function trophyProgress(conn: typeof db | Tx, id: string): Promise<
     comments: comments!.n, purchases: purchases!.n, categories: uploads!.categories,
     gib: account.up / 2 ** 30, uploads: uploads!.n, posts: posts!.n, topics: topics!.n, bounties: filled!.n,
     ratio: ratioProgress(account.up, account.down),
+    streak: computeStreaks(seedDays, parseThresholdSeconds(threshold), Date.now()).longest,
     days: Math.max(0, Math.floor((Date.now() - account.joined.getTime()) / 86400000)),
   };
 }
