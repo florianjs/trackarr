@@ -156,15 +156,25 @@ function choose(files?: FileList | null) {
   if (!list.length) { error.value = t('upload.selectTorrentFile'); return; }
   if (list.length > limit.value) { error.value = t('seed.limit', { count: limit.value }); return; }
   const settings = config.value;
-  client = new SeedClient(mode.value, config.value.source, config.value.importPerMinute);
+  client = new SeedClient(mode.value, config.value.source, config.value.importPerMinute, '', '', bulk.value);
   run(async signal => {
-    rows.value = await client.scan(list.map(file => ({
+    let scanned: SeedRow[] = [];
+    const scan = async () => { scanned = await client.scan(list.map(file => ({
       name: file.name,
       async read() {
         if (file.size > MAX_TORRENT_BYTES) throw new Error('Too large');
         return new Uint8Array(await file.arrayBuffer());
       },
-    })), signal, done => { progress.value = done + ' / ' + list.length; });
+    })), signal, done => { showProgress(done, list.length, 0); }); };
+    // One lost lookup must not throw away thousands of files
+    await runQueue([scan], read => read(), {
+      signal,
+      onFailed: (_, e) => { throw e; },
+      waiting: (_, seconds) => showProgress(list.length, list.length, seconds, 'seed.retry'),
+    });
+    // Reading a file ignores the signal: do not bring back a cancelled list
+    signal.throwIfAborted();
+    rows.value = scanned;
     // A compatible export can point at a task that is itself in the inventory.
     // Prefer editing that exact task and offer at most one download per new hash.
     const targets = new Set(replacements.value.map(row => row.hash));
@@ -175,8 +185,6 @@ function choose(files?: FileList | null) {
           row.hash = undefined;
         } else targets.add(row.hash);
       }
-      // Made for this site already: nothing to convert, publish it as it is
-      if (bulk.value && row.status === 'same') row.status = 'missing';
       if (row.preview && canPublish(row)) row.draft = createSeedDraft(row.preview, settings.categories, language.value);
     }
     selectAll(true);
@@ -229,7 +237,7 @@ function downloadZip() {
     let entries: Record<string, Uint8Array> = {};
     let total = 0;
     let part = 0;
-    let failed = 0;
+    let done = 0;
     // One archive per 64 MB: the whole set never has to fit in memory
     function save(last: boolean) {
       if (!total) return;
@@ -239,19 +247,24 @@ function downloadZip() {
       entries = {};
       total = 0;
     }
+    let stopped: unknown;
     await runQueue(queue, async (row, i) => {
       showProgress(i + 1, queue.length, 0);
       const bytes = await client.download(row, signal);
       if (total + bytes.length > 64 * 1024 ** 2) save(false);
       entries[row.hash + '.torrent'] = bytes;
       total += bytes.length;
+      done++;
     }, {
       signal,
-      onFailed: () => { failed++; },
+      onFailed: () => {},
       waiting: (i, seconds) => showProgress(i + 1, queue.length, seconds, 'seed.retry'),
-    });
+    }).catch((e: unknown) => { stopped = e; });
+    // Cancelling drops the open part. After a failure, keep what was received.
+    signal.throwIfAborted();
+    if (stopped && !done) throw stopped;
     save(true);
-    if (failed) error.value = t('seed.zipPartial', { count: failed });
+    if (done < queue.length) error.value = t('seed.zipPartial', { count: queue.length - done });
   });
 }
 async function copyAnnounce() {

@@ -77,7 +77,14 @@ To publish a folder of existing `.torrent` files, open **Upload → Bulk upload*
 - After a connection or server problem, the page tries the same file again for about a minute and a half, then moves on. It stops after three files in a row.
 - If it was interrupted, choose the same folder again. Published releases are skipped.
 
-For larger sets, use the [CLI](#rebuild-a-community-catalogue).
+For larger sets, use the command-line tool offered on the same page, in the cross-seed mode so releases already published in bulk are recognised:
+
+```bash
+node trackarr-upload.mjs ./archive --cross-seed --dry-run
+node trackarr-upload.mjs ./archive --cross-seed --yes
+```
+
+It leaves files already made for this site aside. Do not switch to `--rescue` halfway: it keeps the old info hashes and would publish the same releases a second time.
 
 ## Review a mixed collection
 

@@ -31,6 +31,9 @@ export class SeedClient {
     private budget: number,
     private base = '',
     private key = '',
+    // Bulk upload: the file itself may be the listed release, or one to publish
+    // as it is, not a source the member already seeds from
+    private acceptOwn = false,
   ) {}
 
   private async request(path: string, init: RequestInit, signal: AbortSignal) {
@@ -75,14 +78,16 @@ export class SeedClient {
       }, signal);
       const matches: SeedMatch[] = await response.json();
       for (const row of batch) {
-        const match = findSeedMatch(row.preview!, this.mode, matches);
+        const own = this.acceptOwn ? matches.find(m => m.hash === row.preview!.hash)
+          ?? matches.find(m => m.hash === row.preview!.original) : undefined;
+        const match = own ?? findSeedMatch(row.preview!, this.mode, matches);
         if (match && this.mode === 'migrate' && match.approved !== true) {
           row.status = 'pending';
         } else if (match) {
           if (!/^[a-f0-9]{40}$/.test(match.hash)) throw new Error('Invalid match');
           row.hash = match.hash;
           row.status = match.approved ? 'matched' : 'pending';
-        } else if (this.mode === 'cross-seed' && row.preview!.original === row.preview!.hash) {
+        } else if (!this.acceptOwn && this.mode === 'cross-seed' && row.preview!.original === row.preview!.hash) {
           row.status = 'same';
         }
       }

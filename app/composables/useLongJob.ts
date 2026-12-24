@@ -7,11 +7,15 @@ import { useEventListener } from '@vueuse/core';
 export function useLongJob(message: () => string) {
   const active = ref(false);
   let lock: WakeLockSentinel | undefined;
+  let asking = false;
 
   async function hold() {
     // Browsers drop the lock when the tab is hidden, and refuse it on battery saver
-    if (!active.value || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+    if (asking || !active.value || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+    // One request at a time, or a second lock would never be released
+    asking = true;
     const taken = await navigator.wakeLock.request('screen').catch(() => undefined);
+    asking = false;
     if (active.value) lock = taken;
     else void taken?.release();
   }
@@ -25,7 +29,9 @@ export function useLongJob(message: () => string) {
     useEventListener(document, 'visibilitychange', () => { void hold(); });
     useEventListener(window, 'beforeunload', (event: BeforeUnloadEvent) => { if (active.value) event.preventDefault(); });
   }
-  onBeforeRouteLeave(async () => !active.value || await requestConfirmation(message()));
+  const confirmed = async () => !active.value || await requestConfirmation(message());
+  onBeforeRouteLeave(confirmed);
+  onBeforeRouteUpdate(confirmed);
   onScopeDispose(() => { active.value = false; release(); });
   return active;
 }
