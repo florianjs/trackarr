@@ -1,0 +1,45 @@
+{
+  "watchlist": {
+    "title": "Watchlist",
+    "intro": "Your saved torrents and the uploaders you follow. Only you can see this page.",
+    "torrents": "Torrents",
+    "uploaders": "Uploaders",
+    "new": "New",
+    "onlyNew": "Only new",
+    "seeded": "Has seeders",
+    "allCategories": "All categories",
+    "noMatch": "Nothing matches these filters.",
+    "empty": {
+      "torrent": "No saved torrents yet. Use the bookmark button in the catalogue to add one.",
+      "uploader": "You do not follow anyone yet. Use the Follow button on an uploader's profile."
+    },
+    "newUploads": "{count} new upload | {count} new uploads",
+    "unavailable": "This member now hides their uploads.",
+    "toggle": {
+      "torrent": "Save to watchlist",
+      "uploader": "Follow uploader"
+    },
+    "on": {
+      "torrent": "Saved",
+      "uploader": "Following"
+    },
+    "off": {
+      "torrent": "Save",
+      "uploader": "Follow"
+    },
+    "added": {
+      "torrent": "Torrent saved to your watchlist",
+      "uploader": "Uploader added to your watchlist"
+    },
+    "removed": {
+      "torrent": "Torrent removed from your watchlist",
+      "uploader": "Uploader removed from your watchlist"
+    },
+    "full": "Your watchlist is full. Remove something first.",
+    "failed": "Could not update your watchlist.",
+    "feed": "Copy RSS link",
+    "feedHint": "This link contains your passkey. Do not share it.",
+    "feedCopied": "RSS link copied",
+    "feedFailed": "Could not copy the RSS link."
+  }
+}

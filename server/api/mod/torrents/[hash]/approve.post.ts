@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     await lockRoleRules(tx);
     const [row] = await tx
       .update(schema.torrents)
-      .set({ isApproved: true })
+      .set({ isApproved: true, approvedAt: new Date() })
       .where(and(eq(schema.torrents.infoHash, hash.toLowerCase()), eq(schema.torrents.isActive, true),
         eq(schema.torrents.isApproved, false), isNull(schema.torrents.storageHold)))
       .returning({

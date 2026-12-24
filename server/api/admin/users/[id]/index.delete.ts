@@ -64,6 +64,8 @@ export default defineEventHandler(async (event) => {
       await tx.insert(prefs).values({ userId: target.id, privateProfile: true });
       await tx.delete(schema.memberTrophies).where(eq(schema.memberTrophies.userId, target.id));
       await tx.delete(schema.memberCosmetics).where(eq(schema.memberCosmetics.userId, target.id));
+      await tx.delete(schema.watchlist)
+        .where(or(eq(schema.watchlist.userId, target.id), eq(schema.watchlist.uploaderId, target.id)));
       await tx.delete(schema.shoutMutes).where(eq(schema.shoutMutes.userId, target.id));
       await tx
         .delete(schema.ipHoldPeers)

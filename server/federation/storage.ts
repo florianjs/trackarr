@@ -138,7 +138,7 @@ export async function storage(database:typeof db,secret:string,cmd:ProtectionCom
     const [row]=await tx.select().from(torrents).where(and(eq(torrents.storageHold,cmd.id),
       eq(torrents.infoHash,grant.body.items[0]!.hash),eq(torrents.isApproved,false))).for('update');
     insist(row && (await progress(tx,cmd.id,false,true)).results[0]?.state==='verified');
-    const [approved]=await tx.update(torrents).set({storageHold:null,isApproved:true})
+    const [approved]=await tx.update(torrents).set({storageHold:null,isApproved:true,approvedAt:new Date(now)})
       .where(eq(torrents.id,row.id)).returning({id:torrents.id});
     insist(approved);
     await creditUploadBonus(tx,row);

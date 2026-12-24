@@ -59,6 +59,7 @@
         <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary" @click="downloadHint?.dismiss()">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
         </TorrentDownload>
+        <WatchToggle class="btn btn-secondary" type="torrent" :target="torrent.infoHash" labelled />
         <NuxtLink v-if="torrent.isApproved" :to="{path:'/upload',query:{version:torrent.infoHash}}" class="btn btn-secondary">
           <Icon name="ph:stack-plus" />{{ t('torrents.detail.addVersion') }}
         </NuxtLink>
