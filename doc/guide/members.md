@@ -18,6 +18,12 @@ Open **Torrents** and search by title. Check the category, size and number of **
 
 <Screenshot name="torrents" caption="Compare listings in the catalogue before opening a torrent." />
 
+## Keep a watchlist
+
+Select the bookmark on a listing to save it for later, or **Follow** on an uploader's profile. **Watchlist**, in the menu, shows your saved torrents and the latest uploads of the people you follow, with a count of what is new since your last visit. Only you can see it.
+
+**Copy RSS link** gives you a feed of new uploads from the uploaders you follow. The link contains your passkey, so keep it private. The feed stops showing an uploader who makes their profile private.
+
 ## Open the file in your client
 
 1. Open the listing and select **Download**. You get a small `.torrent` file with instructions for your app.

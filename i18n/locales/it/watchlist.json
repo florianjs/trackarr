@@ -1,0 +1,45 @@
+{
+  "watchlist": {
+    "title": "La mia lista",
+    "intro": "I torrent salvati e gli uploader che segui. Solo tu puoi vedere questa pagina.",
+    "torrents": "Torrent",
+    "uploaders": "Uploader",
+    "new": "Nuovo",
+    "onlyNew": "Solo novità",
+    "seeded": "Con seeder",
+    "allCategories": "Tutte le categorie",
+    "noMatch": "Nessun risultato con questi filtri.",
+    "empty": {
+      "torrent": "Nessun torrent salvato. Usa il segnalibro nel catalogo per aggiungerne uno.",
+      "uploader": "Non segui ancora nessuno. Usa il pulsante Segui nel profilo di un uploader."
+    },
+    "newUploads": "{count} nuovo upload | {count} nuovi upload",
+    "unavailable": "Questo profilo ora è privato.",
+    "toggle": {
+      "torrent": "Salva nella lista",
+      "uploader": "Segui l'uploader"
+    },
+    "on": {
+      "torrent": "Salvato",
+      "uploader": "Seguito"
+    },
+    "off": {
+      "torrent": "Salva",
+      "uploader": "Segui"
+    },
+    "added": {
+      "torrent": "Torrent aggiunto alla tua lista",
+      "uploader": "Uploader aggiunto alla tua lista"
+    },
+    "removed": {
+      "torrent": "Torrent rimosso dalla tua lista",
+      "uploader": "Uploader rimosso dalla tua lista"
+    },
+    "full": "La tua lista è piena. Rimuovi prima qualcosa.",
+    "failed": "Impossibile aggiornare la lista.",
+    "feed": "Copia link RSS",
+    "feedHint": "Questo link contiene la tua passkey. Non condividerlo.",
+    "feedCopied": "Link RSS copiato",
+    "feedFailed": "Impossibile copiare il link RSS."
+  }
+}

@@ -33,6 +33,7 @@
             <span class="identity">
               <bdi>{{ torrent.name }}</bdi>
               <span class="metadata">
+                <span v-if="torrent.isNew" class="badge new">{{ t('watchlist.new') }}</span>
                 <span v-if="torrent.versionCount" class="badge text-free"><Icon name="ph:stack" />{{ torrent.versionCount }} · {{ t('torrents.detail.versions') }}</span>
                 <span v-if="torrent.isApproved === false" class="badge text-leech">{{ t('torrents.table.pending') }}</span>
                 <span v-if="torrent.category" class="category">
@@ -59,6 +60,8 @@
           :title="formatDate(torrent.createdAt)">{{ formatAge(torrent.createdAt) }}</time></td>
         <td class="actions">
           <div>
+            <WatchToggle class="save" type="torrent" :target="torrent.infoHash" :name="torrent.name"
+              @changed="on => { if (!on) emit('unwatched', torrent.infoHash); }" />
             <TorrentDownload v-if="torrent.isApproved !== false" class="grab" :hash="torrent.infoHash" :name="torrent.name">
               <Icon name="ph:download-simple-bold" />
             </TorrentDownload>
@@ -94,6 +97,8 @@ export interface TorrentRow {
   createdAt: string;
   versionCount?: number;
   isApproved?: boolean;
+  /** Watchlist: not seen there yet */
+  isNew?: boolean;
   category?: CategoryRef | null;
   tags?: { id: string; name: string }[];
   stats: { seeders: number; leechers: number; completed: number };
@@ -111,6 +116,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   deleted: [infoHash: string];
   approved: [infoHash: string];
+  unwatched: [infoHash: string];
   'update:selected': [selected: string[]];
 }>();
 
@@ -218,6 +224,9 @@ td.stat .iconify { display:none }
 .grab,.approve { background:color-mix(in srgb,var(--tone) 9%,transparent); border:1px solid color-mix(in srgb,var(--tone) 14%,transparent); color:var(--tone) }
 .grab:not(:disabled):hover,.approve:hover { background:color-mix(in srgb,var(--tone) 20%,transparent) }
 .approve { color:rgb(var(--seed)) }
+.actions .save { width:30px }
+.actions .save:hover { color:var(--tone) }
+.badge.new { color:var(--tone); border-color:currentColor }
 .actions .remove { width:29px; color:rgb(var(--ink-3)) }
 .actions .remove:hover { color:rgb(var(--danger)); background:rgb(var(--danger)/.1) }
 @container catalogue (max-width:1220px) {
@@ -261,7 +270,8 @@ td.stat .iconify { display:none }
   tr { gap:9px 7px; padding:12px 10px }
   .entry { gap:9px }
   .shot { width:52px; height:56px }
-  .actions div { flex-direction:column }
+  /* Side by side, so the row keeps the height of its picture */
+  .actions div { flex-wrap:wrap; width:68px }
   .actions .remove { height:26px }
   .identity bdi { font-size:13px }
   .category { margin-inline-end:2px }

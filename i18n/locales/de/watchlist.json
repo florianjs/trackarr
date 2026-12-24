@@ -1,0 +1,45 @@
+{
+  "watchlist": {
+    "title": "Merkliste",
+    "intro": "Deine gespeicherten Torrents und die Uploader, denen du folgst. Nur du siehst diese Seite.",
+    "torrents": "Torrents",
+    "uploaders": "Uploader",
+    "new": "Neu",
+    "onlyNew": "Nur neue",
+    "seeded": "Mit Seedern",
+    "allCategories": "Alle Kategorien",
+    "noMatch": "Nichts passt zu diesen Filtern.",
+    "empty": {
+      "torrent": "Noch keine gespeicherten Torrents. Füge einen über das Lesezeichen im Katalog hinzu.",
+      "uploader": "Du folgst noch niemandem. Nutze die Schaltfläche Folgen im Profil eines Uploaders."
+    },
+    "newUploads": "{count} neuer Upload | {count} neue Uploads",
+    "unavailable": "Dieses Profil ist jetzt privat.",
+    "toggle": {
+      "torrent": "Auf die Merkliste setzen",
+      "uploader": "Uploader folgen"
+    },
+    "on": {
+      "torrent": "Gemerkt",
+      "uploader": "Gefolgt"
+    },
+    "off": {
+      "torrent": "Merken",
+      "uploader": "Folgen"
+    },
+    "added": {
+      "torrent": "Torrent zur Merkliste hinzugefügt",
+      "uploader": "Uploader zur Merkliste hinzugefügt"
+    },
+    "removed": {
+      "torrent": "Torrent von der Merkliste entfernt",
+      "uploader": "Uploader von der Merkliste entfernt"
+    },
+    "full": "Deine Merkliste ist voll. Entferne zuerst etwas.",
+    "failed": "Die Merkliste konnte nicht aktualisiert werden.",
+    "feed": "RSS-Link kopieren",
+    "feedHint": "Dieser Link enthält deinen Passkey. Teile ihn nicht.",
+    "feedCopied": "RSS-Link kopiert",
+    "feedFailed": "Der RSS-Link konnte nicht kopiert werden."
+  }
+}

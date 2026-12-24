@@ -1,0 +1,45 @@
+{
+  "watchlist": {
+    "title": "Mi lista",
+    "intro": "Tus torrents guardados y los uploaders que sigues. Solo tú puedes ver esta página.",
+    "torrents": "Torrents",
+    "uploaders": "Uploaders",
+    "new": "Nuevo",
+    "onlyNew": "Solo novedades",
+    "seeded": "Con seeders",
+    "allCategories": "Todas las categorías",
+    "noMatch": "Nada coincide con estos filtros.",
+    "empty": {
+      "torrent": "Aún no hay torrents guardados. Usa el botón de marcador del catálogo para añadir uno.",
+      "uploader": "Aún no sigues a nadie. Usa el botón Seguir en el perfil de un uploader."
+    },
+    "newUploads": "{count} subida nueva | {count} subidas nuevas",
+    "unavailable": "Este perfil ahora es privado.",
+    "toggle": {
+      "torrent": "Guardar en mi lista",
+      "uploader": "Seguir al uploader"
+    },
+    "on": {
+      "torrent": "Guardado",
+      "uploader": "Siguiendo"
+    },
+    "off": {
+      "torrent": "Guardar",
+      "uploader": "Seguir"
+    },
+    "added": {
+      "torrent": "Torrent añadido a tu lista",
+      "uploader": "Uploader añadido a tu lista"
+    },
+    "removed": {
+      "torrent": "Torrent eliminado de tu lista",
+      "uploader": "Uploader eliminado de tu lista"
+    },
+    "full": "Tu lista está llena. Elimina algo primero.",
+    "failed": "No se pudo actualizar tu lista.",
+    "feed": "Copiar enlace RSS",
+    "feedHint": "Este enlace contiene tu passkey. No lo compartas.",
+    "feedCopied": "Enlace RSS copiado",
+    "feedFailed": "No se pudo copiar el enlace RSS."
+  }
+}

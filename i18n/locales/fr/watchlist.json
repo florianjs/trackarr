@@ -1,0 +1,45 @@
+{
+  "watchlist": {
+    "title": "Ma liste",
+    "intro": "Vos torrents enregistrés et les uploadeurs que vous suivez. Personne d'autre ne voit cette page.",
+    "torrents": "Torrents",
+    "uploaders": "Uploadeurs",
+    "new": "Nouveau",
+    "onlyNew": "Nouveautés",
+    "seeded": "Avec seeders",
+    "allCategories": "Toutes les catégories",
+    "noMatch": "Aucun résultat avec ces filtres.",
+    "empty": {
+      "torrent": "Aucun torrent enregistré. Utilisez le bouton marque-page du catalogue pour en ajouter un.",
+      "uploader": "Vous ne suivez personne. Utilisez le bouton Suivre sur le profil d'un uploadeur."
+    },
+    "newUploads": "{count} nouvel upload | {count} nouveaux uploads",
+    "unavailable": "Ce profil est devenu privé.",
+    "toggle": {
+      "torrent": "Enregistrer dans ma liste",
+      "uploader": "Suivre l'uploadeur"
+    },
+    "on": {
+      "torrent": "Enregistré",
+      "uploader": "Suivi"
+    },
+    "off": {
+      "torrent": "Enregistrer",
+      "uploader": "Suivre"
+    },
+    "added": {
+      "torrent": "Torrent ajouté à votre liste",
+      "uploader": "Uploadeur ajouté à votre liste"
+    },
+    "removed": {
+      "torrent": "Torrent retiré de votre liste",
+      "uploader": "Uploadeur retiré de votre liste"
+    },
+    "full": "Votre liste est pleine. Retirez d'abord un élément.",
+    "failed": "Impossible de modifier votre liste.",
+    "feed": "Copier le lien RSS",
+    "feedHint": "Ce lien contient votre passkey. Ne le partagez pas.",
+    "feedCopied": "Lien RSS copié",
+    "feedFailed": "Impossible de copier le lien RSS."
+  }
+}
