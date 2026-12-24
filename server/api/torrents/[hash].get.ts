@@ -1,5 +1,6 @@
 import { otherVersions } from '../../utils/releaseVersions';
 import { canAccessTorrent, isStaffActor } from '../../../shared/utils/contentRights';
+import { commentQuotes } from '../../utils/replies';
 import { importedIds } from '../../federation/catalog';
 import { db, schema } from '../../db';
 import { listPage } from '~~/shared/utils/listPages';
@@ -54,13 +55,14 @@ export default defineEventHandler(async (event) => {
   }
 
   // Get live data from Redis
-  const [stats, peers, total, versions, imported] = await Promise.all([
+  const [stats, peers, total, versions, imported, quotes] = await Promise.all([
     getStats(infoHash),
     getPeers(infoHash),
     value == null ? undefined : db.select({ n: count() }).from(schema.torrentComments)
       .where(eq(schema.torrentComments.torrentId, torrent.id)),
     torrent.isApproved && torrent.isActive ? otherVersions(torrent) : [],
     importedIds(db, [torrent]),
+    commentQuotes(torrent.comments, value == null ? undefined : slice.limit),
   ]);
 
   // Extract tags from torrentTags relation
@@ -69,6 +71,7 @@ export default defineEventHandler(async (event) => {
   const {storageHold,...publicTorrent}=torrent;
   return {
     ...publicTorrent,
+    comments: torrent.comments.map((comment) => ({ ...comment, quote: comment.replyTo ? quotes.get(comment.replyTo) : undefined })),
     strictHold: isStaffActor(user) && !!storageHold,
     federated: imported.has(torrent.id),
     versions,

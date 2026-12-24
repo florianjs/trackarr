@@ -137,6 +137,16 @@
                 <span v-if="post.updatedAt !== post.createdAt">· {{ t('forum.topic.edited') }}</span>
               </span>
               <button
+                v-if="canReply"
+                type="button"
+                class="member-action"
+                :title="t('replies.replyTo', { name: post.author.username })"
+                :aria-label="t('replies.replyTo', { name: post.author.username })"
+                @click="startReply(post)"
+              >
+                <Icon name="ph:arrow-bend-up-left" class="text-lg rtl:-scale-x-100" />
+              </button>
+              <button
                 v-if="canEditPost(post)"
                 @click="startPostEdit(post)"
                 class="member-action"
@@ -154,6 +164,8 @@
                 <Icon name="ph:trash" class="text-lg" />
               </button>
             </div>
+            <ReplyQuote v-if="post.quote" :quote="post.quote" class="mb-3 self-start" :to="{ query: { ...route.query, page: post.quote.page }, hash: `#post-${post.quote.id}` }"
+              @click="jump(`post-${post.quote.id}`)" />
             <form v-if="editingPost === post.id" class="space-y-2 flex-1" @submit.prevent="savePostEdit(post.id)">
               <textarea
                 v-model="postDraft"
@@ -180,14 +192,16 @@
 
       <!-- Reply Section -->
       <div
-        v-if="!topic.isLocked || user?.isAdmin || user?.isModerator"
+        v-if="canReply"
         class="card"
       >
         <div class="card-header"><h2><Icon name="ph:arrow-bend-up-left" />{{ t('forum.topic.replyTitle') }}</h2></div>
         <div
           class="card-body space-y-3"
         >
+          <ReplyingTo :name="replyingTo?.name" @cancel="replyingTo = null" />
           <textarea
+            ref="replyField"
             v-model="replyContent"
             class="input w-full min-h-28 resize-y" maxlength="50000" :aria-label="t('forum.topic.replyTitle')"
             :placeholder="t('forum.topic.replyPlaceholder')"
@@ -236,7 +250,16 @@ const {
 
 clampPage(() => topic.value?.pagination.pages);
 
+const jump = useReplyJump(() => topic.value);
+const canReply = computed(() => Boolean(topic.value && (!topic.value.isLocked || user.value?.isAdmin || user.value?.isModerator)));
 const replyContent = ref('');
+const replyField = ref<HTMLTextAreaElement | null>(null);
+const replyingTo = ref<{ id: string; name: string } | null>(null);
+
+function startReply(post: { id: string; author: { username: string } }) {
+  replyingTo.value = { id: post.id, name: post.author.username };
+  replyField.value?.focus();
+}
 const posting = ref(false);
 
 async function handlePostReply() {
@@ -249,17 +272,19 @@ async function handlePostReply() {
       body: {
         topicId: topic.value.id,
         content: replyContent.value,
+        replyTo: replyingTo.value?.id,
       },
     });
     notifyTrophyProgress();
     replyContent.value = '';
+    replyingTo.value = null;
     // Show the reply: it is on the last page, which may be a new one
     const { total, limit } = topic.value.pagination;
     const last = lastPage(total, limit, 1);
     if (last !== page.value) page.value = last;
     else await refresh();
   } catch (e) {
-    console.error(e);
+    notifications.error(t('shoutbox.error'), (e as { data?: { message?: string } }).data?.message);
   } finally {
     posting.value = false;
   }

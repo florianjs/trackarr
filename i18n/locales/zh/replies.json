@@ -1,0 +1,8 @@
+{
+  "replies": {
+    "replyTo": "回复 {name}",
+    "replyingTo": "正在回复 {name}",
+    "cancel": "取消回复",
+    "view": "跳转到 {name} 的消息"
+  }
+}

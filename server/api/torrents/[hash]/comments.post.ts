@@ -5,6 +5,7 @@ import { db } from '../../../db';
 import { torrents, torrentComments } from '../../../db/schema';
 import { requireAuthSession } from '../../../utils/adminAuth';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
+import { checkCommentReply } from '../../../utils/replies';
 import { filterPublicText } from '../../../utils/slurFilter';
 import {
   validateParam,
@@ -38,6 +39,8 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  await checkCommentReply(torrent.id, body.replyTo);
+
   const comment = await db
     .insert(torrentComments)
     .values({
@@ -45,6 +48,7 @@ export default defineEventHandler(async (event) => {
       torrentId: torrent.id,
       authorId: session.user.id,
       content: await filterPublicText(body.content),
+      replyTo: body.replyTo,
     })
     .returning();
 

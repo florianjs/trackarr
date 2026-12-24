@@ -10,9 +10,11 @@ import {
   requireShoutViewer,
 } from '../../../../utils/shoutbox';
 import { canWriteChannel, normalizeShout, MAX_SHOUT_LENGTH } from '../../../../utils/shoutboxRules';
+import { checkShoutReply } from '../../../../utils/replies';
 import { filterPublicText } from '../../../../utils/slurFilter';
+import { replyToSchema } from '../../../../../shared/utils/replies';
 
-const bodySchema = z.object({ body: z.string().max(MAX_SHOUT_LENGTH * 2) });
+const bodySchema = z.object({ body: z.string().max(MAX_SHOUT_LENGTH * 2), replyTo: replyToSchema });
 
 /**
  * POST /api/shoutbox/channels/:id/messages
@@ -30,14 +32,16 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, message: 'You are muted in the shoutbox', data: { mutedUntil } });
   }
 
-  const { body: raw } = await validateBody(event, bodySchema);
+  const { body: raw, replyTo } = await validateBody(event, bodySchema);
   const body = normalizeShout(await filterPublicText(raw));
   if (!body) {
     throw createError({ statusCode: 400, message: `Message must be between 1 and ${MAX_SHOUT_LENGTH} characters` });
   }
 
+  await checkShoutReply(channel.id, replyTo);
+
   const id = randomUUID();
-  await db.insert(schema.shoutMessages).values({ id, channelId: channel.id, userId: viewer.id, body });
+  await db.insert(schema.shoutMessages).values({ id, channelId: channel.id, userId: viewer.id, body, replyTo });
   await bumpChannelVersion(channel.id);
   return { id };
 });

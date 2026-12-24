@@ -1,5 +1,6 @@
 import { equippedStyles } from '../../../utils/cosmetics';
 import { memberStyles } from '../../../utils/trophies';
+import { postQuotes } from '../../../utils/replies';
 import { sharingRatio } from '../../../../shared/utils/trophies';
 import { db } from '~~/server/db';
 import { forumTopics, forumPosts } from '~~/server/db/schema';
@@ -80,7 +81,7 @@ export default defineEventHandler(async (event) => {
     ? await db.select({ author: forumPosts.authorId, total: count() })
         .from(forumPosts).where(inArray(forumPosts.authorId, authors)).groupBy(forumPosts.authorId)
     : [];
-  const [styles, outfits] = await Promise.all([memberStyles(authors), equippedStyles(authors)]);
+  const [styles, outfits, quotes] = await Promise.all([memberStyles(authors), equippedStyles(authors), postQuotes(posts, limit)]);
   const counts = new Map(activity.map(row => [row.author, row.total]));
 
   return {
@@ -92,7 +93,7 @@ export default defineEventHandler(async (event) => {
         uploaded, downloaded, createdAt, ratio: sharingRatio(uploaded, downloaded),
         postCount: counts.get(post.authorId) ?? 0,
       };
-      return { ...post, author: { ...author, outfit: outfits.get(post.authorId), stats, title: style?.title ? { name: style.title.name, nameKey: style.title.nameKey } : undefined, icon: style?.icon, image: style?.image } };
+      return { ...post, quote: post.replyTo ? quotes.get(post.replyTo) : undefined, author: { ...author, outfit: outfits.get(post.authorId), stats, title: style?.title ? { name: style.title.name, nameKey: style.title.nameKey } : undefined, icon: style?.icon, image: style?.image } };
     }),
     pagination: paginationOf(page, limit, total?.value ?? 0),
   };
