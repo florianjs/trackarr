@@ -53,7 +53,7 @@ Up to four poster rows can be shown, for example one per category. The most down
 
 **Admin Panel → Branding → Home design** lists every block of the home page. Drag them to change the order, switch them on or off, and pick **Full width** or **Half width**. Two half blocks in a row sit side by side on wide screens. The hero, account summary and poster shelf always take the whole row.
 
-**Members online** shows linked usernames without avatars. It is off by default. Choose how many names to show (5 to 50) and publish the layout. The editor uses sample names. On the home page the list refreshes once a minute while visible and shows members active on the site in the last two minutes. Seeding alone does not count. Private profiles, members who hide when they were last seen and members blocked in either direction are left out.
+**Members online** shows linked usernames without avatars. It is off by default. Choose how many names to show (5 to 50) and publish the layout. The editor uses sample names. On the home page the list refreshes once a minute while visible and shows members active on the site in the last two minutes. Seeding alone does not count. Private profiles, members who hide when they were last seen and members blocked in either direction are left out. The names are picked among the 150 most recently active members, so a very busy site where many of them are hidden can show fewer names.
 
 The **Shoutbox** block puts the chat on the home page. It is off by default and not recommended on busy sites: every open home page keeps asking the server for new messages. To limit the cost, the block asks nothing until it is on screen, stops when the tab is hidden, and checks every 8 seconds instead of 4. The dedicated page stays available.
 

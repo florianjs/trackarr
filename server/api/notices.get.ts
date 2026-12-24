@@ -10,13 +10,14 @@ import { getFreeleechState, getAnnouncementMessage, getAnnouncementType, getSett
 export default defineEventHandler(async event => {
   const { user } = await requireAuthSession(event);
   const viewer = { ...user, roleId: (event.context.authUser as AuthUserState).roleId };
+  // Optional: a slow Redis must not hold the answer back
+  void recordPresence(user.id).catch(() => undefined);
   // No optional notice may suppress a change in charging policy. Null means
   // unavailable, distinct from a confirmed count of zero or inactive policy.
   const [unread, freeleech, notices] = await Promise.all([
     unreadCount(user.id).catch(() => null),
     getFreeleechState().catch(() => null),
     memberAnnouncements(viewer).catch(() => ({ site: null, channel: null })),
-    recordPresence(user.id).catch(() => undefined),
   ]);
   return {
     unread,

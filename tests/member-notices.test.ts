@@ -53,6 +53,15 @@ describe('member bar', () => {
     expect(mocks.preferences).not.toHaveBeenCalled();
   });
 
+  it('does not wait for the presence record', async () => {
+    mocks.presence.mockReturnValueOnce(new Promise(() => {}));
+    mocks.messages.mockResolvedValue([]);
+    mocks.enabled.mockResolvedValue(false);
+    mocks.freeleech.mockResolvedValue({ active: false, until: null });
+    mocks.unread.mockResolvedValue(2);
+    expect((await notices('alice')).unread).toBe(2);
+  });
+
   it('still applies site and channel dismissals per account', async () => {
     const createdAt = new Date();
     mocks.messages.mockResolvedValue([{ id: 'latest', createdAt }]);
