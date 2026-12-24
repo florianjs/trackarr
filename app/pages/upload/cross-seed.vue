@@ -237,7 +237,9 @@ function downloadZip() {
     let total = 0;
     let part = 0;
     let done = 0;
-    // One archive per 64 MB: the whole set never has to fit in memory
+    // One archive per 64 MB: the whole set never has to fit in memory.
+    // Each entry also costs its ZIP headers, under 200 bytes with these names.
+    const HEADERS = 200;
     function save(last: boolean) {
       if (!total) return;
       const suffix = part || !last ? '-' + (++part) : '';
@@ -250,9 +252,9 @@ function downloadZip() {
     await runQueue(queue, async (row, i) => {
       showProgress(i + 1, queue.length, 0);
       const bytes = await client.download(row, signal);
-      if (total + bytes.length > 64 * 1024 ** 2) save(false);
+      if (total + bytes.length + HEADERS > 64 * 1024 ** 2) save(false);
       entries[row.hash + '.torrent'] = bytes;
-      total += bytes.length;
+      total += bytes.length + HEADERS;
       done++;
     }, {
       signal,

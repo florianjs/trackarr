@@ -40,11 +40,11 @@
     "bulkIntro": "Publish many existing .torrent files at once. Choose a folder: subfolders are read too, and releases already in the catalogue are recognised.",
     "bulkReview": "Categories and descriptions are suggested from the names. Check them before publishing.",
     "bulkResume": "If you stop or close the tab, choose the same folder again. Published releases are skipped.",
-    "bulkTime": "{count} selected · at least {minutes} min at your upload limit",
+    "bulkTime": "Selected: {count} · at least {minutes} min at your upload limit",
     "keepOpen": "Keep this tab open and visible.",
     "leave": "Uploads are still running and stop if you leave this page. Leave anyway?",
     "retry": "Connection or server problem · new try in {seconds} s",
-    "zipPartial": "{count} files could not be downloaded. Try again to get them."
+    "zipPartial": "Files not downloaded: {count}. Try again to get them."
   },
   "assistant": {
     "import": "Import a .torrent",

@@ -44,7 +44,7 @@
     "keepOpen": "Lass diesen Tab offen und sichtbar.",
     "leave": "Es laufen noch Uploads, die beim Verlassen der Seite stoppen. Trotzdem verlassen?",
     "retry": "Verbindungs- oder Serverproblem · neuer Versuch in {seconds} s",
-    "zipPartial": "{count} Dateien konnten nicht heruntergeladen werden. Versuche es erneut, um sie zu erhalten."
+    "zipPartial": "Nicht heruntergeladene Dateien: {count}. Versuche es erneut, um sie zu erhalten."
   },
   "assistant": {
     "import": "Eine .torrent-Datei importieren",

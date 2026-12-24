@@ -40,11 +40,11 @@
     "bulkIntro": "Publiez de nombreux fichiers .torrent existants en une fois. Choisissez un dossier : les sous-dossiers sont lus aussi, et les releases déjà au catalogue sont reconnues.",
     "bulkReview": "Les catégories et descriptions sont proposées d’après les noms. Vérifiez-les avant de publier.",
     "bulkResume": "Si vous arrêtez ou fermez l’onglet, choisissez à nouveau le même dossier. Les releases déjà publiées sont ignorées.",
-    "bulkTime": "{count} sélectionnés · au moins {minutes} min avec votre limite d’envoi",
+    "bulkTime": "Sélection : {count} · au moins {minutes} min avec votre limite d’envoi",
     "keepOpen": "Gardez cet onglet ouvert et visible.",
     "leave": "Des envois sont en cours et s’arrêteront si vous quittez cette page. Quitter quand même ?",
     "retry": "Problème de connexion ou de serveur · nouvel essai dans {seconds} s",
-    "zipPartial": "{count} fichiers n’ont pas pu être téléchargés. Réessayez pour les obtenir."
+    "zipPartial": "Fichiers non téléchargés : {count}. Réessayez pour les obtenir."
   },
   "assistant": {
     "import": "Importer un .torrent",

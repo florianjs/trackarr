@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import bencode from 'bencode';
 import { SeedClient } from '../shared/utils/release/seedClient';
+import { isOutage } from '../shared/utils/release/seedQueue';
 import { prepareSeed } from '../shared/utils/release/crossSeed';
 
 const source = 'new.example';
@@ -58,6 +59,18 @@ describe('bulk upload of torrents made for this site', () => {
     expect(asked.flat()).toEqual(expect.arrayContaining(originals));
     expect(rows.every(row => row.status === 'matched')).toBe(true);
     expect(reads).toHaveBeenCalledTimes(101);
+  });
+
+  it('does not take a file broken since the scan for a network failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json([])));
+    let data = new Uint8Array(own.torrent);
+    const client = bulk();
+    const [row] = await client.scan([{ name: 'a.torrent', read: async () => data }], signal);
+    data = new Uint8Array([0x64, 0x32, 0x3a, 0xff, 0xfe, 0x69, 0x31, 0x65, 0x65]); // a key that is not UTF-8
+    expect(() => prepareSeed(data, 'cross-seed', source)).toThrow(TypeError);
+    const error = await client.publish(row!, '', [], signal, () => {}).catch((e: unknown) => e);
+    expect(error).toMatchObject({ message: 'Source changed' });
+    expect(isOutage(error)).toBe(false);
   });
 
   it('keeps refusing them in the cross-seed mode', async () => {

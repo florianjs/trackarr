@@ -126,7 +126,13 @@ export class SeedClient {
       }
       waiting(0);
       const snapshot = await row.input.read();
-      const item = prepareSeed(snapshot, this.mode, this.source);
+      let item: ReturnType<typeof prepareSeed>;
+      try {
+        item = prepareSeed(snapshot, this.mode, this.source);
+      } catch (error) {
+        // The decoder throws a TypeError, as fetch() does when the network fails
+        throw new Error('Source changed', { cause: error });
+      }
       if (item.hash !== row.preview.hash) throw new Error('Source changed');
       const body = new FormData();
       body.append('torrent', new Blob([item.torrent as Uint8Array<ArrayBuffer>]), 'release.torrent');
