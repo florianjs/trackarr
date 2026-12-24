@@ -6,12 +6,12 @@ import { users } from '../db/schema';
 /**
  * Authenticate an RSS feed request: logged-in session, or ?passkey= for
  * feed readers. A private tracker must not list its torrents publicly.
+ * Returns the id of the member reading the feed.
  */
-export async function requireFeedAccess(event: H3Event): Promise<void> {
+export async function requireFeedAccess(event: H3Event): Promise<string> {
   const session = await getUserSession(event);
   if (session.user) {
-    await requireAuthSession(event);
-    return;
+    return (await requireAuthSession(event)).user.id;
   }
 
   const passkey = getQuery(event).passkey;
@@ -37,4 +37,5 @@ export async function requireFeedAccess(event: H3Event): Promise<void> {
   if (!user) {
     throw createError({ statusCode: 401, message: 'Invalid passkey' });
   }
+  return user.id;
 }

@@ -1,0 +1,45 @@
+{
+  "watchlist": {
+    "title": "关注列表",
+    "intro": "你收藏的种子和关注的上传者。只有你能看到此页面。",
+    "torrents": "种子",
+    "uploaders": "上传者",
+    "new": "新",
+    "onlyNew": "仅看新内容",
+    "seeded": "有做种者",
+    "allCategories": "所有分类",
+    "noMatch": "没有符合筛选条件的内容。",
+    "empty": {
+      "torrent": "还没有收藏的种子。点击目录中的书签按钮即可添加。",
+      "uploader": "你还没有关注任何人。请在上传者的个人资料页点击“关注”。"
+    },
+    "newUploads": "{count} 个新上传 | {count} 个新上传",
+    "unavailable": "该会员现已隐藏其发布内容。",
+    "toggle": {
+      "torrent": "收藏到关注列表",
+      "uploader": "关注上传者"
+    },
+    "on": {
+      "torrent": "已收藏",
+      "uploader": "已关注"
+    },
+    "off": {
+      "torrent": "收藏",
+      "uploader": "关注"
+    },
+    "added": {
+      "torrent": "种子已加入关注列表",
+      "uploader": "上传者已加入关注列表"
+    },
+    "removed": {
+      "torrent": "种子已从关注列表移除",
+      "uploader": "上传者已从关注列表移除"
+    },
+    "full": "关注列表已满，请先移除一些内容。",
+    "failed": "无法更新关注列表。",
+    "feed": "复制 RSS 链接",
+    "feedHint": "此链接包含你的 passkey，请勿分享。",
+    "feedCopied": "RSS 链接已复制",
+    "feedFailed": "无法复制 RSS 链接。"
+  }
+}

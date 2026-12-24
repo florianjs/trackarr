@@ -15,7 +15,7 @@ describe('site layout', () => {
     expect(ids(DEFAULT_LAYOUT)).toEqual([
       ['browse', ['home', 'torrents', 'upload', 'bounties']],
       ['community', ['forum', 'shoutbox']],
-      ['account', ['messages', 'trophies', 'shop', 'invites', 'profile']],
+      ['account', ['messages', 'watchlist', 'trophies', 'shop', 'invites', 'profile']],
       ['staff', ['mod', 'admin']],
     ]);
     expect(barEntries(DEFAULT_LAYOUT).map((entry) => entry.id)).toEqual([...BAR_ITEMS]);

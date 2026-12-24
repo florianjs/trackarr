@@ -16,6 +16,7 @@ export const NAV_ITEMS = {
   forum: { to: '/forum', label: 'shell.nav.forum', icon: 'ph:chats-circle', group: 'community' },
   shoutbox: { to: '/shoutbox', label: 'shoutbox.nav', icon: 'ph:chat-teardrop-dots', group: 'community' },
   messages: { to: '/messages', label: 'messages.nav', icon: 'ph:chat-circle-text', group: 'account' },
+  watchlist: { to: '/watchlist', label: 'watchlist.title', icon: 'ph:bookmark-simple', group: 'account' },
   trophies: { to: '/trophies', label: 'rewards.title', icon: 'ph:trophy', group: 'account' },
   shop: { to: '/shop', label: 'shell.nav.shop', icon: 'ph:coins', group: 'account' },
   invites: { to: '/invites', label: 'shell.nav.invites', icon: 'ph:envelope-simple', group: 'account' },
@@ -42,7 +43,7 @@ export const NAV_ICONS = [
   'ph:link', 'ph:globe', 'ph:book-open', 'ph:question', 'ph:info', 'ph:megaphone', 'ph:heart', 'ph:star',
   'ph:gift', 'ph:lightning', 'ph:fire', 'ph:film-strip', 'ph:television', 'ph:music-notes', 'ph:game-controller',
   'ph:books', 'ph:folder', 'ph:magnifying-glass', 'ph:chart-bar', 'ph:calendar', 'ph:map-pin', 'ph:scales',
-  'ph:lifebuoy', 'ph:rss', 'ph:users-three', 'ph:discord-logo', 'ph:telegram-logo', 'ph:github-logo',
+  'ph:lifebuoy', 'ph:bookmark-simple', 'ph:rss', 'ph:users-three', 'ph:discord-logo', 'ph:telegram-logo', 'ph:github-logo',
 ] as const;
 
 export const BAR_ITEMS = ['search', 'stats', 'freeleech', 'transfer'] as const;

@@ -48,9 +48,12 @@
             </div>
           </div>
           <button v-if="me?.id === user.id" class="btn btn-primary" @click="editing = true"><Icon name="ph:pencil-simple" />{{ t('rewards.edit') }}</button>
-          <NuxtLink v-else :to="{ path: '/messages', query: { to: user.username } }" class="btn btn-secondary">
-            <Icon name="ph:chat-circle-text" />{{ t('messages.sendMessage') }}
-          </NuxtLink>
+          <div v-else class="flex flex-wrap gap-2">
+            <WatchToggle v-if="!user.privateProfile && !uploadsForbidden" class="btn btn-secondary" type="uploader" :target="user.id" labelled />
+            <NuxtLink :to="{ path: '/messages', query: { to: user.username } }" class="btn btn-secondary">
+              <Icon name="ph:chat-circle-text" />{{ t('messages.sendMessage') }}
+            </NuxtLink>
+          </div>
         </div>
         <ProfileCollection v-if="me?.id === user.id" :inventory="user.inventory ?? []"
           :name="user.username" :url="user.avatarUrl" :outfit="user.outfit ?? {}" :profile-scene="user.profileScene ?? 'auto'" @scene="updateScene" @changed="updateOutfit" />

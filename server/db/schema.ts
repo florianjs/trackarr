@@ -361,6 +361,8 @@ export const torrents = pgTable(
     poster: text('poster'),
     banner: text('banner'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
+    // Set when a pending torrent is approved, empty when published on upload
+    approvedAt: timestamp('approved_at'),
   },
   (table) => [
     uniqueIndex('torrents_info_hash_idx').on(table.infoHash),
@@ -1262,3 +1264,18 @@ export const seedFingerprints = pgTable('seed_fingerprints', {
   infoHash: text('info_hash').primaryKey().references(() => torrents.infoHash, { onDelete: 'cascade' }),
   fingerprint: text('fingerprint').notNull(),
 }, table => [index('seed_fingerprints_lookup_idx').on(table.fingerprint)]);
+
+// Private to its owner. Exactly one of torrentId and uploaderId is set.
+export const watchlist = pgTable('watchlist', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  torrentId: text('torrent_id').references(() => torrents.id, { onDelete: 'cascade' }),
+  uploaderId: text('uploader_id').references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  lastViewedAt: timestamp('last_viewed_at'),
+}, table => [
+  uniqueIndex('watchlist_torrent_idx').on(table.userId, table.torrentId),
+  uniqueIndex('watchlist_uploader_idx').on(table.userId, table.uploaderId),
+  index('watchlist_torrent_ref_idx').on(table.torrentId),
+  index('watchlist_uploader_ref_idx').on(table.uploaderId),
+]);

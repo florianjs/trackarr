@@ -26,7 +26,7 @@ Trackarr is actively developed with a focus on performance, security, and usabil
 
 ## v0.5.0 — User Features
 
-- [ ] **Favorites / Watchlist** — Save torrents to personal list
+- [x] **Favorites / Watchlist** — Save torrents and follow uploaders on a private list
 - [ ] **Freeleech System** — Global and per-torrent freeleech toggle
 - [ ] **User Classes** — Power User, VIP with granular permissions
 - [ ] **Notifications** — In-app alerts for replies, requests, etc.
