@@ -1,0 +1,21 @@
+{
+  "profilePrivacy": {
+    "title": "谁可以查看哪些内容？",
+    "hideCompletely": "完全隐藏我的个人资料",
+    "preview": "会员可以查看 {total} 个内容区域中的 {visible} 个。你和工作人员始终可以查看全部内容。",
+    "hiddenPreview": "启用完全隐藏后，其他会员无法查看个人资料内容。",
+    "sections": {
+      "lastSeen": "最后访问时间",
+      "stats": "传输统计、发布数量和加入日期",
+      "uploads": "个人资料中的发布列表",
+      "trophiesShowcase": "奖杯与展示",
+      "bio": "个人简介",
+      "forumStats": "论坛统计"
+    },
+    "levels": {
+      "members": "会员",
+      "staff": "仅工作人员"
+    },
+    "uploadsScope": "此设置仅隐藏个人资料中的列表。你的用户名仍会作为发布者出现在种子列表中，按发布者筛选时仍能找到你的发布。"
+  }
+}

@@ -29,6 +29,43 @@ describe('member writes', () => {
     expect(values).toHaveBeenCalledTimes(sceneChoices.length);
   });
 
+  it('stores the validated privacy map with the authenticated member preferences', async () => {
+    const update = vi.fn();
+    const values = vi.fn(() => ({ onConflictDoUpdate: update }));
+    const profilePrivacy = {
+      lastSeen: 'staff', stats: 'members', uploads: 'staff',
+      trophiesShowcase: 'members', bio: 'staff', forumStats: 'staff',
+    };
+    const body = {
+      privateProfile: true, profilePrivacy, bio: 'Bio', titleId: null, frameId: null,
+    };
+    vi.doMock('../../server/db', () => ({
+      db: { insert: () => ({ values }) }, schema: { memberPreferences: { userId: 'user_id' } },
+    }));
+    vi.doMock('../../server/utils/schemas', () => ({
+      validateBody: async (_event: unknown, schema: { parse: (data: unknown) => unknown }) => schema.parse(body),
+    }));
+    vi.doMock('../../server/utils/trophies', () => ({
+      trophiesEnabled: async () => false, ownedTrophies: async () => [],
+    }));
+    vi.doMock('../../server/utils/slurFilter', () => ({ filterPublicText: async (text: string) => text }));
+    vi.doMock('../../server/utils/rateLimit', () => ({ rateLimit: vi.fn(), RATE_LIMITS: { mutation: {} } }));
+    vi.stubGlobal('defineEventHandler', handler => handler);
+    vi.stubGlobal('requireAuthSession', () => ({ user: { id: 'owner' } }));
+    vi.stubGlobal('createError', (fields: object) => Object.assign(new Error(), fields));
+
+    const { default: save } = await import('../../server/api/users/me/profile.put');
+    await save({} as never);
+
+    expect(values).toHaveBeenCalledWith({
+      userId: 'owner', privateProfile: true, profilePrivacy, bio: 'Bio',
+    });
+    expect(update).toHaveBeenCalledWith({
+      target: 'user_id',
+      set: { privateProfile: true, profilePrivacy, bio: 'Bio' },
+    });
+  });
+
   it('only accepts predefined role settings and bounded catalogue presets', () => {
     expect(adminRoleSchema.parse({ name: 'Contributor', isAdmin: true, isModerator: true })).toEqual({ name: 'Contributor' });
     const preset = { name: 'Films', query: { search: 'Movie', userId: 'other', isAdmin: true } };

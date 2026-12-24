@@ -42,8 +42,8 @@
             </div>
             <p v-if="user.bio" class="py-2 whitespace-pre-wrap break-words">{{ user.bio }}</p>
             <div class="mt-2 text-sm text-text-secondary flex flex-wrap gap-x-5 gap-y-2">
-              <span>{{ t('users.profile.memberSince') }} · {{ formatDate(user.createdAt) }}</span>
-              <span>{{ t('users.profile.lastSeen') }} · {{ formatAge(user.lastSeen) }}</span>
+              <span v-if="user.createdAt">{{ t('users.profile.memberSince') }} · {{ formatDate(user.createdAt) }}</span>
+              <span v-if="user.lastSeen">{{ t('users.profile.lastSeen') }} · {{ formatAge(user.lastSeen) }}</span>
               <span class="inline-flex items-center gap-1"><Icon :name="user.privateProfile ? 'ph:lock' : 'ph:globe'" />{{ t(user.privateProfile ? 'rewards.private' : 'rewards.public') }}</span>
             </div>
           </div>
@@ -54,10 +54,10 @@
         </div>
         <ProfileCollection v-if="me?.id === user.id" :inventory="user.inventory ?? []"
           :name="user.username" :url="user.avatarUrl" :outfit="user.outfit ?? {}" :profile-scene="user.profileScene ?? 'auto'" @scene="updateScene" @changed="updateOutfit" />
-        <div v-if="user.trophiesEnabled && (user.collected.length || me?.id === user.id)" class="card-header border-t border-border flex gap-3">
-          <NuxtLink to="/trophies" class="flex items-center gap-2"><Icon name="ph:trophy-duotone" />{{ t('rewards.title') }} · {{ user.collected.length }} ↗</NuxtLink>
+        <div v-if="user.trophiesEnabled && ((user.collected?.length ?? 0) || me?.id === user.id)" class="card-header border-t border-border flex gap-3">
+          <NuxtLink to="/trophies" class="flex items-center gap-2"><Icon name="ph:trophy-duotone" />{{ t('rewards.title') }} · {{ user.collected?.length ?? 0 }} ↗</NuxtLink>
           <div class="flex flex-wrap gap-2">
-            <img v-for="item in user.collected" :key="item.id" :src="trophyArt(item.icon, item.image)" class="rounded-full w-12" :alt="trophyName(item)" :title="trophyName(item)" />
+            <img v-for="item in user.collected ?? []" :key="item.id" :src="trophyArt(item.icon, item.image)" class="rounded-full w-12" :alt="trophyName(item)" :title="trophyName(item)" />
           </div>
         </div>
       </section>
@@ -71,7 +71,7 @@
       />
 
       <!-- Stats Grid -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div v-if="user.ratio !== undefined" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div class="card">
           <div class="card-body text-center">
             <span
@@ -90,7 +90,7 @@
               >{{ t('common.uploaded') }}</span
             >
             <span class="text-2xl font-bold text-green-400">{{
-              formatSize(user.uploaded)
+              formatSize(user.uploaded ?? 0)
             }}</span>
           </div>
         </div>
@@ -101,7 +101,7 @@
               >{{ t('common.downloaded') }}</span
             >
             <span class="text-2xl font-bold text-yellow-400">{{
-              formatSize(user.downloaded)
+              formatSize(user.downloaded ?? 0)
             }}</span>
           </div>
         </div>
@@ -112,14 +112,14 @@
               >{{ t('users.profile.uploads') }}</span
             >
             <span class="text-2xl font-bold text-text-primary">{{
-              user.uploadsCount
+              user.uploadsCount ?? 0
             }}</span>
           </div>
         </div>
       </div>
 
       <!-- User's Torrents -->
-      <div class="card" id="user-uploads">
+      <div v-if="!uploadsForbidden" class="card" id="user-uploads">
         <div class="card-header flex items-center justify-between">
           <h2 class="font-bold text-text-primary">{{ t('users.profile.uploadedTorrents') }}</h2>
         </div>
@@ -195,6 +195,7 @@ import { resolveScene, type SceneChoice } from '~~/shared/utils/profileScenes';
 import { animatedCosmetic, type CosmeticType, type Outfit } from '~~/shared/utils/cosmetics';
 import { formatSize, formatDate, formatAge } from '~/utils/format';
 import { moderationRights } from '~~/shared/utils/userModeration';
+import type { ProfilePrivacy } from '~~/shared/utils/profilePrivacy';
 
 import { trophyArt } from '~~/shared/utils/trophies';
 definePageMeta({ key: route => route.path });
@@ -202,25 +203,26 @@ type Reward = { id: string; name: string; icon: number; image: string | null };
 interface UserProfile {
   hidden?: boolean;
   privateProfile: boolean;
-  bio: string;
+  bio?: string;
+  profilePrivacy?: ProfilePrivacy;
   outfit?: Outfit;
   profileScene?: SceneChoice;
   inventory?: {type:CosmeticType;variant:number}[];
-  trophiesEnabled: boolean;
-  collected: Reward[];
-  title: Reward | null;
-  frame: Reward | null;
+  trophiesEnabled?: boolean;
+  collected?: Reward[];
+  title?: Reward | null;
+  frame?: Reward | null;
   id: string;
   username: string;
   isAdmin: boolean;
   isModerator: boolean;
-  uploaded: number;
-  downloaded: number;
-  createdAt: string;
-  lastSeen: string;
+  uploaded?: number;
+  downloaded?: number;
+  createdAt?: string;
+  lastSeen?: string;
   avatarUrl: string | null;
-  ratio: number | null;
-  uploadsCount: number;
+  ratio?: number | null;
+  uploadsCount?: number;
 }
 
 interface TorrentItem {
@@ -276,16 +278,18 @@ const canModerate = computed(
 
 // Fetch user uploads with pagination
 const { page: uploadsPage, clampPage } = useListPage();
-const { data: uploads, pending: uploadsPending } =
+const { data: uploads, pending: uploadsPending, error: uploadsError } =
   await useFetch<UploadsResponse>(() => `/api/users/${userId}/uploads`, {
     immediate: !!user.value && !user.value.hidden,
     query: { page: uploadsPage, limit: 10 },
   });
+const uploadsForbidden = computed(() => uploadsError.value?.statusCode === 403);
 clampPage(() => uploads.value?.pagination.pages);
 
 // Ratio formatting
 const ratioFormatted = computed(() => {
   if (!user.value) return '0.00';
+  if (user.value.ratio === undefined) return '';
   if (user.value.ratio === null) return '∞';
   return user.value.ratio.toFixed(2);
 });
@@ -293,6 +297,7 @@ const ratioFormatted = computed(() => {
 const ratioClass = computed(() => {
   if (!user.value) return 'text-text-primary';
   const r = user.value.ratio;
+  if (r === undefined) return 'text-text-primary';
   if (r === null || r >= 2) return 'text-green-400';
   if (r >= 1) return 'text-white';
   if (r >= 0.5) return 'text-yellow-400';
