@@ -40,8 +40,12 @@ const placed = {
   space: pick(['none', 'small', 'normal', 'large'], 'normal'),
   screens: pick(['all', 'computer', 'phone'], 'all'),
 } as const;
+/** Width of the posters of a ranking; 'auto' follows the size of the block */
+export const COVERS = { auto: undefined, small: 56, medium: 96, large: 144, huge: 200 } as const;
 const ranking = {
-  ...titled, categories, size: pick(SIZES, 'medium'), gap, numbers: toggle(true), posters: toggle(true), score: toggle(true), facts: checks(['seeders', 'leechers'], []), ...placed,
+  ...titled, categories, size: pick(SIZES, 'medium'), gap, numbers: toggle(true), posters: toggle(true),
+  cover: { ...pick(['auto', 'small', 'medium', 'large', 'huge'], 'auto'), when: { field: 'posters', is: ['true'] } },
+  score: toggle(true), facts: checks(['seeders', 'leechers'], []), ...placed,
 } as const;
 const swarm = {
   ...titled, categories, count: range(2, 12, 6), columns: range(1, 3, 2), facts: checks(LIST_FACTS, ['seeders', 'leechers']), ...placed,

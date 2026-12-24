@@ -51,7 +51,7 @@ const label = (name: string) => t('appearance.options.fields.' + name);
 const GROUPS = {
   content: ['heading', 'title', 'link', 'categories', 'count', 'facts', 'description', 'greeting', 'since', 'stats', 'buttons', 'numbers', 'posters', 'score', 'icons'],
   motion: ['scroll', 'speed', 'transition', 'interval', 'arrows', 'dots', 'hover'],
-  look: ['size', 'shape', 'height', 'lead', 'columns', 'look', 'tone', 'align', 'density', 'gap', 'caption', 'veil'],
+  look: ['size', 'cover', 'shape', 'height', 'lead', 'columns', 'look', 'tone', 'align', 'density', 'gap', 'caption', 'veil'],
   place: ['space', 'screens'],
 };
 const groups = computed(() => {

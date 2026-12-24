@@ -1,5 +1,6 @@
 <template>
-  <div v-if="entries.length" class="rankings" :class="[design, 'size-' + options.size]" :style="{ '--room': ROOM[options.gap] }">
+  <div v-if="entries.length" class="rankings" :class="[design, 'size-' + options.size, { covers: cover }]"
+    :style="{ '--room': ROOM[options.gap], '--cover': cover && cover + 'px' }">
     <section v-if="!panorama">
       <header v-if="options.heading">
         <h2>{{ options.title || t(kind === 'downloads' ? 'appearance.home.downloads' : 'appearance.home.discussed') }}</h2>
@@ -40,19 +41,22 @@
 
 <script setup lang="ts">
 import { posterFilms, type HomePosters } from '~/utils/home';
-import type { BlockOptions } from '~~/shared/utils/homeOptions';
+import { COVERS, type BlockOptions } from '~~/shared/utils/homeOptions';
 import type { HomeSettings } from '~~/shared/utils/appearance';
 
 type Rankings = NonNullable<HomePosters['rankings']>;
 const props = defineProps<{ rankings?: Rankings; preview?: boolean; kind: 'downloads'|'comments'; panorama?: boolean; design: HomeSettings['design']; options: BlockOptions<'downloads'> }>();
 const { t, locale } = useI18n();
+// Rendered on the server too: the session goes with the request
+const request = useRequestFetch();
 const preview = props.rankings ? null : await useAsyncData('home:rankings:' + props.kind,
   () => props.preview && props.options.categories.length
-    ? $fetch<Rankings>('/api/admin/appearance/selection', { method: 'POST', body: { categories: props.options.categories, list: 'rankings' } })
-    : $fetch<Rankings>('/api/posters/rankings'),
+    ? request<Rankings>('/api/admin/appearance/selection', { method: 'POST', body: { categories: props.options.categories, list: 'rankings' } })
+    : request<Rankings>('/api/posters/rankings'),
   { watch: [() => props.options.categories.join()] });
 
 const ROOM = { small: '8px 1cqw', normal: '16px 2cqw', large: '28px 3.4cqw' };
+const cover = computed(() => COVERS[props.options.cover]);
 const data = computed(() => props.rankings ?? preview?.data.value);
 const symbol = computed(() => props.kind === 'downloads' ? 'ph:download-simple-bold' : 'ph:chat-circle-dots-fill');
 const entries = computed(() => data.value?.[props.kind].slice(0, props.options.count).flatMap(row =>
@@ -102,5 +106,11 @@ strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellip
   .discussions { grid-template-columns:minmax(0,1fr) }
   .story,.gallery .story { aspect-ratio:2.6 }
 }
+/* A chosen poster size: the title goes below when no room is left beside it */
+.covers .rank { flex-wrap:wrap; align-content:start }
+.covers .rank img { width:var(--cover); max-width:calc(100% - var(--number)) }
+.covers .rank div { flex:1 1 170px }
+.covers { --number:64px }
+@container (max-width:650px) { .covers .rank { --number:40px } .covers .rank div { flex-basis:100% } }
 @media (prefers-reduced-motion:reduce) { .story img,.rank b { transition:none } .story:is(:hover,:focus-visible) img { transform:none } }
 </style>

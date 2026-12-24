@@ -33,10 +33,12 @@ const facts = (film: HomeFilm) => [filmBadge(film, look.value.facts), ...filmFac
 
 const categories = computed(() => blockOptions(props.kind, props.stored).categories);
 // The editor tries categories that are not saved yet. For members the page brings the lists.
+// Rendered on the server too: the session goes with the request
+const request = useRequestFetch();
 const fetched = props.posters ? null : await useAsyncData('home:posters:' + props.kind,
   () => props.preview && categories.value.length
-    ? $fetch<HomePoster[]>('/api/admin/appearance/selection', { method: 'POST', body: { categories: categories.value, list: 'posters' } })
-    : $fetch<HomePoster[]>('/api/posters/latest', { query: { swarm: 1 } }),
+    ? request<HomePoster[]>('/api/admin/appearance/selection', { method: 'POST', body: { categories: categories.value, list: 'posters' } })
+    : request<HomePoster[]>('/api/posters/latest', { query: { swarm: 1 } }),
   { watch: [() => categories.value.join()] });
 // A tab opened before the categories were chosen has no list for them: better nothing than the wrong posters
 const missing = computed(() => categories.value.length > 0 && !props.preview && !props.filtered);
