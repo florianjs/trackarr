@@ -20,7 +20,7 @@
     "bulk": "Kategorie für Auswahl",
     "tmdb": "Sende ausgewählte Titel für Beschreibungen und Poster an TMDB. Prüfe mehrdeutige Treffer vor der Veröffentlichung.",
     "qbit": "Setze QBITTORRENT_URL, QBITTORRENT_USERNAME und QBITTORRENT_PASSWORD lokal. Die CLI fügt bestätigte Treffer in qBittorrent 5 gestoppt hinzu und fordert eine Prüfung an.",
-    "limit": "Maximal 1000 Torrents und 64 MB pro ZIP. Nutze für größere Mengen die CLI.",
+    "limit": "Maximal {count} Torrents auf einmal. Nutze für größere Mengen die CLI.",
     "recheck": "Füge den Torrent pausiert hinzu, wähle den Datenordner und erzwinge eine Prüfung. Bei 100 % fortsetzen.",
     "replace": "Ersetze die Announce-URL nur für private Torrents, die auf diesem Tracker bestätigt sind.",
     "secret": "Halte diese Dateien geheim. Sie enthalten deinen Passkey.",
@@ -35,7 +35,16 @@
     "failed": "Upload fehlgeschlagen",
     "request": "Anfrage fehlgeschlagen (HTTP {status}). Prüfe deine Berechtigungen und versuche es erneut.",
     "error": "Prüfe Verbindung und Dateien und versuche es erneut.",
-    "wait": "Limit erreicht · weiter in {seconds} s"
+    "wait": "Limit erreicht · weiter in {seconds} s",
+    "bulkTitle": "Massen-Upload",
+    "bulkIntro": "Veröffentliche viele vorhandene .torrent-Dateien auf einmal. Wähle einen Ordner: Unterordner werden mitgelesen und bereits katalogisierte Releases erkannt.",
+    "bulkReview": "Kategorien und Beschreibungen werden aus den Namen vorgeschlagen. Prüfe sie vor dem Veröffentlichen.",
+    "bulkResume": "Wenn du abbrichst oder den Tab schließt, wähle denselben Ordner erneut. Bereits Veröffentlichtes wird übersprungen.",
+    "bulkTime": "{count} ausgewählt · mindestens {minutes} Min. bei deinem Upload-Limit",
+    "keepOpen": "Lass diesen Tab offen und sichtbar.",
+    "leave": "Es laufen noch Uploads, die beim Verlassen der Seite stoppen. Trotzdem verlassen?",
+    "retry": "Verbindungs- oder Serverproblem · neuer Versuch in {seconds} s",
+    "zipPartial": "Nicht heruntergeladene Dateien: {count}. Versuche es erneut, um sie zu erhalten."
   },
   "assistant": {
     "import": "Eine .torrent-Datei importieren",
