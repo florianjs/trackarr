@@ -16,6 +16,6 @@
       "members": "Membres",
       "staff": "Personnel uniquement"
     },
-    "uploadsScope": "Cela masque uniquement la liste sur votre profil. Votre nom peut toujours apparaître comme uploader dans les listes de torrents Hidden uploads may still appear when filtering torrents by uploader."
+    "uploadsScope": "Cela masque uniquement la liste sur votre profil. Votre nom apparaît toujours comme uploader dans les listes de torrents, et le filtre par uploader trouve toujours vos uploads."
   }
 }

@@ -16,6 +16,6 @@
       "members": "Members",
       "staff": "Staff only"
     },
-    "uploadsScope": "This hides the list on your profile only. Your username can still appear as the uploader in torrent listings Hidden uploads may still appear when filtering torrents by uploader."
+    "uploadsScope": "This hides the list on your profile only. Your username still appears as the uploader in torrent listings, and the uploader filter still finds your uploads."
   }
 }

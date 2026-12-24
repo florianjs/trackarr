@@ -16,6 +16,6 @@
       "members": "Membri",
       "staff": "Solo staff"
     },
-    "uploadsScope": "Questo nasconde solo l'elenco sul tuo profilo. Il tuo nome può comunque apparire come uploader negli elenchi dei torrent Hidden uploads may still appear when filtering torrents by uploader."
+    "uploadsScope": "Questo nasconde solo l'elenco sul tuo profilo. Il tuo nome appare ancora come uploader negli elenchi dei torrent e il filtro per uploader trova ancora i tuoi upload."
   }
 }

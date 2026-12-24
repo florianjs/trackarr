@@ -16,6 +16,6 @@
       "members": "Mitglieder",
       "staff": "Nur Team"
     },
-    "uploadsScope": "Dies verbirgt nur die Liste auf deinem Profil. Dein Benutzername kann weiterhin als Uploader in Torrent-Listen erscheinen Hidden uploads may still appear when filtering torrents by uploader."
+    "uploadsScope": "Dies verbirgt nur die Liste auf deinem Profil. Dein Benutzername erscheint weiterhin als Uploader in Torrent-Listen, und der Uploader-Filter findet deine Uploads weiterhin."
   }
 }

@@ -16,6 +16,6 @@
       "members": "メンバー",
       "staff": "スタッフのみ"
     },
-    "uploadsScope": "この設定で非表示になるのはプロフィール上の一覧のみです。トレント一覧にはアップロード者としてユーザー名が表示される場合があります。 Hidden uploads may still appear when filtering torrents by uploader."
+    "uploadsScope": "この設定で非表示になるのはプロフィール上の一覧のみです。トレント一覧には引き続きアップロード者としてユーザー名が表示され、アップロード者での絞り込みでも見つかります。"
   }
 }

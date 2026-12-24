@@ -16,6 +16,6 @@
       "members": "会员",
       "staff": "仅工作人员"
     },
-    "uploadsScope": "此设置仅隐藏个人资料中的列表。你的用户名仍可能作为发布者出现在种子列表中。 Hidden uploads may still appear when filtering torrents by uploader."
+    "uploadsScope": "此设置仅隐藏个人资料中的列表。你的用户名仍会作为发布者出现在种子列表中，按发布者筛选时仍能找到你的发布。"
   }
 }
