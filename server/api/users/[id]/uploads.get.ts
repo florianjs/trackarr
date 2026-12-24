@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
     viewer.id === params.id || viewer.isAdmin || viewer.isModerator;
   const isOwner = viewer.id === params.id;
   const isStaff = viewer.isAdmin || viewer.isModerator;
-  if (!canViewProfileSection(undefined, 'uploads', isOwner, isStaff)) {
+  if (!isOwner && !isStaff) {
     const prefs = await db.query.memberPreferences.findFirst({
       where: eq(schema.memberPreferences.userId, params.id),
       columns: { privateProfile: true, profilePrivacy: true },

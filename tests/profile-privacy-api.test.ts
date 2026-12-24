@@ -59,4 +59,40 @@ describe('profile privacy API', () => {
       privateProfile: false,
     });
   });
+
+  it('rejects upload requests when the owner restricts uploads', async () => {
+    const forbidden = Object.assign(new Error('Uploads are private'), { statusCode: 403 });
+    vi.doMock('../server/db', () => ({
+      db: {
+        query: {
+          users: { findFirst: vi.fn().mockResolvedValue({ id: 'target' }) },
+          memberPreferences: { findFirst: vi.fn().mockResolvedValue({
+            privateProfile: false,
+            profilePrivacy: { uploads: 'onlyMe' },
+          }) },
+        },
+      },
+      schema: {
+        users: { id: 'users.id' },
+        memberPreferences: { userId: 'member_preferences.user_id' },
+        torrents: { uploaderId: 'torrents.uploader_id', isApproved: 'torrents.is_approved' },
+      },
+    }));
+    vi.doMock('drizzle-orm', async importOriginal => ({
+      ...await importOriginal(),
+      and: vi.fn(),
+      eq: vi.fn(),
+      desc: vi.fn(),
+      sql: vi.fn(),
+    }));
+    vi.doMock('../server/redis/cache', () => ({ getStatsMany: vi.fn() }));
+    vi.stubGlobal('defineEventHandler', handler => handler);
+    vi.stubGlobal('requireAuthSession', () => ({ user: { id: 'viewer', isAdmin: false, isModerator: false } }));
+    vi.stubGlobal('getRouterParams', () => ({ id: 'target' }));
+    vi.stubGlobal('getQuery', () => ({}));
+    vi.stubGlobal('createError', (fields: object) => Object.assign(new Error(), fields));
+
+    const { default: getUploads } = await import('../server/api/users/[id]/uploads.get');
+    await expect(getUploads({} as never)).rejects.toMatchObject(forbidden);
+  });
 });
