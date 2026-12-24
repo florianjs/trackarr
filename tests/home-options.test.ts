@@ -21,6 +21,9 @@ describe('options of the home blocks', () => {
     expect(cleanOptions('comments', { count: 9, size: 'huge', numbers: 'no', other: 1, constructor: 1 })).toEqual({ count: 9 });
     expect(cleanOptions('comments', { count: 25 })).toBeUndefined();
     expect(cleanOptions('comments', { count: 4.5 })).toBeUndefined();
+    expect(cleanOptions('downloads', { cover: 'huge' })).toEqual({ cover: 'huge' });
+    expect(cleanOptions('comments', { cover: 'auto' })).toBeUndefined();
+    expect(cleanOptions('downloads', { cover: '900px' })).toBeUndefined();
     expect(cleanOptions('latest', { facts: ['age', 'size', 'password'] })).toEqual({ facts: ['size', 'age'] });
     expect(cleanOptions('latest', { facts: [] })).toEqual({ facts: [] });
     expect(cleanOptions('shelf', { categories: ['a-1', 'a-1', '../x', 4] })).toEqual({ categories: ['a-1'] });

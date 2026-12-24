@@ -59,7 +59,7 @@
           <label v-if="block.id === 'downloads' || block.id === 'comments'" class="row">{{ t('admin.layout.panorama') }}
             <ToggleSwitch :model-value="Boolean(block.panorama)" :aria-label="t('admin.layout.panorama')" @update:model-value="change(block.id, { panorama: $event })" />
           </label>
-          <AdminBlockOptions :key="block.id" :block="block.id" :hidden="block.panorama ? ['numbers', 'posters'] : []"
+          <AdminBlockOptions :key="block.id" :block="block.id" :hidden="block.panorama ? ['numbers', 'posters', 'cover'] : []"
             :model-value="block.options" @update:model-value="change(block.id, { options: $event })" />
           <AdminHomeOptions v-if="block.id === 'hero'" v-model="draft.home" banner />
         </template>

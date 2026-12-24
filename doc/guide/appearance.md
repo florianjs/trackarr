@@ -44,7 +44,7 @@ Each block has its own options. Those left alone keep the usual look:
 
 - **Content**: title, "See all" link, number of items, details shown (quality, platform, year, size, seeders, leechers...). Every list of torrents can be limited to one or more categories; a category includes its subcategories.
 - **Movement**: poster rows scroll with arrows, by themselves, continuously, or become a grid. Moving rows stop under the pointer, have a pause button, and stay still for members who asked their system for less motion.
-- **Appearance**: size, format, height, columns, spacing and place of the titles, depending on the block.
+- **Appearance**: size, poster size (rankings: small, medium, large or very large), format, height, columns, spacing and place of the titles, depending on the block.
 - **Placement**: space above, and computers or phones only.
 
 Up to four poster rows can be shown, for example one per category. The most downloaded and most commented blocks rank the 100 latest illustrated torrents (of the chosen categories, if any).
