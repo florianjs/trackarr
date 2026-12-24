@@ -20,7 +20,7 @@
     "bulk": "Catégorie de la sélection",
     "tmdb": "Envoyez les titres sélectionnés à TMDB pour obtenir synopsis et affiches. Vérifiez les correspondances ambiguës avant publication.",
     "qbit": "Définissez QBITTORRENT_URL, QBITTORRENT_USERNAME et QBITTORRENT_PASSWORD en local. La CLI ajoute les torrents approuvés à l’arrêt dans qBittorrent 5 et lance une vérification.",
-    "limit": "1000 torrents maximum et 64 Mo par ZIP. Utilisez la CLI pour les lots plus importants.",
+    "limit": "{count} torrents maximum à la fois. Utilisez la CLI pour les lots plus importants.",
     "recheck": "Ajoutez le nouveau torrent en pause, indiquez le dossier existant et forcez la vérification. Relancez à 100 %.",
     "replace": "Remplacez l’URL d’annonce uniquement sur les torrents privés confirmés sur ce tracker.",
     "secret": "Gardez ces fichiers privés. Ils contiennent votre passkey.",
@@ -35,7 +35,16 @@
     "failed": "Échec de l’envoi",
     "request": "Requête refusée (HTTP {status}). Vérifiez vos accès et réessayez.",
     "error": "Vérifiez votre connexion et les fichiers, puis réessayez.",
-    "wait": "Limite atteinte · reprise dans {seconds} s"
+    "wait": "Limite atteinte · reprise dans {seconds} s",
+    "bulkTitle": "Envoi en masse",
+    "bulkIntro": "Publiez de nombreux fichiers .torrent existants en une fois. Choisissez un dossier : les sous-dossiers sont lus aussi, et les releases déjà au catalogue sont reconnues.",
+    "bulkReview": "Les catégories et descriptions sont proposées d’après les noms. Vérifiez-les avant de publier.",
+    "bulkResume": "Si vous arrêtez ou fermez l’onglet, choisissez à nouveau le même dossier. Les releases déjà publiées sont ignorées.",
+    "bulkTime": "Sélection : {count} · au moins {minutes} min avec votre limite d’envoi",
+    "keepOpen": "Gardez cet onglet ouvert et visible.",
+    "leave": "Des envois sont en cours et s’arrêteront si vous quittez cette page. Quitter quand même ?",
+    "retry": "Problème de connexion ou de serveur · nouvel essai dans {seconds} s",
+    "zipPartial": "Fichiers non téléchargés : {count}. Réessayez pour les obtenir."
   },
   "assistant": {
     "import": "Importer un .torrent",

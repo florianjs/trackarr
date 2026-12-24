@@ -7,13 +7,14 @@ import { forumTopics, forumPosts } from '~~/server/db/schema';
 import { eq, asc, count, inArray } from 'drizzle-orm';
 import { validateQuery } from '~~/server/utils/schemas';
 import { forumPageSchema, paginationOf } from '~~/shared/utils/forum';
+import { canViewProfileSection } from '~~/server/utils/profilePrivacy';
 
 /**
  * GET /api/forum/topics/:id?page=&limit=
  * A topic and one page of its posts, oldest first (50 by default, 100 at most)
  */
 export default defineEventHandler(async (event) => {
-  await requireAuthSession(event);
+  const { user: viewer } = await requireAuthSession(event);
 
   const id = getRouterParam(event, 'id');
   const { page, limit } = validateQuery(event, forumPageSchema);
@@ -77,23 +78,54 @@ export default defineEventHandler(async (event) => {
 
   // Only aggregate activity for authors on this page.
   const authors = [...new Set(posts.map(post => post.authorId))];
-  const activity = authors.length
-    ? await db.select({ author: forumPosts.authorId, total: count() })
-        .from(forumPosts).where(inArray(forumPosts.authorId, authors)).groupBy(forumPosts.authorId)
-    : [];
-  const [styles, outfits, quotes] = await Promise.all([memberStyles(authors), equippedStyles(authors), postQuotes(posts, limit)]);
-  const counts = new Map(activity.map(row => [row.author, row.total]));
+  const [postActivity, topicActivity, styles, outfits, quotes] = await Promise.all([
+    authors.length
+      ? db.select({ author: forumPosts.authorId, total: count() })
+          .from(forumPosts).where(inArray(forumPosts.authorId, authors)).groupBy(forumPosts.authorId)
+      : [],
+    authors.length
+      ? db.select({ author: forumTopics.authorId, total: count() })
+          .from(forumTopics).where(inArray(forumTopics.authorId, authors)).groupBy(forumTopics.authorId)
+      : [],
+    memberStyles(authors),
+    equippedStyles(authors),
+    postQuotes(posts, limit),
+  ]);
+  const postCounts = new Map(postActivity.map(row => [row.author, row.total]));
+  const topicCounts = new Map(topicActivity.map(row => [row.author, row.total]));
+  const isStaff = viewer.isAdmin || viewer.isModerator;
 
   return {
     ...topic,
     posts: posts.map(post => {
       const { uploaded, downloaded, createdAt, ...author } = post.author;
       const style = styles.get(post.authorId);
-      const stats = style?.privateProfile ? null : {
-        uploaded, downloaded, createdAt, ratio: sharingRatio(uploaded, downloaded),
-        postCount: counts.get(post.authorId) ?? 0,
+      const owner = viewer.id === post.authorId;
+      const privacySettings = { privateProfile: style?.privateProfile, profilePrivacy: style?.profilePrivacy };
+      const canSeeStats = canViewProfileSection(privacySettings, 'stats', owner, isStaff);
+      const canSeeForumStats = canViewProfileSection(privacySettings, 'forumStats', owner, isStaff);
+      const canSeeShowcase = canViewProfileSection(privacySettings, 'trophiesShowcase', owner, isStaff);
+      const stats = {
+        ...(canSeeStats ? { uploaded, downloaded, createdAt, ratio: sharingRatio(uploaded, downloaded) } : {}),
+        ...(canSeeForumStats ? {
+          topicCount: topicCounts.get(post.authorId) ?? 0,
+          postCount: postCounts.get(post.authorId) ?? 0,
+        } : {}),
       };
-      return { ...post, quote: post.replyTo ? quotes.get(post.replyTo) : undefined, author: { ...author, outfit: outfits.get(post.authorId), stats, title: style?.title ? { name: style.title.name, nameKey: style.title.nameKey } : undefined, icon: style?.icon, image: style?.image } };
+      return {
+        ...post,
+        quote: post.replyTo ? quotes.get(post.replyTo) : undefined,
+        author: {
+          ...author,
+          ...(canSeeShowcase ? { outfit: outfits.get(post.authorId) } : {}),
+          stats: Object.keys(stats).length ? stats : undefined,
+          ...(canSeeShowcase ? {
+            title: style?.title ? { name: style.title.name, nameKey: style.title.nameKey } : undefined,
+            icon: style?.icon,
+            image: style?.image,
+          } : {}),
+        },
+      };
     }),
     pagination: paginationOf(page, limit, total?.value ?? 0),
   };

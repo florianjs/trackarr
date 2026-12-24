@@ -1,0 +1,21 @@
+{
+  "profilePrivacy": {
+    "title": "Qui peut voir quoi ?",
+    "hideCompletely": "Masquer complètement mon profil",
+    "preview": "Les membres peuvent voir {visible} sections sur {total}. Vous et le personnel pouvez toujours tout voir.",
+    "hiddenPreview": "Les membres ne peuvent voir aucune section tant que le masquage complet du profil est activé.",
+    "sections": {
+      "lastSeen": "Dernière activité",
+      "stats": "Statistiques, nombre d'uploads et date d'inscription",
+      "uploads": "Uploads sur mon profil",
+      "trophiesShowcase": "Trophées et présentation",
+      "bio": "Biographie",
+      "forumStats": "Statistiques du forum"
+    },
+    "levels": {
+      "members": "Membres",
+      "staff": "Personnel uniquement"
+    },
+    "uploadsScope": "Cela masque uniquement la liste sur votre profil. Votre nom apparaît toujours comme uploader dans les listes de torrents, et le filtre par uploader trouve toujours vos uploads."
+  }
+}

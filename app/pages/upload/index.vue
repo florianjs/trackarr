@@ -157,7 +157,10 @@ async function upload() {
     <template v-else>
       <header class="heading">
         <h1>{{ t('upload.title') }}</h1>
-        <NuxtLink to="/upload/cross-seed" class="btn btn-secondary ms-auto">
+        <NuxtLink :to="{ path: '/upload/cross-seed', query: { bulk: '1' } }" class="btn btn-secondary ms-auto">
+          <Icon name="ph:files-duotone" />{{ t('seed.bulkTitle') }}
+        </NuxtLink>
+        <NuxtLink to="/upload/cross-seed" class="btn btn-secondary">
           <Icon name="ph:git-fork-duotone" />{{ t('seed.title') }}
         </NuxtLink>
         <NuxtLink to="/upload/assistant" class="btn btn-secondary">

@@ -5,6 +5,7 @@
 
 import { equippedStyles } from './cosmetics';
 import { memberStyles } from './trophies';
+import { canViewProfileSection } from './profilePrivacy';
 import type { H3Event } from 'h3';
 import { randomUUID } from 'crypto';
 import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
@@ -216,6 +217,13 @@ export async function loadShouts(
   const [outfits, styles, quotes] = await Promise.all([equippedStyles(authors), memberStyles(authors), shoutQuotes(page)]);
   const messages = page.map((row) => {
     const deleted = row.deletedAt !== null;
+    const style = styles.get(row.userId);
+    const canSeeShowcase = canViewProfileSection(
+      { privateProfile: style?.privateProfile, profilePrivacy: style?.profilePrivacy },
+      'trophiesShowcase',
+      viewer.id === row.userId,
+      isStaff(viewer),
+    );
     return {
       id: row.id,
       body: deleted ? null : row.body,
@@ -229,9 +237,11 @@ export async function loadShouts(
         avatarUrl: row.avatarUrl,
         color: row.roleColor,
         staffRole: row.isAdmin ? 'admin' : row.isModerator ? 'moderator' : null,
-        outfit: outfits.get(row.userId),
-        icon: styles.get(row.userId)?.icon,
-        image: styles.get(row.userId)?.image,
+        ...(canSeeShowcase ? {
+          outfit: outfits.get(row.userId),
+          icon: style?.icon,
+          image: style?.image,
+        } : {}),
         isStaff: isStaff(row),
       },
       reactions: deleted ? [] : (reactions.get(row.id) ?? []),

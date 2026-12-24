@@ -20,7 +20,7 @@
     "bulk": "所选分类",
     "tmdb": "将所选影视标题发给 TMDB 获取简介和海报。发布前请检查不确定的匹配。",
     "qbit": "在本地设置 QBITTORRENT_URL、QBITTORRENT_USERNAME 和 QBITTORRENT_PASSWORD。命令行工具会将已批准的匹配项以停止状态添加至 qBittorrent 5 并请求校验。",
-    "limit": "每次最多 1000 个种子，每个 ZIP 最大 64 MB。更多文件请使用命令行工具。",
+    "limit": "每次最多 {count} 个种子。更多文件请使用命令行工具。",
     "recheck": "暂停添加新种子，选择已有数据目录并强制校验。达到 100% 后再恢复。",
     "replace": "仅替换已在本站确认的私有种子的汇报地址。",
     "secret": "请勿分享这些文件，其中包含您的密钥。",
@@ -35,7 +35,16 @@
     "failed": "上传失败",
     "request": "请求失败（HTTP {status}）。请检查权限后重试。",
     "error": "请检查网络连接和文件后重试。",
-    "wait": "已达上限 · {seconds} 秒后继续"
+    "wait": "已达上限 · {seconds} 秒后继续",
+    "bulkTitle": "批量上传",
+    "bulkIntro": "一次发布大量现有的 .torrent 文件。选择一个文件夹：子文件夹也会读取，目录中已有的资源会被自动识别。",
+    "bulkReview": "分类和描述根据名称自动建议，发布前请检查。",
+    "bulkResume": "如果中途停止或关闭标签页，重新选择同一文件夹即可，已发布的资源会跳过。",
+    "bulkTime": "已选 {count} 个 · 按你的上传限额至少需要 {minutes} 分钟",
+    "keepOpen": "请保持此标签页打开并可见。",
+    "leave": "上传仍在进行，离开此页面将停止上传。仍要离开吗？",
+    "retry": "连接或服务器出现问题 · {seconds} 秒后重试",
+    "zipPartial": "{count} 个文件无法下载，请重试以获取。"
   },
   "assistant": {
     "import": "导入 .torrent",

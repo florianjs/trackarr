@@ -4,6 +4,7 @@ import { db } from '../db';
 import { users, torrentComments, bonusTransactions, memberPreferences, trophies, memberTrophies, forumPosts, forumTopics, bounties, torrents } from '../db/schema';
 import { defaultTrophies, withTrophyLabel } from '../db/defaultTrophies';
 import { ratioProgress, type Progress } from '../../shared/utils/trophies';
+import type { PartialProfilePrivacy } from '../../shared/utils/profilePrivacy';
 import type { Tx } from './bonus';
 
 export async function trophiesEnabled(conn: typeof db | Tx = db) {
@@ -54,9 +55,10 @@ export async function ownedTrophies(conn: typeof db | Tx, id: string) {
 }
 
 export async function memberStyles(ids: string[]) {
-  if (!ids.length) return new Map<string, { privateProfile: boolean; title?: { name: string; nameKey?: string }; icon?: number; image?: string | null }>();
+  if (!ids.length) return new Map<string, { privateProfile: boolean; profilePrivacy: PartialProfilePrivacy; title?: { name: string; nameKey?: string }; icon?: number; image?: string | null }>();
   const prefs = await db.select({
     id: memberPreferences.userId, privateProfile: memberPreferences.privateProfile,
+    profilePrivacy: memberPreferences.profilePrivacy,
     titleId: memberPreferences.titleId, frameId: memberPreferences.frameId,
   }).from(memberPreferences).where(inArray(memberPreferences.userId, ids));
   const equipped = [...new Set(prefs.flatMap(p => [p.titleId, p.frameId]).filter((id): id is string => !!id))];
@@ -64,6 +66,7 @@ export async function memberStyles(ids: string[]) {
     .where(and(inArray(trophies.id, equipped), eq(trophies.deleted, false), eq(trophies.enabled, true))) : [];
   const byId = new Map(items.map(item => [item.id, withTrophyLabel(item)]));
   return new Map(prefs.map(p => [p.id, {
-    privateProfile: p.privateProfile, title: byId.get(p.titleId ?? ''), icon: byId.get(p.frameId ?? '')?.icon, image: byId.get(p.frameId ?? '')?.image,
+    privateProfile: p.privateProfile, profilePrivacy: p.profilePrivacy,
+    title: byId.get(p.titleId ?? ''), icon: byId.get(p.frameId ?? '')?.icon, image: byId.get(p.frameId ?? '')?.image,
   }]));
 }

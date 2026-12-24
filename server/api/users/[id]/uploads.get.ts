@@ -2,6 +2,7 @@ import { db, schema } from '../../../db';
 import { and, eq, desc, sql } from 'drizzle-orm';
 import { getStatsMany } from '../../../redis/cache';
 import { z } from 'zod';
+import { canViewProfileSection } from '../../../utils/profilePrivacy';
 
 const paramsSchema = z.object({
   id: z.string().min(1),
@@ -37,11 +38,16 @@ export default defineEventHandler(async (event) => {
   // Pending torrents stay visible only to their uploader and staff
   const canSeePending =
     viewer.id === params.id || viewer.isAdmin || viewer.isModerator;
-  if (!canSeePending) {
+  const isOwner = viewer.id === params.id;
+  const isStaff = viewer.isAdmin || viewer.isModerator;
+  if (!isOwner && !isStaff) {
     const prefs = await db.query.memberPreferences.findFirst({
-      where: eq(schema.memberPreferences.userId, params.id), columns: { privateProfile: true },
+      where: eq(schema.memberPreferences.userId, params.id),
+      columns: { privateProfile: true, profilePrivacy: true },
     });
-    if (prefs?.privateProfile) throw createError({ statusCode: 403, message: 'Private profile' });
+    if (!canViewProfileSection(prefs, 'uploads', isOwner, isStaff)) {
+      throw createError({ statusCode: 403, message: 'Uploads are private' });
+    }
   }
   const where = canSeePending
     ? eq(schema.torrents.uploaderId, params.id)

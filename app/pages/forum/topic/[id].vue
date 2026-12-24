@@ -118,11 +118,12 @@
               </div>
             </NuxtLink>
             <dl v-if="post.author.stats">
-              <div><dt>{{ t('common.uploaded') }}</dt><dd class="text-seed">{{ formatSize(post.author.stats.uploaded) }}</dd></div>
-              <div><dt>{{ t('common.downloaded') }}</dt><dd class="text-leech">{{ formatSize(post.author.stats.downloaded) }}</dd></div>
-              <div><dt>{{ t('common.ratio') }}</dt><dd>{{ post.author.stats.ratio?.toFixed(2) ?? '∞' }}</dd></div>
-              <div><dt>{{ t('forum.posts') }}</dt><dd>{{ post.author.stats.postCount }}</dd></div>
-              <div class="joined"><dt>{{ t('users.profile.memberSince') }}</dt><dd>{{ new Date(post.author.stats.createdAt).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) }}</dd></div>
+              <div v-if="post.author.stats.uploaded !== undefined"><dt>{{ t('common.uploaded') }}</dt><dd class="text-seed">{{ formatSize(post.author.stats.uploaded) }}</dd></div>
+              <div v-if="post.author.stats.downloaded !== undefined"><dt>{{ t('common.downloaded') }}</dt><dd class="text-leech">{{ formatSize(post.author.stats.downloaded) }}</dd></div>
+              <div v-if="post.author.stats.ratio !== undefined"><dt>{{ t('common.ratio') }}</dt><dd>{{ post.author.stats.ratio?.toFixed(2) ?? '∞' }}</dd></div>
+              <div v-if="post.author.stats.topicCount !== undefined"><dt>{{ t('forum.topics') }}</dt><dd>{{ post.author.stats.topicCount }}</dd></div>
+              <div v-if="post.author.stats.postCount !== undefined"><dt>{{ t('forum.posts') }}</dt><dd>{{ post.author.stats.postCount }}</dd></div>
+              <div v-if="post.author.stats.createdAt" class="joined"><dt>{{ t('users.profile.memberSince') }}</dt><dd>{{ new Date(post.author.stats.createdAt).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) }}</dd></div>
             </dl>
           </aside>
 

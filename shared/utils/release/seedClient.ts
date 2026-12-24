@@ -31,6 +31,9 @@ export class SeedClient {
     private budget: number,
     private base = '',
     private key = '',
+    // Bulk upload: the file itself may be the listed release, or one to publish
+    // as it is, not a source the member already seeds from
+    private acceptOwn = false,
   ) {}
 
   private async request(path: string, init: RequestInit, signal: AbortSignal) {
@@ -47,45 +50,62 @@ export class SeedClient {
   }
 
   // Keep file handles, not hundreds of decoded piece lists, in the queue.
-  async scan(inputs: SeedInput[], signal: AbortSignal): Promise<SeedRow[]> {
+  async scan(inputs: SeedInput[], signal: AbortSignal, progress?: (done: number) => void,
+    attempt = (lookup: () => Promise<void>) => lookup()): Promise<SeedRow[]> {
     const rows: SeedRow[] = [];
     const seen = new Set<string>();
-    for (const input of inputs) {
+    const originals = new Map<string, string[]>();
+    for (const [done, input] of inputs.entries()) {
+      progress?.(done + 1);
       signal.throwIfAborted();
       try {
         const { torrent: _, ...preview } = prepareSeed(await input.read(), this.mode, this.source);
         rows.push({ input, preview, status: seen.has(preview.hash) ? 'duplicate' : 'missing' });
         seen.add(preview.hash);
+        if (this.acceptOwn) originals.set(preview.hash, [...originals.get(preview.hash) ?? [], preview.original]);
       } catch (e) {
         rows.push({ input, status: e instanceof Error && e.message === 'Cannot preserve private info' ? 'unsafe' : 'invalid' });
       }
     }
     const unique = rows.filter(r => r.status === 'missing');
-    for (let i = 0; i < unique.length; i += 200) {
-      const batch = unique.slice(i, i + 200);
+    // Bulk upload also asks for the original hashes, those of duplicate files
+    // included: the content index may be empty on an upgraded site.
+    const hashesOf = (row: SeedRow) => [...new Set([row.preview!.hash, ...originals.get(row.preview!.hash) ?? []])].slice(0, 200);
+    // The site takes 200 hashes per lookup
+    const batches: SeedRow[][] = [];
+    let room = 0;
+    for (const row of unique) {
+      const { length } = hashesOf(row);
+      if (length > room) { batches.push([]); room = 200; }
+      batches.at(-1)!.push(row);
+      room -= length;
+    }
+    for (const batch of batches) await attempt(async () => {
       await waitUntil(this.lastLookup + 1050, signal);
       this.lastLookup = Date.now();
       const response = await this.request('/api/torrents/matches', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          hashes: batch.map(r => r.preview!.hash),
+          hashes: [...new Set(batch.flatMap(hashesOf))],
           fingerprints: this.mode === 'rescue' ? [] : batch.map(r => r.preview!.fingerprint),
         }),
       }, signal);
       const matches: SeedMatch[] = await response.json();
       for (const row of batch) {
-        const match = findSeedMatch(row.preview!, this.mode, matches);
+        const own = this.acceptOwn
+          ? hashesOf(row).map(hash => matches.find(m => m.hash === hash)).find(m => m) : undefined;
+        const match = own ?? findSeedMatch(row.preview!, this.mode, matches);
         if (match && this.mode === 'migrate' && match.approved !== true) {
           row.status = 'pending';
         } else if (match) {
           if (!/^[a-f0-9]{40}$/.test(match.hash)) throw new Error('Invalid match');
           row.hash = match.hash;
           row.status = match.approved ? 'matched' : 'pending';
-        } else if (this.mode === 'cross-seed' && row.preview!.original === row.preview!.hash) {
+        } else if (!this.acceptOwn && this.mode === 'cross-seed' && row.preview!.original === row.preview!.hash) {
           row.status = 'same';
         }
       }
-    }
+    });
     return rows;
   }
 
@@ -115,7 +135,13 @@ export class SeedClient {
       }
       waiting(0);
       const snapshot = await row.input.read();
-      const item = prepareSeed(snapshot, this.mode, this.source);
+      let item: ReturnType<typeof prepareSeed>;
+      try {
+        item = prepareSeed(snapshot, this.mode, this.source);
+      } catch (error) {
+        // The decoder throws a TypeError, as fetch() does when the network fails
+        throw new Error('Source changed', { cause: error });
+      }
       if (item.hash !== row.preview.hash) throw new Error('Source changed');
       const body = new FormData();
       body.append('torrent', new Blob([item.torrent as Uint8Array<ArrayBuffer>]), 'release.torrent');
