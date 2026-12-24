@@ -47,10 +47,11 @@ export class SeedClient {
   }
 
   // Keep file handles, not hundreds of decoded piece lists, in the queue.
-  async scan(inputs: SeedInput[], signal: AbortSignal): Promise<SeedRow[]> {
+  async scan(inputs: SeedInput[], signal: AbortSignal, progress?: (done: number) => void): Promise<SeedRow[]> {
     const rows: SeedRow[] = [];
     const seen = new Set<string>();
-    for (const input of inputs) {
+    for (const [done, input] of inputs.entries()) {
+      progress?.(done + 1);
       signal.throwIfAborted();
       try {
         const { torrent: _, ...preview } = prepareSeed(await input.read(), this.mode, this.source);

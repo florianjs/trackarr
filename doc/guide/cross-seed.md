@@ -58,13 +58,26 @@ The CLI compares the plan again, checks each personal download against its finge
 
 ## Review and publish
 
-1. Choose a mode and select files or a directory. Only fingerprints and target info hashes are sent for comparison. The web tool accepts up to 1,000 torrents of up to 5 MiB each.
+1. Choose a mode and select files or a directory. Only fingerprints and target info hashes are sent for comparison. The web tool accepts up to 1,000 torrents of up to 5 MiB each, or 5,000 with [Bulk upload](#bulk-upload).
 2. Review the results. Matching releases can be downloaded immediately. Check the suggested categories and descriptions for missing releases, then choose **Publish**. The selection applies across pages and filters. Normal upload permissions and moderation apply. Cancel stops the remaining queue. Completed uploads remain in the catalogue.
-3. Download individual torrents or a ZIP (up to 64 MiB of torrent metadata). Each file contains your passkey. Keep the archive private. Other members should download their own copies.
+3. Download individual torrents or a ZIP. Large sets are split into several archives of up to 64 MiB. Each file contains your passkey. Keep the archive private. Other members should download their own copies.
 
 The comparison uses the root name, file paths in order, sizes, file attributes, piece length and piece hashes. Different tracker tags can match. Renamed files, different piece boundaries, symlinks, v2 and hybrid torrents are outside this workflow. Your torrent client verifies the data on disk.
 
 Cross-seeding reuses a compatible private swarm with a different info hash. If none exists, publication creates a private copy tagged with this site's hostname. If the input already has the local hash, use recovery instead. Recovery only accepts a private v1 info dictionary that can be preserved byte for byte with supported fields. Public torrents, unknown extensions and unsafe source tags are refused in this mode. Neither mode copies old announce lists, comments or web seeds into uploads.
+
+## Bulk upload
+
+To publish a folder of existing `.torrent` files, open **Upload → Bulk upload**. It is the same workflow without the choice of a mode, for up to 5,000 files at a time.
+
+- Choose a folder. Subfolders are read too. Releases already in the catalogue are recognised and left alone.
+- Files made for another site become private copies with a new info hash. Files already made for this site are published as they are.
+- Allow at least 10 minutes for 2,000 files with an administrator account (240 per minute), and about 3 hours 30 with a member account (10 per minute).
+- Keep the tab open and visible. The page asks before you leave, and keeps the screen on when the browser allows it.
+- After a connection or server problem, the page tries the same file again for about a minute and a half, then moves on. It stops after three files in a row.
+- If it was interrupted, choose the same folder again. Published releases are skipped.
+
+For larger sets, use the [CLI](#rebuild-a-community-catalogue).
 
 ## Review a mixed collection
 

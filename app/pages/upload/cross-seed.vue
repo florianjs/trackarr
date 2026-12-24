@@ -4,12 +4,17 @@ import { isDescriptionLanguage } from '~~/shared/utils/release/labels';
 import { formatSize as formatReleaseSize } from '~~/shared/utils/release/description';
 import { categoryTree, flattenCategories } from '~~/shared/utils/categoryTree';
 import { MAX_TORRENT_BYTES, type SeedMode } from '~~/shared/utils/release/crossSeed';
+import { runQueue } from '~~/shared/utils/release/seedQueue';
 import { SeedClient, SeedRequestError, type SeedRow } from '~~/shared/utils/release/seedClient';
 
 const { t, locale } = useI18n();
 const language = computed(() => isDescriptionLanguage(locale.value) ? locale.value : 'en');
 const demo = useDemoMode();
-useHead({ title: () => t('seed.title') });
+// "Bulk upload" of the Upload page: the same workflow, without the choice of a mode
+const route = useRoute();
+const bulk = computed(() => route.query.bulk === '1');
+const limit = computed(() => bulk.value ? 5000 : 1000);
+useHead({ title: () => t(bulk.value ? 'seed.bulkTitle' : 'seed.title') });
 const { data: config, refresh } = await useFetch<{
   source: string; announceUrl: string; importPerMinute: number; tmdbEnabled: boolean; categories: SeedCategory[];
 }>('/api/upload-assistant/config');
@@ -66,6 +71,7 @@ const filtered = computed(() => {
 });
 const pages = computed(() => Math.ceil(filtered.value.length / pageSize));
 const visible = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+const minutes = computed(() => Math.max(1, Math.ceil(selected.value.size / (config.value?.importPerMinute || 10))));
 const chosen = computed(() => [...selected.value].flatMap(i => rows.value[i]?.draft ?? []));
 const lookups = computed(() => chosen.value.filter(d => d.kind && d.query.trim() && !d.results));
 watch([filter, search], () => { page.value = 1; editing.value = -1; });
@@ -91,19 +97,22 @@ const copied = ref(false);
 let client: SeedClient;
 let job: AbortController | undefined;
 let countdown: ReturnType<typeof setInterval> | undefined;
-function showProgress(index: number, total: number, seconds: number) {
+function showProgress(index: number, total: number, seconds: number, reason = 'seed.wait') {
   clearInterval(countdown);
   const position = index + ' / ' + total;
   if (!seconds) { progress.value = position; return; }
   const until = Date.now() + seconds * 1000;
   function tick() {
     const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-    progress.value = position + ' · ' + t('seed.wait', { seconds: left });
+    progress.value = position + ' · ' + t(reason, { seconds: left });
   }
   tick();
   countdown = setInterval(tick, 1000);
 }
+const publishing = useLongJob(() => t('seed.leave'));
 onUnmounted(() => job?.abort());
+// The same page serves both entries: start clean when switching
+watch(bulk, () => { job?.abort(); mode.value = 'cross-seed'; reset(); });
 
 function canPublish(row: SeedRow) {
   return !migrating.value && (row.status === 'missing' || row.status === 'failed');
@@ -126,10 +135,11 @@ async function run(action: (signal: AbortSignal) => Promise<void>) {
   error.value = '';
   progress.value = t('upload.processing');
   job = new AbortController();
+  const { signal } = job;
   try {
-    await action(job.signal);
+    await action(signal);
   } catch (e) {
-    if (!job.signal.aborted) {
+    if (!signal.aborted) {
       error.value = e instanceof SeedRequestError
         ? t('seed.request', { status: e.status }) : t('seed.error');
     }
@@ -144,7 +154,7 @@ function choose(files?: FileList | null) {
   if (!files?.length || busy.value || !config.value) return;
   const list = Array.from(files).filter(f => /\.torrent$/i.test(f.name));
   if (!list.length) { error.value = t('upload.selectTorrentFile'); return; }
-  if (list.length > 1000) { error.value = t('seed.limit'); return; }
+  if (list.length > limit.value) { error.value = t('seed.limit', { count: limit.value }); return; }
   const settings = config.value;
   client = new SeedClient(mode.value, config.value.source, config.value.importPerMinute);
   run(async signal => {
@@ -154,7 +164,7 @@ function choose(files?: FileList | null) {
         if (file.size > MAX_TORRENT_BYTES) throw new Error('Too large');
         return new Uint8Array(await file.arrayBuffer());
       },
-    })), signal);
+    })), signal, done => { progress.value = done + ' / ' + list.length; });
     // A compatible export can point at a task that is itself in the inventory.
     // Prefer editing that exact task and offer at most one download per new hash.
     const targets = new Set(replacements.value.map(row => row.hash));
@@ -165,6 +175,8 @@ function choose(files?: FileList | null) {
           row.hash = undefined;
         } else targets.add(row.hash);
       }
+      // Made for this site already: nothing to convert, publish it as it is
+      if (bulk.value && row.status === 'same') row.status = 'missing';
       if (row.preview && canPublish(row)) row.draft = createSeedDraft(row.preview, settings.categories, language.value);
     }
     selectAll(true);
@@ -181,17 +193,18 @@ function publish() {
     filter.value = 'all';
     search.value = '';
     const queue = [...selected.value];
-    for (const [pos, index] of queue.entries()) {
-      const row = rows.value[index]!;
-      try {
-        await client.publish(row, '', [], signal, seconds => showProgress(pos + 1, queue.length, seconds));
+    publishing.value = true;
+    try {
+      await runQueue(queue, async (index, pos) => {
+        await client.publish(rows.value[index]!, '', [], signal, seconds => showProgress(pos + 1, queue.length, seconds));
         selected.value.delete(index);
-      } catch (e) {
-        if (signal.aborted) return;
-        row.status = 'failed';
-        if (e instanceof SeedRequestError && [400, 409, 413].includes(e.status)) continue;
-        throw e;
-      }
+      }, {
+        signal,
+        onFailed: index => { rows.value[index]!.status = 'failed'; },
+        waiting: (pos, seconds) => showProgress(pos + 1, queue.length, seconds, 'seed.retry'),
+      });
+    } finally {
+      publishing.value = false;
     }
   });
 }
@@ -212,16 +225,33 @@ function downloadOne(row: SeedRow) {
 function downloadZip() {
   run(async signal => {
     const { zipSync } = await import('fflate');
-    const entries: Record<string, Uint8Array> = {};
+    const queue = [...available.value];
+    let entries: Record<string, Uint8Array> = {};
     let total = 0;
-    for (const [i, row] of available.value.entries()) {
-      progress.value = (i + 1) + ' / ' + available.value.length;
-      const bytes = await client.download(row, signal);
-      total += bytes.length;
-      if (total > 64 * 1024 ** 2) { error.value = t('seed.limit'); return; }
-      entries[row.hash + '.torrent'] = bytes;
+    let part = 0;
+    let failed = 0;
+    // One archive per 64 MB: the whole set never has to fit in memory
+    function save(last: boolean) {
+      if (!total) return;
+      const suffix = part || !last ? '-' + (++part) : '';
+      saveFile('trackarr-' + (bulk.value ? 'bulk' : mode.value) + suffix + '.zip',
+        new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' }));
+      entries = {};
+      total = 0;
     }
-    saveFile('trackarr-' + mode.value + '.zip', new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' }));
+    await runQueue(queue, async (row, i) => {
+      showProgress(i + 1, queue.length, 0);
+      const bytes = await client.download(row, signal);
+      if (total + bytes.length > 64 * 1024 ** 2) save(false);
+      entries[row.hash + '.torrent'] = bytes;
+      total += bytes.length;
+    }, {
+      signal,
+      onFailed: () => { failed++; },
+      waiting: (i, seconds) => showProgress(i + 1, queue.length, seconds, 'seed.retry'),
+    });
+    save(true);
+    if (failed) error.value = t('seed.zipPartial', { count: failed });
   });
 }
 async function copyAnnounce() {
@@ -240,12 +270,12 @@ async function copyAnnounce() {
 <template>
   <div class="seeds">
     <header>
-      <h1>{{ t('seed.title') }}</h1>
+      <h1>{{ t(bulk ? 'seed.bulkTitle' : 'seed.title') }}</h1>
       <NuxtLink to="/upload" class="btn btn-secondary"><Icon name="ph:arrow-left" class="rtl:scale-x-[-1]" />{{ t('upload.title') }}</NuxtLink>
     </header>
     <button v-if="!config" class="btn btn-secondary" @click="refresh()">{{ t('torrents.list.retry') }}</button>
     <template v-else>
-      <FeatureHint v-if="!rows.length && !busy" v-slot="{ dismiss }" feature="migrate" class="mb-4">
+      <FeatureHint v-if="!bulk && !rows.length && !busy" v-slot="{ dismiss }" feature="migrate" class="mb-4">
         <button class="underline font-semibold" @click="mode = 'migrate'; dismiss()">{{ t('seed.migrate') }}</button>
       </FeatureHint>
       <section v-if="migrating" class="destination">
@@ -254,7 +284,13 @@ async function copyAnnounce() {
         <p>{{ t('seed.migrateSteps') }}</p>
       </section>
       <div v-if="!rows.length" class="workspace card" :inert="busy">
-        <div class="modes">
+        <div v-if="bulk" class="guide">
+          <p>{{ t('seed.bulkIntro') }}</p>
+          <p class="note"><Icon name="ph:folder-open-duotone" />{{ t('seed.bulkReview') }}</p>
+          <p class="note"><Icon name="ph:arrow-clockwise" />{{ t('seed.bulkResume') }}</p>
+          <p class="note"><Icon name="ph:shield-check-duotone" />{{ t('seed.privacy') }}</p>
+        </div>
+        <div v-else class="modes">
           <button v-for="choice in (['cross-seed', 'rescue', 'migrate'] as const)" :key="choice"
             :aria-pressed="mode === choice" @click="mode = choice">
             <Icon :name="choice === 'migrate' ? 'ph:lighthouse-duotone' : choice === 'rescue' ? 'ph:lifebuoy-duotone' : 'ph:git-fork-duotone'" />
@@ -283,12 +319,12 @@ async function copyAnnounce() {
             <label class="btn btn-primary"><Icon name="ph:files" />.torrent<input class="sr-only" type="file" multiple accept=".torrent" @change="pick" /></label>
             <label class="btn btn-secondary"><Icon name="ph:folder-open" />{{ t('assistant.pickFolder') }}<input class="sr-only" type="file" multiple webkitdirectory @change="pick" /></label>
           </div>
-          <small>BitTorrent v1 · 1000 × {{ t('upload.limit') }}</small>
+          <small>BitTorrent v1 · {{ limit.toLocaleString(locale) }} × {{ t('upload.limit') }}</small>
         </section>
       </div>
       <section v-else class="card results" :inert="busy">
         <header>
-          <h2>{{ t('seed.' + mode) }} · {{ rows.length }}</h2>
+          <h2>{{ t(bulk ? 'seed.bulkTitle' : 'seed.' + mode) }} · {{ rows.length }}</h2>
           <button v-if="migrating" class="btn btn-secondary" @click="saveReport"><Icon name="ph:file-text" />{{ t('seed.report') }}</button>
           <button class="btn btn-secondary" @click="reset"><Icon name="ph:arrow-counter-clockwise" />{{ t('common.reset') }}</button>
         </header>
@@ -351,13 +387,15 @@ async function copyAnnounce() {
             <Icon name="ph:upload-simple" />{{ t('assistant.publish') }} ({{ selected.size }})
           </button>
         </div>
+        <p v-if="missing.length && selected.size" class="note mt-3"><Icon name="ph:clock" />{{ t('seed.bulkTime', { count: selected.size.toLocaleString(locale), minutes: minutes.toLocaleString(locale) }) }}</p>
         <div v-if="available.length && !demo" class="actions">
           <button class="btn btn-secondary" @click="downloadZip"><Icon name="ph:file-zip" />{{ t('torrents.detail.download') }} .zip ({{ available.length }})</button>
           <span class="note">{{ t('seed.secret') }}</span>
         </div>
       </section>
       <div v-if="busy" class="actions job" role="status">
-        <Icon name="ph:circle-notch" class="animate-spin" />{{ progress }}
+        <Icon name="ph:circle-notch" class="animate-spin" /><span>{{ progress }}</span>
+        <span v-if="publishing" class="note">{{ t('seed.keepOpen') }}</span>
         <button class="btn btn-secondary" @click="job?.abort()">{{ t('common.cancel') }}</button>
       </div>
       <p v-if="error" role="alert" class="text-danger mt-4">{{ error }}</p>
@@ -397,12 +435,13 @@ h2 { font-size:22px; letter-spacing:-.025em }
 .destination::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#051224fa,#051224df 55%,#05122422),url('/images/federation/union.webp') right center/cover }
 .destination:dir(rtl)::before { transform:scaleX(-1) }
 .destination p { max-width:min(64ch,65%); margin-top:8px; line-height:1.55 }
-.modes { display:grid; gap:12px }
+.modes,.guide { display:grid; gap:12px; align-content:start }
+.guide > p:first-child { font-size:15px; line-height:1.55; color:rgb(var(--ink)) }
 .modes button { text-align:start; align-items:flex-start; border:1px solid rgb(var(--line)); border-radius:var(--room-radius,12px); padding:18px; color:rgb(var(--ink-2)) }
 strong { display:block; font-size:18px; margin-bottom:6px; color:rgb(var(--ink)); letter-spacing:-.02em }
 .modes button[aria-pressed=true],.modes button:hover { border-color:var(--tone); background:color-mix(in srgb,var(--tone) 6%,transparent) }
 .iconify { flex:none; font-size:20px }
-.modes .iconify,summary .iconify,svg { color:var(--tone) }
+.modes .iconify,.guide .iconify,summary .iconify,svg { color:var(--tone) }
 .modes button .iconify:first-child { font-size:25px }
 .modes button .iconify:last-child { margin-inline-start:auto }
 .note,small,pre { color:rgb(var(--ink-2)); font-size:13px }
