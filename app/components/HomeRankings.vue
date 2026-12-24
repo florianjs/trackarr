@@ -1,5 +1,5 @@
 <template>
-  <div v-if="entries.length" class="rankings" :class="[design, 'size-' + options.size, { covers: cover }]"
+  <div v-if="entries.length" class="rankings" :class="[design, 'size-' + options.size, { covers: cover, numbered: options.numbers }]"
     :style="{ '--room': ROOM[options.gap], '--cover': cover && cover + 'px' }">
     <section v-if="!panorama">
       <header v-if="options.heading">
@@ -56,7 +56,7 @@ const preview = props.rankings ? null : await useAsyncData('home:rankings:' + pr
   { watch: [() => props.options.categories.join()] });
 
 const ROOM = { small: '8px 1cqw', normal: '16px 2cqw', large: '28px 3.4cqw' };
-const cover = computed(() => COVERS[props.options.cover]);
+const cover = computed(() => props.options.posters ? COVERS[props.options.cover] : undefined);
 const data = computed(() => props.rankings ?? preview?.data.value);
 const symbol = computed(() => props.kind === 'downloads' ? 'ph:download-simple-bold' : 'ph:chat-circle-dots-fill');
 const entries = computed(() => data.value?.[props.kind].slice(0, props.options.count).flatMap(row =>
@@ -108,9 +108,9 @@ strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellip
 }
 /* A chosen poster size: the title goes below when no room is left beside it */
 .covers .rank { flex-wrap:wrap; align-content:start }
-.covers .rank img { width:var(--cover); max-width:calc(100% - var(--number)) }
+.covers .rank img { width:var(--cover); max-width:calc(100% - var(--number,0px)) }
 .covers .rank div { flex:1 1 170px }
-.covers { --number:64px }
-@container (max-width:650px) { .covers .rank { --number:40px } .covers .rank div { flex-basis:100% } }
+.numbered { --number:64px }
+@container (max-width:650px) { .numbered .rank { --number:40px } .covers .rank div { flex-basis:100% } }
 @media (prefers-reduced-motion:reduce) { .story img,.rank b { transition:none } .story:is(:hover,:focus-visible) img { transform:none } }
 </style>
