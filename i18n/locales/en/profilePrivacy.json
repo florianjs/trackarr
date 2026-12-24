@@ -1,0 +1,19 @@
+{
+  "title": "Who can see what?",
+  "hideCompletely": "Hide my profile completely",
+  "preview": "Members can see {visible} of {total} sections. You and staff can always see everything.",
+  "hiddenPreview": "Members cannot see profile sections while complete profile hiding is on.",
+  "sections": {
+    "lastSeen": "Last seen",
+    "stats": "Transfer stats, upload count & join date",
+    "uploads": "Uploads list",
+    "trophiesShowcase": "Trophies & showcase",
+    "bio": "Bio",
+    "forumStats": "Forum statistics"
+  },
+  "levels": {
+    "members": "Members",
+    "staff": "Staff only",
+    "onlyMe": "Only me"
+  }
+}

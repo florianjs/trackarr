@@ -1,0 +1,19 @@
+{
+  "title": "¿Quién puede ver qué?",
+  "hideCompletely": "Ocultar mi perfil por completo",
+  "preview": "Los miembros pueden ver {visible} de {total} secciones. Tú y el equipo podéis verlo todo.",
+  "hiddenPreview": "Los miembros no pueden ver ninguna sección mientras esté activada la ocultación completa del perfil.",
+  "sections": {
+    "lastSeen": "Última conexión",
+    "stats": "Estadísticas, número de subidas y fecha de registro",
+    "uploads": "Lista de subidas",
+    "trophiesShowcase": "Trofeos y exhibición",
+    "bio": "Biografía",
+    "forumStats": "Estadísticas del foro"
+  },
+  "levels": {
+    "members": "Miembros",
+    "staff": "Solo el equipo",
+    "onlyMe": "Solo yo"
+  }
+}

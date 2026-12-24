@@ -15,13 +15,13 @@
           <textarea v-model="bio" class="input w-full mt-2" rows="3" maxlength="300" />
           <span class="block text-xs text-end text-text-muted">{{ bio.length }} / 300</span>
         </label>
-        <div v-if="profile.trophiesEnabled && profile.collected.length" class="space-y-3">
+        <div v-if="profile.trophiesEnabled && rewards.length" class="space-y-3">
           <div v-for="mode in ['title','medal']" :key="mode">
             <p class="mb-2">{{ t(mode==='title'?'rewards.label':'rewards.frame') }}</p>
             <div class="flex flex-wrap gap-2">
               <button type="button" class="btn btn-secondary" :aria-pressed="!(mode==='title'?titleId:frameId)"
                 @click="mode==='title'?titleId=null:frameId=null">{{ t('rewards.none') }}</button>
-              <button v-for="item in profile.collected" :key="item.id" type="button"
+              <button v-for="item in rewards" :key="item.id" type="button"
                 class="btn" :class="(mode==='title'?titleId:frameId)===item.id?'btn-primary':'btn-secondary'"
                 :aria-pressed="(mode==='title'?titleId:frameId)===item.id" @click="mode==='title'?titleId=item.id:frameId=item.id">
                 <img v-if="mode==='medal'" class="w-9 rounded-full" :src="trophyArt(item.icon,item.image)" alt="" />
@@ -31,13 +31,28 @@
           </div>
         </div>
         <NuxtLink v-if="profile.trophiesEnabled" class="member-chip" to="/trophies"><Icon name="ph:trophy" />{{ t('rewards.title') }} ↗</NuxtLink>
-        <div class="flex flex-wrap gap-3">
-          <label v-for="value in [false, true]" :key="String(value)" class="flex items-center gap-2 cursor-pointer">
-            <input v-model="privateProfile" type="radio" name="visibility" :value="value" />
-            {{ t(value ? 'rewards.private' : 'rewards.public') }}
+        <section class="space-y-3 rounded-lg border border-border p-4">
+          <h3 class="font-semibold">{{ t('profilePrivacy.title') }}</h3>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input v-model="privateProfile" type="checkbox" />
+            {{ t('profilePrivacy.hideCompletely') }}
           </label>
-        </div>
-        <p class="text-sm text-text-secondary">{{ t('rewards.hint') }}</p>
+          <div class="space-y-2">
+            <label v-for="section in profilePrivacySections" :key="section" class="flex flex-wrap items-center justify-between gap-3">
+              <span>{{ t(`profilePrivacy.sections.${section}`) }}</span>
+              <select v-model="profilePrivacy[section]" class="input w-auto min-w-36">
+                <option v-for="level in privacyLevels" :key="level" :value="level">
+                  {{ t(`profilePrivacy.levels.${level}`) }}
+                </option>
+              </select>
+            </label>
+          </div>
+          <p class="text-sm text-text-secondary">
+            {{ t(privateProfile ? 'profilePrivacy.hiddenPreview' : 'profilePrivacy.preview', {
+              visible: memberVisibleCount, total: profilePrivacySections.length,
+            }) }}
+          </p>
+        </section>
         <p v-if="failure" role="alert" class="text-red-400">{{ failure }}</p>
         <div class="flex flex-wrap justify-end gap-2">
           <button type="button" class="btn btn-secondary" @click="emit('cancel')">{{ t('common.cancel') }}</button>
@@ -52,22 +67,34 @@
 import { trophyArt } from '~~/shared/utils/trophies';
 import { avatarFile } from '~/utils/webp';
 import { useNotificationStore } from '~/stores/notifications';
+import {
+  normalizeProfilePrivacy,
+  profilePrivacySections,
+  type ProfilePrivacy,
+  type ProfilePrivacyLevel,
+} from '~~/shared/utils/profilePrivacy';
 
 type Reward = { id: string; name: string; icon: number; image: string | null };
+const privacyLevels: ProfilePrivacyLevel[] = ['members', 'staff', 'onlyMe'];
 const props = defineProps<{ profile: {
-  username: string; avatarUrl: string | null; bio: string; privateProfile: boolean;
-  outfit?: import('~~/shared/utils/cosmetics').Outfit; trophiesEnabled: boolean; title: Reward | null; frame: Reward | null; collected: Reward[];
+  username: string; avatarUrl: string | null; bio?: string; privateProfile: boolean;
+  profilePrivacy?: ProfilePrivacy; outfit?: import('~~/shared/utils/cosmetics').Outfit;
+  trophiesEnabled?: boolean; title?: Reward | null; frame?: Reward | null; collected?: Reward[];
 } }>();
 const emit = defineEmits(['saved', 'cancel']);
 const { t } = useI18n();
 const trophyName = useTrophyName();
 const notices = useNotificationStore();
-const bio = ref(props.profile.bio);
+const bio = ref(props.profile.bio ?? '');
 const privateProfile = ref(props.profile.privateProfile);
+const profilePrivacy = ref(normalizeProfilePrivacy(props.profile.profilePrivacy));
 const titleId = ref(props.profile.title?.id ?? null);
 const frameId = ref(props.profile.frame?.id ?? null);
-const frame = computed(() => props.profile.collected.find(item => item.id === frameId.value));
-const title = computed(() => props.profile.collected.find(item => item.id === titleId.value));
+const rewards = computed(() => props.profile.collected ?? []);
+const frame = computed(() => rewards.value.find(item => item.id === frameId.value));
+const title = computed(() => rewards.value.find(item => item.id === titleId.value));
+const memberVisibleCount = computed(() => privateProfile.value ? 0
+  : profilePrivacySections.filter(section => profilePrivacy.value[section] === 'members').length);
 const busy = ref(false);
 const failure = ref('');
 const picker = ref<HTMLInputElement>();
@@ -110,7 +137,8 @@ async function save() {
     }
     photo.value = undefined;
     await $fetch('/api/users/me/profile', { method: 'PUT', body: {
-      bio: bio.value, privateProfile: privateProfile.value, titleId: titleId.value, frameId: frameId.value,
+      bio: bio.value, privateProfile: privateProfile.value, profilePrivacy: profilePrivacy.value,
+      titleId: titleId.value, frameId: frameId.value,
     } });
     notices.success(t('common.saved'));
     window.dispatchEvent(new Event('account-changed'));

@@ -1,0 +1,19 @@
+{
+  "title": "誰に何を表示しますか？",
+  "hideCompletely": "プロフィールを完全に非表示にする",
+  "preview": "メンバーには {total} 項目中 {visible} 項目が表示されます。あなたとスタッフには常にすべて表示されます。",
+  "hiddenPreview": "プロフィール全体を非表示にすると、メンバーにはプロフィール項目が表示されません。",
+  "sections": {
+    "lastSeen": "最終アクセス",
+    "stats": "転送統計、アップロード数、登録日",
+    "uploads": "アップロード一覧",
+    "trophiesShowcase": "トロフィーとショーケース",
+    "bio": "自己紹介",
+    "forumStats": "フォーラム統計"
+  },
+  "levels": {
+    "members": "メンバー",
+    "staff": "スタッフのみ",
+    "onlyMe": "自分のみ"
+  }
+}
