@@ -71,7 +71,7 @@ Cross-seeding reuses a compatible private swarm with a different info hash. If n
 To publish a folder of existing `.torrent` files, open **Upload → Bulk upload**. It is the same workflow without the choice of a mode, for up to 5,000 files at a time.
 
 - Choose a folder. Subfolders are read too. Releases already in the catalogue are recognised and left alone.
-- Files made for another site become private copies with a new info hash. Files already made for this site are published as they are.
+- Files made for another site become private copies with a new info hash. Files already made for this site keep their info hash. If they carry extra fields that this tool does not copy, they get a new one: download the published torrent before seeding.
 - Allow at least 10 minutes for 2,000 files with an administrator account (240 per minute), and about 3 hours 30 with a member account (10 per minute).
 - Keep the tab open and visible. The page asks before you leave, and keeps the screen on when the browser allows it.
 - After a connection or server problem, the page tries the same file again for about a minute and a half, then moves on. It stops after three files in a row.
@@ -84,7 +84,7 @@ node trackarr-upload.mjs ./archive --cross-seed --dry-run
 node trackarr-upload.mjs ./archive --cross-seed --yes
 ```
 
-It leaves files already made for this site aside. Do not switch to `--rescue` halfway: it keeps the old info hashes and would publish the same releases a second time.
+It leaves files already made for this site aside. On a site upgraded from an older version, the administrator should [index older uploads](#upgrading-an-existing-tracker) first, or the tool may offer a release that is listed under its original info hash. Do not switch to `--rescue` halfway: it keeps the old info hashes and would publish the same releases a second time.
 
 ## Review a mixed collection
 

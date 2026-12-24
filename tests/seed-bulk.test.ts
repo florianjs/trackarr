@@ -61,6 +61,22 @@ describe('bulk upload of torrents made for this site', () => {
     expect(reads).toHaveBeenCalledTimes(101);
   });
 
+  it('recognises a group of copies when only the last one is listed', async () => {
+    const copy = (tag: string) => {
+      const { info } = bencode.decode(foreign);
+      const data = new Uint8Array(bencode.encode({ info: { ...info, source: tag } }));
+      return { name: tag, read: async () => data };
+    };
+    const files = ['ONE', 'TWO', 'THREE'].map(copy);
+    const last = prepareSeed(await files[2]!.read(), 'cross-seed', source).original;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) =>
+      json((JSON.parse(init.body) as { hashes: string[] }).hashes.filter(hash => hash === last)
+        .map(hash => ({ hash, fingerprint: null, approved: true })))));
+    const rows = await bulk().scan(files, signal);
+    expect(rows.map(row => row.status)).toEqual(['matched', 'duplicate', 'duplicate']);
+    expect(rows[0]!.hash).toBe(last);
+  });
+
   it('does not take a file broken since the scan for a network failure', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json([])));
     let data = new Uint8Array(own.torrent);
