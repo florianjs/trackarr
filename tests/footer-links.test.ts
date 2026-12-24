@@ -1,5 +1,21 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_FOOTER_LINKS, MAX_FOOTER_LINKS, parseFooterLinks } from '../shared/utils/footerLinks';
+import { createRequire } from 'node:module';
+import {
+  DEFAULT_FOOTER_ICON_SIZE,
+  DEFAULT_FOOTER_LINKS,
+  FOOTER_ICONS,
+  MAX_FOOTER_ICON_SIZE,
+  MAX_FOOTER_LINKS,
+  MIN_FOOTER_ICON_SIZE,
+  parseFooterIconSize,
+  parseFooterLinks,
+} from '../shared/utils/footerLinks';
+
+const require = createRequire(import.meta.url);
+const phosphor = require('@iconify-json/ph/icons.json') as {
+  icons: Record<string, unknown>;
+  aliases?: Record<string, unknown>;
+};
 
 describe('parseFooterLinks', () => {
   it('accepts the defaults', () => {
@@ -27,5 +43,51 @@ describe('parseFooterLinks', () => {
     expect(parseFooterLinks('nope')).toBeNull();
     const many = Array.from({ length: MAX_FOOTER_LINKS + 1 }, () => DEFAULT_FOOTER_LINKS[0]);
     expect(parseFooterLinks(many)).toBeNull();
+  });
+
+  it('accepts the social media icons (Instagram, Pinterest and more)', () => {
+    const links = [
+      'ph:instagram-logo',
+      'ph:facebook-logo',
+      'ph:pinterest-logo',
+      'ph:tiktok-logo',
+      'ph:linkedin-logo',
+      'ph:threads-logo',
+      'ph:whatsapp-logo',
+      'ph:snapchat-logo',
+    ].map((icon, index) => ({ icon, label: `Social ${index}`, url: 'https://example.com' }));
+    expect(parseFooterLinks(links)).toEqual(links);
+  });
+
+  it('offers only icons bundled locally with @iconify-json/ph', () => {
+    const missing = FOOTER_ICONS.filter((icon) => {
+      const name = icon.replace(/^ph:/, '');
+      return !(name in phosphor.icons) && !(name in (phosphor.aliases ?? {}));
+    });
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('parseFooterIconSize', () => {
+  it('accepts whole pixel sizes inside the range', () => {
+    expect(parseFooterIconSize(DEFAULT_FOOTER_ICON_SIZE)).toBe(DEFAULT_FOOTER_ICON_SIZE);
+    expect(parseFooterIconSize(MIN_FOOTER_ICON_SIZE)).toBe(MIN_FOOTER_ICON_SIZE);
+    expect(parseFooterIconSize(MAX_FOOTER_ICON_SIZE)).toBe(MAX_FOOTER_ICON_SIZE);
+  });
+
+  it('accepts the numeric string stored in the settings table', () => {
+    expect(parseFooterIconSize('24')).toBe(24);
+    expect(parseFooterIconSize(' 20 ')).toBe(20);
+  });
+
+  it('rejects out-of-range, fractional and non-numeric values', () => {
+    expect(parseFooterIconSize(MIN_FOOTER_ICON_SIZE - 1)).toBeNull();
+    expect(parseFooterIconSize(MAX_FOOTER_ICON_SIZE + 1)).toBeNull();
+    expect(parseFooterIconSize(18.5)).toBeNull();
+    expect(parseFooterIconSize('abc')).toBeNull();
+    expect(parseFooterIconSize('')).toBeNull();
+    expect(parseFooterIconSize(null)).toBeNull();
+    expect(parseFooterIconSize(undefined)).toBeNull();
+    expect(parseFooterIconSize(true)).toBeNull();
   });
 });

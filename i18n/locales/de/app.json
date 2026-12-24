@@ -1247,6 +1247,8 @@
       "taglineDefault": "Standardtext",
       "resetTagline": "Standard verwenden",
       "resetLinks": "Standard-Links wiederherstellen",
+      "iconSize": "Symbolgröße",
+      "iconSizeDescription": "Größe der Footer-Symbole in Pixeln.",
       "save": "Footer speichern",
       "saved": "Gespeichert",
       "invalid": "Jeder Link braucht eine Bezeichnung und eine http(s)- oder mailto-URL."

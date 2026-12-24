@@ -1247,6 +1247,8 @@
       "taglineDefault": "Default text",
       "resetTagline": "Use default",
       "resetLinks": "Restore default links",
+      "iconSize": "Icon size",
+      "iconSizeDescription": "Size of the footer icons in pixels.",
       "save": "Save footer",
       "saved": "Saved",
       "invalid": "Each link needs a label and an http(s) or mailto URL."

@@ -9,7 +9,10 @@ export interface FooterLink {
   url: string;
 }
 
-/** Icons offered in the admin editor (Phosphor set, bundled by @nuxt/icon) */
+/**
+ * Icons offered in the admin editor: Phosphor set, bundled locally with the
+ * app (@iconify-json/ph via @nuxt/icon). Nothing is fetched from a third party.
+ */
 export const FOOTER_ICONS = [
   'ph:globe',
   'ph:github-logo',
@@ -21,6 +24,24 @@ export const FOOTER_ICONS = [
   'ph:reddit-logo',
   'ph:youtube-logo',
   'ph:twitch-logo',
+  'ph:instagram-logo',
+  'ph:facebook-logo',
+  'ph:pinterest-logo',
+  'ph:tiktok-logo',
+  'ph:linkedin-logo',
+  'ph:threads-logo',
+  'ph:whatsapp-logo',
+  'ph:snapchat-logo',
+  'ph:tumblr-logo',
+  'ph:spotify-logo',
+  'ph:soundcloud-logo',
+  'ph:patreon-logo',
+  'ph:medium-logo',
+  'ph:behance-logo',
+  'ph:dribbble-logo',
+  'ph:steam-logo',
+  'ph:goodreads-logo',
+  'ph:lastfm-logo',
   'ph:matrix-logo',
   'ph:envelope',
   'ph:book-open',
@@ -30,6 +51,11 @@ export const FOOTER_ICONS = [
 ] as const;
 
 export const MAX_FOOTER_LINKS = 8;
+
+/** Footer icon size in pixels; the default matches Tailwind's text-lg (1.125rem) */
+export const DEFAULT_FOOTER_ICON_SIZE = 18;
+export const MIN_FOOTER_ICON_SIZE = 12;
+export const MAX_FOOTER_ICON_SIZE = 32;
 
 export const DEFAULT_FOOTER_LINKS: FooterLink[] = [
   { icon: 'ph:globe', label: 'Website', url: 'https://florianargaud.com/' },
@@ -44,6 +70,24 @@ function isSafeUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Validate a footer icon size: whole pixels between MIN and MAX. Accepts the
+ * numeric string stored in the settings table and the number sent by the API.
+ * Returns null when invalid.
+ */
+export function parseFooterIconSize(raw: unknown): number | null {
+  const size =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && raw.trim() !== ''
+        ? Number(raw)
+        : Number.NaN;
+  if (!Number.isInteger(size) || size < MIN_FOOTER_ICON_SIZE || size > MAX_FOOTER_ICON_SIZE) {
+    return null;
+  }
+  return size;
 }
 
 /**

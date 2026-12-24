@@ -1247,6 +1247,8 @@
       "taglineDefault": "默认文字",
       "resetTagline": "使用默认",
       "resetLinks": "恢复默认链接",
+      "iconSize": "图标大小",
+      "iconSizeDescription": "页脚图标的像素大小。",
       "save": "保存页脚",
       "saved": "已保存",
       "invalid": "每个链接都需要标签，以及 http(s) 或 mailto 地址。"

@@ -1247,6 +1247,8 @@
       "taglineDefault": "Testo predefinito",
       "resetTagline": "Usa predefinito",
       "resetLinks": "Ripristina link predefiniti",
+      "iconSize": "Dimensione delle icone",
+      "iconSizeDescription": "Dimensione in pixel delle icone del footer.",
       "save": "Salva footer",
       "saved": "Salvato",
       "invalid": "Ogni link deve avere un'etichetta e un URL http(s) o mailto."
