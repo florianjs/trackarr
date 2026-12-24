@@ -8,7 +8,7 @@ export const profilePrivacySections = [
 ] as const;
 
 export type ProfilePrivacySection = typeof profilePrivacySections[number];
-export type ProfilePrivacyLevel = 'members' | 'staff' | 'onlyMe';
+export type ProfilePrivacyLevel = 'members' | 'staff';
 export type ProfilePrivacy = Record<ProfilePrivacySection, ProfilePrivacyLevel>;
 export type PartialProfilePrivacy = Partial<ProfilePrivacy>;
 

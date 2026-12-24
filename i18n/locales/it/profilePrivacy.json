@@ -1,20 +1,21 @@
 {
-  "title": "Chi può vedere cosa?",
-  "hideCompletely": "Nascondi completamente il mio profilo",
-  "preview": "I membri possono vedere {visible} sezioni su {total}. Tu e lo staff potete sempre vedere tutto.",
-  "hiddenPreview": "I membri non possono vedere le sezioni del profilo mentre è attivo il nascondimento completo.",
-  "sections": {
-    "lastSeen": "Ultimo accesso",
-    "stats": "Statistiche, numero di upload e data di iscrizione",
-    "uploads": "Upload sul mio profilo",
-    "trophiesShowcase": "Trofei e vetrina",
-    "bio": "Biografia",
-    "forumStats": "Statistiche del forum"
-  },
-  "levels": {
-    "members": "Membri",
-    "staff": "Solo staff",
-    "onlyMe": "Solo io"
-  },
-  "uploadsScope": "Questo nasconde solo l'elenco sul tuo profilo. Il tuo nome può comunque apparire come uploader negli elenchi dei torrent."
+  "profilePrivacy": {
+    "title": "Chi può vedere cosa?",
+    "hideCompletely": "Nascondi completamente il mio profilo",
+    "preview": "I membri possono vedere {visible} sezioni su {total}. Tu e lo staff potete sempre vedere tutto.",
+    "hiddenPreview": "I membri non possono vedere le sezioni del profilo mentre è attivo il nascondimento completo.",
+    "sections": {
+      "lastSeen": "Ultimo accesso",
+      "stats": "Statistiche, numero di upload e data di iscrizione",
+      "uploads": "Upload sul mio profilo",
+      "trophiesShowcase": "Trofei e vetrina",
+      "bio": "Biografia",
+      "forumStats": "Statistiche del forum"
+    },
+    "levels": {
+      "members": "Membri",
+      "staff": "Solo staff"
+    },
+    "uploadsScope": "Questo nasconde solo l'elenco sul tuo profilo. Il tuo nome può comunque apparire come uploader negli elenchi dei torrent Hidden uploads may still appear when filtering torrents by uploader."
+  }
 }

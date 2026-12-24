@@ -1,20 +1,21 @@
 {
-  "title": "Who can see what?",
-  "hideCompletely": "Hide my profile completely",
-  "preview": "Members can see {visible} of {total} sections. You and staff can always see everything.",
-  "hiddenPreview": "Members cannot see profile sections while complete profile hiding is on.",
-  "sections": {
-    "lastSeen": "Last seen",
-    "stats": "Transfer stats, upload count & join date",
-    "uploads": "Uploads on my profile",
-    "trophiesShowcase": "Trophies & showcase",
-    "bio": "Bio",
-    "forumStats": "Forum statistics"
-  },
-  "levels": {
-    "members": "Members",
-    "staff": "Staff only",
-    "onlyMe": "Only me"
-  },
-  "uploadsScope": "This hides the list on your profile only. Your username can still appear as the uploader in torrent listings."
+  "profilePrivacy": {
+    "title": "Who can see what?",
+    "hideCompletely": "Hide my profile completely",
+    "preview": "Members can see {visible} of {total} sections. You and staff can always see everything.",
+    "hiddenPreview": "Members cannot see profile sections while complete profile hiding is on.",
+    "sections": {
+      "lastSeen": "Last seen",
+      "stats": "Transfer stats, upload count & join date",
+      "uploads": "Uploads on my profile",
+      "trophiesShowcase": "Trophies & showcase",
+      "bio": "Bio",
+      "forumStats": "Forum statistics"
+    },
+    "levels": {
+      "members": "Members",
+      "staff": "Staff only"
+    },
+    "uploadsScope": "This hides the list on your profile only. Your username can still appear as the uploader in torrent listings Hidden uploads may still appear when filtering torrents by uploader."
+  }
 }

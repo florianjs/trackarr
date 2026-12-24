@@ -33,8 +33,8 @@ describe('member writes', () => {
     const update = vi.fn();
     const values = vi.fn(() => ({ onConflictDoUpdate: update }));
     const profilePrivacy = {
-      lastSeen: 'staff', stats: 'members', uploads: 'onlyMe',
-      trophiesShowcase: 'members', bio: 'staff', forumStats: 'onlyMe',
+      lastSeen: 'staff', stats: 'members', uploads: 'staff',
+      trophiesShowcase: 'members', bio: 'staff', forumStats: 'staff',
     };
     const body = {
       privateProfile: true, profilePrivacy, bio: 'Bio', titleId: null, frameId: null,

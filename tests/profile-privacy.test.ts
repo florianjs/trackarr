@@ -13,7 +13,6 @@ describe('profile privacy', () => {
     for (const section of profilePrivacySections) {
       expect(canViewProfileSection({ profilePrivacy: { [section]: 'members' } }, section, false, false)).toBe(true);
       expect(canViewProfileSection({ profilePrivacy: { [section]: 'staff' } }, section, false, false)).toBe(false);
-      expect(canViewProfileSection({ profilePrivacy: { [section]: 'onlyMe' } }, section, false, false)).toBe(false);
     }
   });
 

@@ -5,7 +5,7 @@ import { trophiesEnabled, ownedTrophies } from '../../../utils/trophies';
 import { filterPublicText } from '../../../utils/slurFilter';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 
-const visibility = z.enum(['members', 'staff', 'onlyMe']);
+const visibility = z.enum(['members', 'staff']);
 const profile = z.object({
   privateProfile: z.boolean(),
   profilePrivacy: z.object({

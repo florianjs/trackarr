@@ -1,20 +1,21 @@
 {
-  "title": "Wer darf was sehen?",
-  "hideCompletely": "Mein Profil vollständig verbergen",
-  "preview": "Mitglieder können {visible} von {total} Bereichen sehen. Du und das Team können immer alles sehen.",
-  "hiddenPreview": "Mitglieder können keine Profilbereiche sehen, solange das vollständige Verbergen aktiviert ist.",
-  "sections": {
-    "lastSeen": "Zuletzt gesehen",
-    "stats": "Transferstatistik, Uploadzahl und Beitrittsdatum",
-    "uploads": "Uploads auf meinem Profil",
-    "trophiesShowcase": "Trophäen und Präsentation",
-    "bio": "Biografie",
-    "forumStats": "Forumstatistik"
-  },
-  "levels": {
-    "members": "Mitglieder",
-    "staff": "Nur Team",
-    "onlyMe": "Nur ich"
-  },
-  "uploadsScope": "Dies verbirgt nur die Liste auf deinem Profil. Dein Benutzername kann weiterhin als Uploader in Torrent-Listen erscheinen."
+  "profilePrivacy": {
+    "title": "Wer darf was sehen?",
+    "hideCompletely": "Mein Profil vollständig verbergen",
+    "preview": "Mitglieder können {visible} von {total} Bereichen sehen. Du und das Team können immer alles sehen.",
+    "hiddenPreview": "Mitglieder können keine Profilbereiche sehen, solange das vollständige Verbergen aktiviert ist.",
+    "sections": {
+      "lastSeen": "Zuletzt gesehen",
+      "stats": "Transferstatistik, Uploadzahl und Beitrittsdatum",
+      "uploads": "Uploads auf meinem Profil",
+      "trophiesShowcase": "Trophäen und Präsentation",
+      "bio": "Biografie",
+      "forumStats": "Forumstatistik"
+    },
+    "levels": {
+      "members": "Mitglieder",
+      "staff": "Nur Team"
+    },
+    "uploadsScope": "Dies verbirgt nur die Liste auf deinem Profil. Dein Benutzername kann weiterhin als Uploader in Torrent-Listen erscheinen Hidden uploads may still appear when filtering torrents by uploader."
+  }
 }

@@ -19,8 +19,8 @@ describe('profile privacy API', () => {
           memberPreferences: { findFirst: vi.fn().mockResolvedValue({
             privateProfile: false,
             profilePrivacy: {
-              lastSeen: 'staff', stats: 'onlyMe', uploads: 'members',
-              trophiesShowcase: 'onlyMe', bio: 'staff', forumStats: 'onlyMe',
+              lastSeen: 'staff', stats: 'staff', uploads: 'members',
+              trophiesShowcase: 'staff', bio: 'staff', forumStats: 'staff',
             },
           }) },
         },
@@ -68,7 +68,7 @@ describe('profile privacy API', () => {
           users: { findFirst: vi.fn().mockResolvedValue({ id: 'target' }) },
           memberPreferences: { findFirst: vi.fn().mockResolvedValue({
             privateProfile: false,
-            profilePrivacy: { uploads: 'onlyMe' },
+            profilePrivacy: { uploads: 'staff' },
           }) },
         },
       },

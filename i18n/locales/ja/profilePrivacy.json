@@ -1,20 +1,21 @@
 {
-  "title": "誰に何を表示しますか？",
-  "hideCompletely": "プロフィールを完全に非表示にする",
-  "preview": "メンバーには {total} 項目中 {visible} 項目が表示されます。あなたとスタッフには常にすべて表示されます。",
-  "hiddenPreview": "プロフィール全体を非表示にすると、メンバーにはプロフィール項目が表示されません。",
-  "sections": {
-    "lastSeen": "最終アクセス",
-    "stats": "転送統計、アップロード数、登録日",
-    "uploads": "プロフィールのアップロード一覧",
-    "trophiesShowcase": "トロフィーとショーケース",
-    "bio": "自己紹介",
-    "forumStats": "フォーラム統計"
-  },
-  "levels": {
-    "members": "メンバー",
-    "staff": "スタッフのみ",
-    "onlyMe": "自分のみ"
-  },
-  "uploadsScope": "この設定で非表示になるのはプロフィール上の一覧のみです。トレント一覧にはアップロード者としてユーザー名が表示される場合があります。"
+  "profilePrivacy": {
+    "title": "誰に何を表示しますか？",
+    "hideCompletely": "プロフィールを完全に非表示にする",
+    "preview": "メンバーには {total} 項目中 {visible} 項目が表示されます。あなたとスタッフには常にすべて表示されます。",
+    "hiddenPreview": "プロフィール全体を非表示にすると、メンバーにはプロフィール項目が表示されません。",
+    "sections": {
+      "lastSeen": "最終アクセス",
+      "stats": "転送統計、アップロード数、登録日",
+      "uploads": "プロフィールのアップロード一覧",
+      "trophiesShowcase": "トロフィーとショーケース",
+      "bio": "自己紹介",
+      "forumStats": "フォーラム統計"
+    },
+    "levels": {
+      "members": "メンバー",
+      "staff": "スタッフのみ"
+    },
+    "uploadsScope": "この設定で非表示になるのはプロフィール上の一覧のみです。トレント一覧にはアップロード者としてユーザー名が表示される場合があります。 Hidden uploads may still appear when filtering torrents by uploader."
+  }
 }

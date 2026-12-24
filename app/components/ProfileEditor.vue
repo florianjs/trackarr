@@ -76,7 +76,7 @@ import {
 } from '~~/shared/utils/profilePrivacy';
 
 type Reward = { id: string; name: string; icon: number; image: string | null };
-const privacyLevels: ProfilePrivacyLevel[] = ['members', 'staff', 'onlyMe'];
+const privacyLevels: ProfilePrivacyLevel[] = ['members', 'staff'];
 const props = defineProps<{ profile: {
   username: string; avatarUrl: string | null; bio?: string; privateProfile: boolean;
   profilePrivacy?: ProfilePrivacy; outfit?: import('~~/shared/utils/cosmetics').Outfit;
