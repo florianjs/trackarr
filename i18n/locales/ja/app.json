@@ -1349,6 +1349,9 @@
     }
   },
   "dashboard": {
+    "online": "オンラインのメンバー",
+    "onlineWindow": "過去2分間にアクティブだったメンバー",
+    "onlineEmpty": "表示できるオンラインのメンバーはいません。",
     "greeting": {
       "morning": "おはようございます、{name} さん",
       "afternoon": "こんにちは、{name} さん",
