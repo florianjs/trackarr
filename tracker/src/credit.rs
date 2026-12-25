@@ -162,8 +162,9 @@ impl SeedClock {
         let mut fresh = Vec::new();
         let mut users = self.users.lock(owner as usize);
         let counted = users.entry(owner).or_default();
-        // No announce reaches further back than the accrual cap
-        counted.retain(|(_, to)| to + MAX_ACCRUAL_SECONDS >= end);
+        // No announce reaches further back than the accrual cap. Twice that: one
+        // can get here after another with a later time
+        counted.retain(|(_, to)| to + 2 * MAX_ACCRUAL_SECONDS >= end);
         for &(from, to) in counted.iter() {
             if from >= end {
                 break;
@@ -193,7 +194,7 @@ impl SeedClock {
             users.retain(|_, counted| {
                 counted
                     .last()
-                    .is_some_and(|(_, to)| to + MAX_ACCRUAL_SECONDS >= now / 1000)
+                    .is_some_and(|(_, to)| to + 2 * MAX_ACCRUAL_SECONDS >= now / 1000)
             });
         }
     }
@@ -222,7 +223,11 @@ mod tests {
         assert_eq!(clock.users.lock(1)[&1], [(t - 1200, t + 1100)]);
         // Users are independent
         assert_eq!(count(2, 600, t), [(t - 600, t)]);
-        clock.purge((t + 1100 + MAX_ACCRUAL_SECONDS + 1) * 1000);
+        // An announce handled after a later one does not count its past again
+        assert_eq!(count(3, 60, t), [(t - 60, t)]);
+        count(3, 600, t + 3601);
+        assert_eq!(count(3, 3600, t + 3599), [(t, t + 3001)]);
+        clock.purge((t + 3601 + 2 * MAX_ACCRUAL_SECONDS + 1) * 1000);
         assert!(clock.users.iter().all(|users| users.is_empty()));
     }
 

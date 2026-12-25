@@ -190,10 +190,12 @@ export async function saveQuestSettings(
 /**
  * False for a banned account. Deleting an account bans it and removes its
  * activity: with the row locked, that waits for what `tx` writes, or comes first.
+ * Points and roles update this row later in `tx`: taking the same lock now keeps
+ * one order, account then activity, for every request.
  */
 async function lockMember(tx: Tx, userId: string): Promise<boolean> {
   const [member] = await tx.select({ id: users.id }).from(users)
-    .where(and(eq(users.id, userId), eq(users.isBanned, false))).for('key share');
+    .where(and(eq(users.id, userId), eq(users.isBanned, false))).for('no key update');
   return !!member;
 }
 
