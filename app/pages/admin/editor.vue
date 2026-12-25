@@ -46,6 +46,10 @@
         <p v-if="stored" class="note">{{ t('appearance.editor.draftFound') }}
           <button type="button" class="underline" @click="draft.home = stored; stored = undefined">{{ t('appearance.editor.resume') }}</button>
         </p>
+        <div v-if="replacing" class="note" role="status">{{ t('appearance.editor.imageChanged') }}
+          <img :src="replacing.questImage!" alt="" class="my-2 max-h-40 w-full rounded object-contain" />
+          <button type="button" class="underline" @click="keepPublishedImage">{{ t('appearance.editor.imageKeep') }}</button>
+        </div>
         <template v-if="block">
           <h2><Icon :name="blockIcon(block.id)" />{{ blockLabel(block.id) }}</h2>
           <p v-if="shown && block.visible && !shown.includes(block.id)" class="note">{{ t('appearance.editor.nothing') }}</p>
@@ -96,7 +100,7 @@ import { useElementSize, useEventListener, watchDebounced } from '@vueuse/core';
 import { useNotificationStore } from '~/stores/notifications';
 import { keyId, onFrameMessage, type CanvasMessage, type EditorMessage } from '~/utils/siteEditor';
 import { FULL_WIDTH_BLOCKS, HOME_HEADERS, homeSections, type Appearance, type HomeBlock, type HomeSettings } from '~~/shared/utils/appearance';
-import { cleanOptions } from '~~/shared/utils/homeOptions';
+import { blockOptions, cleanOptions } from '~~/shared/utils/homeOptions';
 import { menuGroups, moveNextTo, placeNavEntry, siteLayoutSchema, type NavEntry } from '~~/shared/utils/siteLayout';
 
 definePageMeta({ layout: false, middleware: 'admin' });
@@ -201,6 +205,15 @@ function publication(home: HomeSettings, appearance?: Omit<Appearance, 'home'>) 
   return form;
 }
 
+// The image published while this admin was choosing one: shown before a retry deletes it.
+const published = ref<Pick<HomeSettings, 'questImage' | 'questFocus'>>();
+const replacing = computed(() => {
+  const mine = draft.value?.home.questImage;
+  return published.value?.questImage && mine && localImages.has(mine) ? published.value : undefined;
+});
+function keepPublishedImage() {
+  if (draft.value && published.value) Object.assign(draft.value.home, published.value);
+}
 // The live image changed: another admin, or a publication whose answer was lost.
 // Learn its address, or every new attempt is refused. The draft stays.
 async function resyncQuestImage() {
@@ -209,11 +222,18 @@ async function resyncQuestImage() {
   const { questImage: current, questFocus } = homes.live;
   // Only one uploaded image exists at a time: any other address is dead, in the undo history too.
   // A removal is dropped as well: it was meant for the image that is gone.
+  const questRow = (home: HomeSettings) => home.sections?.find(row => row.id === 'quests');
+  const wasSelected = questRow(saved.value.home)?.options?.questBackdrop === 'custom';
   const update = (look: Appearance) => {
     const { home } = look;
     if ((home.questImage && localImages.has(home.questImage)) || (home.questImage ?? null) === (current ?? null)) return look;
+    const removed = home.questImage === null;
     Object.assign(home, { questImage: current, questFocus }); // The framing belongs to the image
-    const row = home.sections?.find(row => row.id === 'quests');
+    const row = questRow(home);
+    // The removal had also left the uploaded image for the default background
+    if (current && removed && wasSelected && row && blockOptions('quests', row.options).questBackdrop === 'beacon') {
+      row.options = { ...row.options, questBackdrop: 'custom' };
+    }
     if (!current && row?.options?.questBackdrop === 'custom') {
       row.options = cleanOptions('quests', { ...row.options, questBackdrop: 'beacon' });
     }
@@ -222,6 +242,7 @@ async function resyncQuestImage() {
   steps.value = steps.value.map(step => JSON.stringify(update(JSON.parse(step))));
   update(draft.value);
   Object.assign(saved.value.home, { questImage: current, questFocus });
+  published.value = { questImage: current, questFocus };
 }
 
 const saving = ref(false);
@@ -270,6 +291,7 @@ async function publish() {
       live.value = copyAppearance(result);
       saved.value = copyAppearance({ ...result, home: editable(result.home) });
       stored.value = undefined;
+      published.value = undefined;
     }
     draft.value = copyAppearance(saved.value);
     record();
