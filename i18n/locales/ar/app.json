@@ -473,6 +473,7 @@
     "price": "نقاط المكافأة"
   },
   "forum": {
+    "markdownHint": "يمكنك استخدام Markdown. تُصفّى وسوم HTML.",
     "sections": "الفئات",
     "topics": "المواضيع",
     "searchTopics": "البحث في المواضيع",

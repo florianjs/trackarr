@@ -473,6 +473,7 @@
     "price": "奖励积分"
   },
   "forum": {
+    "markdownHint": "支持 Markdown。HTML 会经过过滤。",
     "sections": "分类",
     "topics": "主题",
     "searchTopics": "搜索主题",

@@ -473,6 +473,7 @@
     "price": "Бонусные баллы"
   },
   "forum": {
+    "markdownHint": "Поддерживается Markdown. HTML фильтруется.",
     "sections": "Категории",
     "topics": "Темы",
     "searchTopics": "Поиск по темам",

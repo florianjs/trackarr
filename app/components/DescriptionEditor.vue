@@ -2,7 +2,7 @@
   <div class="space-y-2">
     <div class="flex items-center justify-between ms-1">
       <div class="flex items-center gap-3">
-        <label :for="id" class="text-xs font-medium text-text-muted">{{ t('markdown.description') }}</label>
+        <label :for="id" class="text-xs font-medium text-text-muted">{{ label }}</label>
         <div class="flex items-center border border-border rounded-sm overflow-hidden" :title="t('markdown.syntaxHint')">
           <button
             v-for="option in SYNTAXES"
@@ -97,16 +97,18 @@
         :id="id"
         ref="textareaRef"
         v-model="model"
-        rows="6"
+        :rows="rows"
+        :maxlength="maxlength"
         class="input w-full !py-2 text-xs font-medium resize-none rounded-t-none"
-        :placeholder="t('markdown.descriptionPlaceholder')"
+        :placeholder="placeholder"
       ></textarea>
     </div>
 
     <div v-else class="input w-full min-h-[158px] !py-3 text-xs overflow-y-auto bg-bg-primary/50">
       <div
         v-if="model"
-        class="prose prose-invert prose-xs max-w-none description-preview"
+        class="description-preview"
+        :class="{ 'forum-prose': forumPreview }"
         data-testid="description-preview"
         v-html="rendered"
       ></div>
@@ -135,6 +137,23 @@ const model = defineModel<string>({ required: true });
 
 const { t } = useI18n();
 const id = useId();
+const props = withDefaults(defineProps<{
+  label?: string
+  placeholder?: string
+  rows?: number
+  maxlength?: number
+  forumPreview?: boolean
+}>(), {
+  label: undefined,
+  placeholder: undefined,
+  rows: 6,
+  maxlength: 50000,
+  forumPreview: false,
+});
+const label = computed(() => props.label ?? t('markdown.description'));
+const placeholder = computed(() => props.placeholder ?? t('markdown.descriptionPlaceholder'));
+const rows = computed(() => props.rows);
+const maxlength = computed(() => props.maxlength);
 
 const SYNTAXES: { value: DescriptionSyntax; label: string }[] = [
   { value: 'markdown', label: 'Markdown' },
@@ -247,7 +266,12 @@ function showEditor() {
   emojiOpen.value = false;
 }
 
-defineExpose({ showEditor });
+function focus() {
+  showEditor();
+  nextTick(() => textareaRef.value?.focus());
+}
+
+defineExpose({ showEditor, focus });
 </script>
 
 <style scoped>
@@ -263,34 +287,34 @@ defineExpose({ showEditor });
   @apply h-6 px-1 rounded-sm bg-transparent border border-border text-[10px] font-bold text-text-muted hover:text-white cursor-pointer;
 }
 
-.description-preview :deep(img) {
+.description-preview:not(.forum-prose) :deep(img) {
   max-width: 100%;
   height: auto;
   border-radius: 2px;
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.description-preview :deep(p) {
+.description-preview:not(.forum-prose) :deep(p) {
   margin-bottom: 0.75rem;
 }
 
-.description-preview :deep(p:last-child) {
+.description-preview:not(.forum-prose) :deep(p:last-child) {
   margin-bottom: 0;
 }
 
-.description-preview :deep(a) {
+.description-preview:not(.forum-prose) :deep(a) {
   color: #fff;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.description-preview :deep(ul),
-.description-preview :deep(ol) {
+.description-preview:not(.forum-prose) :deep(ul),
+.description-preview:not(.forum-prose) :deep(ol) {
   margin-bottom: 0.75rem;
   padding-inline-start: 1.25rem;
 }
 
-.description-preview :deep(li) {
+.description-preview:not(.forum-prose) :deep(li) {
   margin-bottom: 0.25rem;
 }
 </style>

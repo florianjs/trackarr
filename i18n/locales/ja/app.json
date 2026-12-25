@@ -473,6 +473,7 @@
     "price": "ボーナスポイント"
   },
   "forum": {
+    "markdownHint": "Markdown を使用できます。HTML はフィルタリングされます。",
     "sections": "カテゴリ",
     "topics": "トピック",
     "searchTopics": "トピックを検索",
