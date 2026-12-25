@@ -411,7 +411,7 @@
     },
     "themeFile": {
       "title": "Share this look",
-      "hint": "A file with the blocks, colours, fonts and menus, for any other Trackarr site. Your links, texts, titles, categories, featured torrents and images are never in it, and stay as they are when you open one.",
+      "hint": "A file with the blocks, colours, fonts and menus, for any other Trackarr site. Your links, texts, titles, categories, featured torrents and images are never in it, and stay as they are when you open one. The names of menu groups you added are in it.",
       "export": "Export",
       "import": "Import",
       "done": "Theme applied",

@@ -48,8 +48,9 @@ function save() {
 async function open() {
   const file = picker.value?.files?.[0];
   if (!file) return;
-  const next = file.size <= MAX_THEME_FILE_SIZE ? applyThemeFile(appearance.value, await file.text()) : undefined;
+  const text = file.size <= MAX_THEME_FILE_SIZE ? await file.text().catch(() => '') : '';
   if (picker.value) picker.value.value = ''; // The same file can be chosen again
+  const next = applyThemeFile(appearance.value, text);
   if (!next) return notifications.error(t('appearance.themeFile.invalid'), t('appearance.themeFile.invalidHint'));
   appearance.value = next;
   notifications.success(t('appearance.themeFile.done'), t('appearance.themeFile.doneHint'));

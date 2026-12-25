@@ -76,6 +76,15 @@ describe('theme file', () => {
     expect(JSON.stringify(next)).not.toContain('evil');
   });
 
+  it('never makes more menu groups than a site can save', () => {
+    const full = structuredClone(DEFAULT_APPEARANCE);
+    full.layout.nav.groups = Array.from({ length: 10 }, (_, i) => ({ id: `group-${i}`, label: `Group ${i}`, items: [] }));
+    const next = applyThemeFile(DEFAULT_APPEARANCE, themeFile(full))!;
+    expect(appearanceSchema.safeParse(next).success).toBe(true);
+    expect(next.layout.nav.groups).toHaveLength(10);
+    expect(next.layout.nav.groups.at(-1)!.items.map((item) => item.id)).toContain('admin');
+  });
+
   it('refuses anything else', () => {
     const file = JSON.parse(themeFile(DEFAULT_APPEARANCE));
     const broken = { ...file, theme: { ...file.theme, colors: { light: { bg: 'red;}body{display:none' }, dark: {} } } };

@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { appearanceSchema, homeSchema, homeSections, type Appearance, type HomeBlock } from './appearance';
 import { BLOCK_OPTIONS, type OptionField, type StoredOptions } from './homeOptions';
-import { accountEntries, barEntries, isMenuLink, menuGroups, siteLayoutSchema, type NavEntry } from './siteLayout';
+import { accountEntries, barEntries, isMenuLink, MAX_NAV_GROUPS, menuGroups, siteLayoutSchema, type NavEntry, type NavGroup, type SiteLayout } from './siteLayout';
 
 /**
  * A look made in the visual editor, as a file another site can open. It holds
  * the design only: links, menu labels, block titles, categories, featured
  * torrents, texts and images belong to a site. They are left out of the file,
  * ignored if someone adds them, and kept as they are on the site that opens it.
+ * Only the names of the menu groups an admin added are part of the look.
  */
 const FORMAT = 'trackarr-theme';
 export const MAX_THEME_FILE_SIZE = 256 * 1024;
@@ -30,6 +31,14 @@ function optionsOf(block: HomeBlock, options: StoredOptions | undefined, own: bo
     (fields[name]?.kind === 'text' || fields[name]?.kind === 'categories') === own));
 }
 
+/** Every menu entry, in no more groups than a site can save: what is over goes to the last one */
+function allGroups(layout: SiteLayout): NavGroup[] {
+  const groups = menuGroups(layout);
+  const kept = groups.slice(0, MAX_NAV_GROUPS);
+  kept.at(-1)?.items.push(...groups.slice(MAX_NAV_GROUPS).flatMap((group) => group.items));
+  return kept;
+}
+
 /** Only the design of an appearance, every list written in full */
 function designOf(source: Theme): Theme {
   const { preset, colors, fonts, radius, login, home, layout } = source;
@@ -46,7 +55,7 @@ function designOf(source: Theme): Theme {
     layout: {
       nav: {
         ...layout.nav,
-        groups: menuGroups(layout).map((group) => ({
+        groups: allGroups(layout).map((group) => ({
           id: group.id,
           // A group the admin added has no other name
           label: group.id.startsWith('group-') ? group.label : undefined,

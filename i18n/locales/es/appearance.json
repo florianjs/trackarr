@@ -411,7 +411,7 @@
     },
     "themeFile": {
       "title": "Compartir este aspecto",
-      "hint": "Un archivo con los bloques, los colores, las fuentes y los menús, para cualquier otro sitio Trackarr. Sus enlaces, textos, títulos, categorías, torrents destacados e imágenes nunca se incluyen, y se conservan al abrir uno.",
+      "hint": "Un archivo con los bloques, los colores, las fuentes y los menús, para cualquier otro sitio Trackarr. Sus enlaces, textos, títulos, categorías, torrents destacados e imágenes nunca se incluyen, y se conservan al abrir uno. Los nombres de los grupos de menú que haya añadido sí se incluyen.",
       "export": "Exportar",
       "import": "Importar",
       "done": "Tema aplicado",

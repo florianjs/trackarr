@@ -411,7 +411,7 @@
     },
     "themeFile": {
       "title": "Partager cette apparence",
-      "hint": "Un fichier avec les blocs, les couleurs, les polices et les menus, pour n’importe quel autre site Trackarr. Vos liens, textes, titres, catégories, torrents mis en avant et images n’y sont jamais, et restent en place quand vous en ouvrez un.",
+      "hint": "Un fichier avec les blocs, les couleurs, les polices et les menus, pour n’importe quel autre site Trackarr. Vos liens, textes, titres, catégories, torrents mis en avant et images n’y sont jamais, et restent en place quand vous en ouvrez un. Le nom des groupes de menu que vous avez ajoutés y figure.",
       "export": "Exporter",
       "import": "Importer",
       "done": "Thème appliqué",
