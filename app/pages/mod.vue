@@ -108,4 +108,7 @@ const currentItem = computed(
 
 const currentTitle = computed(() => currentItem.value?.label || '');
 const currentDescription = computed(() => currentItem.value?.description || '');
+useHead({
+  title: () => currentTitle.value ? currentTitle.value + ' · ' + t('mod.layout.title') : t('mod.layout.title'),
+});
 </script>
