@@ -408,6 +408,16 @@
         "name": "Mínimo",
         "text": "Lo esencial: búsqueda, banner, últimos torrents."
       }
+    },
+    "themeFile": {
+      "title": "Compartir este aspecto",
+      "hint": "Un archivo con los bloques, los colores, las fuentes y los menús, para cualquier otro sitio Trackarr. Sus enlaces, textos, títulos, categorías, torrents destacados e imágenes nunca se incluyen, y se conservan al abrir uno.",
+      "export": "Exportar",
+      "import": "Importar",
+      "done": "Tema aplicado",
+      "doneHint": "Revise el resultado y publíquelo. Deshacer recupera el aspecto anterior.",
+      "invalid": "Este archivo no es un tema",
+      "invalidHint": "Elija un archivo de tema exportado desde esta página, con la misma versión de Trackarr o una anterior."
     }
   }
 }

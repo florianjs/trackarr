@@ -408,6 +408,16 @@
         "name": "Minimal",
         "text": "Das Wesentliche: Suche, Banner, neueste Torrents."
       }
+    },
+    "themeFile": {
+      "title": "Dieses Aussehen teilen",
+      "hint": "Eine Datei mit Blöcken, Farben, Schriften und Menüs für jede andere Trackarr-Seite. Ihre Links, Texte, Titel, Kategorien, hervorgehobenen Torrents und Bilder sind nie enthalten und bleiben beim Öffnen einer Datei unverändert.",
+      "export": "Exportieren",
+      "import": "Importieren",
+      "done": "Design angewendet",
+      "doneHint": "Prüfen Sie das Ergebnis und veröffentlichen Sie es dann. Rückgängig stellt das vorherige Aussehen wieder her.",
+      "invalid": "Diese Datei ist kein Design",
+      "invalidHint": "Wählen Sie eine Designdatei, die auf dieser Seite mit derselben oder einer älteren Trackarr-Version exportiert wurde."
     }
   }
 }

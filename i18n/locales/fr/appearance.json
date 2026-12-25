@@ -408,6 +408,16 @@
         "name": "Minimal",
         "text": "L’essentiel : recherche, bannière, derniers ajouts."
       }
+    },
+    "themeFile": {
+      "title": "Partager cette apparence",
+      "hint": "Un fichier avec les blocs, les couleurs, les polices et les menus, pour n’importe quel autre site Trackarr. Vos liens, textes, titres, catégories, torrents mis en avant et images n’y sont jamais, et restent en place quand vous en ouvrez un.",
+      "export": "Exporter",
+      "import": "Importer",
+      "done": "Thème appliqué",
+      "doneHint": "Vérifiez le résultat, puis publiez. Annuler ramène l’apparence précédente.",
+      "invalid": "Ce fichier n’est pas un thème",
+      "invalidHint": "Choisissez un fichier de thème exporté depuis cette page, par la même version de Trackarr ou une plus ancienne."
     }
   }
 }

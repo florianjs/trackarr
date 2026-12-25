@@ -9,12 +9,23 @@
       <span>{{ t(`appearance.templates.${id}.text`) }}</span>
       <span v-if="withShoutbox(id)" class="warn">{{ t('appearance.layout.shoutboxWarning') }}</span>
     </button>
+    <div class="share">
+      <h3>{{ t('appearance.themeFile.title') }}</h3>
+      <p>{{ t('appearance.themeFile.hint') }}</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary" @click="save"><Icon name="ph:download-simple" />{{ t('appearance.themeFile.export') }}</button>
+        <button type="button" class="btn btn-secondary" @click="picker?.click()"><Icon name="ph:upload-simple" />{{ t('appearance.themeFile.import') }}</button>
+      </div>
+      <input ref="picker" type="file" accept=".json,application/json" class="hidden" :aria-label="t('appearance.themeFile.import')" @change="open" />
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { applyTemplate, SITE_TEMPLATE_IDS, type SiteTemplateId } from '~/utils/siteTemplates';
+import { useNotificationStore } from '~/stores/notifications';
 import { DEFAULT_APPEARANCE, type Appearance } from '~~/shared/utils/appearance';
+import { applyThemeFile, MAX_THEME_FILE_SIZE, themeFile } from '~~/shared/utils/themeFile';
 
 const appearance = defineModel<Appearance>({ required: true });
 const { t } = useI18n();
@@ -25,6 +36,24 @@ const current = computed(() => {
   const now = JSON.stringify(appearance.value);
   return SITE_TEMPLATE_IDS.find((id) => JSON.stringify(applyTemplate(appearance.value, id)) === now);
 });
+
+// ---- Theme files: made and read here, an import only changes the draft
+const notifications = useNotificationStore();
+const picker = ref<HTMLInputElement>();
+function save() {
+  const url = URL.createObjectURL(new Blob([themeFile(appearance.value)], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: 'trackarr-theme.json' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function open() {
+  const file = picker.value?.files?.[0];
+  if (!file) return;
+  const next = file.size <= MAX_THEME_FILE_SIZE ? applyThemeFile(appearance.value, await file.text()) : undefined;
+  if (picker.value) picker.value.value = ''; // The same file can be chosen again
+  if (!next) return notifications.error(t('appearance.themeFile.invalid'), t('appearance.themeFile.invalidHint'));
+  appearance.value = next;
+  notifications.success(t('appearance.themeFile.done'), t('appearance.themeFile.doneHint'));
+}
 </script>
 
 <style scoped>
@@ -35,4 +64,7 @@ const current = computed(() => {
 .template strong { display:block; margin:10px 4px 2px; font-weight:600 }
 .template span { display:block; margin-inline:4px; font-size:13px; color:rgb(var(--ink-2)) }
 .template .warn { margin-top:6px; color:rgb(var(--leech)) }
+.share { padding-top:16px; border-top:1px solid rgb(var(--line)) }
+.share h3 { font-weight:600 }
+.share p { margin:4px 0 12px; font-size:13px; color:rgb(var(--ink-2)) }
 </style>
