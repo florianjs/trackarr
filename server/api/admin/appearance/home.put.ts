@@ -54,7 +54,7 @@ export default defineEventHandler(async (event) => {
     const live = await lockAppearance(tx);
     const previous = live.home.questImage;
     if (home.questImage && home.questImage !== previous) {
-      throw createError({ statusCode: 409, message: 'Quest image changed. Reload the editor.' });
+      throw createError({ statusCode: 409, message: 'Quest image changed. Check it, then publish again.' });
     }
     // Older clients omit the field. Only an explicit null removes the image.
     if (home.questImage === undefined && previous) home.questImage = previous;

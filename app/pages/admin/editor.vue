@@ -200,6 +200,17 @@ function publication(home: HomeSettings) {
   return form;
 }
 
+// The live image changed: another admin, or a publication whose answer was lost.
+// Learn its address, or every new attempt is refused. The draft stays.
+async function resyncQuestImage() {
+  const homes = await $fetch('/api/admin/appearance/home').catch(() => null);
+  if (!homes || !saved.value || !draft.value) return;
+  const old = saved.value.home.questImage;
+  const current = homes.live?.questImage;
+  saved.value.home.questImage = current;
+  if (draft.value.home.questImage === old) draft.value.home.questImage = current;
+}
+
 const saving = ref(false);
 const confirming = ref(false); // An import read meanwhile waits: it would be lost
 // Same for an image still being checked when the publication starts.
@@ -245,6 +256,7 @@ async function publish() {
     record();
     notifications.success(t('appearance.saved'));
   } catch (error) {
+    if ((error as { statusCode?: number }).statusCode === 409) await resyncQuestImage();
     notifications.error(t('appearance.saveFailed'), (error as { data?: { message?: string } }).data?.message);
   } finally {
     saving.value = false;
