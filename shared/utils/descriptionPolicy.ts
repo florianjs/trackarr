@@ -56,6 +56,12 @@ export function filterStyle(style: string): string {
 export interface DescriptionPolicy {
   /** How non-trusted links to other sites are handled */
   externalLinkMode: ExternalLinkMode;
+  /**
+   * The setting that existed before externalLinkMode, derived from it. Pages
+   * opened before an update and an older server only read this one: without it
+   * they would open every link. Never read it here.
+   */
+  blockExternalLinks?: boolean;
   /** Images hosted on other sites are not loaded */
   blockExternalImages: boolean;
   /** Hosts, subdomains included, that stay allowed for both */
@@ -71,6 +77,7 @@ export const DEFAULT_TRUSTED_HOSTS = ['pixhost.to', 'pixhost.cc', 'pixho.st'];
 /** Closed by default: an admin opens what their community needs */
 export const DEFAULT_DESCRIPTION_POLICY: DescriptionPolicy = {
   externalLinkMode: 'block',
+  blockExternalLinks: true,
   blockExternalImages: true,
   trustedHosts: DEFAULT_TRUSTED_HOSTS,
 };
@@ -96,11 +103,16 @@ const descriptionPolicyInputSchema = z.object({
     .transform((hosts) => [...new Set(hosts)]),
 });
 
-export const descriptionPolicySchema = descriptionPolicyInputSchema.transform((policy): DescriptionPolicy => ({
-  externalLinkMode: policy.externalLinkMode ?? (policy.blockExternalLinks === false ? 'direct' : 'block'),
-  blockExternalImages: policy.blockExternalImages,
-  trustedHosts: policy.trustedHosts,
-}));
+export const descriptionPolicySchema = descriptionPolicyInputSchema.transform((policy): DescriptionPolicy => {
+  const externalLinkMode = policy.externalLinkMode ?? (policy.blockExternalLinks === false ? 'direct' : 'block');
+  return {
+    externalLinkMode,
+    // Older readers have no warning page: they show the address as text
+    blockExternalLinks: externalLinkMode !== 'direct',
+    blockExternalImages: policy.blockExternalImages,
+    trustedHosts: policy.trustedHosts,
+  };
+});
 
 /** Stored setting to policy; anything missing or malformed falls back to the default */
 export function parseDescriptionPolicy(raw: string | null | undefined): DescriptionPolicy {

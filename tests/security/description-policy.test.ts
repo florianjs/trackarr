@@ -163,10 +163,21 @@ describe('stored policy', () => {
 
   it('reads back what an admin saved', () => {
     const saved = { externalLinkMode: 'warn', blockExternalImages: true, trustedHosts: ['imgur.com'] };
-    expect(parseDescriptionPolicy(JSON.stringify(saved))).toEqual(saved);
+    expect(parseDescriptionPolicy(JSON.stringify(saved))).toEqual({ ...saved, blockExternalLinks: true });
     expect(parseDescriptionPolicy(JSON.stringify({ blockExternalLinks: false, blockExternalImages: true, trustedHosts: ['imgur.com'] }))).toEqual({
-      externalLinkMode: 'direct', blockExternalImages: true, trustedHosts: ['imgur.com'],
+      externalLinkMode: 'direct', blockExternalLinks: false, blockExternalImages: true, trustedHosts: ['imgur.com'],
     });
+  });
+
+  it('keeps links closed for pages opened before the update and for an older server', () => {
+    // Both only read blockExternalLinks. Without it, a page left open makes every link clickable
+    expect(DEFAULT_DESCRIPTION_POLICY.blockExternalLinks).toBe(true);
+    for (const [externalLinkMode, blocked] of [['block', true], ['warn', true], ['direct', false]] as const) {
+      const input = { externalLinkMode, blockExternalImages: true, trustedHosts: [] };
+      expect(descriptionPolicySchema.parse(input).blockExternalLinks, externalLinkMode).toBe(blocked);
+      // The new setting decides when both are sent
+      expect(descriptionPolicySchema.parse({ ...input, blockExternalLinks: !blocked })).toMatchObject({ externalLinkMode, blockExternalLinks: blocked });
+    }
   });
 
   it('normalizes hosts and refuses what is not a host name', () => {
