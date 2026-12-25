@@ -14,18 +14,18 @@ import {
 const MAX_SIZE = 8 * 1024 * 1024;
 
 function slotValue(a: Appearance, slot: AppearanceImageSlot): string | null {
-  return slot === 'loginImage' ? a.login.image : a.images.homeBanner;
+  return slot === 'loginImage' ? a.login.image : a.images[slot];
 }
 
 function withSlot(a: Appearance, slot: AppearanceImageSlot, url: string | null): Appearance {
   return slot === 'loginImage'
     ? { ...a, login: { ...a.login, image: url } }
-    : { ...a, images: { ...a.images, homeBanner: url } };
+    : { ...a, images: { ...a.images, [slot]: url } };
 }
 
 /**
  * POST /api/admin/appearance/image
- * Multipart: `slot` (loginImage | homeBanner) and `image` (PNG, JPEG or WebP,
+ * Multipart: `slot` (loginImage | headerBanner | homeBanner) and `image` (PNG, JPEG or WebP,
  * 8 MB max). Without `image`, clears the slot. The previous file is deleted.
  * Returns the stored appearance.
  */

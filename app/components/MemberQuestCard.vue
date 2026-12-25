@@ -58,7 +58,7 @@
 import type { QuestState } from '~~/server/utils/quests';
 import type { BlockOptions } from '~~/shared/utils/homeOptions';
 import { periodBounds, utcDayKey } from '~~/shared/utils/quests';
-import { duration, timeLeft } from '~/utils/questDisplay';
+import { duration, grantedQuests, timeLeft } from '~/utils/questDisplay';
 
 type Entry = QuestState['quests'][number];
 const emit = defineEmits<{ rewarded: [] }>();
@@ -131,7 +131,10 @@ function progress(quest: Entry) {
 async function claim(entries: Entry[]) {
   if (props.preview || busy.value) return;
   failed.value = [];
-  const received: string[] = [];
+  const received = new Map<string, string>();
+  const memberId = data.value?.memberId;
+  let answered = false;
+  let outdated = false;
   // Each response contains the full board. Apply them in order, even after a partial failure.
   busy.value = entries[0]?.id ?? '';
   try {
@@ -139,17 +142,22 @@ async function claim(entries: Entry[]) {
     for (const quest of entries) {
       busy.value = quest.id;
       try {
-        const result = await $fetch('/api/quests/claim', { method: 'POST', body: { questId: quest.id } });
+        const result = await $fetch('/api/quests/claim', { method: 'POST', body: {
+          questId: quest.id, periodStart: quest.periodStart, memberId,
+        } });
         live.value = result;
-        received.push(quest.name);
-      } catch {
+        answered = true;
+        for (const { id, name } of grantedQuests(result, quest.id)) received.set(id, name);
+      } catch (error) {
         failed.value.push(quest.id);
+        // Another account or another day: the rest of the batch is outdated too
+        outdated = (error as { statusCode?: number }).statusCode === 409;
+        if (outdated) break;
       }
     }
-    if (received.length) {
-      receipt.value = t('quests.claimed') + ' · ' + received.join(', ');
-      rewarded();
-    }
+    receipt.value = received.size ? t('quests.claimed') + ' · ' + [...received.values()].join(', ') : '';
+    if (answered) rewarded();
+    if (outdated) await reload();
   } finally {
     busy.value = '';
   }

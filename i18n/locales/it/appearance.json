@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "Immagine della pagina di accesso",
       "loginImageHint": "Mostrata dai design Diviso e Sfondo.",
+      "headerBanner": "Banner dell'intestazione",
+      "headerBannerHint": "Immagine larga sopra la barra superiore, in tutte le pagine dei membri. Alta al massimo 200 px: l'ideale è 1920 x 200 px, i bordi possono essere tagliati.",
       "homeBanner": "Banner della home",
       "homeBannerHint": "Immagine larga in cima alla dashboard dei membri.",
       "none": "Nessuna immagine",
@@ -257,7 +259,9 @@
       "resume": "Apri la bozza",
       "confirm": "Pubblicare queste modifiche per tutti i membri?",
       "leave": "Uscire senza pubblicare? Le modifiche andranno perse.",
-      "list": "Modifica come elenco"
+      "list": "Modifica come elenco",
+      "imageChanged": "Questa immagine è stata pubblicata nel frattempo. Se pubblichi, la tua la sostituisce.",
+      "imageKeep": "Tieni l'immagine pubblicata"
     },
     "options": {
       "row": "Locandine {n}",

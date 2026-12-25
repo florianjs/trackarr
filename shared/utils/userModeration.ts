@@ -1,3 +1,4 @@
+import { MENTION_ALL } from './mentions';
 import { z } from 'zod';
 
 /**
@@ -63,6 +64,7 @@ export const DELETED_PREFIX = 'deleted_';
 export function isReservedUsername(username: string, setupAdmin = false): boolean {
   const lower = username.trim().toLowerCase();
   if (lower.startsWith(DELETED_PREFIX)) return true;
+  if (lower === MENTION_ALL) return true; // "@all" calls everyone
   if (setupAdmin && lower === 'admin') return false;
   const aliases = /^(?:admins?|administration|administrators?|administrateurs?|administratrices?|mods?|modos?|moderators?|moderateurs?|moderatrices?|moderation|staff|support|root|sysadmin|webmaster|superadmin|team|equipe)$/;
   const leet: Record<string,string> = { '0':'o', '1':'i', '3':'e', '4':'a', '5':'s', '7':'t', '8':'b', l:'i' };

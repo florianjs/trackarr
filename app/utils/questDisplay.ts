@@ -18,3 +18,11 @@ export function duration(seconds: number, locale: string) {
   if (!hours && !minutes) return part(seconds, 'second');
   return [hours && part(hours, 'hour'), minutes && part(minutes, 'minute')].filter(Boolean).join(' ');
 }
+
+/** What one claim really gave: not a reward already collected in another tab */
+export function grantedQuests(
+  result: { quests: { id: string; name: string }[]; autoClaimed: string[]; claimed?: boolean },
+  questId: string
+) {
+  return result.quests.filter(quest => result.autoClaimed.includes(quest.id) || (result.claimed && quest.id === questId));
+}

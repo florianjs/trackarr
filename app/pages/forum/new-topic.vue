@@ -42,17 +42,13 @@
         />
       </div>
 
-      <div class="space-y-2">
-        <label for="content"
-          class="block text-xs text-text-muted font-bold"
-          >{{ t('forum.newTopic.content') }}</label
-        >
-        <textarea
-          id="content" v-model="form.content"
-          class="input w-full h-60 resize-y" maxlength="50000"
-          :placeholder="t('forum.newTopic.contentPlaceholder')"
-        ></textarea>
-      </div>
+      <DescriptionEditor
+        v-model="form.content"
+        :label="t('forum.newTopic.content')"
+        :placeholder="t('forum.newTopic.contentPlaceholder')"
+        :rows="12"
+        forum-preview
+      />
 
       <div class="flex justify-end gap-4 pt-4">
         <button
@@ -75,6 +71,7 @@
 
 <script setup lang="ts">
 const { t } = useI18n();
+useHead({ title: () => t('forum.newTopic.title') });
 const router = useRouter();
 const route = useRoute();
 const { data: categories } = await useFetch('/api/forum/categories');

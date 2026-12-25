@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "Bild der Anmeldeseite",
       "loginImageHint": "Wird von den Designs Geteilt und Hintergrund angezeigt.",
+      "headerBanner": "Kopfbanner",
+      "headerBannerHint": "Breites Bild über der oberen Leiste, auf allen Mitgliederseiten. Höchstens 200 px hoch: 1920 x 200 px passt am besten, die Ränder können beschnitten werden.",
       "homeBanner": "Startseiten-Banner",
       "homeBannerHint": "Breites Bild oben im Dashboard der Mitglieder.",
       "none": "Kein Bild",
@@ -257,7 +259,9 @@
       "resume": "Entwurf öffnen",
       "confirm": "Diese Änderungen für alle Mitglieder veröffentlichen?",
       "leave": "Ohne Veröffentlichen verlassen? Deine Änderungen gehen verloren.",
-      "list": "Als Liste bearbeiten"
+      "list": "Als Liste bearbeiten",
+      "imageChanged": "Dieses Bild wurde inzwischen veröffentlicht. Wenn du veröffentlichst, ersetzt deines es.",
+      "imageKeep": "Veröffentlichtes Bild behalten"
     },
     "options": {
       "row": "Poster {n}",

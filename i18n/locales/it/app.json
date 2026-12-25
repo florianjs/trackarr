@@ -473,6 +473,7 @@
     "price": "Punti bonus"
   },
   "forum": {
+    "markdownHint": "Markdown è supportato. L’HTML viene filtrato.",
     "sections": "Categorie",
     "topics": "Discussioni",
     "searchTopics": "Cerca una discussione",

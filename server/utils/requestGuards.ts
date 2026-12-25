@@ -96,7 +96,7 @@ const POSTER_ROUTE = /^\/api\/torrents\/[0-9a-fA-F]{40}\/(?:poster|banner)$/;
 
 export function isUploadRoute(method: string, pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '');
-  if (method.toUpperCase() === 'PUT' && path === '/api/admin/appearance/home') return true;
+  if (method.toUpperCase() === 'PUT' && /^\/api\/admin\/appearance\/(?:home|publish)$/.test(path)) return true;
   return method.toUpperCase() === 'POST' && (UPLOAD_ROUTES.has(path) || POSTER_ROUTE.test(path));
 }
 

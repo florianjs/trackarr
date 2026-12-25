@@ -478,6 +478,7 @@
     "searchTopics": "Rechercher un sujet",
     "posts": "Messages",
     "author": "Auteur du sujet",
+    "markdownHint": "Markdown pris en charge. Le HTML est filtré.",
     "noResults": "Aucun sujet trouvé",
     "title": "Forum",
     "confirmDeleteTopic": "Voulez-vous vraiment supprimer ce sujet ?",

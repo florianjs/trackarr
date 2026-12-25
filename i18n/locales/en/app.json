@@ -478,6 +478,7 @@
     "searchTopics": "Search topics",
     "posts": "Posts",
     "author": "Topic starter",
+    "markdownHint": "Markdown is supported. HTML is filtered.",
     "noResults": "No topics found",
     "title": "Forum",
     "confirmDeleteTopic": "Are you sure you want to delete this topic?",

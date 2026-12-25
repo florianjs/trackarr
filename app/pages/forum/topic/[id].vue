@@ -168,23 +168,27 @@
             <ReplyQuote v-if="post.quote" :quote="post.quote" class="mb-3 self-start" :to="{ query: { ...route.query, page: post.quote.page }, hash: `#post-${post.quote.id}` }"
               @click="jump(`post-${post.quote.id}`)" />
             <form v-if="editingPost === post.id" class="space-y-2 flex-1" @submit.prevent="savePostEdit(post.id)">
-              <textarea
+              <DescriptionEditor
                 v-model="postDraft"
-                maxlength="50000"
-                class="input w-full h-48 resize-y text-sm"
-                :aria-label="t('forum.topic.editPost')"
+                :label="t('forum.topic.editPost')"
+                :placeholder="t('forum.topic.replyPlaceholder')"
+                :rows="10"
+                forum-preview
               />
               <div class="flex justify-end gap-2">
                 <button type="button" class="btn btn-ghost text-xs" @click="editingPost = null">{{ t('common.cancel') }}</button>
                 <button type="submit" class="btn btn-primary text-xs" :disabled="!postDraft.trim()">{{ t('common.save') }}</button>
               </div>
             </form>
-            <div
-              v-else
-              class="text-[15px] leading-relaxed whitespace-pre-wrap flex-1"
-            >
-              {{ post.content }}
-            </div>
+            <ClientOnly v-else>
+              <div
+                class="forum-prose flex-1"
+                v-html="renderForumDescription(post.content, forumDescriptionPolicy)"
+              />
+              <template #fallback>
+                <div class="forum-prose whitespace-pre-wrap flex-1">{{ post.content }}</div>
+              </template>
+            </ClientOnly>
           </div>
         </div>
       </div>
@@ -201,12 +205,14 @@
           class="card-body space-y-3"
         >
           <ReplyingTo :name="replyingTo?.name" @cancel="replyingTo = null" />
-          <textarea
+          <DescriptionEditor
             ref="replyField"
             v-model="replyContent"
-            class="input w-full min-h-28 resize-y" maxlength="50000" :aria-label="t('forum.topic.replyTitle')"
+            :label="t('forum.topic.replyTitle')"
             :placeholder="t('forum.topic.replyPlaceholder')"
-          ></textarea>
+            :rows="7"
+            forum-preview
+          />
           <div class="flex justify-end">
             <button
               @click="handlePostReply"
@@ -238,6 +244,7 @@ const trophyName = useTrophyName();
 const notifications = useNotificationStore();
 const route = useRoute();
 const { user } = useUserSession();
+const forumDescriptionPolicy = useForumDescriptionPolicy();
 
 // Posts come by pages (?page=N opens a given one)
 const { page, clampPage } = useListPage();
@@ -250,11 +257,12 @@ const {
 });
 
 clampPage(() => topic.value?.pagination.pages);
+useHead({ title: () => topic.value?.title || t('forum.title') });
 
 const jump = useReplyJump(() => topic.value);
 const canReply = computed(() => Boolean(topic.value && (!topic.value.isLocked || user.value?.isAdmin || user.value?.isModerator)));
 const replyContent = ref('');
-const replyField = ref<HTMLTextAreaElement | null>(null);
+const replyField = ref<{ focus: () => void } | null>(null);
 const replyingTo = ref<{ id: string; name: string } | null>(null);
 
 function startReply(post: { id: string; author: { username: string } }) {

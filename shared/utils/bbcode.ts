@@ -52,6 +52,42 @@ export function looksLikeBbcode(text: string): boolean {
   return false;
 }
 
+/**
+ * Same question for a forum post, where Markdown is the usual syntax: a tag
+ * quoted in Markdown code does not count, and a lone [hr] line does. Read line
+ * by line, so an unclosed fence cannot make it slow.
+ */
+export function forumUsesBbcode(text: string): boolean {
+  let fence = '';
+  const prose: string[] = [];
+  for (const line of text.split('\n')) {
+    const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (mark && mark[1]!.startsWith(fence) && !mark[2]!.trim()) fence = '';
+    } else if (mark && !(mark[1]![0] === '`' && mark[2]!.includes('`'))) {
+      fence = mark[1]!;
+    } else {
+      prose.push(line.replace(/`[^`]+`/g, ' '));
+    }
+  }
+  return prose.some(line => line.trim().toLowerCase() === '[hr]') || looksLikeBbcode(prose.join('\n'));
+}
+
+/**
+ * Text nested thousands of levels deep (">>>>...") overflows the parser. It
+ * is shown as written: an error here would break the page of every reader.
+ */
+export function orPlainText(source: string, render: (source: string) => string): string {
+  try {
+    return render(source);
+  } catch {
+    return `<p>${escapeHtml(source).replaceAll('\n', '<br>')}</p>`;
+  }
+}
+
+/** With line breaks kept, the Markdown parser takes seconds on a line of 50,000 spaces */
+export const capSpaces = (text: string) => text.replace(/ {100,}/g, ' '.repeat(100));
+
 function safeUrl(raw: string): string | null {
   const url = raw.trim();
   if (/^\/uploads\/shot-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.webp$/.test(url)) return url;

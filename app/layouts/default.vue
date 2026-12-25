@@ -33,6 +33,7 @@
         />
       </template>
       <template #account>
+        <ShellMentions v-if="user" :key="user.id" />
         <ShellUserMenu :summary="summary" @logout="handleLogout" />
       </template>
 
@@ -40,7 +41,7 @@
         <Icon name="ph:info-bold" class="shrink-0" aria-hidden="true" />
         <span>{{ shoutboxPage ? t('common.demoChat') : t('common.demoDownloads') }}</span>
       </div>
-      <ShellNotices v-if="user && !admin" :key="user.id" @freeleech="freeleechState = $event" />
+      <ShellNotices v-if="user" :key="user.id" :quiet="admin" @freeleech="freeleechState = $event" />
       <ClientOnly>
         <ShellSecurityUpdateBanner />
       </ClientOnly>

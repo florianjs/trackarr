@@ -206,13 +206,14 @@
                   <button type="submit" class="btn btn-secondary text-xs" :disabled="!commentDraft.trim()">{{ t('common.save') }}</button>
                 </div>
               </form>
-              <p v-else class="mt-1 text-sm text-text-secondary whitespace-pre-wrap break-words">{{ comment.content }}</p>
+              <p v-else class="mt-1 text-sm text-text-secondary whitespace-pre-wrap break-words"><MentionText :text="comment.content" /></p>
             </li>
           </ul>
           <ListPagination v-model:page="commentsPage" class="px-4" :pages="torrent.commentPagination.pages" anchor="comments" />
           <form class="p-4 border-t border-border first:border-t-0" @submit.prevent="postComment">
             <ReplyingTo class="mb-2" :name="replyingTo?.name" @cancel="replyingTo = null" />
             <label class="sr-only" for="comment-body">{{ t('torrents.detail.commentPlaceholder') }}</label>
+            <MentionSuggestions v-model="newComment" :field="commentField" />
             <textarea
               id="comment-body"
               ref="commentField"

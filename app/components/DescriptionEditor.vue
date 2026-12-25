@@ -2,7 +2,7 @@
   <div class="space-y-2">
     <div class="flex items-center justify-between ms-1">
       <div class="flex items-center gap-3">
-        <label :for="id" class="text-xs font-medium text-text-muted">{{ t('markdown.description') }}</label>
+        <label :for="id" class="text-xs font-medium text-text-muted">{{ label }}</label>
         <div class="flex items-center border border-border rounded-sm overflow-hidden" :title="t('markdown.syntaxHint')">
           <button
             v-for="option in SYNTAXES"
@@ -32,7 +32,7 @@
     <div v-if="!isPreview" class="space-y-0">
       <!-- Toolbar -->
       <div class="flex flex-wrap items-center gap-1 p-1 bg-bg-tertiary border border-border rounded-t-sm border-b-0">
-        <template v-for="(group, index) in GROUPS" :key="index">
+        <template v-for="(group, index) in groups" :key="index">
           <div v-if="index > 0" class="w-px h-3 bg-border mx-1"></div>
           <button
             v-for="button in group"
@@ -49,6 +49,7 @@
 
         <div class="w-px h-3 bg-border mx-1"></div>
         <select
+          v-if="!noHtml"
           class="toolbar-select"
           :title="t('markdown.textSize')"
           :aria-label="t('markdown.textSize')"
@@ -58,6 +59,7 @@
           <option v-for="size in 7" :key="size" :value="size">{{ size }}</option>
         </select>
         <input
+          v-if="!noHtml"
           type="color"
           class="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
           :title="t('editor.textColor')"
@@ -97,16 +99,19 @@
         :id="id"
         ref="textareaRef"
         v-model="model"
-        rows="6"
+        :rows="rows"
+        :maxlength="maxlength"
         class="input w-full !py-2 text-xs font-medium resize-none rounded-t-none"
-        :placeholder="t('markdown.descriptionPlaceholder')"
+        :class="{ 'forum-editor-input': forumPreview }"
+        :placeholder="placeholder"
       ></textarea>
     </div>
 
     <div v-else class="input w-full min-h-[158px] !py-3 text-xs overflow-y-auto bg-bg-primary/50">
       <div
         v-if="model"
-        class="prose prose-invert prose-xs max-w-none description-preview"
+        class="description-preview"
+        :class="{ 'forum-prose': forumPreview }"
         data-testid="description-preview"
         v-html="rendered"
       ></div>
@@ -119,7 +124,7 @@
 
 <script setup lang="ts">
 import { onClickOutside } from '@vueuse/core';
-import { looksLikeBbcode } from '~~/shared/utils/bbcode';
+import { forumUsesBbcode, looksLikeBbcode } from '~~/shared/utils/bbcode';
 import {
   DESCRIPTION_EMOJIS,
   applyToolbarAction,
@@ -135,6 +140,23 @@ const model = defineModel<string>({ required: true });
 
 const { t } = useI18n();
 const id = useId();
+const props = withDefaults(defineProps<{
+  label?: string
+  placeholder?: string
+  rows?: number
+  maxlength?: number
+  forumPreview?: boolean
+}>(), {
+  label: undefined,
+  placeholder: undefined,
+  rows: 6,
+  maxlength: 50000,
+  forumPreview: false,
+});
+const label = computed(() => props.label ?? t('markdown.description'));
+const placeholder = computed(() => props.placeholder ?? t('markdown.descriptionPlaceholder'));
+const rows = computed(() => props.rows);
+const maxlength = computed(() => props.maxlength);
 
 const SYNTAXES: { value: DescriptionSyntax; label: string }[] = [
   { value: 'markdown', label: 'Markdown' },
@@ -176,8 +198,15 @@ const GROUPS: ToolbarButton[][] = [
 // A description holding BBCode tags is rendered as BBCode as a whole
 // (app/utils/markdown.ts): the buttons follow, whatever was chosen
 const chosen = ref<DescriptionSyntax>('markdown');
-const usesBbcode = computed(() => looksLikeBbcode(model.value ?? ''));
+const usesBbcode = computed(() => (props.forumPreview ? forumUsesBbcode : looksLikeBbcode)(model.value ?? ''));
 const syntax = computed<DescriptionSyntax>(() => (usesBbcode.value ? 'bbcode' : chosen.value));
+
+// In Markdown these insert HTML tags, which the forum shows as text
+const HTML_ACTIONS: ToolbarAction[] = ['underline', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'spoiler'];
+const noHtml = computed(() => props.forumPreview && syntax.value === 'markdown');
+const groups = computed(() => noHtml.value
+  ? GROUPS.map(group => group.filter(button => !HTML_ACTIONS.includes(button.action))).filter(group => group.length)
+  : GROUPS);
 
 const placeholders = computed<ToolbarPlaceholders>(() => ({
   bold: t('markdown.placeholders.bold'),
@@ -197,10 +226,13 @@ const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const isPreview = ref(false);
 
 // Links and images to other sites: admin setting (Security tab)
-const descriptionPolicy = useDescriptionPolicy();
-const rendered = computed(() => renderDescription(model.value ?? '', descriptionPolicy.value));
+const descriptionPolicy = props.forumPreview ? useForumDescriptionPolicy() : useDescriptionPolicy();
+const render = props.forumPreview ? renderForumDescription : renderDescription;
+const rendered = computed(() => render(model.value ?? '', descriptionPolicy.value));
 
 function commit(edit: Edit) {
+  // Programmatic toolbar insertions are not constrained by the textarea.
+  if (edit.text.length > maxlength.value) return;
   model.value = edit.text;
   nextTick(() => {
     const el = textareaRef.value;
@@ -247,10 +279,21 @@ function showEditor() {
   emojiOpen.value = false;
 }
 
-defineExpose({ showEditor });
+function focus() {
+  showEditor();
+  nextTick(() => textareaRef.value?.focus());
+}
+
+defineExpose({ showEditor, focus });
 </script>
 
 <style scoped>
+/* Keep the textarea flush with the toolbar inside the member layout. */
+textarea.forum-editor-input {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
 .toolbar-btn {
   @apply w-7 h-7 flex items-center justify-center rounded-sm text-text-muted hover:text-white hover:bg-white/5 transition-all;
 }
@@ -263,34 +306,34 @@ defineExpose({ showEditor });
   @apply h-6 px-1 rounded-sm bg-transparent border border-border text-[10px] font-bold text-text-muted hover:text-white cursor-pointer;
 }
 
-.description-preview :deep(img) {
+.description-preview:not(.forum-prose) :deep(img) {
   max-width: 100%;
   height: auto;
   border-radius: 2px;
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.description-preview :deep(p) {
+.description-preview:not(.forum-prose) :deep(p) {
   margin-bottom: 0.75rem;
 }
 
-.description-preview :deep(p:last-child) {
+.description-preview:not(.forum-prose) :deep(p:last-child) {
   margin-bottom: 0;
 }
 
-.description-preview :deep(a) {
+.description-preview:not(.forum-prose) :deep(a) {
   color: #fff;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.description-preview :deep(ul),
-.description-preview :deep(ol) {
+.description-preview:not(.forum-prose) :deep(ul),
+.description-preview:not(.forum-prose) :deep(ol) {
   margin-bottom: 0.75rem;
   padding-inline-start: 1.25rem;
 }
 
-.description-preview :deep(li) {
+.description-preview:not(.forum-prose) :deep(li) {
   margin-bottom: 0.25rem;
 }
 </style>

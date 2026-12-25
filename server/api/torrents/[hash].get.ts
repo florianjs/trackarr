@@ -3,7 +3,7 @@ import { canAccessTorrent, isStaffActor } from '../../../shared/utils/contentRig
 import { commentQuotes } from '../../utils/replies';
 import { importedIds } from '../../federation/catalog';
 import { db, schema } from '../../db';
-import { listPage } from '~~/shared/utils/listPages';
+import { COMMENTS_PER_PAGE, listPage } from '~~/shared/utils/listPages';
 import { count, eq } from 'drizzle-orm';
 import { getPeers, getStats } from '../../redis/cache';
 import { validateParam, infoHashSchema } from '../../utils/schemas';
@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   const infoHash = validateParam(event, 'hash', infoHashSchema);
 
   const value = getQuery(event).commentsPage;
-  const slice = listPage(value, 15);
+  const slice = listPage(value, COMMENTS_PER_PAGE);
 
   // Get torrent from DB
   const torrent = await db.query.torrents.findFirst({

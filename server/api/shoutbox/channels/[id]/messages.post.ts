@@ -11,6 +11,7 @@ import {
 } from '../../../../utils/shoutbox';
 import { canWriteChannel, normalizeShout, MAX_SHOUT_LENGTH } from '../../../../utils/shoutboxRules';
 import { checkShoutReply } from '../../../../utils/replies';
+import { recordMentions } from '../../../../utils/mentions';
 import { filterPublicText } from '../../../../utils/slurFilter';
 import { replyToSchema } from '../../../../../shared/utils/replies';
 
@@ -42,6 +43,7 @@ export default defineEventHandler(async (event) => {
 
   const id = randomUUID();
   await db.insert(schema.shoutMessages).values({ id, channelId: channel.id, userId: viewer.id, body, replyTo });
+  await recordMentions(viewer, body, { shoutId: id });
   await bumpChannelVersion(channel.id);
   return { id };
 });

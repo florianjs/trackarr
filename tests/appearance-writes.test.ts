@@ -61,4 +61,16 @@ describe('appearance writers', () => {
     expect(current.login.image).toBe('/uploads/appearance-fedcba9876543210.webp');
     expect(next).toEqual(current);
   });
+
+  it('serves a change made by another process within seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await getAppearance();
+      store.value = JSON.stringify({ ...DEFAULT_APPEARANCE, radius: 'none' });
+      vi.setSystemTime(Date.now() + 5001);
+      expect((await getAppearance()).radius).toBe('none');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

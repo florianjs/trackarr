@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "登录页图片",
       "loginImageHint": "在“分栏”和“背景”设计中显示。",
+      "headerBanner": "页眉横幅",
+      "headerBannerHint": "显示在所有成员页面顶栏上方的宽幅图片。最高 200 px，建议 1920 x 200 px，边缘可能被裁剪。",
       "homeBanner": "首页横幅",
       "homeBannerHint": "显示在成员仪表板顶部的宽幅图片。",
       "none": "无图片",
@@ -257,7 +259,9 @@
       "resume": "打开草稿",
       "confirm": "向所有会员发布这些更改？",
       "leave": "不发布就离开？您的更改将丢失。",
-      "list": "以列表编辑"
+      "list": "以列表编辑",
+      "imageChanged": "此图片在此期间已发布。如果您发布，您的图片将替换它。",
+      "imageKeep": "保留已发布的图片"
     },
     "options": {
       "row": "海报 {n}",
