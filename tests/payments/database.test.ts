@@ -11,7 +11,8 @@ const NANO = 'nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3'
 // Started by tests/payments/run.sh on a disposable PostgreSQL, skipped otherwise
 describe.skipIf(!process.env.PAYMENTS_TEST_DATABASE)('payments on PostgreSQL', async () => {
   const { db, closeDatabase } = await import('../../server/db');
-  const { registrationPayments: payments, users } = await import('../../server/db/schema');
+  const { panicState, registrationPayments: payments, users } = await import('../../server/db/schema');
+  const { PANIC_LOCK_ID } = await import('../../server/utils/panic');
   const { activateAccount, openInvoice, purgeUnpaidAccounts } = await import('../../server/utils/payments/invoices');
 
   let node: Server;
@@ -120,5 +121,29 @@ describe.skipIf(!process.env.PAYMENTS_TEST_DATABASE)('payments on PostgreSQL', a
     await lockedAccount('nano-new');
     const same = await Promise.all(Array.from({ length: 5 }, () => openInvoice('nano-new', 'xno', config)));
     expect(new Set(same.map((i) => i.id)).size).toBe(1);
+  });
+
+  it('makes a Nano invoice wait for panic mode, and refuses it once the site is locked', async () => {
+    vi.stubGlobal('createError', (e: { statusCode: number; message: string }) => Object.assign(new Error(e.message), e));
+    try {
+      await lockedAccount('nano-panic');
+      let opened: Promise<unknown> | undefined;
+      // What panic mode does: its lock, then the encryption, in one transaction
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`);
+        opened = openInvoice('nano-panic', 'xno', config).then(
+          () => 'opened',
+          (e: { statusCode?: number }) => e.statusCode
+        );
+        // The invoice must not be written beside the encryption
+        await untilBlocked();
+        await tx.insert(panicState).values({ isEncrypted: true });
+      });
+      expect(await opened).toBe(503);
+      expect(await db.select().from(payments).where(eq(payments.userId, 'nano-panic'))).toHaveLength(0);
+    } finally {
+      await db.delete(panicState);
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -8,7 +8,7 @@
 import { randomInt } from 'node:crypto';
 import { and, eq, gt, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { invitations, registrationPayments, settings, users } from '../../db/schema';
+import { invitations, panicState, registrationPayments, settings, users } from '../../db/schema';
 import {
   availableCurrencies,
   fromAtomic,
@@ -24,6 +24,7 @@ import { checkXmrSubaddress, createXmrSubaddress, moneroRpcUrl } from './xmr';
 import { checkSolReference, newSolReference } from './sol';
 import { checkXnoInvoice, pickXnoAmount, XNO_RESERVED_KEY, XNO_TAG_SLOTS, xnoConfirmedHeight } from './xno';
 import { invalidateTrackerUsers } from '../../tracker/client';
+import { PANIC_LOCK_ID } from '../panic';
 
 export type RegistrationPayment = typeof registrationPayments.$inferSelect;
 
@@ -203,6 +204,15 @@ export async function openInvoice(
     // Read before the lock: receives above this height are new for the invoice
     const xnoHeight = await xnoConfirmedHeight(config.xno.rpcUrl, config.xno.address);
     return db.transaction(async (tx) => {
+      // Panic mode encrypts the reserved amounts and every invoice amount under
+      // its own lock: take it shared first (panic never takes the amount lock,
+      // so the order has no cycle). Panic then waits for this invoice, or has
+      // already run and the invoice is refused.
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+      const [panic] = await tx.select({ encrypted: panicState.isEncrypted }).from(panicState).limit(1);
+      if (panic?.encrypted) {
+        throw createError({ statusCode: 503, message: 'Payments are unavailable while the site is locked' });
+      }
       await tx.execute(sql`select pg_advisory_xact_lock(${XNO_AMOUNT_LOCK_ID})`);
       const raced = await findOpenInvoice(tx, userId, currency);
       if (raced) return raced;
