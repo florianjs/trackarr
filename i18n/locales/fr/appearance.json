@@ -257,7 +257,9 @@
       "resume": "Ouvrir le brouillon",
       "confirm": "Publier ces changements pour tous les membres ?",
       "leave": "Quitter sans publier ? Vos changements seront perdus.",
-      "list": "Modifier en liste"
+      "list": "Modifier en liste",
+      "imageChanged": "Cette image a été publiée entre-temps. Si vous publiez, la vôtre la remplace.",
+      "imageKeep": "Garder l'image publiée"
     },
     "options": {
       "row": "Affiches {n}",

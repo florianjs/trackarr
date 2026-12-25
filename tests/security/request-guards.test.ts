@@ -101,6 +101,7 @@ describe('request bodies', () => {
 
     expect(isUploadRoute('POST', '/api/torrents')).toBe(true);
     expect(isUploadRoute('PUT', '/api/admin/appearance/home')).toBe(true);
+    expect(isUploadRoute('PUT', '/api/admin/appearance/publish')).toBe(true);
     expect(isUploadRoute('POST', '/api/admin/appearance/home')).toBe(false);
     expect(isUploadRoute('PUT', '/api/admin/appearance')).toBe(false);
     expect(isUploadRoute('POST', '/api/admin/trophies')).toBe(true);

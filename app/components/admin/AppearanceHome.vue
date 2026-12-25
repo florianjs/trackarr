@@ -73,7 +73,8 @@ async function save(publish: boolean) {
   busy.value = true;
   try {
     const result = await $fetch<HomeSettings>('/api/admin/appearance/home', {
-      method: 'PUT', body: { home: draft.value, publish },
+      // This form does not edit the quest image: the server keeps the live one
+      method: 'PUT', body: { home: { ...draft.value, questImage: undefined }, publish },
     });
     saved.value = JSON.stringify(editable(result));
     draft.value = JSON.parse(saved.value);

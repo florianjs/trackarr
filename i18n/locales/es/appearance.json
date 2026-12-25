@@ -257,7 +257,9 @@
       "resume": "Abrir el borrador",
       "confirm": "¿Publicar estos cambios para todos los miembros?",
       "leave": "¿Salir sin publicar? Se perderán tus cambios.",
-      "list": "Editar como lista"
+      "list": "Editar como lista",
+      "imageChanged": "Esta imagen se publicó mientras tanto. Si publicas, la tuya la sustituye.",
+      "imageKeep": "Conservar la imagen publicada"
     },
     "options": {
       "row": "Pósteres {n}",
