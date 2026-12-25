@@ -94,9 +94,12 @@ Pick the font of the body text, of the headings and of numbers and code. Fonts a
 | Slot                | Where                                              |
 | ------------------- | -------------------------------------------------- |
 | Login page picture  | Split and Background login designs                 |
+| Header banner       | Above the top bar, on every member page            |
 | Home banner         | Top of the member dashboard                        |
 
 PNG, JPEG or WebP, 8 MB max. Images are saved as soon as they are uploaded and stored in the database, like logos. The logo and favicon stay in **Branding**.
+
+The header banner is at most 200 px high and fills the width of the page, so 1920 x 200 px works best. It keeps a 4:1 shape on phones, and the edges can be cropped.
 
 ## Login page
 

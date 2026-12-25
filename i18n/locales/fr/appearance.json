@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "Image de la page de connexion",
       "loginImageHint": "Affichée par les designs Divisé et Arrière-plan.",
+      "headerBanner": "Bannière d'en-tête",
+      "headerBannerHint": "Grande image au-dessus de la barre du haut, sur toutes les pages des membres. 200 px de haut maximum : 1920 x 200 px est idéal, les bords peuvent être coupés.",
       "homeBanner": "Bannière d'accueil",
       "homeBannerHint": "Grande image en haut du tableau de bord des membres.",
       "none": "Pas d'image",

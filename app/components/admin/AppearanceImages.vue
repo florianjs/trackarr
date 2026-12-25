@@ -8,7 +8,7 @@
     >
       <div
         class="relative rounded-lg border border-dashed border-border bg-bg-tertiary/50 overflow-hidden flex items-center justify-center"
-        :class="slot === 'homeBanner' ? 'h-32' : 'h-48'"
+        :class="slot === 'loginImage' ? 'h-48' : 'h-32'"
       >
         <img v-if="current(slot)" :src="current(slot)!" alt="" class="absolute inset-0 w-full h-full object-cover" />
         <span v-else class="text-sm text-text-muted flex items-center gap-2">
@@ -41,7 +41,7 @@ const { t } = useI18n();
 const notifications = useNotificationStore();
 
 const current = (slot: AppearanceImageSlot) =>
-  slot === 'loginImage' ? props.appearance.login.image : props.appearance.images.homeBanner;
+  slot === 'loginImage' ? props.appearance.login.image : props.appearance.images[slot];
 
 const busy = ref<AppearanceImageSlot | null>(null);
 

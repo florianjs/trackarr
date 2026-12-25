@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "Immagine della pagina di accesso",
       "loginImageHint": "Mostrata dai design Diviso e Sfondo.",
+      "headerBanner": "Banner dell'intestazione",
+      "headerBannerHint": "Immagine larga sopra la barra superiore, in tutte le pagine dei membri. Alta al massimo 200 px: l'ideale è 1920 x 200 px, i bordi possono essere tagliati.",
       "homeBanner": "Banner della home",
       "homeBannerHint": "Immagine larga in cima alla dashboard dei membri.",
       "none": "Nessuna immagine",

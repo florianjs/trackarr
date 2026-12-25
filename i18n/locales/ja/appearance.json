@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "ログインページの画像",
       "loginImageHint": "「分割」と「背景」のデザインで表示されます。",
+      "headerBanner": "ヘッダーバナー",
+      "headerBannerHint": "すべてのメンバーページで上部バーの上に表示される横長の画像。高さは最大 200 px。1920 x 200 px が最適で、端が切り取られることがあります。",
       "homeBanner": "ホームのバナー",
       "homeBannerHint": "メンバーのダッシュボード上部に表示される横長の画像。",
       "none": "画像なし",

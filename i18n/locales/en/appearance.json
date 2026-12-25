@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "Login page picture",
       "loginImageHint": "Shown by the Split and Background login designs.",
+      "headerBanner": "Header banner",
+      "headerBannerHint": "Wide picture above the top bar, on every member page. Up to 200 px high: 1920 x 200 px works best, the edges can be cropped.",
       "homeBanner": "Home banner",
       "homeBannerHint": "Wide picture at the top of the member dashboard.",
       "none": "No picture",
