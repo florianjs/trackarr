@@ -1,0 +1,10 @@
+{
+  "mentions": {
+    "title": "Menciones",
+    "unread": "{count} mención nueva | {count} menciones nuevas",
+    "new": "Nuevo",
+    "empty": "Nadie le ha mencionado todavía.",
+    "failed": "No se pudieron cargar sus menciones",
+    "suggestions": "Miembros que coinciden"
+  }
+}

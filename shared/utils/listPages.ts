@@ -21,3 +21,6 @@ export function listPage(value: unknown, limit: number) {
     },
   };
 }
+
+/** Comments on the page of a torrent */
+export const COMMENTS_PER_PAGE = 15;

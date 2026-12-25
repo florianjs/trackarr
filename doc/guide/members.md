@@ -24,6 +24,14 @@ Select the bookmark on a listing to save it for later, or **Follow** on an uploa
 
 **Copy RSS link** gives you a feed of new uploads from the uploaders you follow. The link contains your passkey, so keep it private. The feed stops showing an uploader who makes their profile private or hides their uploads.
 
+## Mention someone
+
+Type `@` and the first letters of a name in the shoutbox or in a comment, then pick the member. The bell in the top bar tells them, on every page.
+
+- Up to 5 members per message. A member who blocked you is not told.
+- Staff can write `@all` in the shoutbox to tell everyone who can read the channel.
+- In a private message, `@name` is only a link to the profile.
+
 ## Open the file in your client
 
 1. Open the listing and select **Download**. You get a small `.torrent` file with instructions for your app.

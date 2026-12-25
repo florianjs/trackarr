@@ -67,7 +67,7 @@
               </div>
               <ReplyQuote v-if="m.quote" :quote="m.quote" class="mt-1" @click="showOriginal(m.quote.id)" />
               <!-- Plain text: interpolated, never rendered as HTML -->
-              <p v-if="m.body !== null" class="text-sm text-text-primary whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed mt-0.5">{{ m.body }}</p>
+              <p v-if="m.body !== null" class="text-sm text-text-primary whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed mt-0.5"><MentionText :text="m.body" /></p>
               <p v-else class="text-sm italic text-text-muted">
                 {{ m.deleted === 'moderation' ? t('shoutbox.deletedByModeration') : t('shoutbox.deleted') }}
               </p>
@@ -171,6 +171,7 @@
         </p>
         <p v-else-if="active && !active.canWrite" class="text-sm text-text-muted px-1 py-1.5">{{ t('shoutbox.readOnly') }}</p>
         <ReplyingTo v-if="active?.canWrite && !mutedUntil" class="mb-2 px-1" :name="replyingTo?.name" @cancel="replyingTo = null" />
+        <MentionSuggestions v-if="active?.canWrite && !mutedUntil" v-model="draft" :field="field" :all="Boolean(user?.isAdmin || user?.isModerator)" />
         <form v-if="active?.canWrite && !mutedUntil" class="flex items-end gap-2" @submit.prevent="send">
           <textarea
             ref="field"

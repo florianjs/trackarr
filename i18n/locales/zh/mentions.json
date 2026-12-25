@@ -1,0 +1,10 @@
+{
+  "mentions": {
+    "title": "提及",
+    "unread": "{count} 条新提及 | {count} 条新提及",
+    "new": "新",
+    "empty": "还没有人提及你。",
+    "failed": "无法加载提及",
+    "suggestions": "匹配的成员"
+  }
+}

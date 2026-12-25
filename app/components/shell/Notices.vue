@@ -22,6 +22,7 @@ import { noticeFingerprint } from '~/utils/polling';
 const emit = defineEmits<{ freeleech: [state: { active: boolean; until: string | null } | null] }>();
 const { user } = useUserSession();
 const { count: unread } = useUnreadMessages();
+const mentions = useUnreadMentions();
 const { t } = useI18n();
 const notifications = useNotificationStore();
 type Notices = Awaited<ReturnType<typeof import('~~/server/api/notices.get').default>>;
@@ -44,7 +45,8 @@ let channel: BroadcastChannel | undefined;
 let timer: ReturnType<typeof setTimeout>;
 let lastRefresh = 0;
 function noticeSnapshot() {
-  if (!channel || !user.value?.id || error.value || !data.value || data.value.unread !== unread.value) return;
+  if (!channel || !user.value?.id || error.value || !data.value || data.value.unread !== unread.value
+    || data.value.mentions !== mentions.value) return;
   return JSON.stringify([user.value.id, data.value]);
 }
 function schedule(checkedAt: number) {
@@ -68,6 +70,7 @@ onMounted(() => {
     // Never leave an indefinite freeleech banner up after a failed poll.
     emit('freeleech', failure ? null : current?.freeleech ?? null);
     if (!failure && current?.unread != null) unread.value = current.unread;
+    if (!failure && current?.mentions != null) mentions.value = current.mentions;
   }, { immediate: true });
   schedule(Date.now());
   try {
@@ -88,6 +91,7 @@ onUnmounted(() => {
   channel = undefined;
   document.removeEventListener('visibilitychange', refreshIfDue);
   unread.value = 0;
+  mentions.value = 0;
 });
 </script>
 

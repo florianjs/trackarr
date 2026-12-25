@@ -33,6 +33,7 @@
         />
       </template>
       <template #account>
+        <ShellMentions v-if="user" :key="user.id" />
         <ShellUserMenu :summary="summary" @logout="handleLogout" />
       </template>
 

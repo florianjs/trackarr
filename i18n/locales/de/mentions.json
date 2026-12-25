@@ -1,0 +1,10 @@
+{
+  "mentions": {
+    "title": "Erwähnungen",
+    "unread": "{count} neue Erwähnung | {count} neue Erwähnungen",
+    "new": "Neu",
+    "empty": "Bisher hat Sie niemand erwähnt.",
+    "failed": "Erwähnungen konnten nicht geladen werden",
+    "suggestions": "Passende Mitglieder"
+  }
+}
