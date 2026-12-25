@@ -205,10 +205,15 @@ function publication(home: HomeSettings) {
 async function resyncQuestImage() {
   const homes = await $fetch('/api/admin/appearance/home').catch(() => null);
   if (!homes || !saved.value || !draft.value) return;
-  const old = saved.value.home.questImage;
   const current = homes.live?.questImage;
+  // Only one uploaded image exists at a time: any other address is dead, in the undo history too.
+  const update = (look: Appearance) => {
+    if (look.home.questImage?.startsWith('/uploads/')) look.home.questImage = current;
+    return look;
+  };
+  steps.value = steps.value.map(step => JSON.stringify(update(JSON.parse(step))));
+  update(draft.value);
   saved.value.home.questImage = current;
-  if (draft.value.home.questImage === old) draft.value.home.questImage = current;
 }
 
 const saving = ref(false);
