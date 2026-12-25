@@ -52,6 +52,18 @@ export function looksLikeBbcode(text: string): boolean {
   return false;
 }
 
+/**
+ * Text nested thousands of levels deep (">>>>...") overflows the parser. It
+ * is shown as written: an error here would break the page of every reader.
+ */
+export function orPlainText(source: string, render: (source: string) => string): string {
+  try {
+    return render(source);
+  } catch {
+    return `<p>${escapeHtml(source).replaceAll('\n', '<br>')}</p>`;
+  }
+}
+
 function safeUrl(raw: string): string | null {
   const url = raw.trim();
   if (/^\/uploads\/shot-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.webp$/.test(url)) return url;

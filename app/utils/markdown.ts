@@ -1,6 +1,6 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { bbcodeToHtml, looksLikeBbcode } from '~~/shared/utils/bbcode';
+import { bbcodeToHtml, looksLikeBbcode, orPlainText } from '~~/shared/utils/bbcode';
 import {
   DEFAULT_DESCRIPTION_POLICY,
   DESCRIPTION_ATTRS,
@@ -96,7 +96,7 @@ export function renderMarkdown(
   policy: DescriptionPolicy = DEFAULT_DESCRIPTION_POLICY
 ): string {
   if (!source || import.meta.server) return '';
-  return sanitize(marked.parse(source, { async: false }), policy);
+  return sanitize(orPlainText(source, (text) => marked.parse(text, { async: false })), policy);
 }
 
 /**
