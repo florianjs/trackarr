@@ -257,7 +257,9 @@
       "resume": "Entwurf öffnen",
       "confirm": "Diese Änderungen für alle Mitglieder veröffentlichen?",
       "leave": "Ohne Veröffentlichen verlassen? Deine Änderungen gehen verloren.",
-      "list": "Als Liste bearbeiten"
+      "list": "Als Liste bearbeiten",
+      "imageChanged": "Dieses Bild wurde inzwischen veröffentlicht. Wenn du veröffentlichst, ersetzt deines es.",
+      "imageKeep": "Veröffentlichtes Bild behalten"
     },
     "options": {
       "row": "Poster {n}",

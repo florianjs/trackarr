@@ -257,7 +257,9 @@
       "resume": "Open the draft",
       "confirm": "Publish these changes for all members?",
       "leave": "Leave without publishing? Your changes will be lost.",
-      "list": "Edit as a list"
+      "list": "Edit as a list",
+      "imageChanged": "This image was published in the meantime. If you publish, yours replaces it.",
+      "imageKeep": "Keep the published image"
     },
     "options": {
       "row": "Posters {n}",

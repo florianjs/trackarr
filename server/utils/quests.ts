@@ -347,6 +347,8 @@ async function claimCompletedQuest(
 }
 
 export interface QuestState {
+  /** Whose board this is */
+  memberId: string;
   mode: 'full' | 'trophies_only';
   bonusEnabled: boolean;
   autoClaim: boolean;
@@ -398,7 +400,7 @@ export async function evaluateMemberQuests(
   tx: Tx,
   userId: string,
   nowMs = Date.now(),
-  manualQuestId?: string
+  claim?: { questId: string; periodStart?: string }
 ): Promise<QuestState & { claimed?: boolean; autoClaimed: string[]; rewarded: boolean }> {
   // Quests live on the trophies page: both are off together
   await requireTrophies(tx);
@@ -453,12 +455,14 @@ export async function evaluateMemberQuests(
   }
 
   let manualClaimed: boolean | undefined;
-  if (manualQuestId !== undefined) {
-    const quest = questRows.find(row => row.id === manualQuestId);
+  if (claim) {
+    const quest = questRows.find(row => row.id === claim.questId);
     if (!quest) throw createError({ statusCode: 404 });
     const reward = questReward(quest, mode, available);
     if (!reward.hasReward) throw createError({ statusCode: 404 });
-    const { progress } = questPeriodProgress(quest, rows, bounty, nowMs);
+    const { bounds, progress } = questPeriodProgress(quest, rows, bounty, nowMs);
+    // The day or week the member was looking at is over
+    if (claim.periodStart && claim.periodStart !== bounds.startKey) throw createError({ statusCode: 409 });
     if (!questComplete(progress, quest.target)) throw createError({ statusCode: 403 });
     manualClaimed = await claimCompletedQuest(tx, userId, quest, rows, bounty, mode, available, nowMs);
     if (autoClaimed.includes(quest.id)) manualClaimed = true;
@@ -543,6 +547,7 @@ export async function evaluateMemberQuests(
   }
 
   return {
+    memberId: userId,
     mode,
     bonusEnabled: bonus.enabled,
     autoClaim: settings.autoClaim,
@@ -562,7 +567,7 @@ export async function evaluateMemberQuests(
     grants: [...granted].sort((a, b) => a - b),
     trophies: [...available.values()],
     quests: visibleQuests,
-    ...(manualQuestId !== undefined ? { claimed: manualClaimed ?? false } : {}),
+    ...(claim ? { claimed: manualClaimed ?? false } : {}),
     autoClaimed,
     // Something was given on the way: balance and trophies changed
     rewarded: rewarded || autoClaimed.length > 0,

@@ -19,7 +19,7 @@ export function previewQuests(now: number, t: (key: string) => string): QuestSta
     } as const;
   }
   return {
-    mode: 'full', bonusEnabled: true, autoClaim: false, thresholdSeconds: 28800,
+    memberId: '', mode: 'full', bonusEnabled: true, autoClaim: false, thresholdSeconds: 28800,
     streak: { current: 7, longest: 7, best: 7, today, todayQualified: true, qualifiedCount: 7 },
     days: recent.map(seed), week: currentWeekKeys(now).map(day => ({ ...seed(day), isToday: day === today })),
     next: { days: 14, effectivePoints: 75, effectiveTrophyId: null, hasReward: true },
