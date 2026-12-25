@@ -10,6 +10,7 @@ import {
   quests,
   streakMilestoneGrants,
   trophies,
+  users,
   type Quest,
 } from '../db/schema';
 import { changeBonusPoints, type Tx } from './bonus';
@@ -186,13 +187,23 @@ export async function saveQuestSettings(
 // Activity counters
 // ============================================================================
 
+/**
+ * False for a banned account. Deleting an account bans it and removes its
+ * activity: with the row locked, that waits for what `tx` writes, or comes first.
+ */
+async function lockMember(tx: Tx, userId: string): Promise<boolean> {
+  const [member] = await tx.select({ id: users.id }).from(users)
+    .where(and(eq(users.id, userId), eq(users.isBanned, false))).for('key share');
+  return !!member;
+}
+
 /** Count an upload on the UTC day it is approved, or published without review */
 export async function recordApprovedUpload(
-  tx: SettingsExecutor,
+  tx: Tx,
   uploaderId: string | null | undefined,
   nowMs = Date.now()
 ): Promise<void> {
-  if (!uploaderId) return;
+  if (!uploaderId || !await lockMember(tx, uploaderId)) return;
   const day = utcDayKey(nowMs);
   await tx.insert(memberDailyActivity).values({ userId: uploaderId, day, approvedUploads: 1 })
     .onConflictDoUpdate({
@@ -383,7 +394,7 @@ export async function evaluateMemberQuests(
   userId: string,
   nowMs = Date.now(),
   manualQuestId?: string
-): Promise<QuestState & { claimed?: boolean; autoClaimed: string[] }> {
+): Promise<QuestState & { claimed?: boolean; autoClaimed: string[]; rewarded: boolean }> {
   // Quests live on the trophies page: both are off together
   await requireTrophies(tx);
   const settings = await getQuestSettings(tx);
@@ -391,6 +402,7 @@ export async function evaluateMemberQuests(
   const mode = effectiveRewardsMode(settings.mode, bonus.enabled);
   if (!mode) throw createError({ statusCode: 404 });
 
+  if (!await lockMember(tx, userId)) throw createError({ statusCode: 403 });
   const available = await availableTrophies(tx);
   const rows = await loadActivityRows(tx, userId);
   const streaks = computeStreaks(rows, settings.thresholdSeconds, nowMs);
@@ -399,6 +411,7 @@ export async function evaluateMemberQuests(
   // grant row with it, and concurrent requests cannot double-pay.
   const grantedRows = await tx.select({ days: streakMilestoneGrants.days }).from(streakMilestoneGrants)
     .where(eq(streakMilestoneGrants.userId, userId));
+  let rewarded = false;
   const granted = new Set<number>(grantedRows.map(row => row.days));
   const due = pendingMilestoneGrants(settings.ladder, streaks.longest, granted, mode, id => available.has(id));
   for (const grant of due) {
@@ -406,6 +419,7 @@ export async function evaluateMemberQuests(
       .onConflictDoNothing().returning({ days: streakMilestoneGrants.days });
     if (!row) continue;
     granted.add(grant.days);
+    rewarded = true;
     if (grant.rewardPoints > 0) {
       await changeBonusPoints(tx, {
         userId,
@@ -545,5 +559,7 @@ export async function evaluateMemberQuests(
     quests: visibleQuests,
     ...(manualQuestId !== undefined ? { claimed: manualClaimed ?? false } : {}),
     autoClaimed,
+    // Something was given on the way: balance and trophies changed
+    rewarded: rewarded || autoClaimed.length > 0,
   };
 }

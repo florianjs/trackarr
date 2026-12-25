@@ -46,6 +46,9 @@
 const { t } = useI18n();
 const trophyName = useTrophyName();
 const { data, refresh } = await useFetch<QuestState>('/api/quests');
+const emit = defineEmits<{ rewarded: [] }>();
+// While the page hydrates, refreshing only gives back what the server rendered
+onNuxtReady(() => { if (data.value?.rewarded) emit('rewarded'); });
 const claimError = ref<string | null>(null);
 const rewardName = (id: string) => {
   const trophy = data.value?.trophies.find(item => item.id === id);
@@ -65,6 +68,7 @@ async function claim(questId: string) {
   try {
     await $fetch('/api/quests/claim', { method: 'POST', body: { questId } });
     await refresh();
+    emit('rewarded');
   } catch {
     claimError.value = t('quests.claimFailed');
   }
@@ -114,6 +118,7 @@ interface QuestState {
   trophies: { id: string; name: string; nameKey?: string }[];
   quests: QuestEntry[];
   autoClaimed: string[];
+  rewarded: boolean;
 }
 </script>
 <style scoped>

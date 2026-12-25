@@ -4,7 +4,7 @@
       <span class="member-chip"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(data?.points ?? 0) }) }}</span>
       <NuxtLink :to="profile" class="btn btn-secondary"><Icon name="ph:user-circle" />{{ t('rewards.edit') }}</NuxtLink>
     </MemberHeading>
-    <MemberQuestCard />
+    <MemberQuestCard @rewarded="refresh()" />
     <div class="flex flex-wrap gap-2">
       <button v-for="tab in tabs" :key="tab.key" class="btn" :class="filter === tab.key ? 'btn-primary' : 'btn-secondary'"
         :aria-pressed="filter === tab.key" @click="filter = tab.key">

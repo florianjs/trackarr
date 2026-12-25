@@ -24,9 +24,10 @@ impl UserDelta {
     }
 }
 
-/// UTC days since the Unix epoch for a Unix timestamp in milliseconds.
-pub const DAY_MS: u64 = 86_400_000;
+pub const DAY_SECONDS: u64 = 86_400;
+const DAY_MS: u64 = DAY_SECONDS * 1000;
 
+/// UTC days since the Unix epoch for a Unix timestamp in milliseconds.
 pub fn utc_day(now_ms: u64) -> i64 {
     (now_ms / DAY_MS) as i64
 }

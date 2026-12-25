@@ -393,19 +393,17 @@ impl Tracker {
         // An announce spanning midnight must not push all seconds into the later day.
         if seeding_credit.seconds > 0 {
             // Real hours: torrents seeded at the same time count once
-            let (mut cursor, mut remaining) =
-                self.seed_clock
-                    .advance(user.owner, seeding_credit.seconds, now);
-            while remaining > 0 {
-                let day = ledger::utc_day(cursor);
-                let day_end_ms = (day as u64 + 1) * ledger::DAY_MS;
-                let seconds_in_day =
-                    (day_end_ms.saturating_sub(cursor) / 1000).min(remaining) as i64;
-                if seconds_in_day > 0 {
-                    self.ledger.add_daily_seed(&user.id, day, seconds_in_day);
+            let fresh = self
+                .seed_clock
+                .count(user.owner, seeding_credit.seconds, now);
+            for (mut from, to) in fresh {
+                while from < to {
+                    let day = from / ledger::DAY_SECONDS;
+                    let until = to.min((day + 1) * ledger::DAY_SECONDS);
+                    self.ledger
+                        .add_daily_seed(&user.id, day as i64, (until - from) as i64);
+                    from = until;
                 }
-                remaining = remaining.saturating_sub(seconds_in_day as u64);
-                cursor = day_end_ms;
             }
             // Credit a reseed answer for the seeding announce while the call
             // is still open; the ledger deduplicates by user, torrent and call.

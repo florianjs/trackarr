@@ -301,7 +301,10 @@ export default defineEventHandler(async (event) => {
       updatedAt: now,
     });
 
-    if (canBypassModeration) await refreshMemberRoles(tx, [user.id]);
+    if (canBypassModeration) {
+      await recordApprovedUpload(tx, user.id, now.getTime());
+      await refreshMemberRoles(tx, [user.id]);
+    }
     if (pictures.length) await tx.insert(schema.torrentScreenshots).values(pictures);
     // Keep the gallery, known tags and publication in one commit.
     if (tagIds.length) {
@@ -314,9 +317,6 @@ export default defineEventHandler(async (event) => {
   if (canBypassModeration) {
     await awardUploadBonus(db, { id, infoHash, uploaderId: user.id, name }).catch((err) =>
       console.error('[Bonus] Upload bonus failed:', err)
-    );
-    await recordApprovedUpload(db, user.id).catch((err) =>
-      console.error('[Quests] Upload not counted:', err)
     );
   }
 
