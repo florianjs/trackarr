@@ -71,6 +71,7 @@
 
 <script setup lang="ts">
 const { t } = useI18n();
+useHead({ title: () => t('forum.newTopic.title') });
 const router = useRouter();
 const route = useRoute();
 const { data: categories } = await useFetch('/api/forum/categories');

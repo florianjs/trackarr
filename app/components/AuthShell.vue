@@ -65,7 +65,7 @@
 <script setup lang="ts">
 import { isTrackarrMark, isTrackarrName } from '~~/shared/utils/brand';
 import type { LoginLayout } from '~~/shared/utils/appearance';
-import type { AuthBranding } from '~/utils/authBranding';
+import { authDocumentTitle, type AuthBranding } from '~/utils/authBranding';
 
 /**
  * Frame of the sign-in and sign-up pages, in the design chosen by the admin
@@ -81,6 +81,11 @@ const props = defineProps<{
 const { t } = useI18n();
 const appearance = useAppearance();
 const { data: branding } = await useSharedFetch<AuthBranding>('/api/branding');
+
+// The contained shell is the login preview inside the administration page.
+if (!props.contained) {
+  useHead({ title: () => authDocumentTitle(branding.value) });
+}
 
 // Props let the admin page preview a design before saving it
 const layout = computed(() => props.layout ?? appearance.value.login.layout);

@@ -134,6 +134,7 @@ interface InviteResponse {
 }
 
 const { t, locale } = useI18n();
+useHead({ title: () => t('invites.title') });
 const notifications = useNotificationStore();
 const isGenerating = ref(false);
 

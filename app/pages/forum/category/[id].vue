@@ -71,6 +71,7 @@ const {
 });
 
 clampPage(() => category.value?.pagination.pages);
+useHead({ title: () => category.value?.name || t('forum.title') });
 
 async function handleDeleteTopic(topicId: string) {
   if (!await requestConfirmation(t('forum.confirmDeleteTopic'))) return;

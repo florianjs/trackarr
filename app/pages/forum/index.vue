@@ -240,6 +240,7 @@ interface ForumCategory {
 }
 
 const { t } = useI18n();
+useHead({ title: () => t('forum.title') });
 const { user } = useUserSession();
 const {
   data: categories,

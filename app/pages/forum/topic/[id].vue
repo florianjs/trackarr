@@ -257,6 +257,7 @@ const {
 });
 
 clampPage(() => topic.value?.pagination.pages);
+useHead({ title: () => topic.value?.title || t('forum.title') });
 
 const jump = useReplyJump(() => topic.value);
 const canReply = computed(() => Boolean(topic.value && (!topic.value.isLocked || user.value?.isAdmin || user.value?.isModerator)));
