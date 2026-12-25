@@ -473,6 +473,7 @@
     "price": "Puntos de bonificación"
   },
   "forum": {
+    "markdownHint": "Se admite Markdown. El HTML se filtra.",
     "sections": "Categorías",
     "topics": "Temas",
     "searchTopics": "Buscar temas",

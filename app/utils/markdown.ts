@@ -1,6 +1,6 @@
-import { marked } from 'marked';
+import { Marked, marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { bbcodeToHtml, looksLikeBbcode, orPlainText } from '~~/shared/utils/bbcode';
+import { bbcodeToHtml, capSpaces, escapeHtml, forumUsesBbcode, looksLikeBbcode, orPlainText } from '~~/shared/utils/bbcode';
 import {
   DEFAULT_DESCRIPTION_POLICY,
   DESCRIPTION_ATTRS,
@@ -8,6 +8,7 @@ import {
   type DescriptionPolicy,
   filterStyle,
   imageVerdict,
+  linkHostLabel,
   linkVerdict,
 } from '~~/shared/utils/descriptionPolicy';
 
@@ -72,6 +73,12 @@ function installHooks(): void {
       node.setAttribute('href', verdict.href);
       node.setAttribute('target', '_blank');
       node.setAttribute('rel', 'nofollow noopener noreferrer');
+      const host = linkHostLabel(node.textContent ?? '', verdict.href, origin, activePolicy);
+      if (host) {
+        const label = node.ownerDocument.createElement('small');
+        label.textContent = ` (${host})`;
+        node.append(label);
+      }
     }
   });
 }
@@ -110,4 +117,26 @@ export function renderDescription(
   if (!source || import.meta.server) return '';
   if (looksLikeBbcode(source)) return sanitize(bbcodeToHtml(source), policy);
   return renderMarkdown(source, policy);
+}
+
+/**
+ * Forum posts accept Markdown and BBCode, while raw HTML remains visible text.
+ * Keep the upload renderer unchanged because historical descriptions may use
+ * sanitized HTML from an earlier workflow. The renderer hook runs only for
+ * Marked HTML tokens, so inline and fenced code retain their normal semantics.
+ */
+const forumMarkdown = new Marked({
+  breaks: true, // Posts written before Markdown keep their lines
+  renderer: {
+    html: ({ text }) => escapeHtml(text),
+  },
+});
+
+export function renderForumDescription(
+  source: string | null | undefined,
+  policy: DescriptionPolicy = DEFAULT_DESCRIPTION_POLICY
+): string {
+  if (!source || import.meta.server) return '';
+  if (forumUsesBbcode(source)) return sanitize(bbcodeToHtml(source), policy);
+  return sanitize(orPlainText(source, (text) => forumMarkdown.parse(capSpaces(text), { async: false })), policy);
 }

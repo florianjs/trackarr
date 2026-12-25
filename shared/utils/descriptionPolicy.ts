@@ -147,6 +147,24 @@ export function imageVerdict(
   return externalVerdict(url, policy.blockExternalImages, policy.trustedHosts);
 }
 
+/**
+ * The host to print after a clickable link to another site, or null. A link
+ * can read "https://this-site/login" and lead elsewhere: only a text that is
+ * exactly the address needs nothing. The host is in ASCII, so look-alike
+ * letters show as xn--.
+ */
+export function linkHostLabel(
+  text: string,
+  href: string,
+  siteOrigin: string,
+  policy: DescriptionPolicy = DEFAULT_DESCRIPTION_POLICY
+): string | null {
+  const url = new URL(href);
+  if (url.origin === new URL(siteOrigin).origin || isTrustedHost(url.hostname, policy.trustedHosts)) return null;
+  const shown = text.trim();
+  return shown === href || `${shown}/` === href ? null : url.host;
+}
+
 /** May a link point to this URL? Web links only; other sites as the policy says */
 export function linkVerdict(
   raw: string,

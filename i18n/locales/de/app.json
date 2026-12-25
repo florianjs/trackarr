@@ -473,6 +473,7 @@
     "price": "Bonuspunkte"
   },
   "forum": {
+    "markdownHint": "Markdown wird unterstützt. HTML wird gefiltert.",
     "sections": "Kategorien",
     "topics": "Themen",
     "searchTopics": "Themen durchsuchen",

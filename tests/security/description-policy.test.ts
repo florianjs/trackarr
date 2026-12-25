@@ -9,6 +9,7 @@ import {
   filterStyle,
   imageVerdict,
   isTrustedHost,
+  linkHostLabel,
   linkVerdict,
   parseDescriptionPolicy,
 } from '../../shared/utils/descriptionPolicy';
@@ -166,5 +167,19 @@ describe('stored policy', () => {
         host
       ).toBe(false);
     }
+  });
+});
+
+describe('real host of a link', () => {
+  it('is shown unless the text is the address itself', () => {
+    const label = (text: string, href: string, policy = OPEN) => linkHostLabel(text, href, SITE, policy);
+    expect(label(`${SITE}/login`, 'https://evil.test/login')).toBe('evil.test');
+    expect(label('https://evil.test.', 'https://evil.test/')).toBe('evil.test');
+    expect(label('https://\u0430pple.com', 'https://xn--pple-43d.com/')).toBe('xn--pple-43d.com');
+    expect(label('', 'https://evil.test:8080/')).toBe('evil.test:8080');
+    expect(label('https://evil.test', 'https://evil.test/')).toBeNull();
+    expect(label('My profile', `${SITE}/users/1`)).toBeNull();
+    expect(label('shot', 'https://pixhost.to/show/1', { ...OPEN, trustedHosts: ['pixhost.to'] })).toBeNull();
+    expect(label('shot', 'https://pixhost.to.evil.test/', { ...OPEN, trustedHosts: ['pixhost.to'] })).toBe('pixhost.to.evil.test');
   });
 });
