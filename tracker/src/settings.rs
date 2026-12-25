@@ -15,6 +15,8 @@ const KEYS: &[&str] = &[
     "bonus_max_seeding_torrents",
     "hnr_enabled",
     "hnr_required_seed_time",
+    "streaks_mode",
+    "trophies_enabled",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,6 +29,8 @@ pub struct Settings {
     pub bonus_max_seeding_torrents: usize,
     pub hnr_enabled: bool,
     pub hnr_required_seed_time: i32,
+    /// Off: no daily activity is kept. Quests live on the trophies page
+    pub quests_enabled: bool,
 }
 
 impl Default for Settings {
@@ -65,6 +69,8 @@ impl Settings {
                 .get("hnr_required_seed_time")
                 .and_then(|v| v.trim().parse().ok())
                 .unwrap_or(86400),
+            quests_enabled: map.get("streaks_mode").map(|v| v.trim()) != Some("off")
+                && map.get("trophies_enabled").map(String::as_str) != Some("false"),
         }
     }
 
@@ -120,6 +126,7 @@ mod tests {
         assert_eq!(s.bonus_max_seeding_torrents, 100);
         assert!(!s.hnr_enabled);
         assert_eq!(s.hnr_required_seed_time, 86400);
+        assert!(s.quests_enabled);
     }
 
     #[test]
@@ -138,6 +145,9 @@ mod tests {
         assert_eq!(s.bonus_max_seeding_torrents, 12);
         assert!(s.hnr_enabled);
         assert_eq!(s.hnr_required_seed_time, 3600);
+        assert!(!settings(&[("streaks_mode", "off")]).quests_enabled);
+        assert!(!settings(&[("trophies_enabled", "false")]).quests_enabled);
+        assert!(settings(&[("streaks_mode", "trophies_only")]).quests_enabled);
     }
 
     #[test]

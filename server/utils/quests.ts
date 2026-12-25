@@ -22,7 +22,7 @@ import {
   setSetting,
   type SettingsExecutor,
 } from './settings';
-import { requireTrophies } from './trophies';
+import { requireTrophies, trophiesEnabled } from './trophies';
 import { withTrophyLabel } from '../db/defaultTrophies';
 import {
   MAX_ENABLED_QUESTS_PER_CADENCE,
@@ -205,7 +205,10 @@ export async function recordApprovedUpload(
   uploaderId: string | null | undefined,
   nowMs = Date.now()
 ): Promise<void> {
-  if (!uploaderId || !await lockMember(tx, uploaderId)) return;
+  if (!uploaderId) return;
+  // Off keeps no daily activity, as in the tracker (tracker/src/settings.rs)
+  if (parseStreaksMode(await getSettingFresh(SETTINGS_KEYS.STREAKS_MODE, tx)) === 'off' || !await trophiesEnabled(tx)) return;
+  if (!await lockMember(tx, uploaderId)) return;
   const day = utcDayKey(nowMs);
   await tx.insert(memberDailyActivity).values({ userId: uploaderId, day, approvedUploads: 1 })
     .onConflictDoUpdate({

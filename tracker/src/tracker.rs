@@ -391,7 +391,7 @@ impl Tracker {
 
         // Split credited seed time at UTC midnight so each day gets its share.
         // An announce spanning midnight must not push all seconds into the later day.
-        if seeding_credit.seconds > 0 {
+        if seeding_credit.seconds > 0 && settings.quests_enabled {
             // Real hours: torrents seeded at the same time count once
             let fresh = self
                 .seed_clock
@@ -483,7 +483,7 @@ impl Tracker {
 
     /// Eligible seeding time and bonus points for the torrents the user really
     /// holds (`left=0` is client supplied), capped in number of torrents
-    /// counting at once. Verification always runs; points need bonus enabled.
+    /// counting at once. Points need bonus enabled.
     async fn seeding_credit(
         &self,
         user: &TrackerUser,
@@ -493,7 +493,8 @@ impl Tracker {
         elapsed_seconds: u64,
         now: u64,
     ) -> SeedingCredit {
-        if elapsed_seconds == 0 || !torrent.is_approved {
+        let pays = settings.bonus_enabled && settings.bonus_points_per_seed_day > 0.0;
+        if elapsed_seconds == 0 || !torrent.is_approved || !(pays || settings.quests_enabled) {
             return SeedingCredit::default();
         }
         let is_uploader = torrent.uploader_id.as_ref() == Some(&user.id);
@@ -516,7 +517,7 @@ impl Tracker {
             return SeedingCredit::default();
         }
         let seconds = elapsed_seconds.min(credit::MAX_ACCRUAL_SECONDS);
-        let points = if settings.bonus_enabled && settings.bonus_points_per_seed_day > 0.0 {
+        let points = if pays {
             credit::compute_seed_points(seconds, settings.bonus_points_per_seed_day)
         } else {
             0.0
