@@ -19,7 +19,7 @@ export default defineEventHandler(async event => {
   forgetSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER);
   await logAdminAction(event, session.user, {
     action: 'quests.settings.update', targetType: 'setting', targetId: 'streaks',
-    summary: 'Updated streak and quest settings', metadata: saved,
+    summary: 'Updated streak and quest settings', metadata: { ...saved },
   });
   return saved;
 });

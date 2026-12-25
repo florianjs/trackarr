@@ -14,6 +14,7 @@ export function useTrophyToast() {
   function condition(item: Award) {
     const n = item.target.toLocaleString(locale.value);
     switch (item.metric) {
+      case 'quest': return t('rewards.quest');
       case 'avatar': return t('rewards.whyAvatar');
       case 'filters': return t('rewards.whyFilters', { n });
       case 'bio': return t('rewards.whyBio', { n });

@@ -167,31 +167,8 @@ async fn main() {
     )
     .await;
 
-    // Credit earned since the last flush must not be lost on restart. Retry
-    // the ledger flush, but leave enough of the 30 s stop grace period to
-    // persist the peer snapshot afterwards.
-    let flush_deadline = std::time::Instant::now() + Duration::from_secs(20);
-    loop {
-        match tracker.ledger.flush(&tracker.pool).await {
-            Ok(_) => break,
-            Err(err) if std::time::Instant::now() < flush_deadline => {
-                tracing::warn!("shutdown flush failed, retrying: {err}");
-                tokio::time::sleep(Duration::from_secs(1)).await;
-            }
-            Err(err) => {
-                tracing::error!("shutdown flush failed after retry deadline: {err}");
-                break;
-            }
-        }
-    }
-    // Flush Redis-backed queues before exit so in-memory events and completed
-    // counts are persisted even when the ledger flush retries fail.
-    if let Err(err) = tracker.events.flush(&tracker.redis).await {
-        tracing::warn!("shutdown events flush failed: {err}");
-    }
-    if let Err(err) = tracker.completed.flush(&tracker.redis).await {
-        tracing::warn!("shutdown completed flush failed: {err}");
-    }
+    // Credit earned since the last flush must not be lost on restart
+    tracker.flush().await;
     if let Some(path) = &tracker.config.snapshot_path {
         match tracker.save_snapshot(path) {
             Ok(count) => tracing::info!("saved {count} peers to {}", path.display()),

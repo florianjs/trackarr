@@ -414,8 +414,12 @@ impl Tracker {
                 .flatten()
                 .filter(|until| *until > 0 && (*until as u64) > now)
             {
-                self.ledger
-                    .add_reseed_answer(&user.id, &torrent.id, call_until, ledger::utc_day(now));
+                self.ledger.add_reseed_answer(
+                    &user.id,
+                    &torrent.id,
+                    call_until,
+                    ledger::utc_day(now),
+                );
             }
         }
 
@@ -655,10 +659,6 @@ impl Tracker {
                 if let Err(err) = self.reload_settings().await {
                     tracing::error!("settings reload failed: {err}");
                 }
-            }
-            Invalidation::PurgeLedgerUser(user_id) => {
-                self.ledger.purge_user(&user_id);
-                tracing::debug!("purged pending ledger entries for user {user_id}");
             }
         }
     }

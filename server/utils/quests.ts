@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { and, asc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
   bounties,
@@ -17,15 +17,16 @@ import {
   SETTINGS_KEYS,
   getBonusSettings,
   getSetting,
+  getSettingFresh,
   setSetting,
   type SettingsExecutor,
 } from './settings';
-import { requireTrophies, trophiesEnabled } from './trophies';
+import { requireTrophies } from './trophies';
+import { withTrophyLabel } from '../db/defaultTrophies';
 import {
   MAX_ENABLED_QUESTS_PER_CADENCE,
   QUEST_REWARD_POINTS_MAX,
   STREAKS_MODES,
-  STREAK_MILESTONE_REWARD_POINTS_MAX,
   computeStreaks,
   currentWeekKeys,
   dayKeyFromNumber,
@@ -41,7 +42,6 @@ import {
   parseThresholdSeconds,
   pendingMilestoneGrants,
   periodBounds,
-  periodStartKey,
   questComplete,
   questMetricSchema,
   questCadenceSchema,
@@ -101,61 +101,50 @@ export const questInputSchema = z.object({
   sortOrder: z.number().int().min(0).max(100_000).default(0),
 }).strict().refine(quest => quest.rewardPoints > 0 || !!quest.rewardTrophyId, 'A quest needs a reward');
 
-export async function requireQuests(executor: SettingsExecutor = db): Promise<QuestSettings> {
-  await requireTrophies(executor);
-  const settings = await getQuestSettings(executor);
-  if (settings.mode === 'off') throw createError({ statusCode: 404 });
-  return settings;
-}
-
 /** Serializes reward assignment edits so one trophy never rewards two things. */
 export async function lockQuestRewards(tx: Tx): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(7202665)`);
 }
 
+/** Not from the cache: another process may just have changed it */
+async function currentLadder(conn: SettingsExecutor): Promise<StreakMilestone[]> {
+  return parseMilestoneLadder(await getSettingFresh(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, conn));
+}
+
+/** Call under lockQuestRewards */
+export async function isQuestReward(conn: SettingsExecutor, trophyId: string): Promise<boolean> {
+  const [quest] = await conn.select({ id: quests.id }).from(quests)
+    .where(eq(quests.rewardTrophyId, trophyId)).limit(1);
+  return !!quest || (await currentLadder(conn)).some(step => step.trophyId === trophyId);
+}
+
+/** Call under lockQuestRewards */
 export async function validateRewardAssignments(
   conn: SettingsExecutor,
   input: { ladder?: StreakMilestone[]; quest?: { id?: string; rewardTrophyId: string | null } }
 ): Promise<void> {
-  const seen = new Set<string>();
-  const take = (id: string | null | undefined) => {
-    if (!id) return;
-    if (seen.has(id)) {
-      throw createError({ statusCode: 400, message: 'A trophy can only be attached to one quest or milestone' });
-    }
-    seen.add(id);
-  };
-
-  // Trophies being (re)configured by this request: shop-bought, discovered or
-  // otherwise earned trophies may not be handed out as quest/milestone rewards.
-  const newTrophies = new Set<string>();
-  const takeNew = (id: string | null | undefined) => {
-    if (!id) return;
-    newTrophies.add(id);
-    take(id);
-  };
-
-  const ladder = input.ladder ?? (await getQuestSettings(conn)).ladder;
-  for (const step of ladder) takeNew(step.trophyId);
-  if (input.quest) takeNew(input.quest.rewardTrophyId);
-
-  const rows = await conn.select({ id: quests.id, rewardTrophyId: quests.rewardTrophyId }).from(quests);
-  for (const row of rows) {
-    if (input.quest?.id && row.id === input.quest.id) continue;
-    take(row.rewardTrophyId);
+  const ladder = input.ladder ?? await currentLadder(conn);
+  const rows = await conn.select({ id: quests.id, trophyId: quests.rewardTrophyId }).from(quests);
+  const assigned = [
+    ...ladder.map(step => step.trophyId),
+    ...rows.filter(row => row.id !== input.quest?.id).map(row => row.trophyId),
+    input.quest?.rewardTrophyId,
+  ].filter(id => !!id);
+  if (new Set(assigned).size !== assigned.length) {
+    throw createError({ statusCode: 400, message: 'A trophy can only be attached to one quest or milestone' });
   }
 
-  const ids = [...seen];
-  if (!ids.length) return;
-  const found = await conn.select({ id: trophies.id, metric: trophies.metric, secret: trophies.secret }).from(trophies)
-    .where(and(inArray(trophies.id, ids), eq(trophies.deleted, false)));
-  const foundSet = new Set(found.map(row => row.id));
-  const missing = ids.find(id => !foundSet.has(id));
-  if (missing) throw createError({ statusCode: 400, message: 'Unknown trophy' });
-  // Trophies bought in the shop (metric 'price'), discovered in secret, or
-  // earned another way cannot be handed out as quest or milestone rewards.
-  const forbidden = found.find(row => newTrophies.has(row.id) && (row.metric === 'price' || row.secret === true));
-  if (forbidden) throw createError({ statusCode: 400, message: 'Trophy cannot be used as a quest or milestone reward' });
+  // Only what this request sets: a trophy deleted since must not block the rest
+  const added = (input.ladder ?? []).map(step => step.trophyId).concat(input.quest?.rewardTrophyId ?? null)
+    .filter(id => id !== null);
+  if (!added.length) return;
+  const found = await conn.select({ id: trophies.id, metric: trophies.metric }).from(trophies)
+    .where(and(inArray(trophies.id, added), eq(trophies.deleted, false)));
+  if (found.length !== added.length) throw createError({ statusCode: 400, message: 'Unknown trophy' });
+  // The others are bought, discovered or earned by their own condition
+  if (found.some(row => row.metric !== 'quest')) {
+    throw createError({ statusCode: 400, message: 'This trophy is not meant to be a quest or streak reward' });
+  }
 }
 
 export async function assertEnabledQuestCap(
@@ -194,9 +183,9 @@ export async function saveQuestSettings(
 // Activity counters
 // ============================================================================
 
-/** Count an approved upload on the approval UTC day, in the approval transaction. */
+/** Count an upload on the UTC day it is approved, or published without review */
 export async function recordApprovedUpload(
-  tx: Tx,
+  tx: SettingsExecutor,
   uploaderId: string | null | undefined,
   nowMs = Date.now()
 ): Promise<void> {
@@ -240,34 +229,36 @@ function sumActivity(rows: readonly ActivityRow[], startKey: string, endKey: str
   return { seedSeconds, approvedUploads, reseedAnswers };
 }
 
+/**
+ * Points given to bounties, counted when the bounty is filled. Until then it
+ * can be cancelled and refunded, which would make the quest reward free.
+ */
 async function loadBountyPoints(conn: SettingsExecutor, userId: string, nowMs: number) {
   const weekly = periodBounds('weekly', nowMs);
   const daily = periodBounds('daily', nowMs);
-  const rows = await conn.select({ amount: bountyContributions.amount, createdAt: bountyContributions.createdAt })
+  const rows = await conn.select({ amount: bountyContributions.amount, filledAt: bounties.filledAt })
     .from(bountyContributions)
     .innerJoin(bounties, eq(bounties.id, bountyContributions.bountyId))
     .where(and(
       eq(bountyContributions.userId, userId),
-      gte(bountyContributions.createdAt, weekly.start),
-      lt(bountyContributions.createdAt, weekly.end),
-      ne(bounties.status, 'cancelled')
+      eq(bounties.status, 'filled'),
+      gte(bounties.filledAt, weekly.start),
+      lt(bounties.filledAt, weekly.end)
     ));
-  let dailyPoints = 0;
-  let weeklyPoints = 0;
-  for (const row of rows) {
-    const at = row.createdAt.getTime();
-    if (at < weekly.startMs || at >= weekly.endMs) continue;
-    weeklyPoints += row.amount;
-    if (at >= daily.startMs && at < daily.endMs) dailyPoints += row.amount;
-  }
-  return { daily: dailyPoints, weekly: weeklyPoints };
+  const sum = (items: typeof rows) => items.reduce((total, row) => total + row.amount, 0);
+  return {
+    daily: sum(rows.filter(row => row.filledAt && row.filledAt >= daily.start && row.filledAt < daily.end)),
+    weekly: sum(rows),
+  };
 }
 
-async function availableTrophies(conn: SettingsExecutor): Promise<Set<string>> {
-  const rows = await conn.select({ id: trophies.id }).from(trophies)
-    .where(and(eq(trophies.enabled, true), eq(trophies.deleted, false)));
-  return new Set(rows.map(row => row.id));
+/** Trophies a quest or milestone can give now, with their display name */
+async function availableTrophies(conn: SettingsExecutor) {
+  const rows = await conn.select({ id: trophies.id, name: trophies.name }).from(trophies)
+    .where(and(eq(trophies.metric, 'quest'), eq(trophies.enabled, true), eq(trophies.deleted, false)));
+  return new Map(rows.map(row => [row.id, withTrophyLabel(row)]));
 }
+type AvailableTrophies = Awaited<ReturnType<typeof availableTrophies>>;
 
 // ============================================================================
 // Evaluation, claims and card state
@@ -276,7 +267,7 @@ async function availableTrophies(conn: SettingsExecutor): Promise<Set<string>> {
 function questReward(
   quest: { rewardPoints: number; rewardTrophyId: string | null },
   mode: 'full' | 'trophies_only',
-  available: Set<string>
+  available: AvailableTrophies
 ) {
   return effectiveReward({
     rewardPoints: quest.rewardPoints,
@@ -308,7 +299,7 @@ async function claimCompletedQuest(
   rows: readonly ActivityRow[],
   bounty: { daily: number; weekly: number },
   mode: 'full' | 'trophies_only',
-  available: Set<string>,
+  available: AvailableTrophies,
   nowMs: number
 ): Promise<boolean> {
   const reward = questReward(quest, mode, available);
@@ -363,6 +354,7 @@ export interface QuestState {
   }[];
   next: { days: number; effectivePoints: number; effectiveTrophyId: string | null; hasReward: boolean } | null;
   grants: number[];
+  trophies: { id: string; name: string; nameKey?: string }[];
   quests: {
     id: string;
     name: string;
@@ -389,16 +381,14 @@ export async function evaluateMemberQuests(
   nowMs = Date.now(),
   manualQuestId?: string
 ): Promise<QuestState & { claimed?: boolean; autoClaimed: string[] }> {
-  // The site-wide trophy switch gates trophy grants only. Quests and milestones
-  // can award points while it is off, but never a trophy. When the switch is
-  // off every trophy is treated as unavailable so no trophy is granted.
-  const trophiesOn = await trophiesEnabled(tx);
+  // Quests live on the trophies page: both are off together
+  await requireTrophies(tx);
   const settings = await getQuestSettings(tx);
   const bonus = await getBonusSettings(tx);
   const mode = effectiveRewardsMode(settings.mode, bonus.enabled);
   if (!mode) throw createError({ statusCode: 404 });
 
-  const available = trophiesOn ? await availableTrophies(tx) : new Set<string>();
+  const available = await availableTrophies(tx);
   const rows = await loadActivityRows(tx, userId);
   const streaks = computeStreaks(rows, settings.thresholdSeconds, nowMs);
 
@@ -548,6 +538,7 @@ export async function evaluateMemberQuests(
     ladder,
     next,
     grants: [...granted].sort((a, b) => a - b),
+    trophies: [...available.values()],
     quests: visibleQuests,
     ...(manualQuestId !== undefined ? { claimed: manualClaimed ?? false } : {}),
     autoClaimed,

@@ -9,7 +9,7 @@
 
 import { readOptionalSecret } from '../utils/secrets';
 
-export type TrackerInvalidation = 'users' | 'torrents' | 'settings' | `torrent:${string}` | `torrent-cache:${string}` | `purge-ledger-user:${string}`;
+export type TrackerInvalidation = 'users' | 'torrents' | 'settings' | `torrent:${string}` | `torrent-cache:${string}`;
 
 // ioredis prefixes keys, not pub/sub channels: add the prefix ourselves
 function invalidationChannel(): string {
@@ -29,11 +29,6 @@ export function invalidateTracker(message: TrackerInvalidation): void {
 /** Call after banning, role or passkey changes */
 export function invalidateTrackerUsers(): void {
   invalidateTracker('users');
-}
-
-/** Call after account deletion: purge the tracker's pending ledger for the user. */
-export function invalidateTrackerPurgeLedgerUser(userId: string): void {
-  invalidateTracker(`purge-ledger-user:${userId}`);
 }
 
 /** Call after approving, rejecting or deactivating torrents */

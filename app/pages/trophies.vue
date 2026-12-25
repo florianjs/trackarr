@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <MemberHeading icon="ph:trophy-duotone" :title="t('rewards.title')" :subtitle="t('rewards.intro')">
-      <span class="member-chip"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(trophiesOff.value ? bonusPoints.value : data?.points ?? 0) }) }}</span>
+      <span class="member-chip"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(data?.points ?? 0) }) }}</span>
       <NuxtLink :to="profile" class="btn btn-secondary"><Icon name="ph:user-circle" />{{ t('rewards.edit') }}</NuxtLink>
     </MemberHeading>
     <MemberQuestCard />
@@ -11,7 +11,7 @@
         {{ t(tab.label) }} <span class="num opacity-75">{{ items.filter(tab.test).length + (tab.hidden ? data?.hidden ?? 0 : 0) }}</span>
       </button>
     </div>
-    <p v-if="error && !trophiesOff.value" role="alert">{{ t('common.error') }} <button class="btn" @click="refresh()">{{ t('common.refresh') }}</button></p>
+    <p v-if="error" role="alert">{{ t('common.error') }} <button class="btn" @click="refresh()">{{ t('common.refresh') }}</button></p>
     <p v-else-if="!visible.length && !mysteries" class="card p-6 text-text-secondary">{{ t('bonus.shop.noItems') }}</p>
     <div class="collection">
       <article v-for="item in visible" :key="item.id" class="card reward" :style="{ '--gem': frameColor(item.icon) }">
@@ -24,7 +24,7 @@
         <div v-else-if="item.metric === 'price'" class="my-4 flex gap-2 items-center justify-center num"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(item.target) }) }}</div>
         <template v-else>
         <p class="text-sm text-text-secondary">{{ t(item.metric === 'bio' ? 'rewards.bioLength' : 'rewards.' + item.metric) }}</p>
-        <div class="my-4 space-y-2 num text-sm">
+        <div v-if="item.metric !== 'quest'" class="my-4 space-y-2 num text-sm">
           <div>{{ number(item.value) }} / {{ number(item.target) }}</div>
           <div class="meter"><div :style="{ width: Math.min(100, (item.value) / item.target * 100) + '%' }" /></div>
         </div>
@@ -58,20 +58,8 @@ const { celebrate, condition } = useTrophyToast();
 const notices = useNotificationStore();
 const profile = computed(() => '/users/' + user.value?.id + '?edit=1');
 const { data, error, refresh } = await useFetch('/api/trophies');
-// When the site-wide trophy switch is off, /api/trophies returns 404. Points-
-// only quests and milestones must still be visible, so do not abort the page:
-// hide the trophy list but keep the quest card and the points summary.
-const trophiesOff = computed(() => error.value?.statusCode === 404);
-if (error.value && !trophiesOff.value) throw createError({ statusCode: error.value.statusCode });
-const items = computed(() => trophiesOff.value ? [] : data.value?.items ?? []);
-// When trophies are disabled the /api/trophies endpoint returns 404, so the
-// points chip would show 0. Fetch the live balance from the bonus endpoint
-// instead so the displayed balance stays accurate.
-const bonusPoints = ref(0);
-if (trophiesOff.value) {
-  const { data: bonusData } = await useFetch('/api/bonus/me?summary=1');
-  bonusPoints.value = bonusData.value?.points ?? 0;
-}
+if (error.value?.statusCode === 404) throw createError({ statusCode: 404 });
+const items = computed(() => data.value?.items ?? []);
 type Entry = typeof items.value[number];
 const filter = ref(useRoute().query.tab === 'shop' ? 'shop' : 'all');
 const tabs = [

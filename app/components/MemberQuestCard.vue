@@ -26,13 +26,13 @@
           <div class="flex justify-between gap-2 items-start">
             <div class="flex-1 min-w-0">
               <span class="font-medium">{{ quest.name }}</span>
-              <span v-if="quest.effectiveRewards.trophyId" class="ml-2 text-xs text-text-secondary" :title="t('quests.trophyReward')">🏆 {{ quest.effectiveRewards.trophyId }}</span>
-              <button v-if="quest.claimable" class="btn btn-primary !py-1 text-xs mt-2" @click="claim(quest.id)">{{ t('quests.claim') }}</button>
-              <span v-else-if="quest.claimed" class="text-success text-sm mt-2">{{ t('quests.claimed') }}</span>
+              <span v-if="quest.effectiveRewards.trophyId" class="ml-2 text-xs text-text-secondary" :title="t('quests.trophyReward')"><Icon name="ph:trophy" /> {{ rewardName(quest.effectiveRewards.trophyId) }}</span>
+              <button v-if="quest.claimable" class="btn btn-primary !py-1 text-xs mt-2 ml-2" @click="claim(quest.id)">{{ t('quests.claim') }}</button>
+              <span v-else-if="quest.claimed" class="text-success text-sm mt-2 ml-2">{{ t('quests.claimed') }}</span>
               <p v-if="quest.description" class="text-xs text-text-secondary mt-1">{{ quest.description }}</p>
             </div>
             <div class="text-right">
-              <div class="mt-2 text-xs flex justify-between"><span>{{ formatProgress(quest.progress, quest.unit) }} / {{ formatProgress(quest.target, quest.unit) }}</span><span v-if="quest.effectiveRewards.points > 0">{{ quest.effectiveRewards.points }} {{ t('quests.points') }}</span></div>
+              <div class="mt-2 text-xs flex justify-end gap-3"><span>{{ formatProgress(quest.progress, quest.unit) }} / {{ formatProgress(quest.target, quest.unit) }}</span><span v-if="quest.effectiveRewards.points > 0">{{ quest.effectiveRewards.points }} {{ t('quests.points') }}</span></div>
               <span v-if="quest.effectiveRewards.trophyId && !quest.effectiveRewards.points" class="text-xs text-text-secondary block">{{ t('quests.trophyOnly') }}</span>
             </div>
           </div>
@@ -44,8 +44,13 @@
 </template>
 <script setup lang="ts">
 const { t } = useI18n();
+const trophyName = useTrophyName();
 const { data, refresh } = await useFetch<QuestState>('/api/quests');
 const claimError = ref<string | null>(null);
+const rewardName = (id: string) => {
+  const trophy = data.value?.trophies.find(item => item.id === id);
+  return trophy ? trophyName(trophy) : t('quests.trophyReward');
+};
 const format = (n: number) => Math.round(n).toLocaleString();
 const formatProgress = (value: number, unit: string) => {
   if (unit === 'seconds') {
@@ -60,7 +65,7 @@ async function claim(questId: string) {
   try {
     await $fetch('/api/quests/claim', { method: 'POST', body: { questId } });
     await refresh();
-  } catch (err) {
+  } catch {
     claimError.value = t('quests.claimFailed');
   }
 }
@@ -106,6 +111,7 @@ interface QuestState {
   ladder: { days: number; rewardPoints: number; trophyId: string | null; effectivePoints: number; effectiveTrophyId: string | null; hasReward: boolean; reached: boolean; granted: boolean }[];
   next: { days: number; effectivePoints: number; effectiveTrophyId: string | null; hasReward: boolean } | null;
   grants: number[];
+  trophies: { id: string; name: string; nameKey?: string }[];
   quests: QuestEntry[];
   autoClaimed: string[];
 }

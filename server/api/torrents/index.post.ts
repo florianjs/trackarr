@@ -14,6 +14,7 @@ import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { normalizeTorrent, type NormalizedTorrent } from '../../utils/torrentFile';
 import { parseMediaIds } from '../../../shared/utils/mediaIds';
 import { awardUploadBonus } from '../../utils/bonus';
+import { recordApprovedUpload } from '../../utils/quests';
 import { requireUploader } from '../../utils/uploaderAuth';
 
 // Room for a full MediaInfo report (upload assistant)
@@ -313,6 +314,9 @@ export default defineEventHandler(async (event) => {
   if (canBypassModeration) {
     await awardUploadBonus(db, { id, infoHash, uploaderId: user.id, name }).catch((err) =>
       console.error('[Bonus] Upload bonus failed:', err)
+    );
+    await recordApprovedUpload(db, user.id).catch((err) =>
+      console.error('[Quests] Upload not counted:', err)
     );
   }
 

@@ -6,7 +6,7 @@ import { logAdminAction } from '~~/server/utils/adminLog';
 import { removeAvatarFile } from '~~/server/utils/uploads';
 import { requireModerationTarget } from '~~/server/utils/userModeration';
 import { clearTorznabUserStats, unblockTorznabUser } from '~~/server/utils/torznabStats';
-import { invalidateTrackerPurgeLedgerUser, invalidateTrackerUsers } from '~~/server/tracker/client';
+import { invalidateTrackerUsers } from '~~/server/tracker/client';
 import { deletedUsername, randomDeletedUsername } from '~~/shared/utils/userModeration';
 import { isUniqueViolation } from '~~/server/utils/dbErrors';
 
@@ -67,6 +67,8 @@ export default defineEventHandler(async (event) => {
       await tx.delete(schema.watchlist)
         .where(or(eq(schema.watchlist.userId, target.id), eq(schema.watchlist.uploaderId, target.id)));
       await tx.delete(schema.shoutMutes).where(eq(schema.shoutMutes.userId, target.id));
+      // The tracker skips banned accounts when it writes this activity, so a
+      // flush still pending cannot bring it back (tracker/src/ledger.rs).
       await tx.delete(schema.memberDailyActivity).where(eq(schema.memberDailyActivity.userId, target.id));
       await tx.delete(schema.reseedAnswers).where(eq(schema.reseedAnswers.userId, target.id));
       await tx.delete(schema.questClaims).where(eq(schema.questClaims.userId, target.id));
@@ -96,10 +98,6 @@ export default defineEventHandler(async (event) => {
   await unblockTorznabUser(target.passkey);
   await clearTorznabUserStats(target.passkey);
   invalidateTrackerUsers();
-  // Purge the tracker's in-memory pending ledger for the anonymized user so a
-  // later flush cannot recreate quest or seed activity against the surviving
-  // account row after cascade-deletion removed the DB rows.
-  invalidateTrackerPurgeLedgerUser(target.id);
 
   // The old username is not kept: deleting an account frees and forgets it
   await logAdminAction(event, session.user, {

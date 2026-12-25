@@ -1285,10 +1285,7 @@ export const reseedAnswers = pgTable('reseed_answers', {
   callUntil: bigint('call_until', { mode: 'number' }).notNull(),
   day: date('day', { mode: 'string' }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-}, table => [
-  uniqueIndex('reseed_answers_pk').on(table.userId, table.torrentId, table.callUntil),
-  index('reseed_answers_day_idx').on(table.day),
-]);
+}, table => [uniqueIndex('reseed_answers_pk').on(table.userId, table.torrentId, table.callUntil)]);
 
 export const quests = pgTable('quests', {
   id: text('id').primaryKey(),

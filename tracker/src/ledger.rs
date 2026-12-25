@@ -150,16 +150,6 @@ impl Ledger {
         self.lock().merge(pending);
     }
 
-    /// Remove every pending entry for a user: used when an account is deleted
-    /// so a later flush cannot recreate quest or seed activity for it.
-    pub fn purge_user(&self, user_id: &Arc<str>) {
-        let mut pending = self.lock();
-        pending.users.remove(user_id);
-        pending.seed_time.retain(|(u, _), _| u != user_id);
-        pending.daily_seed.retain(|(u, _), _| u != user_id);
-        pending.reseed_answers.retain(|(u, _, _), _| u != user_id);
-    }
-
     pub async fn flush(&self, pool: &Pool) -> Result<usize, String> {
         let pending = self.take();
         if pending.is_empty() {
@@ -169,29 +159,28 @@ impl Ledger {
             + pending.seed_time.len()
             + pending.daily_seed.len()
             + pending.reseed_answers.len();
-        // The existing accounting (ratios, bonus points, HnR) commits
-        // independently of the quest tables, which may not exist yet if the
-        // tracker starts before the migration has run. A quest-table failure
-        // must not roll back unrelated accounting, and a restart must not lose
-        // the failed quest writes.
+        // Two transactions: ratios, bonus points and HnR commit even when the
+        // quest tables are missing (tracker started before the migration).
+        // Each half is only put back when its own write failed.
         let accounting = write_accounting(pool, &pending).await;
         let quests = write_quests(pool, &pending).await;
-        match (&accounting, &quests) {
-            (Ok(()), Ok(())) => Ok(count),
-            (Err(err), _) | (_, Err(err)) => {
-                let mut to_restore = Pending::default();
-                if accounting.is_err() {
-                    to_restore.users = pending.users.clone();
-                    to_restore.seed_time = pending.seed_time.clone();
-                }
-                if quests.is_err() {
-                    to_restore.daily_seed = pending.daily_seed.clone();
-                    to_restore.reseed_answers = pending.reseed_answers.clone();
-                }
-                self.restore(to_restore);
-                Err(err.clone())
-            }
+        let mut failed = Pending::default();
+        let mut errors = Vec::new();
+        if let Err(err) = accounting {
+            failed.users = pending.users;
+            failed.seed_time = pending.seed_time;
+            errors.push(err);
         }
+        if let Err(err) = quests {
+            failed.daily_seed = pending.daily_seed;
+            failed.reseed_answers = pending.reseed_answers;
+            errors.push(format!("quest activity: {err}"));
+        }
+        if errors.is_empty() {
+            return Ok(count);
+        }
+        self.restore(failed);
+        Err(errors.join("; "))
     }
 }
 
@@ -252,7 +241,7 @@ async fn write_accounting(pool: &Pool, pending: &Pending) -> Result<(), String> 
                    completed_at = CASE WHEN h.seed_time + v.secs >= h.required_seed_time THEN now() ELSE h.completed_at END \
                  FROM unnest($1::text[], $2::text[], $3::int4[]) AS v(user_id, torrent_id, secs) \
                  WHERE h.user_id = v.user_id AND h.torrent_id = v.torrent_id \
-                    AND h.is_exempt = false AND h.completed_at IS NULL",
+                   AND h.is_exempt = false AND h.completed_at IS NULL",
             )
             .await
             .map_err(|e| e.to_string())?;
@@ -267,6 +256,10 @@ async fn write_accounting(pool: &Pool, pending: &Pending) -> Result<(), String> 
 /// Quest writes: daily seed activity and reseed answers. These tables may not
 /// exist yet, so they run in their own transaction and never roll back the
 /// accounting above.
+///
+/// Deleting an account keeps its row, banned, and removes its activity. The
+/// row lock makes this write wait for a deletion in progress and then skip the
+/// account, so a late flush cannot bring the activity back.
 async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
     if pending.daily_seed.is_empty() && pending.reseed_answers.is_empty() {
         return Ok(());
@@ -285,9 +278,14 @@ async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
         }
         let statement = tx
             .prepare_cached(
-                "INSERT INTO member_daily_activity (user_id, day, seed_seconds) \
+                "WITH members AS ( \
+                   SELECT id FROM users WHERE id = ANY($1::text[]) AND NOT is_banned \
+                   ORDER BY id FOR KEY SHARE \
+                 ) \
+                 INSERT INTO member_daily_activity (user_id, day, seed_seconds) \
                  SELECT v.user_id, DATE '1970-01-01' + v.day, v.seconds \
                  FROM unnest($1::text[], $2::int4[], $3::int8[]) AS v(user_id, day, seconds) \
+                 INNER JOIN members m ON m.id = v.user_id \
                  ON CONFLICT (user_id, day) DO UPDATE SET \
                    seed_seconds = member_daily_activity.seed_seconds + EXCLUDED.seed_seconds",
             )
@@ -318,11 +316,15 @@ async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
         // award quest credit even if the tracker's cache is stale.
         let statement = tx
             .prepare_cached(
-                "WITH incoming(user_id, torrent_id, call_until, day) AS ( \
+                "WITH members AS ( \
+                   SELECT id FROM users WHERE id = ANY($1::text[]) AND NOT is_banned \
+                   ORDER BY id FOR KEY SHARE \
+                 ), incoming(user_id, torrent_id, call_until, day) AS ( \
                    SELECT * FROM unnest($1::text[], $2::text[], $3::int8[], $4::int4[]) \
                  ), valid AS ( \
                    SELECT i.user_id, i.torrent_id, i.call_until, i.day \
                    FROM incoming i \
+                   INNER JOIN members m ON m.id = i.user_id \
                    INNER JOIN torrents t ON t.id = i.torrent_id \
                    INNER JOIN source_watch sw ON sw.torrent_id = i.torrent_id \
                       AND sw.call_until IS NOT NULL AND sw.call_until = i.call_until \
