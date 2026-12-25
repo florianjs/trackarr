@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
     targetType: 'settings',
     summary: describeFields('Updated the description policy', changedKeys(before, policy)),
     metadata: {
-      blockExternalLinks: policy.blockExternalLinks,
+      externalLinkMode: policy.externalLinkMode,
       blockExternalImages: policy.blockExternalImages,
       trustedHosts: policy.trustedHosts,
     },

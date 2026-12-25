@@ -6,18 +6,20 @@ import {
   DESCRIPTION_TAGS,
   type DescriptionPolicy,
   descriptionPolicySchema,
+  externalWarningHref,
   filterStyle,
   imageVerdict,
   isTrustedHost,
   linkHostLabel,
   linkVerdict,
   parseDescriptionPolicy,
+  warningDestination,
 } from '../../shared/utils/descriptionPolicy';
 import { bbcodeToHtml } from '../../shared/utils/bbcode';
 import { isPixhostUrl } from '../../server/utils/pixhost';
 
 const SITE = 'https://tracker.example.com';
-const OPEN: DescriptionPolicy = { blockExternalLinks: false, blockExternalImages: false, trustedHosts: [] };
+const OPEN: DescriptionPolicy = { externalLinkMode: 'direct', blockExternalImages: false, trustedHosts: [] };
 
 describe('description markup', () => {
   it('has no tag that restyles the page, collects input or embeds content', () => {
@@ -100,7 +102,7 @@ describe('links', () => {
   });
 
   it('refuses script and data links', () => {
-    for (const href of ['javascript:alert(1)', 'data:text/html,<script>1</script>', ' JaVaScRiPt:alert(1)']) {
+    for (const href of ['javascript:alert(1)', 'data:text/html,<script>1</script>', ' JaVaScRiPt:alert(1)', 'https://user:password@example.org/']) {
       expect(linkVerdict(href, SITE, OPEN)).toEqual({ kind: 'invalid' });
     }
   });
@@ -117,9 +119,19 @@ describe('links', () => {
     expect(linkVerdict('https://pixhost.to/show/123/a.png', SITE).kind).toBe('ok');
   });
 
-  it('allows them when the admin turned the block off', () => {
+  it('allows them when the admin chooses direct opening', () => {
     expect(linkVerdict('https://example.org/a?b=1', SITE, OPEN)).toEqual({ kind: 'ok', href: 'https://example.org/a?b=1' });
     expect(linkVerdict('https://example.org/', SITE, { ...OPEN, blockExternalImages: true }).kind).toBe('ok');
+  });
+
+  it('warns through a fragment-only local route before opening an external site', () => {
+    const policy: DescriptionPolicy = { ...OPEN, externalLinkMode: 'warn' };
+    const verdict = linkVerdict('https://example.org/a?b=1', SITE, policy);
+    expect(verdict).toEqual({ kind: 'warn', href: 'https://example.org/a?b=1', host: 'example.org' });
+    expect(externalWarningHref('https://example.org/a?b=1')).toBe('/out#to=https%3A%2F%2Fexample.org%2Fa%3Fb%3D1');
+    expect(warningDestination(externalWarningHref('https://example.org/a?b=1').slice(4), SITE)?.href).toBe('https://example.org/a?b=1');
+    expect(warningDestination('#to=https%3A%2F%2Fuser%3Apassword%40example.org', SITE)).toBeNull();
+    expect(warningDestination('#to=%2Ftorrents%2Fabc', SITE)).toBeNull();
   });
 });
 
@@ -142,7 +154,7 @@ describe('trusted hosts', () => {
 
 describe('stored policy', () => {
   it('blocks by default', () => {
-    expect(DEFAULT_DESCRIPTION_POLICY.blockExternalLinks).toBe(true);
+    expect(DEFAULT_DESCRIPTION_POLICY.externalLinkMode).toBe('block');
     expect(DEFAULT_DESCRIPTION_POLICY.blockExternalImages).toBe(true);
     expect(parseDescriptionPolicy(null)).toEqual(DEFAULT_DESCRIPTION_POLICY);
     expect(parseDescriptionPolicy('not json')).toEqual(DEFAULT_DESCRIPTION_POLICY);
@@ -150,8 +162,11 @@ describe('stored policy', () => {
   });
 
   it('reads back what an admin saved', () => {
-    const saved = { blockExternalLinks: false, blockExternalImages: true, trustedHosts: ['imgur.com'] };
+    const saved = { externalLinkMode: 'warn', blockExternalImages: true, trustedHosts: ['imgur.com'] };
     expect(parseDescriptionPolicy(JSON.stringify(saved))).toEqual(saved);
+    expect(parseDescriptionPolicy(JSON.stringify({ blockExternalLinks: false, blockExternalImages: true, trustedHosts: ['imgur.com'] }))).toEqual({
+      externalLinkMode: 'direct', blockExternalImages: true, trustedHosts: ['imgur.com'],
+    });
   });
 
   it('normalizes hosts and refuses what is not a host name', () => {
