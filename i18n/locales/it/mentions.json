@@ -5,6 +5,7 @@
     "new": "Nuovo",
     "empty": "Nessuno ti ha ancora menzionato.",
     "failed": "Impossibile caricare le menzioni",
-    "suggestions": "Membri corrispondenti"
+    "suggestions": "Membri corrispondenti",
+    "tooLong": "Il messaggio è troppo lungo per aggiungere questo nome"
   }
 }

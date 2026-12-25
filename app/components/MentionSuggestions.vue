@@ -17,6 +17,7 @@ import { MENTION_ALL, mentionAt } from '~~/shared/utils/mentions';
 const props = defineProps<{ field?: HTMLTextAreaElement | null; all?: boolean }>();
 const text = defineModel<string>({ required: true });
 const { t } = useI18n();
+const notifications = useNotificationStore();
 const id = useId();
 const names = ref<string[]>([]);
 const index = ref(0);
@@ -30,7 +31,9 @@ function close() {
 function read() {
   const el = field.value;
   typed.value = (el && el.selectionStart === el.selectionEnd && mentionAt(el.value, el.selectionStart)?.query) || '';
-  if (!typed.value) names.value = [];
+  // Until the answer for the new letters arrives, keep only the names that still match
+  names.value = typed.value ? names.value.filter((name) => name.toLowerCase().startsWith(typed.value.toLowerCase())) : [];
+  index.value = 0;
 }
 watchDebounced(typed, async (query) => {
   if (!query) return;
@@ -46,7 +49,12 @@ async function choose(name: string) {
   close();
   if (!el || !at) return;
   const caret = at.start + name.length + 2;
-  text.value = `${el.value.slice(0, at.start)}@${name} ${el.value.slice(el.selectionStart).replace(/^ /, '')}`;
+  const next = `${el.value.slice(0, at.start)}@${name} ${el.value.slice(el.selectionStart).replace(/^ /, '')}`;
+  if (el.maxLength > 0 && next.length > el.maxLength) {
+    notifications.warning(t('mentions.tooLong'));
+    return;
+  }
+  text.value = next;
   await nextTick();
   el.focus();
   el.setSelectionRange(caret, caret);

@@ -67,7 +67,7 @@
               </div>
               <ReplyQuote v-if="m.quote" :quote="m.quote" class="mt-1" @click="showOriginal(m.quote.id)" />
               <!-- Plain text: interpolated, never rendered as HTML -->
-              <p v-if="m.body !== null" class="text-sm text-text-primary whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed mt-0.5"><MentionText :text="m.body" /></p>
+              <p v-if="m.body !== null" class="text-sm text-text-primary whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed mt-0.5"><MentionText :text="m.body" :everyone="m.author.isStaff" /></p>
               <p v-else class="text-sm italic text-text-muted">
                 {{ m.deleted === 'moderation' ? t('shoutbox.deletedByModeration') : t('shoutbox.deleted') }}
               </p>
@@ -338,6 +338,7 @@ async function loadFeed(initial: boolean) {
   version.value = data.version;
   loadError.value = '';
   if (initial || stickToBottom.value) scrollToBottom();
+  if (initial) void showTarget();
 }
 
 /** Messages loaded with "earlier" that a refresh of the latest page would drop */
@@ -441,6 +442,16 @@ function startReply(m: Shout) {
   replyingTo.value = { id: m.id, name: m.author.username };
   field.value?.focus();
 }
+
+/** The message a mention leads to: /shoutbox?channel=general#shout-<id> */
+async function showTarget() {
+  const id = props.embedded ? undefined : /^#shout-([\da-f-]{36})$/.exec(route.hash)?.[1];
+  const slug = channels.value.find((channel) => channel.id === activeId.value)?.slug;
+  if (!id || !feed.value || slug !== route.query.channel) return;
+  await nextTick(); // After the scroll to the latest message
+  await showOriginal(id);
+}
+watch(() => route.hash, showTarget);
 
 /** Show the message a reply quotes, loading earlier ones when needed */
 const MAX_LOOKBACK = 20;

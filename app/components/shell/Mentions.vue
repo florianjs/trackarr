@@ -14,7 +14,7 @@
       <p v-else-if="!items.length" class="p-4 text-sm text-text-muted">{{ t('mentions.empty') }}</p>
       <ul v-else class="max-h-96 overflow-y-auto divide-y divide-border">
         <li v-for="item in items" :key="item.id">
-          <NuxtLink :to="item.to" class="block px-4 py-3 hover:bg-bg-hover/50" @click="open = false">
+          <NuxtLink :to="item.to" :external="item.kind === 'comment'" class="block px-4 py-3 hover:bg-bg-hover/50" @click="open = false">
             <span class="flex items-center gap-2 text-sm">
               <span v-if="item.unread" class="w-2 h-2 rounded-full bg-free shrink-0"><span class="sr-only">{{ t('mentions.new') }}</span></span>
               <strong class="font-medium truncate">{{ item.author.username }}</strong>
@@ -44,18 +44,25 @@ const open = ref(false);
 const failed = ref(false);
 const items = ref<Items>();
 
+// Closed, left or opened again: what the older request brings back is ignored
+let request = 0;
+watch(open, () => { request++; }, { flush: 'sync' });
+onUnmounted(() => { request++; });
+
 async function toggle() {
   open.value = !open.value;
   if (!open.value) return;
+  const current = request;
   failed.value = false;
   try {
     const latest = await $fetch('/api/mentions');
+    if (current !== request) return;
     items.value = latest;
     if (!latest.some((item) => item.unread)) return;
-    await $fetch('/api/mentions/read', { method: 'POST' });
-    unread.value = 0;
+    await $fetch('/api/mentions/read', { method: 'POST', body: { last: latest[0]!.id } });
+    if (current === request) unread.value = 0;
   } catch {
-    failed.value = !items.value;
+    if (current === request) failed.value = !items.value;
   }
 }
 onClickOutside(root, () => { open.value = false; });

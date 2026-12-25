@@ -5,6 +5,7 @@
     "new": "Neu",
     "empty": "Bisher hat Sie niemand erwähnt.",
     "failed": "Erwähnungen konnten nicht geladen werden",
-    "suggestions": "Passende Mitglieder"
+    "suggestions": "Passende Mitglieder",
+    "tooLong": "Die Nachricht ist zu lang, um diesen Namen hinzuzufügen"
   }
 }
