@@ -32,7 +32,7 @@
     <div v-if="!isPreview" class="space-y-0">
       <!-- Toolbar -->
       <div class="flex flex-wrap items-center gap-1 p-1 bg-bg-tertiary border border-border rounded-t-sm border-b-0">
-        <template v-for="(group, index) in GROUPS" :key="index">
+        <template v-for="(group, index) in groups" :key="index">
           <div v-if="index > 0" class="w-px h-3 bg-border mx-1"></div>
           <button
             v-for="button in group"
@@ -49,6 +49,7 @@
 
         <div class="w-px h-3 bg-border mx-1"></div>
         <select
+          v-if="!noHtml"
           class="toolbar-select"
           :title="t('markdown.textSize')"
           :aria-label="t('markdown.textSize')"
@@ -58,6 +59,7 @@
           <option v-for="size in 7" :key="size" :value="size">{{ size }}</option>
         </select>
         <input
+          v-if="!noHtml"
           type="color"
           class="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
           :title="t('editor.textColor')"
@@ -122,7 +124,7 @@
 
 <script setup lang="ts">
 import { onClickOutside } from '@vueuse/core';
-import { looksLikeBbcode } from '~~/shared/utils/bbcode';
+import { forumUsesBbcode, looksLikeBbcode } from '~~/shared/utils/bbcode';
 import {
   DESCRIPTION_EMOJIS,
   applyToolbarAction,
@@ -196,8 +198,15 @@ const GROUPS: ToolbarButton[][] = [
 // A description holding BBCode tags is rendered as BBCode as a whole
 // (app/utils/markdown.ts): the buttons follow, whatever was chosen
 const chosen = ref<DescriptionSyntax>('markdown');
-const usesBbcode = computed(() => looksLikeBbcode(model.value ?? ''));
+const usesBbcode = computed(() => (props.forumPreview ? forumUsesBbcode : looksLikeBbcode)(model.value ?? ''));
 const syntax = computed<DescriptionSyntax>(() => (usesBbcode.value ? 'bbcode' : chosen.value));
+
+// In Markdown these insert HTML tags, which the forum shows as text
+const HTML_ACTIONS: ToolbarAction[] = ['underline', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'spoiler'];
+const noHtml = computed(() => props.forumPreview && syntax.value === 'markdown');
+const groups = computed(() => noHtml.value
+  ? GROUPS.map(group => group.filter(button => !HTML_ACTIONS.includes(button.action))).filter(group => group.length)
+  : GROUPS);
 
 const placeholders = computed<ToolbarPlaceholders>(() => ({
   bold: t('markdown.placeholders.bold'),

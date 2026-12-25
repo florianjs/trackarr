@@ -1,6 +1,6 @@
 import { Marked, marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { bbcodeToHtml, escapeHtml, looksLikeBbcode } from '~~/shared/utils/bbcode';
+import { bbcodeToHtml, capSpaces, escapeHtml, forumUsesBbcode, looksLikeBbcode, orPlainText } from '~~/shared/utils/bbcode';
 import {
   DEFAULT_DESCRIPTION_POLICY,
   DESCRIPTION_ATTRS,
@@ -8,6 +8,7 @@ import {
   type DescriptionPolicy,
   filterStyle,
   imageVerdict,
+  linkHostLabel,
   linkVerdict,
 } from '~~/shared/utils/descriptionPolicy';
 
@@ -72,6 +73,12 @@ function installHooks(): void {
       node.setAttribute('href', verdict.href);
       node.setAttribute('target', '_blank');
       node.setAttribute('rel', 'nofollow noopener noreferrer');
+      const host = linkHostLabel(node.textContent ?? '', verdict.href, origin, activePolicy);
+      if (host) {
+        const label = node.ownerDocument.createElement('small');
+        label.textContent = ` (${host})`;
+        node.append(label);
+      }
     }
   });
 }
@@ -96,7 +103,7 @@ export function renderMarkdown(
   policy: DescriptionPolicy = DEFAULT_DESCRIPTION_POLICY
 ): string {
   if (!source || import.meta.server) return '';
-  return sanitize(marked.parse(source, { async: false }), policy);
+  return sanitize(orPlainText(source, (text) => marked.parse(text, { async: false })), policy);
 }
 
 /**
@@ -119,6 +126,7 @@ export function renderDescription(
  * Marked HTML tokens, so inline and fenced code retain their normal semantics.
  */
 const forumMarkdown = new Marked({
+  breaks: true, // Posts written before Markdown keep their lines
   renderer: {
     html: ({ text }) => escapeHtml(text),
   },
@@ -129,6 +137,6 @@ export function renderForumDescription(
   policy: DescriptionPolicy = DEFAULT_DESCRIPTION_POLICY
 ): string {
   if (!source || import.meta.server) return '';
-  if (looksLikeBbcode(source)) return sanitize(bbcodeToHtml(source), policy);
-  return sanitize(forumMarkdown.parse(source, { async: false }), policy);
+  if (forumUsesBbcode(source)) return sanitize(bbcodeToHtml(source), policy);
+  return sanitize(orPlainText(source, (text) => forumMarkdown.parse(capSpaces(text), { async: false })), policy);
 }

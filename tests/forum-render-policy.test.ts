@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { Marked } from 'marked';
 import { describe, expect, it } from 'vitest';
-import { escapeHtml } from '../shared/utils/bbcode';
+import { escapeHtml, forumUsesBbcode } from '../shared/utils/bbcode';
 
 const read = (path: string) => readFile(new URL('../' + path, import.meta.url), 'utf8');
 const forumMarkdown = new Marked({
+  breaks: true,
   renderer: {
     html: ({ text }) => escapeHtml(text),
   },
@@ -27,6 +28,24 @@ describe('forum rendering policy', () => {
     expect(render(code)).toContain('&lt;b&gt;code&lt;/b&gt;');
   });
 
+  it('keeps the lines of posts written before Markdown', async () => {
+    expect(forumMarkdown.parse('one\ntwo', { async: false })).toBe('<p>one<br>two</p>\n');
+    expect(await read('app/utils/markdown.ts')).toContain('breaks: true');
+  });
+
+  it('finds BBCode outside Markdown code only', () => {
+    for (const text of ['[b]x[/b]', 'one\n[hr]\ntwo', '`a` then [i]x[/i]', '```\ncode\n```\n[b]x[/b]']) {
+      expect(forumUsesBbcode(text), text).toBe(true);
+    }
+    for (const text of ['# Title', 'write `[b]x[/b]`', '```\n[b]x[/b]\n[hr]\n```', '~~~\n[b]x[/b]', 'the [hr] tag']) {
+      expect(forumUsesBbcode(text), text).toBe(false);
+    }
+    const start = performance.now();
+    forumUsesBbcode('```\n`'.repeat(10_000));
+    forumUsesBbcode('`'.repeat(50_000));
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('keeps the forum strict until the administrator policy arrives', async () => {
     const [topic, policy] = await Promise.all([
       read('app/pages/forum/topic/[id].vue'),
@@ -43,6 +62,6 @@ describe('forum rendering policy', () => {
 
     expect(markdown).toContain('const forumMarkdown = new Marked');
     expect(markdown).toContain('html: ({ text }) => escapeHtml(text)');
-    expect(markdown).toContain('forumMarkdown.parse(source, { async: false })');
+    expect(markdown).toContain('orPlainText(source, (text) => forumMarkdown.parse(capSpaces(text), { async: false }))');
   });
 });

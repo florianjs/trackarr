@@ -182,3 +182,14 @@
     padding: 0.45rem 0.55rem;
   }
 }
+
+/*
+ * The real host after a link to another site (app/utils/markdown.ts). The
+ * author's colour, size or text direction must not hide or reverse it.
+ */
+a[rel~="nofollow"] > small:last-child {
+  color: rgb(var(--ink-2));
+  direction: ltr;
+  font-size: 0.8125rem;
+  unicode-bidi: isolate;
+}
