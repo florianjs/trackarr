@@ -127,7 +127,7 @@
               :class="m.mine ? 'mine' : 'bg-bg-primary border border-border text-text-primary'"
             >
               <!-- Plain text: interpolated, never rendered as HTML -->
-              <p class="whitespace-pre-wrap break-words">{{ m.body }}</p>
+              <p class="whitespace-pre-wrap break-words"><MentionText :text="m.body" /></p>
               <p class="num text-2xs text-text-muted mt-1 text-end">{{ formatTime(m.createdAt) }}</p>
             </div>
           </div>

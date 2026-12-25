@@ -15,6 +15,7 @@ vi.mock('../server/db', () => ({
   schema: { memberPreferences: { userId: 'user_id' } },
 }));
 vi.mock('../server/utils/shoutbox', () => ({ homeAnnouncements: mocks.messages }));
+vi.mock('../server/utils/mentions', () => ({ listMentions: async () => [{}, {}] }));
 vi.mock('../server/utils/unreadCount', () => ({ unreadCount: mocks.unread }));
 vi.mock('../server/utils/settings', () => ({
   getFreeleechState: mocks.freeleech,
@@ -44,6 +45,7 @@ describe('member bar', () => {
     mocks.enabled.mockResolvedValue(false);
     mocks.freeleech.mockResolvedValue({ active: false, until: 'expired' });
     expect(await notices('alice')).toEqual({
+      mentions: 2,
       site: null, channel: null, unread: 3, freeleech: { active: false, until: null },
     });
     expect((await notices('bob')).unread).toBe(0);

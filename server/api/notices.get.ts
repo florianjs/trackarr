@@ -4,6 +4,7 @@ import type { ShoutViewer } from '../utils/shoutboxRules';
 import { homeAnnouncements } from '../utils/shoutbox';
 import type { AuthUserState } from '../utils/adminAuth';
 import { recordPresence } from '../utils/onlineMembers';
+import { listMentions } from '../utils/mentions';
 import { unreadCount } from '../utils/unreadCount';
 import { getFreeleechState, getAnnouncementMessage, getAnnouncementType, getSetting, isAnnouncementEnabled, SETTINGS_KEYS } from '../utils/settings';
 
@@ -14,13 +15,15 @@ export default defineEventHandler(async event => {
   void recordPresence(user.id).catch(() => undefined);
   // No optional notice may suppress a change in charging policy. Null means
   // unavailable, distinct from a confirmed count of zero or inactive policy.
-  const [unread, freeleech, notices] = await Promise.all([
+  const [unread, mentions, freeleech, notices] = await Promise.all([
     unreadCount(user.id).catch(() => null),
+    listMentions(viewer, true).then(items => items.length).catch(() => null),
     getFreeleechState().catch(() => null),
     memberAnnouncements(viewer).catch(() => ({ site: null, channel: null })),
   ]);
   return {
     unread,
+    mentions,
     freeleech: freeleech && { active: freeleech.active, until: freeleech.active ? freeleech.until : null },
     ...notices,
   };

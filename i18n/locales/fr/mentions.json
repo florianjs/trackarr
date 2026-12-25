@@ -1,0 +1,11 @@
+{
+  "mentions": {
+    "title": "Mentions",
+    "unread": "{count} nouvelle mention | {count} nouvelles mentions",
+    "new": "Nouveau",
+    "empty": "Personne ne vous a encore mentionné.",
+    "failed": "Impossible de charger vos mentions",
+    "suggestions": "Membres correspondants",
+    "tooLong": "Le message est trop long pour ajouter ce nom"
+  }
+}
