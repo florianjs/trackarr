@@ -53,6 +53,7 @@ describe('forum rendering policy', () => {
     ]);
 
     expect(topic).toContain('renderForumDescription(post.content, forumDescriptionPolicy)');
+    expect(policy).toContain("externalLinkMode: 'block'");
     expect(policy).toContain('trustedHosts: []');
     expect(policy).toContain('data.value ?? LOADING_FORUM_POLICY');
   });

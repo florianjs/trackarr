@@ -1401,6 +1401,16 @@
       "shared": "Data shared"
     }
   },
+  "externalLink": {
+    "title": "You are leaving this tracker",
+    "intro": "Review the destination before opening an external site.",
+    "host": "Destination host",
+    "address": "Address",
+    "privacy": "The destination is contacted only after you continue.",
+    "back": "Go back",
+    "continue": "Continue",
+    "invalid": "This external address is unavailable or invalid."
+  },
   "poster": {
     "bannerHint": "PNG, JPEG, WebP · 10 MB · 3:1",
     "artHint": "PNG, JPEG, WebP · 10 MB · 2:3 / 3:1",

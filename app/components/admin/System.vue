@@ -367,7 +367,7 @@ async function loadMissedReleases() {
 // Release notes come from the project's GitHub: links stay clickable, images
 // from other sites are not loaded (they would learn the admin's address)
 const RELEASE_NOTES_POLICY: DescriptionPolicy = {
-  blockExternalLinks: false,
+  externalLinkMode: 'direct',
   blockExternalImages: true,
   trustedHosts: ['github.com'],
 };

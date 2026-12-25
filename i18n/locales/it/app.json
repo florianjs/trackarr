@@ -1401,6 +1401,16 @@
       "shared": "Dati condivisi"
     }
   },
+  "externalLink": {
+    "title": "Stai per uscire dal tracker",
+    "intro": "Controlla la destinazione prima di aprire un sito esterno.",
+    "host": "Host di destinazione",
+    "address": "Indirizzo",
+    "privacy": "La destinazione viene contattata solo dopo la conferma.",
+    "back": "Indietro",
+    "continue": "Continua",
+    "invalid": "Questo indirizzo esterno non è disponibile o non è valido."
+  },
   "poster": {
     "bannerHint": "PNG, JPEG, WebP · 10 MB · 3:1",
     "artHint": "PNG, JPEG, WebP · 10 MB · 2:3 / 3:1",

@@ -10,6 +10,7 @@ import {
   imageVerdict,
   linkHostLabel,
   linkVerdict,
+  externalWarningHref,
 } from '~~/shared/utils/descriptionPolicy';
 
 // Formatting only: no <style>, <form> or inputs, no class or id, and the
@@ -68,6 +69,12 @@ function installHooks(): void {
         if (!node.textContent?.includes(verdict.href)) {
           node.append(node.ownerDocument.createTextNode(` (${verdict.href})`));
         }
+        return;
+      }
+      if (verdict.kind === 'warn') {
+        node.setAttribute('href', externalWarningHref(verdict.href));
+        node.removeAttribute('target');
+        node.removeAttribute('rel');
         return;
       }
       node.setAttribute('href', verdict.href);
