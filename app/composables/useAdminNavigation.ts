@@ -25,7 +25,7 @@ export function useAdminNavigation() {
       page('reports', 'flag'), page('hnr', 'lightning'), page('categories', 'folders'), page('tags', 'tag'),
     ] },
     { label: 'admin.layout.economy', items: [
-      page('bonus', 'coins', 'bonus.adminNav'), page('trophies', 'trophy'),
+      page('bonus', 'coins', 'bonus.adminNav'), page('trophies', 'trophy'), page('quests', 'target', 'quests.nav'),
       page('payments', 'credit-card', 'payments.adminNav'),
     ] },
     { label: 'admin.layout.site', items: [

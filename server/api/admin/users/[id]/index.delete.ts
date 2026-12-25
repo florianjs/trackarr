@@ -67,6 +67,12 @@ export default defineEventHandler(async (event) => {
       await tx.delete(schema.watchlist)
         .where(or(eq(schema.watchlist.userId, target.id), eq(schema.watchlist.uploaderId, target.id)));
       await tx.delete(schema.shoutMutes).where(eq(schema.shoutMutes.userId, target.id));
+      // The tracker skips banned accounts when it writes this activity, so a
+      // flush still pending cannot bring it back (tracker/src/ledger.rs).
+      await tx.delete(schema.memberDailyActivity).where(eq(schema.memberDailyActivity.userId, target.id));
+      await tx.delete(schema.reseedAnswers).where(eq(schema.reseedAnswers.userId, target.id));
+      await tx.delete(schema.questClaims).where(eq(schema.questClaims.userId, target.id));
+      await tx.delete(schema.streakMilestoneGrants).where(eq(schema.streakMilestoneGrants.userId, target.id));
       await tx
         .delete(schema.ipHoldPeers)
         .where(

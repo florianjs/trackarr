@@ -56,7 +56,9 @@
       "bounty_contribute": "バウンティへの寄付",
       "bounty_reward": "バウンティ報酬",
       "bounty_refund": "バウンティの返金",
-      "admin": "調整"
+      "admin": "調整",
+      "quest_reward": "クエスト報酬",
+      "streak_milestone": "連続日数マイルストーン"
     },
     "avatar": {
       "title": "アバター",

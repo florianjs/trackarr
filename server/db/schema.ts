@@ -5,6 +5,7 @@ import {
   integer,
   bigint,
   boolean,
+  date,
   index,
   uniqueIndex,
   type AnyPgColumn,
@@ -1265,6 +1266,60 @@ export const memberCosmetics = pgTable('member_cosmetics', {
   variant: integer('variant').notNull(),
   equipped: boolean('equipped').notNull().default(false),
 }, table => [uniqueIndex('cosmetic_owner_idx').on(table.userId, table.type, table.variant)]);
+
+// ============================================================================
+// Seed streaks & quests (issue #265)
+// ============================================================================
+
+export const memberDailyActivity = pgTable('member_daily_activity', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  day: date('day', { mode: 'string' }).notNull(),
+  seedSeconds: bigint('seed_seconds', { mode: 'number' }).notNull().default(0),
+  approvedUploads: integer('approved_uploads').notNull().default(0),
+  reseedAnswers: integer('reseed_answers').notNull().default(0),
+}, table => [uniqueIndex('member_daily_activity_pk').on(table.userId, table.day)]);
+
+export const reseedAnswers = pgTable('reseed_answers', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  torrentId: text('torrent_id').notNull().references(() => torrents.id, { onDelete: 'cascade' }),
+  callUntil: bigint('call_until', { mode: 'number' }).notNull(),
+  day: date('day', { mode: 'string' }).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, table => [uniqueIndex('reseed_answers_pk').on(table.userId, table.torrentId, table.callUntil)]);
+
+export const quests = pgTable('quests', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  cadence: text('cadence').$type<import('../../shared/utils/quests').QuestCadence>().notNull(),
+  metric: text('metric').$type<import('../../shared/utils/quests').QuestMetric>().notNull(),
+  target: doublePrecision('target').notNull(),
+  rewardPoints: integer('reward_points').notNull().default(0),
+  rewardTrophyId: text('reward_trophy_id').references(() => trophies.id, { onDelete: 'set null' }),
+  enabled: boolean('enabled').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, table => [index('quests_enabled_idx').on(table.enabled, table.cadence, table.sortOrder)]);
+
+export const questClaims = pgTable('quest_claims', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  questId: text('quest_id').notNull().references(() => quests.id, { onDelete: 'cascade' }),
+  periodStart: date('period_start', { mode: 'string' }).notNull(),
+  claimedAt: timestamp('claimed_at').defaultNow().notNull(),
+}, table => [uniqueIndex('quest_claims_pk').on(table.userId, table.questId, table.periodStart)]);
+
+export const streakMilestoneGrants = pgTable('streak_milestone_grants', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  days: integer('days').notNull(),
+  grantedAt: timestamp('granted_at').defaultNow().notNull(),
+}, table => [uniqueIndex('streak_milestone_grants_pk').on(table.userId, table.days)]);
+
+export type MemberDailyActivity = typeof memberDailyActivity.$inferSelect;
+export type ReseedAnswer = typeof reseedAnswers.$inferSelect;
+export type Quest = typeof quests.$inferSelect;
+export type QuestClaim = typeof questClaims.$inferSelect;
+export type StreakMilestoneGrant = typeof streakMilestoneGrants.$inferSelect;
 
 // Separate from the release so catalogue queries never return this index.
 export const seedFingerprints = pgTable('seed_fingerprints', {

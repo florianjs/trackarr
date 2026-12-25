@@ -31,7 +31,7 @@
           </label>
           <label>{{ t('rewards.threshold') }}<input v-model.number="draft.target" class="input w-full" type="number" :step="step" :min="step" :max="maximum" required /></label>
         </div>
-        <label v-if="draft.metric !== 'price'" class="flex gap-2 items-center">
+        <label v-if="!['price', 'quest'].includes(draft.metric)" class="flex gap-2 items-center">
           <input v-model="draft.secret" type="checkbox" />{{ t('rewards.secret') }}
         </label>
         <div class="art-picker">
@@ -142,7 +142,7 @@ async function pickImage() {
 const step = computed(() => ['gib', 'ratio'].includes(draft.value?.metric ?? '') ? 0.01 : 1);
 const maximum = computed(() => {
   switch (draft.value?.metric) {
-    case 'avatar': return 1;
+    case 'avatar': case 'quest': return 1;
     case 'bio': return 300;
     case 'filters': return 30;
     default: return 1000000000;
@@ -150,7 +150,7 @@ const maximum = computed(() => {
 });
 watch(() => draft.value?.metric, metric => {
   if (!draft.value) return;
-  if (metric === 'price') draft.value.secret = false;
+  if (metric === 'price' || metric === 'quest') draft.value.secret = false;
   if (draft.value.target > maximum.value) draft.value.target = maximum.value;
 });
 async function edit(item?: Trophy) {

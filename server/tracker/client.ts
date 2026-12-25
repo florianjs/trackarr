@@ -9,7 +9,7 @@
 
 import { readOptionalSecret } from '../utils/secrets';
 
-export type TrackerInvalidation = 'users' | 'torrents' | 'settings' | `torrent:${string}`;
+export type TrackerInvalidation = 'users' | 'torrents' | 'settings' | `torrent:${string}` | `torrent-cache:${string}`;
 
 // ioredis prefixes keys, not pub/sub channels: add the prefix ourselves
 function invalidationChannel(): string {
@@ -39,6 +39,11 @@ export function invalidateTrackerTorrents(): void {
 /** Torrent deleted: the tracker also drops its swarm */
 export function invalidateTrackerTorrent(infoHash: string): void {
   invalidateTracker(`torrent:${infoHash.toLowerCase()}`);
+}
+
+/** Reseed-call changed: evict only the cached row, keep the swarm */
+export function invalidateTrackerTorrentCache(infoHash: string): void {
+  invalidateTracker(`torrent-cache:${infoHash.toLowerCase()}`);
 }
 
 const INTERNAL_TIMEOUT_MS = 2000;

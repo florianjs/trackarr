@@ -11,7 +11,7 @@ use time::OffsetDateTime;
 
 use crate::abuse::{self, FailureLimiter};
 use crate::config::Config;
-use crate::credit::{self, SeedingSets};
+use crate::credit::{self, SeedClock, SeedingSets};
 use crate::crypto::hash_ip;
 use crate::discovery::Discovery;
 use crate::events::{AbuseEvent, AbuseEvents};
@@ -32,6 +32,13 @@ use crate::swarms::{Applied, Outcome, PeerUpdate, Swarms};
 mod tests;
 
 const INTERNAL_ERROR: &str = "Internal tracker error";
+
+/// Eligible seeding time for one announce and the bonus points it earns.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SeedingCredit {
+    pub seconds: u64,
+    pub points: f64,
+}
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -54,6 +61,7 @@ pub struct Tracker {
     pub limiter: FailureLimiter,
     pub events: AbuseEvents,
     seeding: SeedingSets,
+    seed_clock: SeedClock,
     ip_secret: String,
     settings: RwLock<Arc<Settings>>,
     /// Successful announces since start
@@ -127,6 +135,7 @@ impl Tracker {
             pool,
             ledger: Ledger::default(),
             seeding: SeedingSets::default(),
+            seed_clock: SeedClock::default(),
             ip_secret,
             settings: RwLock::new(Arc::new(settings)),
         }
@@ -363,9 +372,10 @@ impl Tracker {
         let seeding = request.is_seeder();
         let elapsed_seconds = outcome.seed_seconds;
 
-        // Bonus points for seeding; never block the announce on it
-        let bonus = if elapsed_seconds > 0 {
-            self.seeding_bonus(
+        // Verify and count eligible seeding time even when bonus points are off;
+        // points are only paid while bonus is enabled with a positive rate.
+        let seeding_credit = if elapsed_seconds > 0 {
+            self.seeding_credit(
                 user,
                 torrent,
                 &request.info_hash,
@@ -375,8 +385,41 @@ impl Tracker {
             )
             .await
         } else {
-            0.0
+            SeedingCredit::default()
         };
+        let bonus = seeding_credit.points;
+
+        // Split credited seed time at UTC midnight so each day gets its share.
+        // An announce spanning midnight must not push all seconds into the later day.
+        if seeding_credit.seconds > 0 && settings.quests_enabled {
+            // Real hours: torrents seeded at the same time count once
+            let fresh = self
+                .seed_clock
+                .count(user.owner, seeding_credit.seconds, now);
+            for (mut from, to) in fresh {
+                while from < to {
+                    let day = from / ledger::DAY_SECONDS;
+                    let until = to.min((day + 1) * ledger::DAY_SECONDS);
+                    self.ledger
+                        .add_daily_seed(&user.id, day as i64, (until - from) as i64);
+                    from = until;
+                }
+            }
+            // Credit a reseed answer for the seeding announce while the call
+            // is still open; the ledger deduplicates by user, torrent and call.
+            if let Some(call_until) = seeding
+                .then_some(torrent.call_until)
+                .flatten()
+                .filter(|until| *until > 0 && (*until as u64) > now)
+            {
+                self.ledger.add_reseed_answer(
+                    &user.id,
+                    &torrent.id,
+                    call_until,
+                    ledger::utc_day(now),
+                );
+            }
+        }
 
         // A lab operator can isolate two entire synthetic swarms. This never
         // depends on a partner claim, the current peer list or a live lease.
@@ -438,33 +481,30 @@ impl Tracker {
         }
     }
 
-    /// Points only for torrents the user really holds (`left=0` is client
-    /// supplied), capped in number of torrents earning at once.
-    async fn seeding_bonus(
+    /// Eligible seeding time and bonus points for the torrents the user really
+    /// holds (`left=0` is client supplied), capped in number of torrents
+    /// counting at once. Points need bonus enabled.
+    async fn seeding_credit(
         &self,
         user: &TrackerUser,
         torrent: &TrackerTorrent,
-        info_hash: &crate::query::Hash,
+        info_hash: &Hash,
         settings: &Settings,
         elapsed_seconds: u64,
         now: u64,
-    ) -> f64 {
-        if !settings.bonus_enabled || settings.bonus_points_per_seed_day <= 0.0 {
-            return 0.0;
-        }
-        let points =
-            credit::compute_seed_points(elapsed_seconds, settings.bonus_points_per_seed_day);
-        if points <= 0.0 || !torrent.is_approved {
-            return 0.0;
+    ) -> SeedingCredit {
+        let pays = settings.bonus_enabled && settings.bonus_points_per_seed_day > 0.0;
+        if elapsed_seconds == 0 || !torrent.is_approved || !(pays || settings.quests_enabled) {
+            return SeedingCredit::default();
         }
         let is_uploader = torrent.uploader_id.as_ref() == Some(&user.id);
         if !is_uploader {
             match self.lookups.has_snatched(&user.id, &torrent.id).await {
                 Ok(true) => {}
-                Ok(false) => return 0.0,
+                Ok(false) => return SeedingCredit::default(),
                 Err(err) => {
-                    tracing::error!("seeding bonus lookup failed: {err}");
-                    return 0.0;
+                    tracing::error!("seeding eligibility lookup failed: {err}");
+                    return SeedingCredit::default();
                 }
             }
         }
@@ -474,9 +514,15 @@ impl Tracker {
             settings.bonus_max_seeding_torrents,
             now,
         ) {
-            return 0.0;
+            return SeedingCredit::default();
         }
-        points
+        let seconds = elapsed_seconds.min(credit::MAX_ACCRUAL_SECONDS);
+        let points = if pays {
+            credit::compute_seed_points(seconds, settings.bonus_points_per_seed_day)
+        } else {
+            0.0
+        };
+        SeedingCredit { seconds, points }
     }
 
     /// Bencoded scrape response. Private tracker: a valid passkey and explicit
@@ -574,6 +620,7 @@ impl Tracker {
         }
         let expired = self.swarms.expire(now);
         self.seeding.purge(now);
+        self.seed_clock.purge(now);
         self.discovery.sweep();
         if expired > 0 {
             tracing::debug!("expired {expired} peers");
@@ -604,6 +651,9 @@ impl Tracker {
             Invalidation::Torrent(info_hash) => {
                 self.lookups.invalidate_torrents();
                 self.swarms.remove_swarm(&info_hash);
+            }
+            Invalidation::TorrentCache(info_hash) => {
+                self.lookups.invalidate_torrent(&info_hash).await
             }
             Invalidation::Settings => {
                 if let Err(err) = self.reload_settings().await {

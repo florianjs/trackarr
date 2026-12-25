@@ -5,6 +5,7 @@ import { settings, sourceWatch as w, torrents as t, panicState } from '../db/sch
 import { classify, HOUR, observe, watchSorts, type WatchPage } from '../../shared/utils/sourceWatch';
 import { PANIC_LOCK_ID } from './panic';
 import { readPreservation } from './preservation';
+import { invalidateTrackerTorrentCache } from '../tracker/client';
 
 type Database = typeof db;
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -65,6 +66,9 @@ export async function collectSources(database:Database, feed:WatchFeed, now = Da
   const boot = now - (status?.uptimeSeconds ?? 0) * 1000;
   const valid = status?.published && status.updatedAt >= boot - 2000 &&
     status.updatedAt <= now + 2000 && now - status.updatedAt <= pulseTTL;
+  // Torrents whose reseed call the collector clears this scan: evict their
+  // tracker cache row after each transaction commits.
+  const clearedCalls = new Set<string>();
   for (let pass = 0; pass < 8; pass++) {
     const more = await database.transaction(async tx => {
       let state = await stateOf(tx,true);
@@ -103,7 +107,14 @@ export async function collectSources(database:Database, feed:WatchFeed, now = Da
         const changes = rows.flatMap(({id,hash}, i) => {
           const {seeders,completed} = readings[i]!;
           if (![seeders,completed].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid source counters');
-          return kept.has(hash) ? [{torrentId:id,...observe(saved.get(id),now,state.epoch,seeders,completed)}] : [];
+          const previous = saved.get(id);
+          const entry = kept.has(hash) ? [{torrentId:id,...observe(saved.get(id),now,state.epoch,seeders,completed)}] : [];
+          const newCall = entry[0]?.callUntil ?? null;
+          const previousCall = previous?.callUntil ?? null;
+          // A reseed call that just ended: the tracker caches call_until for up
+          // to 30 s, so evict it once this transaction commits.
+          if (previousCall && previousCall > now && !newCall) clearedCalls.add(hash);
+          return entry;
         });
         if (changes.length) await tx.insert(w).values(changes).onConflictDoUpdate({target:w.torrentId,set:{
           measured:sql`excluded.measured`,history:sql`excluded.history`,alert:sql`excluded.alert`,
@@ -118,6 +129,10 @@ export async function collectSources(database:Database, feed:WatchFeed, now = Da
       await save(tx,state);
       return state.cursor !== null;
     });
+    // Publish cache eviction for cleared reseed calls after the transaction
+    // commits, as changeWatch does.
+    for (const hash of clearedCalls) invalidateTrackerTorrentCache(hash);
+    clearedCalls.clear();
     if (!more) break;
   }
 }
@@ -134,21 +149,23 @@ const recent = (state: State, now:number) => sql<boolean>`coalesce(
   and ${synchronized(now)}, false)`;
 
 export async function changeWatch(database:Database, cmd:Exclude<Command,{action:'list'}>, now = Date.now()) {
-  return database.transaction(async tx => {
+  const result = await database.transaction(async tx => {
     const state = await stateOf(tx,true);
-    if (!state) return false;
+    if (!state) return { ok: false, changedHash: null as string | null };
     if (cmd.action === 'toggle') {
       if (cmd.enable && !state.epoch) await save(tx,empty(now));
       if (!cmd.enable) await tx.delete(settings).where(eq(settings.key,watchKey));
-      return true;
+      return { ok: true, changedHash: null };
     }
-    const [row] = await tx.select({id:t.id, until:w.callUntil}).from(t).innerJoin(w,eq(w.torrentId,t.id))
+    const [row] = await tx.select({id:t.id, hash:t.infoHash, until:w.callUntil}).from(t).innerJoin(w,eq(w.torrentId,t.id))
       .where(and(eq(t.infoHash,cmd.hash),visible,cmd.enable ? and(recent(state,now),eq(w.alert,true)) : undefined));
-    if (!row) return false;
-    if (cmd.enable && row.until && row.until > now) return true;
+    if (!row) return { ok: false, changedHash: null };
+    if (cmd.enable && row.until && row.until > now) return { ok: true, changedHash: null };
     await tx.update(w).set({callUntil:cmd.enable ? now + 24*HOUR : null}).where(eq(w.torrentId,row.id));
-    return true;
+    return { ok: true, changedHash: row.hash };
   });
+  if (result.changedHash) invalidateTrackerTorrentCache(result.changedHash);
+  return result.ok;
 }
 
 export async function watchPage(database:Database, cmd:Extract<Command,{action:'list'}>, now = Date.now()):Promise<WatchPage|null> {

@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
-export const metrics = ['gib', 'uploads', 'ratio', 'posts', 'topics', 'days', 'bounties', 'comments', 'filters', 'night', 'bio', 'purchases', 'categories', 'avatar', 'price'] as const;
+export const metrics = ['gib', 'uploads', 'ratio', 'posts', 'topics', 'days', 'bounties', 'comments', 'filters', 'night', 'bio', 'purchases', 'categories', 'avatar', 'streak', 'quest', 'price'] as const;
 export type Metric = typeof metrics[number];
+/** Never earned by progress: bought in the shop, or given by a quest or streak */
+const granted = ['quest', 'price'] as const;
+type Granted = typeof granted[number];
+const isGranted = (metric: Metric): metric is Granted => (granted as readonly string[]).includes(metric);
 export const trophyIconCount = 34;
 export const trophySchema = z.object({
   name: z.string().trim().min(1).max(44),
@@ -10,16 +14,16 @@ export const trophySchema = z.object({
   secret: z.boolean().default(false),
   target: z.number().positive().max(1_000_000_000),
 })
-.refine(t => !(t.secret && t.metric === 'price'))
-.refine(t => t.metric !== 'avatar' || t.target === 1)
+.refine(t => !(t.secret && isGranted(t.metric)))
+.refine(t => !['avatar', 'quest'].includes(t.metric) || t.target === 1)
 .refine(t => t.metric !== 'bio' || t.target <= 300)
 .refine(t => t.metric !== 'filters' || t.target <= 30)
 .refine(t => ['ratio', 'gib'].includes(t.metric) ? t.target >= 0.01 : Number.isInteger(t.target));
 export type Trophy = z.infer<typeof trophySchema> & { id: string; image?: string | null };
-export type Progress = Record<Exclude<Metric, 'price'>, number>;
+export type Progress = Record<Exclude<Metric, Granted>, number>;
 
 export function progressFor(trophy: Trophy, values: Progress) {
-  const value = trophy.metric === 'price' ? 0 : values[trophy.metric];
+  const value = isGranted(trophy.metric) ? 0 : values[trophy.metric];
   return { value, ready: value >= trophy.target };
 }
 

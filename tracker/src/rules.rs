@@ -87,6 +87,7 @@ mod tests {
             is_approved: approved,
             uploader_id: Some(Arc::from(uploader)),
             size: 1 << 30,
+            call_until: None,
         }
     }
 

@@ -43,6 +43,8 @@ pub struct TrackerTorrent {
     pub uploader_id: Option<Arc<str>>,
     /// Bytes
     pub size: u64,
+    /// Active source-watch call deadline (Unix ms), if any
+    pub call_until: Option<i64>,
 }
 
 pub type LookupError = Arc<String>;
@@ -222,9 +224,10 @@ impl Lookups {
         let span = Span::start(Kind::Torrent, keys.len());
         let rows = batch_query(
             &pool,
-            "SELECT t.id, t.is_active, t.is_approved, t.uploader_id, t.size
+            "SELECT t.id, t.is_active, t.is_approved, t.uploader_id, t.size, w.call_until
              FROM unnest($1::text[]) WITH ORDINALITY AS k(hash, n)
-             LEFT JOIN torrents t ON t.info_hash = k.hash ORDER BY k.n",
+             LEFT JOIN torrents t ON t.info_hash = k.hash
+             LEFT JOIN source_watch w ON w.torrent_id = t.id ORDER BY k.n",
             &[&keys],
         )
         .await?;
@@ -244,6 +247,7 @@ impl Lookups {
                         .map_err(db_error)?
                         .map(Arc::from),
                     size: u64::try_from(row.try_get::<_, i64>(4).map_err(db_error)?).unwrap_or(0),
+                    call_until: row.try_get::<_, Option<i64>>(5).map_err(db_error)?,
                 })))
             })
             .collect()
@@ -311,6 +315,10 @@ impl Lookups {
 
     pub fn invalidate_torrents(&self) {
         self.torrents.invalidate_all();
+    }
+
+    pub async fn invalidate_torrent(&self, info_hash: &Hash) {
+        self.torrents.invalidate(info_hash).await;
     }
 }
 

@@ -3,6 +3,7 @@ import { db, schema } from '~~/server/db';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { logAdminAction } from '~~/server/utils/adminLog';
 import { creditUploadBonus } from '~~/server/utils/bonus';
+import { recordApprovedUpload } from '~~/server/utils/quests';
 import { and, eq, isNull } from 'drizzle-orm';
 import { invalidateTrackerTorrents } from '~~/server/tracker/client';
 
@@ -36,6 +37,7 @@ export default defineEventHandler(async (event) => {
       });
     if (row) {
       await creditUploadBonus(tx, row);
+      await recordApprovedUpload(tx, row.uploaderId);
       await refreshMemberRoles(tx, [row.uploaderId]);
     }
     return row;
