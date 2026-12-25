@@ -40,7 +40,7 @@ During local development, sign in and open `/` to compare all five designs on th
 
 **Templates** offers eight ready-made looks. One click changes the blocks, colours, fonts and menu position; your links, texts, images and block options are kept. **Undo** brings the previous look back.
 
-**Share this look**, under the templates, exports the look as a file that any other Trackarr site can import: blocks and their options, colours, fonts, corners, menu and bar order, login layout. Links, menu labels, block titles, categories, featured torrents, texts and images are never in the file, and a site keeps its own when it imports one. The names of the menu groups you added are in the file. Importing only changes the draft: check it, then publish. A site can read files made by the same version of Trackarr or an older one.
+**Share this look**, under the templates, exports the look as a file that any other Trackarr site can import: blocks and their options, colours, fonts, corners, menu and bar order, login layout. Links, menu labels, block titles, categories, featured torrents, texts and images are never in the file, and a site keeps its own when it imports one. The menu groups are part of the look, with the names of those you added: they replace the groups of the site that imports it, and its own links from a group that goes away move to the first one. Importing only changes the draft: check it, then publish. A site can read files made by the same version of Trackarr or an older one.
 
 Each block has its own options. Those left alone keep the usual look:
 

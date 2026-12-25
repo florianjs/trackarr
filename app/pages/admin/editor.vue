@@ -171,7 +171,8 @@ async function publish() {
       saved.value = copyAppearance({ ...saved.value, home: editable(home) });
       stored.value = undefined;
     }
-    draft.value = copyAppearance(saved.value);
+    // A look imported meanwhile stays, as a draft
+    if (draft.value === next) draft.value = copyAppearance(saved.value);
     notifications.success(t('appearance.saved'));
   } catch (error) {
     notifications.error(t('appearance.saveFailed'), (error as { data?: { message?: string } }).data?.message);
