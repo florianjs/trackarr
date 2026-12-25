@@ -22,7 +22,7 @@
         <span class="font-semibold text-text-muted">{{ t('quests.milestonePoints') }}</span>
         <span class="font-semibold text-text-muted">{{ t('quests.milestoneTrophy') }}</span>
         <template v-for="step in settings.ladder" :key="step.days">
-          <span class="text-center">{{ step.days }}</span>
+          <span class="self-center">{{ step.days }}</span>
           <input v-model.number="step.rewardPoints" class="input text-center" type="number" min="0" :max="500" />
           <select v-model="step.trophyId" class="input" :aria-label="t('quests.milestoneTrophy')">
             <option :value="null">{{ t('quests.noTrophy') }}</option>
