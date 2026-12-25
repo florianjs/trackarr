@@ -113,20 +113,8 @@ const home = computed(() => ({ ...appearance.value.home, design: 'cinema' as con
 provide(homeSettingsKey, home);
 const paletteOpen = ref(false);
 
-// The member menu and optional balance share one summary, including refreshes.
-const request = useRequestFetch();
 const showBalance = computed(() => appearance.value.layout.bar.some(entry => entry.id === 'points' && !entry.hidden));
-const { data: account } = await useAsyncData('bar-balance', async () => {
-  const id = user.value?.id;
-  if (!id) return { id, summary: undefined };
-  const me = await request('/api/bonus/me', { query: { summary: 1 } });
-  const equipped = (type: string) => me.inventory.find(item => item.type === type && item.equipped)?.variant;
-  return { id, summary: {
-    points: me.enabled ? me.points : null, avatarUrl: me.avatarUrl,
-    frame: equipped('avatar_frame'), color: equipped('name_color'),
-  } };
-}, { server: showBalance.value, watch: [() => user.value?.id] });
-const summary = computed(() => account.value?.id === user.value?.id ? account.value?.summary : undefined);
+const summary = await useAccountSummary(showBalance.value);
 
 // ---------------------------------------------------------------------------
 // The member notices refresh includes freeleech. Check expiry locally too.

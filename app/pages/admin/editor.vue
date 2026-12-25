@@ -78,7 +78,7 @@
           </label>
           <AdminAppearanceLayout :key="area" v-model="draft" v-model:editing="editing" :only="area" />
         </template>
-        <AdminSiteTemplates v-else-if="area === 'templates'" :model-value="draft" :saving="saving"
+        <AdminSiteTemplates v-else-if="area === 'templates'" :model-value="draft" :saving="saving || confirming"
           @update:model-value="record(); draft = $event" />
         <template v-else>
           <h2><Icon name="ph:palette" />{{ t('appearance.editor.style') }}</h2>
@@ -197,6 +197,7 @@ function publication(home: HomeSettings) {
 }
 
 const saving = ref(false);
+const confirming = ref(false); // An import read meanwhile waits: it would be lost
 async function publish() {
   const next = draft.value;
   if (!next || !saved.value || saving.value) return;
@@ -204,7 +205,10 @@ async function publish() {
     notifications.error(t('appearance.saveFailed'), t('appearance.layout.invalid'));
     return;
   }
-  if (!await requestConfirmation(t('appearance.editor.confirm'))) return;
+  confirming.value = true;
+  const confirmed = await requestConfirmation(t('appearance.editor.confirm'));
+  confirming.value = false;
+  if (!confirmed) return;
   saving.value = true;
   try {
     // Two stores: the home page, and everything else

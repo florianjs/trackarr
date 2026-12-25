@@ -4,7 +4,7 @@
       <template #transfer>
         <ShellTransferMeter v-if="user" preview class="hidden sm:flex" :uploaded="user.uploaded" :downloaded="user.downloaded" :freeleech="false" />
       </template>
-      <template #account><div data-edit="account"><ShellUserMenu /></div></template>
+      <template #account><div data-edit="account"><ShellUserMenu :summary="summary" /></div></template>
       <div class="flex-1 w-full showcase-page pb-20">
         <HomeDashboard :home="home" preview>
           <template #shoutbox><Shoutbox embedded /></template>
@@ -50,6 +50,7 @@ const { t } = useI18n();
 const { user } = useUserSession();
 const { blockLabel } = useHomeBlocks();
 const { data: branding } = await useSharedFetch<HomeBranding>('/api/branding');
+const summary = await useAccountSummary();
 const appearance = useAppearance();
 const home = computed(() => appearance.value.home);
 provide(homeSettingsKey, home);

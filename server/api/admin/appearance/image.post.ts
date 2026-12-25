@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
-import { getAppearance, setAppearance } from '../../../utils/settings';
+import { updateAppearance } from '../../../utils/settings';
 import { deleteUpload, saveUpload } from '../../../utils/uploads';
 import { optimizePoster } from '../../../utils/poster';
 import {
@@ -57,10 +57,8 @@ export default defineEventHandler(async (event) => {
     url = `/uploads/${name}`;
   }
 
-  const current = await getAppearance();
+  const { current, next } = await updateAppearance((stored) => withSlot(stored, typedSlot, url));
   const previous = slotValue(current, typedSlot);
-  const next = withSlot(current, typedSlot, url);
-  await setAppearance(next);
 
   // Only files this endpoint created (the pattern is validated on read too)
   if (previous && previous !== url && APPEARANCE_IMAGE_RE.test(previous)) {

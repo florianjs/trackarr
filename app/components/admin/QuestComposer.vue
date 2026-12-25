@@ -185,7 +185,7 @@ function submit() {
   }
   emit('save', { ...draft.value, enabled: !full.value && draft.value.enabled }, editing.value);
 }
-defineExpose({ start, reset, editing });
+defineExpose({ start, reset, editing, draft });
 </script>
 
 <style scoped>

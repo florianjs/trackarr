@@ -49,7 +49,8 @@
 
       <HomeSiteStats v-else-if="entry.id === 'stats'" />
       <ShellBarLink v-else-if="isMenuLink(entry)" :link="entry" @click.capture="follow($event, entry)" />
-      <ShellBalance v-else-if="entry.id === 'points'" :amount="preview ? 1250 : points" />
+      <ShellBalance v-else-if="entry.id === 'points'" :amount="preview ? 1250 : points"
+            @click.capture="follow($event, { url: '/shop', label: t('shell.nav.shop') })" />
       <slot v-else :name="entry.id" />
       </template>
 
@@ -59,7 +60,8 @@
       <div class="flex items-center gap-2 sm:gap-4" :class="admin ? 'sm:ms-2 sm:border-s sm:border-border sm:ps-4' : 'ms-auto'">
         <template v-for="entry in bar.tail" :key="entry.id">
           <ShellBarLink v-if="isMenuLink(entry)" :link="entry" @click.capture="follow($event, entry)" />
-          <ShellBalance v-else-if="entry.id === 'points'" :amount="preview ? 1250 : points" />
+          <ShellBalance v-else-if="entry.id === 'points'" :amount="preview ? 1250 : points"
+            @click.capture="follow($event, { url: '/shop', label: t('shell.nav.shop') })" />
           <slot v-else :name="entry.id" />
         </template>
         <slot name="account" />
@@ -97,7 +99,7 @@ const offset = computed(() => {
   if (position.value === 'end') return compact.value ? 'lg:pe-[72px]' : 'lg:pe-60';
   return compact.value ? 'lg:ps-[72px]' : 'lg:ps-60';
 });
-function follow(event: MouseEvent, link: MenuLink) {
+function follow(event: MouseEvent, link: Pick<MenuLink, 'url' | 'label'>) {
   if (!props.preview) return;
   event.preventDefault();
   emit('preview', link.url, link.label);

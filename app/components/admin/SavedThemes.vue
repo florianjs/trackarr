@@ -3,7 +3,7 @@
     <h2><Icon name="ph:bookmarks" />{{ t('appearance.myTemplates.title') }}<small v-if="items.length">{{ items.length }}</small></h2>
     <p>{{ t('appearance.myTemplates.hint') }}</p>
     <form @submit.prevent="submit">
-      <input ref="field" v-model="name" class="input" type="text" :maxlength="MAX_THEME_NAME"
+      <input ref="field" v-model="name" :readonly="busy" class="input" type="text" :maxlength="MAX_THEME_NAME"
         :aria-label="t('appearance.myTemplates.name')" :placeholder="t('appearance.myTemplates.name')" required />
       <button class="btn btn-primary" type="submit" :disabled="busy || !name.trim()">
         <Icon :name="editing ? 'ph:check' : 'ph:floppy-disk'" />{{ t(editing ? 'appearance.myTemplates.rename' : 'common.save') }}
@@ -29,7 +29,7 @@
           </button>
         </div>
         <div v-if="expanded === item.id" class="actions">
-          <button type="button" @click="rename(item)"><Icon name="ph:pencil-simple" />{{ t('appearance.myTemplates.rename') }}</button>
+          <button type="button" :disabled="busy" @click="rename(item)"><Icon name="ph:pencil-simple" />{{ t('appearance.myTemplates.rename') }}</button>
           <button type="button" @click="emit('download', item.file, item.name)"><Icon name="ph:download-simple" />{{ t('appearance.themeFile.export') }}</button>
           <button type="button" :disabled="busy" @click="confirmChange(item, 'update')"><Icon name="ph:arrows-clockwise" />{{ t('appearance.myTemplates.update') }}</button>
           <button type="button" :disabled="busy" class="remove" @click="confirmChange(item, 'delete')"><Icon name="ph:trash" />{{ t('common.delete') }}</button>

@@ -43,14 +43,14 @@
             </button>
             <span v-else-if="quest.claimed" class="receipt">{{ t('quests.claimed') }}</span>
           </div>
-          <p v-if="failed.includes(quest.id)" class="failure" role="alert">{{ t('quests.claimFailed') }}</p>
+          <p v-if="failed.includes(quest.id) && !quest.claimed" class="failure" role="alert">{{ t('quests.claimFailed') }}</p>
         </article>
       </section>
     </div>
     <p class="sr-only" role="status">{{ receipt }}</p>
   </section>
   <p v-else-if="error && error.statusCode !== 404" class="card p-4" role="alert">
-    {{ t('quests.loadFailed') }} <button class="btn btn-secondary" @click="refresh()">{{ t('common.refresh') }}</button>
+    {{ t('quests.loadFailed') }} <button class="btn btn-secondary" @click="reload()">{{ t('common.refresh') }}</button>
   </p>
 </template>
 
@@ -87,6 +87,13 @@ function rewarded() {
   emit('rewarded');
   void refreshBarBalance();
 }
+// Reading the board can grant rewards. A claim waits for a pending read, so its answer stays the last one.
+let reading: Promise<void> | undefined;
+function reload() {
+  return reading ??= refresh().then(() => {
+    if (live.value?.rewarded) rewarded();
+  }).finally(() => { reading = undefined; });
+}
 // Refresh the balance after hydration if automatic rewards were granted on load.
 onNuxtReady(() => { if (live.value?.rewarded) rewarded(); });
 onMounted(() => {
@@ -95,8 +102,7 @@ onMounted(() => {
   timer = setInterval(async () => {
     now.value = Date.now();
     if (!busy.value && data.value && utcDayKey(now.value) !== data.value.streak.today) {
-      await refresh();
-      if (live.value?.rewarded) rewarded();
+      await reload();
     }
   }, 60_000);
 });
@@ -127,7 +133,9 @@ async function claim(entries: Entry[]) {
   failed.value = [];
   const received: string[] = [];
   // Each response contains the full board. Apply them in order, even after a partial failure.
+  busy.value = entries[0]?.id ?? '';
   try {
+    await reading;
     for (const quest of entries) {
       busy.value = quest.id;
       try {

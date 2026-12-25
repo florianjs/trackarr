@@ -145,6 +145,8 @@ function save(body: QuestDraft, id?: string, reset = true) {
     if (id) await $fetch(`/api/admin/quests/${id}`, { method: 'PUT', body });
     else await $fetch('/api/admin/quests', { method: 'POST', body });
     if (reset) composer.value?.reset();
+    // Switched from the catalogue: the open draft must not switch it back.
+    else if (id && composer.value?.editing === id) composer.value.draft.enabled = body.enabled;
     await refresh();
   });
 }

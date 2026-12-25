@@ -8,8 +8,8 @@ import { logAdminAction } from '../../../utils/adminLog';
 import { optimizePoster } from '../../../utils/poster';
 import { MAX_JSON_BODY_BYTES } from '../../../utils/requestGuards';
 import { validateBody } from '../../../utils/schemas';
-import { forgetSetting, setSetting, SETTINGS_KEYS } from '../../../utils/settings';
-import { homeSchema, parseAppearance, type HomeSettings } from '../../../../shared/utils/appearance';
+import { forgetSetting, lockAppearance, setSetting, SETTINGS_KEYS } from '../../../utils/settings';
+import { homeSchema, type HomeSettings } from '../../../../shared/utils/appearance';
 import { detectImage } from '../../../../shared/utils/imageType';
 import { QUEST_IMAGE_BYTES, QUEST_IMAGE_RE } from '../../../../shared/utils/questBackgrounds';
 
@@ -51,9 +51,7 @@ export default defineEventHandler(async (event) => {
 
   // Commit the new file, settings and old file removal together.
   await db.transaction(async tx => {
-    const [current] = await tx.select().from(schema.settings)
-      .where(eq(schema.settings.key, SETTINGS_KEYS.APPEARANCE)).for('update');
-    const live = parseAppearance(current?.value);
+    const live = await lockAppearance(tx);
     const previous = live.home.questImage;
     if (home.questImage && home.questImage !== previous) {
       throw createError({ statusCode: 409, message: 'Quest image changed. Reload the editor.' });

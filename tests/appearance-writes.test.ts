@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_APPEARANCE } from '../shared/utils/appearance';
+
+const store = vi.hoisted(() => ({ value: null as string | null, queue: Promise.resolve() as Promise<unknown> }));
+
+// One stored row, and an advisory lock held until the transaction ends.
+vi.mock('../server/db', () => {
+  const select = () => ({ from: () => ({ where: () => ({ limit: async () => {
+    const value = store.value;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return value === null ? [] : [{ value }];
+  } }) }) });
+  const insert = () => ({ values: (row: { value: string }) => ({
+    onConflictDoUpdate: async () => { store.value = row.value; },
+  }) });
+  const db = {
+    select,
+    insert,
+    transaction: async (run: (tx: unknown) => Promise<unknown>) => {
+      let release = () => {};
+      const execute = async () => {
+        const before = store.queue;
+        store.queue = new Promise<void>((resolve) => { release = resolve; });
+        await before;
+      };
+      try {
+        return await run({ select, insert, execute });
+      } finally {
+        release();
+      }
+    },
+  };
+  return { db };
+});
+vi.mock('../server/tracker/client', () => ({ invalidateTracker: vi.fn() }));
+
+import { getAppearance, updateAppearance } from '../server/utils/settings';
+
+describe('appearance writers', () => {
+  beforeEach(() => { store.value = null; });
+
+  it('keeps both changes when two saves overlap, even the first ones', async () => {
+    await Promise.all([
+      updateAppearance((a) => ({ ...a, images: { ...a.images, homeBanner: '/uploads/appearance-0123456789abcdef.webp' } })),
+      updateAppearance((a) => ({ ...a, login: { ...a.login, image: '/uploads/appearance-fedcba9876543210.webp' } })),
+    ]);
+    const saved = await getAppearance();
+    expect(saved.images.homeBanner).toBe('/uploads/appearance-0123456789abcdef.webp');
+    expect(saved.login.image).toBe('/uploads/appearance-fedcba9876543210.webp');
+  });
+
+  it('starts from the database, not from the cache of this node', async () => {
+    await getAppearance(); // Cached
+    store.value = JSON.stringify({ ...DEFAULT_APPEARANCE, login: { ...DEFAULT_APPEARANCE.login, image: '/uploads/appearance-fedcba9876543210.webp' } });
+    const { current, next } = await updateAppearance((a) => a);
+    expect(current.login.image).toBe('/uploads/appearance-fedcba9876543210.webp');
+    expect(next).toEqual(current);
+  });
+});
