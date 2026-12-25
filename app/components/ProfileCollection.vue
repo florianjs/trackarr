@@ -12,6 +12,7 @@
         <Icon name="ph:sparkle" /> {{ t('bonus.shop.ambience') }} <small>{{ profileScenes.length }}</small>
       </button>
     </div>
+    <p v-if="showScenes && outfit.profile_banner" class="text-sm text-text-secondary mb-3">{{ t('bonus.shop.bannerFirst') }}</p>
     <div v-if="showScenes" class="scenes">
       <button v-for="choice in sceneChoices" :key="choice" class="choice" :aria-pressed="profileScene===choice"
         :disabled="busy" @click="setScene(choice)">

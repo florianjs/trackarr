@@ -7,12 +7,16 @@ import { animatedCosmetic, bannerStyle, cosmeticTypes, nameColor, nameGradient, 
 import { resolvePurchase } from '../server/utils/bonus';
 import { adminRoleSchema } from '../server/utils/schemas';
 
-it('respects explicit scenes and matches automatic scenes to the equipped cosmetics', () => {
+it('shows one backdrop: the banner, or the chosen scene, or the one matching the frame', () => {
   const outfit = {avatar_frame:15, profile_banner:27};
   expect(resolveScene('auto', {avatar_frame:15})).toBe('embers');
-  expect(resolveScene('auto', outfit)).toBe('sakura');
-  expect(resolveScene('none', outfit)).toBeUndefined();
-  for (const scene of profileScenes) expect(resolveScene(scene, outfit)).toBe(scene);
+  expect(resolveScene('auto', {})).toBe('meteor');
+  expect(resolveScene('none', {avatar_frame:15})).toBeUndefined();
+  for (const scene of profileScenes) {
+    expect(resolveScene(scene, {avatar_frame:15})).toBe(scene);
+    expect(resolveScene(scene, outfit)).toBeUndefined();
+  }
+  expect(resolveScene('auto', outfit)).toBeUndefined();
 });
 
 describe('home composition', () => {

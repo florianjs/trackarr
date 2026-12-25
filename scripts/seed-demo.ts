@@ -6,7 +6,7 @@ import { closeDatabase, db, schema as s } from '../server/db';
 import { defaultTrophies } from '../server/db/defaultTrophies';
 import { DEMO_HASH_PREFIX, demoSwarm, isDemoMode } from '../server/utils/demo';
 import { PANIC_LOCK_ID } from '../server/utils/panic';
-import { cosmeticTypes, variants } from '../shared/utils/cosmetics';
+import { cosmeticTypes, variants, type CosmeticType } from '../shared/utils/cosmetics';
 import { profileScenes } from '../shared/utils/profileScenes';
 import { bios, conversations, digest, editions, GiB, id, members, shop, titles } from './demo-data';
 
@@ -23,10 +23,15 @@ async function seedShop(tx: Tx) {
   return items.length;
 }
 
+// Pictures shipped with the app. Trophies here would look like they cover the member's photo.
+const avatars = ['balloons', 'fuji', 'orbit', 'regatta', 'castle', 'aurora', 'lagoon', 'summit', 'neon', 'oasis', 'crater', 'beacon'];
+// Members own everything but wear different things, like on a real site.
+const worn: CosmeticType[][] = [['profile_banner', 'name_color'], ['avatar_frame'], ['name_color'], ['profile_banner', 'avatar_frame']];
+
 async function seedMembers(tx: Tx) {
   // No salt, login verifier, moderator rights or reusable credentials.
   const added = await tx.insert(s.users).values(members.map((user, i) => ({
-    ...user, passkey: randomBytes(32).toString('hex'), avatarUrl: '/images/trophies/' + (i + 1) + '.webp',
+    ...user, passkey: randomBytes(32).toString('hex'), avatarUrl: '/images/seed-' + avatars[i % avatars.length] + '.svg',
     createdAt: ago((95 + i * 19) * 1440), lastSeen: ago(i * 41),
     uploaded: (350 + 63 * i) * GiB, downloaded: (140 + 15 * i) * GiB, bonusPoints: 350 + 75 * i,
   }))).onConflictDoNothing({ target: s.users.id }).returning({ id: s.users.id });
@@ -38,7 +43,7 @@ async function seedMembers(tx: Tx) {
   }))).onConflictDoNothing();
   await tx.insert(s.memberCosmetics).values(members.flatMap(({ id: userId }, i) =>
     cosmeticTypes.map(type => ({
-      userId, type, variant: variants[type].length - i % variants[type].length, equipped: true,
+      userId, type, variant: variants[type].length - i % variants[type].length, equipped: worn[i % worn.length]!.includes(type),
     }))
   )).onConflictDoNothing();
   const awards = members.flatMap(({ id: userId }, i) => {

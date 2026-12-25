@@ -18,6 +18,7 @@
       "scene_embers": "余烬",
       "playScene": "恢复动画",
       "pauseScene": "暂停动画",
+      "bannerFirst": "横幅会取代动态背景。取下横幅即可看到你在此选择的背景。",
       "autoScene": "自动",
       "ambience": "氛围",
       "priceChanged": "价格已更改，请先确认新价格。",

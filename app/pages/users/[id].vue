@@ -24,7 +24,7 @@
         <ProfileEditor :profile="user" @cancel="closeEditor" @saved="closeEditor(); refreshProfile()" />
         <PeerChoices :admin="!!me.isAdmin && !me.twoFactorSetup" />
       </template>
-      <section v-else class="card identity mb-6 overflow-hidden" :class="{paused}">
+      <section v-else class="card identity mb-6 overflow-hidden" :class="{ paused, bannered: user.outfit?.profile_banner }">
         <ProfileBanner v-if="user.outfit?.profile_banner" class="h-36" :value="user.outfit.profile_banner" />
         <div class="card-body profile-hero flex flex-wrap items-center gap-6">
           <ProfileScene v-if="scene" :key="scene" :scene="scene" class="hero-scene" />
@@ -33,7 +33,7 @@
             :aria-label="t(paused?'bonus.shop.playScene':'bonus.shop.pauseScene')" @click="paused=!paused">
             <Icon :name="paused?'ph:play-fill':'ph:pause-fill'" />
           </button>
-          <MemberPortrait :ring="user.outfit?.avatar_frame" :name="user.username" :url="user.avatarUrl" :icon="user.frame?.icon" :image="user.frame?.image" large />
+          <MemberPortrait class="hero-portrait" :ring="user.outfit?.avatar_frame" :name="user.username" :url="user.avatarUrl" :icon="user.frame?.icon" :image="user.frame?.image" large />
           <div class="flex-1 min-w-[min(100%,210px)]">
             <div class="flex flex-wrap items-center gap-2">
               <h1 class="text-3xl font-semibold tracking-tight break-all"><MemberName :value="user.outfit?.name_color">{{ user.username }}</MemberName></h1>
@@ -320,6 +320,9 @@ useHead({
 .identity { background:linear-gradient(112deg,var(--wash),transparent 80%),rgb(var(--surface)); isolation:isolate; position:relative }
 .identity::before { content:""; position:absolute; inset:0; pointer-events:none; z-index:-1; background:radial-gradient(var(--tone) .9px,transparent 1px) center/14px 14px; opacity:.2; mask-image:linear-gradient(120deg,transparent 45%,black 78%,transparent) }
 .profile-hero { position:relative; isolation:isolate; min-height:200px }
+.bannered .profile-hero { min-height:0; align-items:flex-start; padding-top:18px }
+.identity.bannered .hero-portrait { margin-top:-66px }
+.bannered .motion-control { top:-44px }
 .hero-scene { z-index:-1; mask-image:linear-gradient(to right,transparent 12%,#0002 43%,#000 72%) }
 .motion-control { position:absolute; inset-inline-end:12px; top:10px; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; color:white; background:#0b0d1dbb; border:1px solid #ffffff40 }
 .motion-control:hover { background:#0b0d1d }
