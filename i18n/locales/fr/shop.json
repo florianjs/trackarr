@@ -18,6 +18,7 @@
       "scene_embers": "Braises",
       "playScene": "Reprendre les animations",
       "pauseScene": "Suspendre les animations",
+      "bannerFirst": "Votre bannière remplace le fond animé. Retirez-la pour voir celui que vous choisissez ici.",
       "autoScene": "Automatique",
       "ambience": "Ambiance",
       "priceChanged": "Le prix a changé. Vérifiez le nouveau prix avant de confirmer l’achat.",

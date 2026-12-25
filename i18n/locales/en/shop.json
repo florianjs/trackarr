@@ -18,6 +18,7 @@
       "scene_embers": "Embers",
       "playScene": "Resume animations",
       "pauseScene": "Pause animations",
+      "bannerFirst": "Your banner replaces the animated background. Remove it to see the one you choose here.",
       "autoScene": "Automatic",
       "ambience": "Atmosphere",
       "priceChanged": "The price changed. Check the new price before buying.",
