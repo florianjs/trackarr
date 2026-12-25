@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "登录页图片",
       "loginImageHint": "在“分栏”和“背景”设计中显示。",
+      "headerBanner": "页眉横幅",
+      "headerBannerHint": "显示在所有成员页面顶栏上方的宽幅图片。最高 200 px，建议 1920 x 200 px，边缘可能被裁剪。",
       "homeBanner": "首页横幅",
       "homeBannerHint": "显示在成员仪表板顶部的宽幅图片。",
       "none": "无图片",

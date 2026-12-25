@@ -595,7 +595,7 @@ export function isTextKey(key: string): boolean {
 
 // Images uploaded through POST /api/admin/appearance/image only
 export const APPEARANCE_IMAGE_RE = /^\/uploads\/appearance-[a-f0-9]{16}\.(png|jpg|webp)$/;
-export const APPEARANCE_IMAGE_SLOTS = ['loginImage', 'homeBanner'] as const;
+export const APPEARANCE_IMAGE_SLOTS = ['loginImage', 'headerBanner', 'homeBanner'] as const;
 export type AppearanceImageSlot = (typeof APPEARANCE_IMAGE_SLOTS)[number];
 
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i).transform((v) => v.toLowerCase());
@@ -680,7 +680,8 @@ const sections = {
   fonts: z.object({ sans: z.enum(SANS_IDS), heading: z.enum(SANS_IDS), mono: z.enum(MONO_IDS) }),
   radius: z.enum(RADIUS_IDS),
   login: z.object({ layout: z.enum(LOGIN_LAYOUTS), image: imageSchema }),
-  images: z.object({ homeBanner: imageSchema }),
+  // Added after homeBanner: absent from older stored settings
+  images: z.object({ homeBanner: imageSchema, headerBanner: imageSchema.default(null) }),
   // partialRecord: a locale without overrides is simply absent
   texts: z.partialRecord(
     z.enum(APPEARANCE_LOCALES),
@@ -699,7 +700,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   fonts: { sans: 'plex', heading: 'plex', mono: 'plex' },
   radius: 'default',
   login: { layout: 'centered', image: null },
-  images: { homeBanner: null },
+  images: { homeBanner: null, headerBanner: null },
   texts: {},
 };
 

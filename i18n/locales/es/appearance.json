@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "Imagen de la página de acceso",
       "loginImageHint": "La muestran los diseños Dividido y Fondo.",
+      "headerBanner": "Banner de cabecera",
+      "headerBannerHint": "Imagen ancha sobre la barra superior, en todas las páginas de los miembros. Hasta 200 px de alto: lo ideal es 1920 x 200 px, los bordes pueden recortarse.",
       "homeBanner": "Banner de inicio",
       "homeBannerHint": "Imagen ancha en la parte superior del panel de los miembros.",
       "none": "Sin imagen",

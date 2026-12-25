@@ -164,6 +164,8 @@
     "images": {
       "loginImage": "Bild der Anmeldeseite",
       "loginImageHint": "Wird von den Designs Geteilt und Hintergrund angezeigt.",
+      "headerBanner": "Kopfbanner",
+      "headerBannerHint": "Breites Bild über der oberen Leiste, auf allen Mitgliederseiten. Höchstens 200 px hoch: 1920 x 200 px passt am besten, die Ränder können beschnitten werden.",
       "homeBanner": "Startseiten-Banner",
       "homeBannerHint": "Breites Bild oben im Dashboard der Mitglieder.",
       "none": "Kein Bild",

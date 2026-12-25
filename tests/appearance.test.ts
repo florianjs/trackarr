@@ -212,3 +212,8 @@ describe('keepTextOverrides', () => {
     expect(keepTextOverrides(overrides, source)).toEqual({});
   });
 });
+
+it('keeps the home banner of settings stored before the header banner existed', () => {
+  const homeBanner = `/uploads/appearance-${'b'.repeat(16)}.webp`;
+  expect(parseAppearance({ images: { homeBanner } }).images).toEqual({ homeBanner, headerBanner: null });
+});

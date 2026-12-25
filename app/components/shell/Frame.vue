@@ -6,6 +6,8 @@
   />
 
   <div class="app-content min-h-screen flex flex-col" :class="offset">
+    <img v-if="!admin && appearance.images.headerBanner" :src="appearance.images.headerBanner" alt=""
+      class="site-banner block w-full shrink-0 aspect-[4/1] max-h-[200px] object-cover" fetchpriority="high" />
     <ShellTopMenu v-if="position === 'top'" :groups="groups" :branding="branding" :preview="preview"
       @preview="(path, label) => emit('preview', path, label)" />
     <header
