@@ -1,6 +1,6 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
-import { getAppearance, getSettingFresh } from '../../../utils/settings';
-import { HOME_DESIGNS, homeSchema, type HomeSettings } from '../../../../shared/utils/appearance';
+import { getSettingFresh, SETTINGS_KEYS } from '../../../utils/settings';
+import { HOME_DESIGNS, homeSchema, parseAppearance, type HomeSettings } from '../../../../shared/utils/appearance';
 
 // Drafts stay out of /api/appearance, including the draft of the active design.
 export default defineEventHandler(async (event) => {
@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
     const parsed = homeSchema.safeParse(JSON.parse(raw));
     if (parsed.success && parsed.data.design === design) drafts[design] = parsed.data;
   }));
-  const { home } = await getAppearance();
+  // Not from the cache: another node may have just replaced the quest image.
+  const { home } = parseAppearance(await getSettingFresh(SETTINGS_KEYS.APPEARANCE));
   return { ...drafts, live: home };
 });

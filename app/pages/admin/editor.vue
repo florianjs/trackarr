@@ -205,15 +205,21 @@ function publication(home: HomeSettings) {
 async function resyncQuestImage() {
   const homes = await $fetch('/api/admin/appearance/home').catch(() => null);
   if (!homes || !saved.value || !draft.value) return;
-  const current = homes.live?.questImage;
+  const { questImage: current, questFocus } = homes.live;
   // Only one uploaded image exists at a time: any other address is dead, in the undo history too.
   const update = (look: Appearance) => {
-    if (look.home.questImage?.startsWith('/uploads/')) look.home.questImage = current;
+    const { home } = look;
+    if (!home.questImage?.startsWith('/uploads/') || home.questImage === current) return look;
+    Object.assign(home, { questImage: current, questFocus }); // The framing belongs to the image
+    const row = home.sections?.find(row => row.id === 'quests');
+    if (!current && row?.options?.questBackdrop === 'custom') {
+      row.options = cleanOptions('quests', { ...row.options, questBackdrop: 'beacon' });
+    }
     return look;
   };
   steps.value = steps.value.map(step => JSON.stringify(update(JSON.parse(step))));
   update(draft.value);
-  saved.value.home.questImage = current;
+  Object.assign(saved.value.home, { questImage: current, questFocus });
 }
 
 const saving = ref(false);
