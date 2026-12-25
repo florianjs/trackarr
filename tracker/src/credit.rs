@@ -144,9 +144,92 @@ impl SeedingSets {
     }
 }
 
+/// Real time each user spent seeding, whatever the number of torrents: an hour
+/// on ten torrents is one hour. Bonus points stay per torrent.
+/// Kept in memory: a restart can count the interval in progress twice, once.
+#[derive(Default)]
+pub struct SeedClock {
+    /// Intervals already counted (Unix seconds), sorted and apart. Torrents
+    /// seeded without a break make a single one.
+    users: Shards<HashMap<Owner, Vec<(u64, u64)>>>,
+}
+
+impl SeedClock {
+    /// The parts of the last `seconds` not counted yet, in Unix seconds.
+    pub fn count(&self, owner: Owner, seconds: u64, now: u64) -> Vec<(u64, u64)> {
+        let end = now / 1000;
+        let mut cursor = end.saturating_sub(seconds);
+        let mut fresh = Vec::new();
+        let mut users = self.users.lock(owner as usize);
+        let counted = users.entry(owner).or_default();
+        // No announce reaches further back than the accrual cap. Twice that: one
+        // can get here after another with a later time
+        counted.retain(|(_, to)| to + 2 * MAX_ACCRUAL_SECONDS >= end);
+        for &(from, to) in counted.iter() {
+            if from >= end {
+                break;
+            }
+            if from > cursor {
+                fresh.push((cursor, from));
+            }
+            cursor = cursor.max(to);
+        }
+        if cursor < end {
+            fresh.push((cursor, end));
+        }
+        counted.extend(&fresh);
+        counted.sort_unstable();
+        counted.dedup_by(|next, kept| {
+            let joined = next.0 <= kept.1;
+            if joined {
+                kept.1 = kept.1.max(next.1);
+            }
+            joined
+        });
+        fresh
+    }
+
+    pub fn purge(&self, now: u64) {
+        for mut users in self.users.iter() {
+            users.retain(|_, counted| {
+                counted
+                    .last()
+                    .is_some_and(|(_, to)| to + 2 * MAX_ACCRUAL_SECONDS >= now / 1000)
+            });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seed_clock_counts_real_time_once() {
+        let clock = SeedClock::default();
+        let t = 10_000;
+        let count = |owner, seconds, at: u64| clock.count(owner, seconds, at * 1000 + 700);
+        assert_eq!(count(1, 600, t), [(t - 600, t)]);
+        // A second torrent over the same time, then one that started earlier
+        assert_eq!(count(1, 600, t), []);
+        assert_eq!(count(1, 1200, t), [(t - 1200, t - 600)]);
+        assert_eq!(count(1, 1800, t + 600), [(t, t + 600)]);
+        // A break is not counted, until another torrent covers it
+        assert_eq!(count(1, 60, t + 1000), [(t + 940, t + 1000)]);
+        assert_eq!(
+            count(1, 600, t + 1100),
+            [(t + 600, t + 940), (t + 1000, t + 1100)]
+        );
+        assert_eq!(clock.users.lock(1)[&1], [(t - 1200, t + 1100)]);
+        // Users are independent
+        assert_eq!(count(2, 600, t), [(t - 600, t)]);
+        // An announce handled after a later one does not count its past again
+        assert_eq!(count(3, 60, t), [(t - 60, t)]);
+        count(3, 600, t + 3601);
+        assert_eq!(count(3, 3600, t + 3599), [(t, t + 3001)]);
+        clock.purge((t + 3601 + 2 * MAX_ACCRUAL_SECONDS + 1) * 1000);
+        assert!(clock.users.iter().all(|users| users.is_empty()));
+    }
 
     const MIB: u64 = 1024 * 1024;
 

@@ -14,6 +14,7 @@ import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { normalizeTorrent, type NormalizedTorrent } from '../../utils/torrentFile';
 import { parseMediaIds } from '../../../shared/utils/mediaIds';
 import { awardUploadBonus } from '../../utils/bonus';
+import { recordApprovedUpload } from '../../utils/quests';
 import { requireUploader } from '../../utils/uploaderAuth';
 
 // Room for a full MediaInfo report (upload assistant)
@@ -300,7 +301,10 @@ export default defineEventHandler(async (event) => {
       updatedAt: now,
     });
 
-    if (canBypassModeration) await refreshMemberRoles(tx, [user.id]);
+    if (canBypassModeration) {
+      await recordApprovedUpload(tx, user.id, now.getTime());
+      await refreshMemberRoles(tx, [user.id]);
+    }
     if (pictures.length) await tx.insert(schema.torrentScreenshots).values(pictures);
     // Keep the gallery, known tags and publication in one commit.
     if (tagIds.length) {

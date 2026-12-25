@@ -56,7 +56,9 @@
       "bounty_contribute": "Bounty contribution",
       "bounty_reward": "Bounty reward",
       "bounty_refund": "Bounty refund",
-      "admin": "Adjustment"
+      "admin": "Adjustment",
+      "quest_reward": "Quest reward",
+      "streak_milestone": "Streak milestone"
     },
     "avatar": {
       "title": "Avatar",

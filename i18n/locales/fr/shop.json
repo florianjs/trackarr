@@ -56,7 +56,9 @@
       "bounty_contribute": "Contribution à un bounty",
       "bounty_reward": "Récompense de bounty",
       "bounty_refund": "Remboursement de bounty",
-      "admin": "Ajustement"
+      "admin": "Ajustement",
+      "quest_reward": "Récompense de quête",
+      "streak_milestone": "Jalon de série"
     },
     "avatar": {
       "title": "Avatar",

@@ -5,6 +5,7 @@ import { redis } from '~~/server/redis/client';
 import { requireModeratorSession } from '~~/server/utils/adminAuth';
 import { logAdminAction } from '~~/server/utils/adminLog';
 import { creditUploadBonus } from '~~/server/utils/bonus';
+import { recordApprovedUpload } from '~~/server/utils/quests';
 import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
 import { validateBody } from '~~/server/utils/schemas';
 import { invalidateTrackerTorrent, invalidateTrackerTorrents } from '~~/server/tracker/client';
@@ -46,6 +47,7 @@ export default defineEventHandler(async (event) => {
               });
             if (row) {
               await creditUploadBonus(tx, row);
+              await recordApprovedUpload(tx, row.uploaderId);
               await refreshMemberRoles(tx, [row.uploaderId]);
             }
             return !!row;

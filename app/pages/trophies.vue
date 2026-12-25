@@ -4,6 +4,7 @@
       <span class="member-chip"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(data?.points ?? 0) }) }}</span>
       <NuxtLink :to="profile" class="btn btn-secondary"><Icon name="ph:user-circle" />{{ t('rewards.edit') }}</NuxtLink>
     </MemberHeading>
+    <MemberQuestCard @rewarded="refresh()" />
     <div class="flex flex-wrap gap-2">
       <button v-for="tab in tabs" :key="tab.key" class="btn" :class="filter === tab.key ? 'btn-primary' : 'btn-secondary'"
         :aria-pressed="filter === tab.key" @click="filter = tab.key">
@@ -23,7 +24,7 @@
         <div v-else-if="item.metric === 'price'" class="my-4 flex gap-2 items-center justify-center num"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(item.target) }) }}</div>
         <template v-else>
         <p class="text-sm text-text-secondary">{{ t(item.metric === 'bio' ? 'rewards.bioLength' : 'rewards.' + item.metric) }}</p>
-        <div class="my-4 space-y-2 num text-sm">
+        <div v-if="item.metric !== 'quest'" class="my-4 space-y-2 num text-sm">
           <div>{{ number(item.value) }} / {{ number(item.target) }}</div>
           <div class="meter"><div :style="{ width: Math.min(100, (item.value) / item.target * 100) + '%' }" /></div>
         </div>

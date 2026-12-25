@@ -56,7 +56,9 @@
       "bounty_contribute": "Aportación a una petición",
       "bounty_reward": "Recompensa de petición",
       "bounty_refund": "Reembolso de petición",
-      "admin": "Ajuste"
+      "admin": "Ajuste",
+      "quest_reward": "Recompensa de misión",
+      "streak_milestone": "Hito de racha"
     },
     "avatar": {
       "title": "Avatar",

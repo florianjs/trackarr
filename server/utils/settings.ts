@@ -81,6 +81,11 @@ export const SETTINGS_KEYS = {
   BONUS_MAX_SEEDING_TORRENTS: 'bonus_max_seeding_torrents',
   BONUS_POINTS_PER_UPLOAD: 'bonus_points_per_upload',
   BOUNTY_MIN_POINTS: 'bounty_min_points',
+  // Seed streaks & quests (issue #265)
+  STREAKS_MODE: 'streaks_mode',
+  QUESTS_AUTO_CLAIM: 'quests_auto_claim',
+  STREAK_THRESHOLD_SECONDS: 'streak_threshold_seconds',
+  STREAK_MILESTONE_LADDER: 'streak_milestone_ladder',
   // Global freeleech
   FREELEECH_ENABLED: 'freeleech_enabled',
   FREELEECH_UNTIL: 'freeleech_until',

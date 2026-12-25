@@ -7,6 +7,7 @@ import {
   federationWatches as watches, torrents,
 } from '../db/schema';
 import { creditUploadBonus } from '../utils/bonus';
+import { recordApprovedUpload } from '../utils/quests';
 import { lockRoleRules, refreshMemberRoles } from '../utils/memberRoles';
 import { diskChange, manualCharge, rememberDelay } from './capacity';
 import { canExchange, localCanary } from './canary';
@@ -142,6 +143,7 @@ export async function storage(database:typeof db,secret:string,cmd:ProtectionCom
       .where(eq(torrents.id,row.id)).returning({id:torrents.id});
     insist(approved);
     await creditUploadBonus(tx,row);
+    await recordApprovedUpload(tx, row.uploaderId);
     await refreshMemberRoles(tx,[row.uploaderId]);
     await tx.update(vault).set({released:new Date(now)}).where(eq(vault.id,cmd.id));
     return {published:true};

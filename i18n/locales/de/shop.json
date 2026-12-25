@@ -56,7 +56,9 @@
       "bounty_contribute": "Beitrag zu Bounty",
       "bounty_reward": "Bounty-Belohnung",
       "bounty_refund": "Bounty-Erstattung",
-      "admin": "Korrektur"
+      "admin": "Korrektur",
+      "quest_reward": "Quest-Belohnung",
+      "streak_milestone": "Serien-Meilenstein"
     },
     "avatar": {
       "title": "Avatar",
