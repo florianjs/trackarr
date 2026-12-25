@@ -308,6 +308,7 @@
         "caption": "Títulos",
         "veil": "Velo oscuro",
         "space": "Espacio superior",
+        "questBackdrop": "Fondo de la racha",
         "screens": "Mostrar en"
       },
       "values": {
@@ -418,6 +419,20 @@
       "doneHint": "Revise el resultado y publíquelo. Deshacer recupera el aspecto anterior.",
       "invalid": "Este archivo no es un tema",
       "invalidHint": "Elija un archivo de tema exportado desde esta página, con la misma versión de Trackarr o una anterior."
+    },
+    "myTemplates": {
+      "title": "Mis plantillas",
+      "name": "Nombre de la plantilla",
+      "hint": "Guarda el diseño actual en tu cuenta sin publicarlo.",
+      "apply": "Aplicar",
+      "rename": "Renombrar",
+      "update": "Reemplazar por el diseño actual",
+      "replace": "¿Reemplazar «{name}» por el diseño actual?",
+      "remove": "¿Eliminar la plantilla «{name}»?",
+      "duplicate": "Este nombre ya está en uso.",
+      "full": "Límite de {count} plantillas alcanzado.",
+      "failed": "No se pudieron cargar tus plantillas.",
+      "contents": "Contenido del archivo"
     }
   }
 }

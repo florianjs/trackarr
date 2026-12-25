@@ -308,6 +308,7 @@
         "caption": "Titoli",
         "veil": "Velo scuro",
         "space": "Spazio sopra",
+        "questBackdrop": "Sfondo della serie",
         "screens": "Mostra su"
       },
       "values": {
@@ -418,6 +419,20 @@
       "doneHint": "Controlli il risultato, poi pubblichi. Annulla ripristina l’aspetto precedente.",
       "invalid": "Questo file non è un tema",
       "invalidHint": "Scelga un file di tema esportato da questa pagina, con la stessa versione di Trackarr o una precedente."
+    },
+    "myTemplates": {
+      "title": "I miei modelli",
+      "name": "Nome del modello",
+      "hint": "Salva lo stile attuale nel tuo account senza pubblicarlo.",
+      "apply": "Applica",
+      "rename": "Rinomina",
+      "update": "Sostituisci con lo stile attuale",
+      "replace": "Sostituire «{name}» con lo stile attuale?",
+      "remove": "Eliminare il modello «{name}»?",
+      "duplicate": "Nome già in uso.",
+      "full": "Limite di {count} modelli raggiunto.",
+      "failed": "Impossibile caricare i modelli.",
+      "contents": "Contenuto del file"
     }
   }
 }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220" fill="none">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop offset="0.00" stop-color="#563977"/><stop offset="0.33" stop-color="#f2758d"/><stop offset="0.67" stop-color="#ffb471"/><stop offset="1.00" stop-color="#6b3580"/></linearGradient>
+<g id="p"><path fill="#241934" d="M-5 112Q28 54 1 0Q35 47 7 112M1 0Q-43-23-61 20Q-45 8-33 8L-26 1L-28 7Q-12 3 1 0Q-35 5-27 49Q-21 34-13 25L-12 15L-9 22L2 2Q19 11 35 38L34 28L41 40Q41 7 2 0Q20-7 32-4L29-10L39-3L62 3Q44-31 2-1Q10-24 34-32Q9-38-2-4Q-9-33-45-28Q-23-23 1 0"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h540v220H0z"/>
+<path fill="#ffefd74a" d="M56 70h178l-27-4-16-2-19-9-11 1-16 7-25-3-15 6zM307 98h186l-29-7-28-3-18-8-20 1-26 9-21-1zM238 112h139l-35-5-21-6-12-1-32 8z"/>
+<circle cx="277" cy="105" r="62" fill="#fff7bd12"/>
+<circle cx="277" cy="105" r="51" fill="#fff7bd22"/>
+<circle cx="277" cy="105" r="42" fill="#fff7bd"/>
+<path stroke="#2c243e" stroke-width="2" stroke-linecap="round" d="M203 77q6-1 10 4 2-6 10-7m-39-8q5 0 8 3 2-4 6-4m-12 26q4-1 7 3 1-4 6-5"/>
+<path fill="#934578" d="M0 145L115 108l26 11 42-19 57 43 70-6 79-32 31 16 84 11v30H0z"/>
+<path fill="#663061" d="M0 140H540V220H0z"/>
+<path stroke="#ffbd9fa1" stroke-width="1.3" stroke-linecap="round" d="M122 142h4M195 159h27M268 176h14M341 193h37M135 210h24M208 151h11M281 168h34M354 185h21M148 202h8M221 143h31M294 160h18M367 177h5M161 194h28M234 211h15M307 152h38M380 169h25M174 186h12M247 203h35M320 144h22M393 161h9M187 178h32M260 195h19M333 212h6M127 153h29M200 170h16M273 187h39M346 204h26M140 145h13M213 162h36M286 179h23M359 196h10M153 213h33M226 154h20M299 171h7M372 188h30M166 205h17"/>
+<path stroke="#ffe6a9" stroke-width="3" stroke-linecap="round" d="M242 143h67m-52 6h38m-27 7h30m-50 7h43m-20 9h20m-32 9h24m-12 10h13"/>
+<use href="#p" transform="translate(209 68)"/><use href="#p" transform="translate(356 103) scale(-.64 .64)"/><path fill="#241934" d="M0 139L151 151L225 164L266 183L130 198L0 210ZM540 115L402 149L326 173L430 188L316 208L223 215L152 207L0 195V220H540Z"/>
+
+</svg>

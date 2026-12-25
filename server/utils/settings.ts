@@ -1,6 +1,6 @@
 import { isDemoMode } from './demo';
 import { resolveSiteLogo } from '../../shared/utils/brand';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
 import { CANARY_SETTING, parseCanary, type WarrantCanary } from '../../shared/utils/canary';
@@ -119,7 +119,8 @@ const settingsCache = new Map<
 const CACHE_TTL = 60000; // 1 minute cache for settings
 
 /** The pool, or the transaction the caller is in */
-export type SettingsExecutor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type SettingsTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type SettingsExecutor = typeof db | SettingsTransaction;
 
 // One read per key at a time: callers arriving while it runs share its answer
 const pendingReads = new Map<string, Promise<string | null>>();
@@ -694,8 +695,28 @@ export async function getAppearance(): Promise<Appearance> {
   return parseAppearance(await getSetting(SETTINGS_KEYS.APPEARANCE));
 }
 
-export async function setAppearance(appearance: Appearance): Promise<void> {
-  await setSetting(SETTINGS_KEYS.APPEARANCE, JSON.stringify(appearance));
+/**
+ * Read the appearance to change it, one writer at a time: every writer stores
+ * the whole document. Held until the end of the transaction. An advisory lock
+ * also covers the first save, when there is no row to lock yet.
+ */
+export async function lockAppearance(tx: SettingsTransaction): Promise<Appearance> {
+  await tx.execute(sql`select pg_advisory_xact_lock(7202666)`);
+  return parseAppearance(await getSettingFresh(SETTINGS_KEYS.APPEARANCE, tx));
+}
+
+/** Change the stored appearance without losing a concurrent change */
+export async function updateAppearance(
+  change: (current: Appearance) => Appearance
+): Promise<{ current: Appearance; next: Appearance }> {
+  const result = await db.transaction(async (tx) => {
+    const current = await lockAppearance(tx);
+    const next = change(current);
+    await setSetting(SETTINGS_KEYS.APPEARANCE, JSON.stringify(next), tx);
+    return { current, next };
+  });
+  forgetSetting(SETTINGS_KEYS.APPEARANCE);
+  return result;
 }
 
 /**

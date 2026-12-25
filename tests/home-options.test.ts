@@ -16,6 +16,15 @@ describe('options of the home blocks', () => {
     }
   });
 
+  it('only accepts local scenes, palettes and full hex colours for the streak', () => {
+    for (const questBackdrop of ['aurora', 'leviathan', '#Aabb32', 'gradient-iris', 'glass-tide']) {
+      expect(blockOptions('quests', { questBackdrop }).questBackdrop).toBe(questBackdrop);
+    }
+    for (const questBackdrop of ['url(https://example.org)', '../orbit', '__proto__', '#zzzzzz', 'glass-unknown', 'beacon']) {
+      expect(cleanOptions('quests', { questBackdrop })).toBeUndefined();
+    }
+  });
+
   it('stores only valid values that differ from the shipped look', () => {
     expect(cleanOptions('comments', { count: 3, size: 'medium', categories: [] })).toBeUndefined();
     expect(cleanOptions('comments', { count: 9, size: 'huge', numbers: 'no', other: 1, constructor: 1 })).toEqual({ count: 9 });
@@ -28,6 +37,18 @@ describe('options of the home blocks', () => {
     expect(cleanOptions('latest', { facts: [] })).toEqual({ facts: [] });
     expect(cleanOptions('shelf', { categories: ['a-1', 'a-1', '../x', 4] })).toEqual({ categories: ['a-1'] });
     for (const junk of [null, 'x', 4, []]) expect(cleanOptions('shelf', junk)).toBeUndefined();
+  });
+
+  it('keeps quests opt-in and saves the published position, width and settings', () => {
+    const home = DEFAULT_APPEARANCE.home;
+    const account = { id: 'account' as const, visible: true };
+    for (const existing of [home, { ...home, sections: [account] }]) {
+      expect(homeSections(existing).find(row => row.id === 'quests')?.visible).toBe(false);
+    }
+    const quests = { id: 'quests', visible: true, half: true, options: { density: 'compact', screens: 'phone', title: 'Challenges' } };
+    const saved = homeSchema.parse({ ...home, sections: [quests, account] });
+    expect(homeSections(saved).filter(row => row.visible)).toEqual([quests, account]);
+    expect(blockOptions('quests')).toMatchObject({ density: 'comfortable', screens: 'all', link: true });
   });
 
   it('fills the rest with the defaults', () => {

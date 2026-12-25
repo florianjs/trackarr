@@ -46,7 +46,7 @@ export const NAV_ICONS = [
   'ph:lifebuoy', 'ph:bookmark-simple', 'ph:rss', 'ph:users-three', 'ph:discord-logo', 'ph:telegram-logo', 'ph:github-logo',
 ] as const;
 
-export const BAR_ITEMS = ['search', 'stats', 'freeleech', 'transfer'] as const;
+export const BAR_ITEMS = ['search', 'stats', 'freeleech', 'transfer', 'points'] as const;
 export type BarItemId = (typeof BAR_ITEMS)[number];
 export const ACCOUNT_ITEMS = ['shop', 'profile', 'integrations'] as const;
 export type AccountItemId = (typeof ACCOUNT_ITEMS)[number];
@@ -110,7 +110,10 @@ const groupSchema = z.object({
 });
 export type NavGroup = z.infer<typeof groupSchema>;
 
+export const MAX_POINT_NAME = 24;
 export const siteLayoutSchema = z.object({
+  pointName: z.string().trim().max(MAX_POINT_NAME).optional(),
+  hideAccountBalance: z.boolean().optional(),
   nav: z.object({
     position: z.enum(NAV_POSITIONS),
     /** Icons only until the member expands the menu */
@@ -156,7 +159,11 @@ export function menuGroups(layout: SiteLayout): NavGroup[] {
 function withMissing<T extends { id: string }>(saved: T[], ids: readonly T['id'][]): T[] {
   return [...saved, ...ids.filter((id) => !saved.some((row) => row.id === id)).map((id) => ({ id }) as T)];
 }
-export const barEntries = (layout: SiteLayout): BarEntry[] => withMissing<BarEntry>(layout.bar, BAR_ITEMS);
+export function barEntries(layout: SiteLayout): BarEntry[] {
+  // Existing sites keep their current header until a balance is explicitly added.
+  return withMissing<BarEntry>(layout.bar, BAR_ITEMS).map(row =>
+    row.id === 'points' && !layout.bar.some(entry => entry.id === row.id) ? { ...row, hidden: true } : row);
+}
 export const accountEntries = (layout: SiteLayout): AccountEntry[] => withMissing<AccountEntry>(layout.account, ACCOUNT_ITEMS);
 
 /**

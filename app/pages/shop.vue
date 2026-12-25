@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <MemberHeading icon="ph:storefront-duotone" :title="t('bonus.shop.title')" :subtitle="t('bonus.shop.subtitle')">
+    <MemberHeading icon="ph:storefront-duotone" :title="t('bonus.shop.title')" :subtitle="unitName ? t('bonus.shop.subtitleCustom', { unit: unitName }) : t('bonus.shop.subtitle')">
       <NuxtLink v-if="branding?.trophiesEnabled" to="/trophies?tab=shop" class="btn btn-secondary"><Icon name="ph:trophy" />{{ t('rewards.title') }} ↗</NuxtLink>
       <div class="flex items-center gap-6">
         <div class="text-end">
@@ -100,17 +100,17 @@
               <div class="flex items-center gap-2">
                 <Icon name="ph:coins-bold" class="text-text-muted" />
                 <h3 class="text-sm font-medium text-text-primary">
-                  {{ t('bonus.shop.howToEarn') }}
+                  {{ unitName ? t('bonus.shop.howToEarnCustom', { unit: unitName }) : t('bonus.shop.howToEarn') }}
                 </h3>
               </div>
             </div>
             <ul class="card-body space-y-2 text-xs text-text-secondary">
               <li v-if="me.rules.pointsPerSeedDay > 0">
-                {{ t('bonus.shop.earnSeed', { points: me.rules.pointsPerSeedDay, max: me.rules.maxSeedingTorrents }) }}
+                {{ t('bonus.shop.earnSeed', { points: bonusAmount(me.rules.pointsPerSeedDay), max: me.rules.maxSeedingTorrents }) }}
                 <span class="block text-xs text-text-muted">{{ t('bonus.shop.earnSeedNote') }}</span>
               </li>
               <li v-if="me.rules.pointsPerUpload > 0">
-                {{ t('bonus.shop.earnUpload', { points: me.rules.pointsPerUpload }) }}
+                {{ t('bonus.shop.earnUpload', { points: bonusAmount(me.rules.pointsPerUpload) }) }}
               </li>
               <li>
                 <NuxtLink to="/bounties" class="hover:text-white underline-offset-2 hover:underline">
@@ -236,6 +236,7 @@ interface BonusMe {
   }[];
 }
 
+const { bonusAmount, unitName } = useBonusUnit();
 const { t, te, locale } = useI18n();
 
 const { page, clampPage } = useListPage();
@@ -259,7 +260,7 @@ function errorText(err: unknown, fallback: string): string {
 }
 
 function formatPoints(n: number): string {
-  return t('bonus.points', { n: Math.floor(n).toLocaleString(locale.value) });
+  return bonusAmount(Math.floor(n).toLocaleString(locale.value));
 }
 
 function formatDateTime(value: string): string {
@@ -308,7 +309,7 @@ function itemEffect(item: ShopItem): string {
 }
 
 async function buy(item: ShopItem) {
-  if (!await requestConfirmation(t('bonus.shop.confirmBuy', { name: item.name, price: item.price }), { price: item.price, balance: me.value?.points ?? 0 })) return;
+  if (!await requestConfirmation(t('bonus.shop.confirmBuy', { unit: unitName.value || t('bonus.unit'), name: item.name, price: item.price }), { price: item.price, balance: me.value?.points ?? 0 })) return;
   buying.value = item.id;
   message.value = null;
   try {

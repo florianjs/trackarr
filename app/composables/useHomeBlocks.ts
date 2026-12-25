@@ -8,7 +8,7 @@ const BLOCKS: Record<Exclude<HomeBlock, 'shelf2' | 'shelf3' | 'shelf4'>, [label:
   latest:['dashboard.latest','list-bullets'], bounties:['dashboard.bounties','target'], forum:['dashboard.forum','chat-circle'],
   categories:['admin.nav.categories.label','folders'], mosaic:['admin.layout.mosaic','squares-four'],
   discovery:['admin.layout.discovery','compass'], uhd:['4K','monitor'], popular:['admin.layout.popular','trend-up'],
-  online:['dashboard.online','users-three'],
+  online:['dashboard.online','users-three'], quests:['quests.nav.label','flag-checkered'],
   rescue:['admin.layout.rescue','lifebuoy'], shoutbox:['shoutbox.title','chat-teardrop-dots'],
 };
 

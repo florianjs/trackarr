@@ -308,6 +308,7 @@
         "caption": "Titres",
         "veil": "Voile sombre",
         "space": "Espace au-dessus",
+        "questBackdrop": "Fond de la série",
         "screens": "Afficher sur"
       },
       "values": {
@@ -411,13 +412,27 @@
     },
     "themeFile": {
       "title": "Partager cette apparence",
-      "hint": "Un fichier avec les blocs, les couleurs, les polices et les menus, pour n’importe quel autre site Trackarr. Vos liens, textes, titres, catégories, torrents mis en avant et images n’y sont jamais, et restent en place quand vous en ouvrez un. Le nom des groupes de menu que vous avez ajoutés y figure.",
+      "hint": "Le fichier JSON contient les couleurs, les polices, les blocs, les menus et les noms de tes groupes. Chaque site garde ses liens, ses textes, ses titres, ses catégories, ses torrents et ses images.",
       "export": "Exporter",
       "import": "Importer",
       "done": "Thème appliqué",
       "doneHint": "Vérifiez le résultat, puis publiez. Annuler ramène l’apparence précédente.",
       "invalid": "Ce fichier n’est pas un thème",
       "invalidHint": "Choisissez un fichier de thème exporté depuis cette page, par la même version de Trackarr ou une plus ancienne."
+    },
+    "myTemplates": {
+      "title": "Mes modèles",
+      "name": "Nom du modèle",
+      "hint": "Enregistre le style actuel dans ton compte, sans le publier.",
+      "apply": "Appliquer",
+      "rename": "Renommer",
+      "update": "Remplacer par le style actuel",
+      "replace": "Remplacer « {name} » par le style actuel ?",
+      "remove": "Supprimer le modèle « {name} » ?",
+      "duplicate": "Ce nom est déjà utilisé.",
+      "full": "Limite de {count} modèles atteinte.",
+      "failed": "Impossible de charger tes modèles.",
+      "contents": "Contenu du fichier"
     }
   }
 }

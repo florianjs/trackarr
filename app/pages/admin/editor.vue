@@ -49,6 +49,7 @@
         <template v-if="block">
           <h2><Icon :name="blockIcon(block.id)" />{{ blockLabel(block.id) }}</h2>
           <p v-if="shown && block.visible && !shown.includes(block.id)" class="note">{{ t('appearance.editor.nothing') }}</p>
+          <p v-if="block.id === 'quests'" class="note">{{ t('quests.preview') }}</p>
           <p v-if="block.id === 'shoutbox'" class="note warn">{{ t('appearance.layout.shoutboxWarning') }}</p>
           <label class="row">{{ t('appearance.editor.visible') }}
             <ToggleSwitch :model-value="block.visible" :aria-label="t('appearance.editor.visible')" :disabled="block.visible && visible.length === 1" @update:model-value="change(block.id, { visible: $event })" />
@@ -60,7 +61,13 @@
             <ToggleSwitch :model-value="Boolean(block.panorama)" :aria-label="t('admin.layout.panorama')" @update:model-value="change(block.id, { panorama: $event })" />
           </label>
           <AdminBlockOptions :key="block.id" :block="block.id" :hidden="block.panorama ? ['numbers', 'posters', 'cover'] : []"
-            :model-value="block.options" @update:model-value="change(block.id, { options: $event })" />
+            :model-value="block.options" @update:model-value="change(block.id, { options: $event })">
+            <template #questImage>
+              <AdminQuestImage :src="draft.home.questImage" :selected="block.options?.questBackdrop === 'custom'"
+                :position="draft.home.questFocus ?? 50" @change="setQuestImage" @select="selectQuestImage"
+                @focus="draft.home.questFocus = $event === 50 ? undefined : $event" />
+            </template>
+          </AdminBlockOptions>
           <AdminHomeOptions v-if="block.id === 'hero'" v-model="draft.home" banner />
         </template>
         <template v-else-if="area === 'menu' || area === 'bar' || area === 'account'">
@@ -71,7 +78,8 @@
           </label>
           <AdminAppearanceLayout :key="area" v-model="draft" v-model:editing="editing" :only="area" />
         </template>
-        <AdminSiteTemplates v-else-if="area === 'templates'" :model-value="draft" @update:model-value="replace" />
+        <AdminSiteTemplates v-else-if="area === 'templates'" :model-value="draft" :saving="saving || confirming"
+          @update:model-value="record(); draft = $event" />
         <template v-else>
           <h2><Icon name="ph:palette" />{{ t('appearance.editor.style') }}</h2>
           <AdminAppearanceTheme v-model="draft" />
@@ -88,6 +96,7 @@ import { useElementSize, useEventListener, watchDebounced } from '@vueuse/core';
 import { useNotificationStore } from '~/stores/notifications';
 import { keyId, onFrameMessage, type CanvasMessage, type EditorMessage } from '~/utils/siteEditor';
 import { FULL_WIDTH_BLOCKS, HOME_HEADERS, homeSections, type Appearance, type HomeBlock, type HomeSettings } from '~~/shared/utils/appearance';
+import { cleanOptions } from '~~/shared/utils/homeOptions';
 import { menuGroups, moveNextTo, placeNavEntry, siteLayoutSchema, type NavEntry } from '~~/shared/utils/siteLayout';
 
 definePageMeta({ layout: false, middleware: 'admin' });
@@ -117,6 +126,12 @@ function record() {
   if (!step || step === steps.value[at.value]) return;
   steps.value = [...steps.value.slice(0, at.value + 1), step].slice(-60);
   at.value = steps.value.length - 1;
+  for (const url of localImages.keys()) {
+    if (!steps.value.some(step => step.includes(url))) {
+      URL.revokeObjectURL(url);
+      localImages.delete(url);
+    }
+  }
 }
 function travel(by: -1 | 1) {
   if (saving.value) return;
@@ -125,11 +140,6 @@ function travel(by: -1 | 1) {
   if (!step) return;
   at.value += by;
   draft.value = JSON.parse(step);
-}
-/** Another look over the draft: a change made less than a pause ago keeps its own step */
-function replace(next: Appearance) {
-  record();
-  draft.value = next;
 }
 watchDebounced(draft, record, { deep: true, debounce: 250 });
 const canUndo = computed(() => at.value > 0);
@@ -148,7 +158,80 @@ onMounted(async () => {
   }
 });
 
+// Object URLs keep image bytes out of both the undo stack and the preview messages.
+const localImages = new Map<string, File>();
+function releaseImages() {
+  for (const url of localImages.keys()) URL.revokeObjectURL(url);
+  localImages.clear();
+}
+onUnmounted(releaseImages);
+function selectQuestImage() {
+  const row = rows.value.find(row => row.id === 'quests');
+  if (row) change('quests', { options: { ...row.options, questBackdrop: 'custom' } });
+}
+function setQuestImage(file: File | null) {
+  if (!draft.value) return;
+  if (saving.value || confirming.value) {
+    waitingImage.value = { file };
+    return;
+  }
+  const home = draft.value.home;
+  home.questFocus = undefined;
+  if (file) {
+    const url = URL.createObjectURL(file);
+    localImages.set(url, file);
+    home.questImage = url;
+    selectQuestImage();
+  } else {
+    home.questImage = saved.value?.home.questImage ? null : undefined;
+    const options = rows.value.find(row => row.id === 'quests')?.options;
+    if (options?.questBackdrop === 'custom') {
+      change('quests', { options: cleanOptions('quests', { ...options, questBackdrop: 'beacon' }) });
+    }
+  }
+}
+
+function publication(home: HomeSettings) {
+  const image = home.questImage && localImages.get(home.questImage);
+  if (!image) return { home, publish: true };
+  const form = new FormData();
+  form.append('home', JSON.stringify({ ...home, questImage: saved.value?.home.questImage }));
+  form.append('image', image);
+  return form;
+}
+
+// The live image changed: another admin, or a publication whose answer was lost.
+// Learn its address, or every new attempt is refused. The draft stays.
+async function resyncQuestImage() {
+  const homes = await $fetch('/api/admin/appearance/home').catch(() => null);
+  if (!homes || !saved.value || !draft.value) return;
+  const { questImage: current, questFocus } = homes.live;
+  // Only one uploaded image exists at a time: any other address is dead, in the undo history too.
+  const update = (look: Appearance) => {
+    const { home } = look;
+    if (!home.questImage?.startsWith('/uploads/') || home.questImage === current) return look;
+    Object.assign(home, { questImage: current, questFocus }); // The framing belongs to the image
+    const row = home.sections?.find(row => row.id === 'quests');
+    if (!current && row?.options?.questBackdrop === 'custom') {
+      row.options = cleanOptions('quests', { ...row.options, questBackdrop: 'beacon' });
+    }
+    return look;
+  };
+  steps.value = steps.value.map(step => JSON.stringify(update(JSON.parse(step))));
+  update(draft.value);
+  Object.assign(saved.value.home, { questImage: current, questFocus });
+}
+
 const saving = ref(false);
+const confirming = ref(false); // An import read meanwhile waits: it would be lost
+// Same for an image still being checked when the publication starts.
+const waitingImage = shallowRef<{ file: File | null }>();
+watch([saving, confirming], () => {
+  if (saving.value || confirming.value || !waitingImage.value) return;
+  const { file } = waitingImage.value;
+  waitingImage.value = undefined;
+  setQuestImage(file);
+});
 async function publish() {
   const next = draft.value;
   if (!next || !saved.value || saving.value) return;
@@ -156,25 +239,35 @@ async function publish() {
     notifications.error(t('appearance.saveFailed'), t('appearance.layout.invalid'));
     return;
   }
-  if (!await requestConfirmation(t('appearance.editor.confirm'))) return;
+  confirming.value = true;
+  const confirmed = await requestConfirmation(t('appearance.editor.confirm'));
+  confirming.value = false;
+  if (!confirmed) return;
   saving.value = true;
   try {
     // Two stores: the home page, and everything else
     if (!same({ ...next, home: null }, { ...saved.value, home: null })) {
-      const result = await $fetch<Appearance>('/api/admin/appearance', { method: 'PUT', body: next });
+      const result = await $fetch<Appearance>('/api/admin/appearance', { method: 'PUT', body: { ...next, home: saved.value.home } });
       live.value = copyAppearance(result);
       saved.value = copyAppearance({ ...result, home: saved.value.home });
     }
     if (!same(next.home, saved.value.home)) {
-      const home = await $fetch<HomeSettings>('/api/admin/appearance/home', { method: 'PUT', body: { home: next.home, publish: true } });
+      const home = await $fetch<HomeSettings>('/api/admin/appearance/home', { method: 'PUT', body: publication(next.home) });
+      // An old image is removed on replacement. History must not restore a dead URL.
+      if (localImages.size || saved.value.home.questImage !== home.questImage) {
+        steps.value = [];
+        at.value = -1;
+        releaseImages();
+      }
       live.value = copyAppearance({ ...live.value, home });
       saved.value = copyAppearance({ ...saved.value, home: editable(home) });
       stored.value = undefined;
     }
-    // A look imported meanwhile stays, as a draft
-    if (draft.value === next) draft.value = copyAppearance(saved.value);
+    draft.value = copyAppearance(saved.value);
+    record();
     notifications.success(t('appearance.saved'));
   } catch (error) {
+    if ((error as { statusCode?: number }).statusCode === 409) await resyncQuestImage();
     notifications.error(t('appearance.saveFailed'), (error as { data?: { message?: string } }).data?.message);
   } finally {
     saving.value = false;
@@ -310,6 +403,13 @@ iframe { display:block; border:0; transform-origin:0 0; background:rgb(var(--bg)
 .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0 }
 .note { margin-bottom:14px; padding:10px 12px; border-radius:9px; font-size:13px; background:rgb(var(--raised)); color:rgb(var(--ink-2)) }
 .warn { color:rgb(var(--leech)) }
+/* Keep save/import feedback clear of the controls in the inspector. */
+@media(min-width:1101px) {
+  .site-editor :deep(.toasts) { inset-inline-end:390px }
+}
+@media(min-width:761px) and (max-width:1100px) {
+  .site-editor :deep(.toasts) { inset-inline-end:316px }
+}
 /* The panels were drawn for a full page: one column here */
 .inspector :deep(.md\:grid) { display:block }
 .inspector :deep(.md\:grid > div + div) { margin-top:12px }

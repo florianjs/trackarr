@@ -1,6 +1,6 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { changedKeys, describeFields, logAdminAction } from '../../../utils/adminLog';
-import { getAppearance, setAppearance } from '../../../utils/settings';
+import { updateAppearance } from '../../../utils/settings';
 import { getLocaleSource } from '../../../utils/localeSource';
 import { validateBody } from '../../../utils/schemas';
 import { appearanceSchema, keepTextOverrides } from '../../../../shared/utils/appearance';
@@ -20,15 +20,13 @@ export default defineEventHandler(async (event) => {
     if (Object.keys(kept).length > 0) texts[locale] = kept;
   }
 
-  const current = await getAppearance();
-  const appearance = {
+  const { current, next: appearance } = await updateAppearance((stored) => ({
     ...body,
-    home: current.home, // Only an explicit publication replaces the live design.
-    login: { layout: body.login.layout, image: current.login.image },
-    images: current.images,
+    home: stored.home, // Only an explicit publication replaces the live design.
+    login: { layout: body.login.layout, image: stored.login.image },
+    images: stored.images,
     texts,
-  };
-  await setAppearance(appearance);
+  }));
 
   await logAdminAction(event, session.user, {
     action: 'appearance.update',

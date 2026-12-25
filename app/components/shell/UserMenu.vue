@@ -65,7 +65,7 @@
             @click="open = false"
           >
             <Icon :name="item.icon" class="text-text-muted" /><span class="truncate">{{ item.text }}</span>
-            <span v-if="item.id === 'shop' && points !== null" class="ms-auto num text-xs text-free">{{ t('shell.user.points', { n: Math.floor(points).toLocaleString(locale) }) }}</span>
+            <span v-if="item.id === 'shop' && points !== null && !appearance.layout.hideAccountBalance" class="ms-auto num text-xs text-free">{{ bonusAmount(Math.floor(points).toLocaleString(locale), 'shell.user.points') }}</span>
           </ShellMenuLink>
         </div>
 
@@ -118,7 +118,11 @@
 import { accountEntries, isMenuLink } from '~~/shared/utils/siteLayout';
 import { linkItem, type MenuItem } from '~/composables/useSiteMenu';
 
+const props = defineProps<{ summary?: {
+  points: number | null; avatarUrl: string | null; frame?: number; color?: number;
+} }>();
 const emit = defineEmits<{ logout: [] }>();
+const { bonusAmount } = useBonusUnit();
 const { t, locale } = useI18n();
 const { user } = useUserSession();
 
@@ -136,10 +140,10 @@ const entries = computed<MenuItem[]>(() => accountEntries(appearance.value.layou
 const root = ref<HTMLElement | null>(null);
 const open = ref(false);
 const passkey = ref<string | null>(null);
-const points = ref<number | null>(null);
-const frame = ref<number>();
-const color = ref<number>();
-const avatarUrl = ref<string | null>(null);
+const points = computed(() => props.summary?.points ?? null);
+const frame = computed(() => props.summary?.frame);
+const color = computed(() => props.summary?.color);
+const avatarUrl = computed(() => props.summary?.avatarUrl);
 const copied = ref(false);
 const signingOutOthers = ref(false);
 const signedOutOthers = ref(false);
@@ -155,18 +159,8 @@ const signOutOthersLabel = computed(() =>
       : t('shell.user.signOutOthers')
 );
 
-// Passkey and balance are not in the client session: load them on demand.
-// The balance changes while seeding, so it is refreshed on every opening.
-async function loadAccount() {
-  const memberId = user.value?.id;
-  if (!memberId) return;
-  const me = await $fetch<{ enabled: boolean; points: number; avatarUrl: string | null; inventory:{type:string;variant:number;equipped:boolean}[] }>('/api/bonus/me?summary=1').catch(() => null);
-  if (me && user.value?.id === memberId) {
-    points.value = me.enabled ? me.points : null;
-    avatarUrl.value = me.avatarUrl;
-    frame.value = me.inventory?.find(i=>i.type==='avatar_frame' && i.equipped)?.variant;
-    color.value = me.inventory?.find(i=>i.type==='name_color' && i.equipped)?.variant;
-  }
+function loadAccount() {
+  void refreshBarBalance();
 }
 
 function toggle() {
@@ -216,7 +210,6 @@ function onKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('account-changed', loadAccount);
-  loadAccount();
   document.addEventListener('click', onClickOutside);
   document.addEventListener('keydown', onKeydown);
 });
@@ -227,12 +220,8 @@ onUnmounted(() => {
 });
 
 // Another account signed in: drop what belonged to the previous one
-watch(() => user.value?.id, (id) => {
+watch(() => user.value?.id, () => {
   passkey.value = null;
-  points.value = null;
-  avatarUrl.value = null;
-  frame.value = color.value = undefined;
-  if (id) loadAccount();
-  else open.value = false;
+  open.value = false;
 });
 </script>

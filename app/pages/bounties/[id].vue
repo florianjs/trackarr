@@ -113,9 +113,9 @@
         <!-- Contribute -->
         <div v-if="bounty.status === 'open'" class="card">
           <div class="card-body space-y-2">
-            <p class="text-xs font-bold text-text-muted">{{ t('bonus.bounties.detail.contribute') }}</p>
+            <p class="text-xs font-bold text-text-muted">{{ unitName ? t('bonus.bounties.detail.contributeCustom', { unit: unitName }) : t('bonus.bounties.detail.contribute') }}</p>
             <div class="flex gap-2">
-              <input v-model.number="contribution" type="number" min="1" class="input w-full !py-2 text-xs font-mono" :placeholder="t('bonus.bounties.detail.contributePlaceholder')" />
+              <input v-model.number="contribution" type="number" min="1" class="input w-full !py-2 text-xs font-mono" :placeholder="unitName || t('bonus.bounties.detail.contributePlaceholder')" />
               <button class="btn btn-secondary !py-2 text-xs shrink-0" :disabled="busy || !(contribution > 0)" @click="contribute">
                 <Icon name="ph:plus-bold" />
               </button>
@@ -162,6 +162,7 @@ interface BountyDetail {
   contributions: { id: string; amount: number; user: { id: string; username: string } | null }[];
 }
 
+const { bonusAmount, unitName } = useBonusUnit();
 const { t, locale } = useI18n();
 const route = useRoute();
 const { user } = useUserSession();
@@ -254,7 +255,7 @@ const fillHash = ref('');
 const contribution = ref(0);
 
 function points(n: number): string {
-  return t('bonus.points', { n: Math.floor(n).toLocaleString(locale.value) });
+  return bonusAmount(Math.floor(n).toLocaleString(locale.value));
 }
 
 async function run(fn: () => Promise<unknown>) {
@@ -263,6 +264,7 @@ async function run(fn: () => Promise<unknown>) {
   try {
     await fn();
     await refresh();
+    void refreshBarBalance();
   } catch (err) {
     message.value = { ok: false, text: (err as { data?: { message?: string } }).data?.message ?? 'Error' };
   } finally {

@@ -308,6 +308,7 @@
         "caption": "Titel der Bilder",
         "veil": "Dunkler Schleier",
         "space": "Abstand oben",
+        "questBackdrop": "Serienhintergrund",
         "screens": "Anzeigen auf"
       },
       "values": {
@@ -418,6 +419,20 @@
       "doneHint": "Prüfen Sie das Ergebnis und veröffentlichen Sie es dann. Rückgängig stellt das vorherige Aussehen wieder her.",
       "invalid": "Diese Datei ist kein Design",
       "invalidHint": "Wählen Sie eine Designdatei, die auf dieser Seite mit derselben oder einer älteren Trackarr-Version exportiert wurde."
+    },
+    "myTemplates": {
+      "title": "Meine Vorlagen",
+      "name": "Vorlagenname",
+      "hint": "Speichere das aktuelle Design in deinem Konto, ohne es zu veröffentlichen.",
+      "apply": "Anwenden",
+      "rename": "Umbenennen",
+      "update": "Durch aktuelles Design ersetzen",
+      "replace": "„{name}“ durch aktuelles Design ersetzen?",
+      "remove": "Vorlage „{name}“ löschen?",
+      "duplicate": "Dieser Name ist schon vergeben.",
+      "full": "Limit von {count} Vorlagen erreicht.",
+      "failed": "Deine Vorlagen konnten nicht geladen werden.",
+      "contents": "Dateiinhalt"
     }
   }
 }

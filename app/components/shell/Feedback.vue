@@ -6,9 +6,9 @@
       <h2 id="decision-title">{{ question.message }}</h2>
       <div v-if="question.purchase" class="summary">
         <span>{{ t('bonus.shop.balance') }}</span>
-        <span class="num">{{ t('bonus.points', { n: question.purchase.balance }) }}
+        <span class="num">{{ bonusAmount(question.purchase.balance) }}
           <Icon name="ph:arrow-right" class="rtl:rotate-180" />
-          <strong>{{ t('bonus.points', { n: question.purchase.balance - question.purchase.price }) }}</strong>
+          <strong>{{ bonusAmount(question.purchase.balance - question.purchase.price) }}</strong>
         </span>
       </div>
       <textarea v-if="question.reason" ref="entry" v-model="reason" class="input w-full" :aria-label="t('common.reason')" rows="3" maxlength="500" />
@@ -29,6 +29,7 @@
 
 <script setup lang="ts">
 import { useNotificationStore } from '~/stores/notifications';
+const { bonusAmount } = useBonusUnit();
 const { t } = useI18n();
 const notices = useNotificationStore();
 const actions = useActionDialog();

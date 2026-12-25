@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
 
   const shot = name.startsWith('shot-');
   const artwork = name.startsWith('poster-') || name.startsWith('banner-');
-  const memberOnly = shot || artwork || /^(avatar|trophy)-/.test(name);
+  const memberOnly = shot || artwork || /^(avatar|trophy|quest)-/.test(name);
   let data: Buffer | null;
   if (shot || artwork) {
     const { user } = await requireAuthSession(event);

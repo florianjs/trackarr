@@ -5,6 +5,7 @@ import {
   THEME_PRESETS,
   THEME_TOKENS,
   appearanceSchema,
+  homeSchema,
   buildOverrideTree,
   buildThemeCss,
   hexToChannels,
@@ -19,6 +20,29 @@ import {
 const ctx = (named: Record<string, unknown> = {}, index = 0): OverrideMessageContext => ({
   named: (key) => named[key],
   plural: (messages) => messages[Math.min(index, messages.length - 1)]!,
+});
+
+describe('custom quest artwork', () => {
+  const home = {
+    ...DEFAULT_APPEARANCE.home,
+    sections: [{ id: 'quests', visible: true, options: { questBackdrop: 'custom' } }],
+    questImage: '/uploads/quest-0123456789abcdef.webp', questFocus: 0,
+  };
+
+  it('retains the selection and crop through publication', () => {
+    const saved = parseAppearance(JSON.stringify({ ...DEFAULT_APPEARANCE, home }));
+    expect(saved.home).toMatchObject(home);
+    expect(homeSchema.safeParse({ ...home, questImage: null, sections: undefined }).success).toBe(true);
+  });
+
+  it('rejects external, temporary and unrelated paths and invalid crops', () => {
+    for (const questImage of ['blob:test', 'https://example.org/bg.jpg', '/uploads/avatar-0123456789abcdef.webp', home.questImage + '?v=1']) {
+      expect(homeSchema.safeParse({ ...home, questImage }).success).toBe(false);
+    }
+    for (const questFocus of [-1, 101, 2.5]) {
+      expect(homeSchema.safeParse({ ...home, questFocus }).success).toBe(false);
+    }
+  });
 });
 
 describe('parseAppearance', () => {

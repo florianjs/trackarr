@@ -308,6 +308,7 @@
         "caption": "标题位置",
         "veil": "暗色遮罩",
         "space": "上方间距",
+        "questBackdrop": "连续做种背景",
         "screens": "显示于"
       },
       "values": {
@@ -418,6 +419,20 @@
       "doneHint": "请检查效果后再发布。撤销可恢复之前的外观。",
       "invalid": "此文件不是主题",
       "invalidHint": "请选择从此页面导出的主题文件，且导出时的 Trackarr 版本与当前相同或更旧。"
+    },
+    "myTemplates": {
+      "title": "我的模板",
+      "name": "模板名称",
+      "hint": "将当前样式保存到你的账户，不会发布。",
+      "apply": "应用",
+      "rename": "重命名",
+      "update": "用当前样式替换",
+      "replace": "用当前样式替换“{name}”？",
+      "remove": "删除模板“{name}”？",
+      "duplicate": "该名称已被使用。",
+      "full": "已达到 {count} 个模板的上限。",
+      "failed": "无法加载模板。",
+      "contents": "文件内容"
     }
   }
 }

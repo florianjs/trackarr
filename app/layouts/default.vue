@@ -9,7 +9,7 @@
 
     <ShellFeedback />
     <TrophyToast v-if="user && branding?.trophiesEnabled !== false" :key="user.id" />
-    <ShellFrame :home="home" :branding="branding ?? null" @search="paletteOpen = true">
+    <ShellFrame :home="home" :points="summary?.points" :branding="branding ?? null" @search="paletteOpen = true">
       <template #freeleech>
         <ClientOnly>
           <span
@@ -33,7 +33,7 @@
         />
       </template>
       <template #account>
-        <ShellUserMenu @logout="handleLogout" />
+        <ShellUserMenu :summary="summary" @logout="handleLogout" />
       </template>
 
       <div v-if="branding?.demoMode && user" class="flex items-center justify-center gap-2 px-4 py-2 text-sm text-accent bg-accent/10">
@@ -112,6 +112,9 @@ const appearance = useAppearance();
 const home = computed(() => ({ ...appearance.value.home, design: 'cinema' as const }));
 provide(homeSettingsKey, home);
 const paletteOpen = ref(false);
+
+const showBalance = computed(() => appearance.value.layout.bar.some(entry => entry.id === 'points' && !entry.hidden));
+const summary = await useAccountSummary(showBalance.value);
 
 // ---------------------------------------------------------------------------
 // The member notices refresh includes freeleech. Check expiry locally too.
@@ -221,6 +224,7 @@ const transfer = ref<{ uploaded: number; downloaded: number } | null>(
   authStatus.value?.transfer ?? null
 );
 async function refreshStats() {
+  if (showBalance.value) void refreshBarBalance();
   const status = await $fetch<{ user: { uploaded: number; downloaded: number } | null }>(
     '/api/auth/status'
   ).catch(() => null);
@@ -239,7 +243,7 @@ onUnmounted(() => clearInterval(transferPoll));
 
 async function handleLogout() {
   await clear();
-  clearNuxtData(['member-notices', 'catalog-presets']);
+  clearNuxtData(['member-notices', 'catalog-presets', 'bar-balance']);
   router.push('/auth/login');
 }
 </script>

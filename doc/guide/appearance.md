@@ -40,7 +40,13 @@ During local development, sign in and open `/` to compare all five designs on th
 
 **Templates** offers eight ready-made looks. One click changes the blocks, colours, fonts and menu position; your links, texts, images and block options are kept. **Undo** brings the previous look back.
 
-**Share this look**, under the templates, exports the look as a file that any other Trackarr site can import: blocks and their options, colours, fonts, corners, menu and bar order, login layout. Links, menu labels, block titles, categories, featured torrents, texts and images are never in the file, and a site keeps its own when it imports one. The menu groups are part of the look, with the names of those you added: they replace the groups of the site that imports it, and its own links from a group that goes away move to the first one. Importing only changes the draft: check it, then publish. A site can read files made by the same version of Trackarr or an older one.
+**Share this look** appears at the top of **Templates**. Choose **Export** to download the current design as a JSON file. On another Trackarr site, select **Import**, review the draft, then publish. Use the same version of Trackarr on both sites or import a file from an older version.
+
+The file includes colours, fonts, corners, block settings, login layout and menu order. It replaces the destination's menu groups and includes the names of custom groups. Links from a group that disappears move to the first group. Each site keeps its own links, menu labels, block titles, categories, featured torrents, texts, images, currency name and account balance visibility setting.
+
+**My templates** lets you save up to 50 named designs in your admin account without publishing them. Select **Apply** to preview a saved design. Open its **…** menu to rename it, replace it with the current design, export it or delete it. Saved templates use the same format as exported files.
+
+**Top bar** lets you show the member's bonus balance and rename the currency. Leave the name blank for the translated default. The **Account menu** has its own balance switch.
 
 Each block has its own options. Those left alone keep the usual look:
 
@@ -54,6 +60,10 @@ Up to four poster rows can be shown, for example one per category. The most down
 ### Blocks
 
 **Admin Panel → Branding → Home design** lists every block of the home page. Drag them to change the order, switch them on or off, and pick **Full width** or **Half width**. Two half blocks in a row sit side by side on wide screens. The hero, account summary and poster shelf always take the whole row.
+
+**Quests** is optional. Enable quests and trophies, then add the block in the visual editor. The preview uses sample progress. Members see their own daily and weekly quests and can claim rewards on the home page. Compact mode hides the streak and descriptions.
+
+Under **Streak background**, choose a built-in scene, a colour, a gradient or frosted glass. Choose **Image** to preview a still PNG, JPEG or WebP up to 8 MB and adjust the framing. Publishing uploads the image and replaces any previous custom background. A template that uses a custom image uses the destination site's own upload, or keeps its current background if there is no upload.
 
 **Members online** shows linked usernames without avatars. It is off by default. Choose how many names to show (5 to 50) and publish the layout. The editor uses sample names. On the home page the list refreshes once a minute while visible and shows members active on the site in the last two minutes. Seeding alone does not count. Private profiles, members who hide when they were last seen and members blocked in either direction are left out. The names are picked among the 150 most recently active members, so a very busy site where many of them are hidden can show fewer names.
 

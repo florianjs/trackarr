@@ -73,8 +73,8 @@ export function themeFile(appearance: Appearance): string {
   return JSON.stringify({ format: FORMAT, version: 1, theme }, null, 2) + '\n';
 }
 
-/** The site with the design of a file, or undefined when the file is not a theme this version can read */
-export function applyThemeFile(appearance: Appearance, text: string): Appearance | undefined {
+function parseTheme(text: string): Theme | undefined {
+  if (new TextEncoder().encode(text).length > MAX_THEME_FILE_SIZE) return undefined;
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -83,11 +83,30 @@ export function applyThemeFile(appearance: Appearance, text: string): Appearance
   }
   const parsed = fileSchema.safeParse(raw);
   if (!parsed.success) return undefined;
-  const theme = designOf(parsed.data.theme);
+  return designOf(parsed.data.theme);
+}
+
+/** Strip site data even when a file comes from a hand-crafted request. */
+export function normalizeThemeFile(text: string): string | undefined {
+  const theme = parseTheme(text);
+  if (theme) return JSON.stringify({ format: FORMAT, version: 1, theme }, null, 2) + '\n';
+}
+
+/** The site with the design of a file, or undefined when the file is not a theme this version can read */
+export function applyThemeFile(appearance: Appearance, text: string): Appearance | undefined {
+  const theme = parseTheme(text);
+  if (!theme) return undefined;
 
   const rows = homeSections(appearance.home);
   const sections = homeSections({ ...appearance.home, sections: theme.home.sections }).map((row) => {
     const options = { ...row.options, ...optionsOf(row.id, rows.find((old) => old.id === row.id)?.options, true) };
+    // A personal upload never travels in the file. Keep the receiving site's
+    // backdrop if it has no local image for the custom slot.
+    if (row.id === 'quests' && options.questBackdrop === 'custom' && !appearance.home.questImage) {
+      const current = rows.find(old => old.id === 'quests')?.options?.questBackdrop;
+      if (current && current !== 'custom') options.questBackdrop = current;
+      else delete options.questBackdrop;
+    }
     return { ...row, options: Object.keys(options).length ? options : undefined };
   });
 
@@ -116,6 +135,7 @@ export function applyThemeFile(appearance: Appearance, text: string): Appearance
       sections,
     },
     layout: {
+      ...appearance.layout, // Keep the local currency name and balance visibility.
       nav: { ...theme.layout.nav, groups: next },
       bar: [...theme.layout.bar, ...appearance.layout.bar.filter(isMenuLink)],
       account: [...theme.layout.account, ...appearance.layout.account.filter(isMenuLink)],

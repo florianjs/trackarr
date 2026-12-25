@@ -43,7 +43,7 @@
       to="/shop"
       class="p-4 hover:bg-bg-hover/60 transition-colors"
     >
-      <p class="text-xs text-text-muted">{{ t('dashboard.points') }}</p>
+      <p class="text-xs text-text-muted">{{ unitName || t('dashboard.points') }}</p>
       <p class="num text-3xl font-medium mt-1">{{ Math.floor(account.points).toLocaleString(locale) }}</p>
       <p class="text-xs text-text-muted mt-1">{{ t('dashboard.spendPoints') }}</p>
     </NuxtLink>
@@ -71,6 +71,7 @@ const props = defineProps<{
   greeting: string;
   options: BlockOptions<'account'>;
 }>();
+const { unitName } = useBonusUnit();
 const { t, locale } = useI18n();
 const { user } = useUserSession();
 
