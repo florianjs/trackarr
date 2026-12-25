@@ -100,6 +100,7 @@
         :rows="rows"
         :maxlength="maxlength"
         class="input w-full !py-2 text-xs font-medium resize-none rounded-t-none"
+        :class="{ 'forum-editor-input': forumPreview }"
         :placeholder="placeholder"
       ></textarea>
     </div>
@@ -216,10 +217,13 @@ const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const isPreview = ref(false);
 
 // Links and images to other sites: admin setting (Security tab)
-const descriptionPolicy = useDescriptionPolicy();
-const rendered = computed(() => renderDescription(model.value ?? '', descriptionPolicy.value));
+const descriptionPolicy = props.forumPreview ? useForumDescriptionPolicy() : useDescriptionPolicy();
+const render = props.forumPreview ? renderForumDescription : renderDescription;
+const rendered = computed(() => render(model.value ?? '', descriptionPolicy.value));
 
 function commit(edit: Edit) {
+  // Programmatic toolbar insertions are not constrained by the textarea.
+  if (edit.text.length > maxlength.value) return;
   model.value = edit.text;
   nextTick(() => {
     const el = textareaRef.value;
@@ -275,6 +279,12 @@ defineExpose({ showEditor, focus });
 </script>
 
 <style scoped>
+/* Keep the textarea flush with the toolbar inside the member layout. */
+textarea.forum-editor-input {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
 .toolbar-btn {
   @apply w-7 h-7 flex items-center justify-center rounded-sm text-text-muted hover:text-white hover:bg-white/5 transition-all;
 }

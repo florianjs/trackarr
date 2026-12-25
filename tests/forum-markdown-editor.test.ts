@@ -12,17 +12,19 @@ describe('forum Markdown editor', () => {
 
     expect(newTopic).toContain('<DescriptionEditor');
     expect(topic.match(/<DescriptionEditor/g)).toHaveLength(2);
-    expect(topic).toContain('renderDescription(post.content, descriptionPolicy)');
+    expect(topic).toContain('renderForumDescription(post.content, forumDescriptionPolicy)');
   });
 
   it('keeps the existing Markdown and BBCode editor with a parameterized forum surface', async () => {
     const editor = await read('app/components/DescriptionEditor.vue');
 
     expect(editor).toContain('const SYNTAXES: { value: DescriptionSyntax; label: string }[]');
-    expect(editor).toContain("const rendered = computed(() => renderDescription(model.value ?? '', descriptionPolicy.value));");
+    expect(editor).toContain('props.forumPreview ? useForumDescriptionPolicy() : useDescriptionPolicy()');
+    expect(editor).toContain('props.forumPreview ? renderForumDescription : renderDescription');
     expect(editor).toContain('label?: string');
     expect(editor).toContain('placeholder?: string');
     expect(editor).toContain('maxlength?: number');
+    expect(editor).toContain('if (edit.text.length > maxlength.value) return;');
   });
 
   it('styles reading hierarchy, nested lists, responsive tables and code blocks', async () => {

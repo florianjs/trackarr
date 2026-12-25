@@ -1,6 +1,6 @@
-import { marked } from 'marked';
+import { Marked, marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { bbcodeToHtml, looksLikeBbcode } from '~~/shared/utils/bbcode';
+import { bbcodeToHtml, escapeHtml, looksLikeBbcode } from '~~/shared/utils/bbcode';
 import {
   DEFAULT_DESCRIPTION_POLICY,
   DESCRIPTION_ATTRS,
@@ -110,4 +110,25 @@ export function renderDescription(
   if (!source || import.meta.server) return '';
   if (looksLikeBbcode(source)) return sanitize(bbcodeToHtml(source), policy);
   return renderMarkdown(source, policy);
+}
+
+/**
+ * Forum posts accept Markdown and BBCode, while raw HTML remains visible text.
+ * Keep the upload renderer unchanged because historical descriptions may use
+ * sanitized HTML from an earlier workflow. The renderer hook runs only for
+ * Marked HTML tokens, so inline and fenced code retain their normal semantics.
+ */
+const forumMarkdown = new Marked({
+  renderer: {
+    html: ({ text }) => escapeHtml(text),
+  },
+});
+
+export function renderForumDescription(
+  source: string | null | undefined,
+  policy: DescriptionPolicy = DEFAULT_DESCRIPTION_POLICY
+): string {
+  if (!source || import.meta.server) return '';
+  if (looksLikeBbcode(source)) return sanitize(bbcodeToHtml(source), policy);
+  return sanitize(forumMarkdown.parse(source, { async: false }), policy);
 }

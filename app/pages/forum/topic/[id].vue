@@ -183,7 +183,7 @@
             <ClientOnly v-else>
               <div
                 class="forum-prose flex-1"
-                v-html="renderDescription(post.content, descriptionPolicy)"
+                v-html="renderForumDescription(post.content, forumDescriptionPolicy)"
               />
               <template #fallback>
                 <div class="forum-prose whitespace-pre-wrap flex-1">{{ post.content }}</div>
@@ -244,7 +244,7 @@ const trophyName = useTrophyName();
 const notifications = useNotificationStore();
 const route = useRoute();
 const { user } = useUserSession();
-const descriptionPolicy = useDescriptionPolicy();
+const forumDescriptionPolicy = useForumDescriptionPolicy();
 
 // Posts come by pages (?page=N opens a given one)
 const { page, clampPage } = useListPage();
