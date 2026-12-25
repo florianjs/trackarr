@@ -110,6 +110,9 @@ export const SETTINGS_KEYS = {
   WARRANT_CANARY: CANARY_SETTING,
   // Panic watchdog: JSON (shared/utils/panicWatchdog.ts). Absent: off
   PANIC_WATCHDOG: 'panic_watchdog',
+  // Telegram bot (shared/utils/telegram.ts): choices, and the last torrent posted
+  TELEGRAM: 'telegram',
+  TELEGRAM_STATE: 'telegram_state',
 } as const;
 
 const settingsCache = new Map<

@@ -47,6 +47,7 @@ export function useAdminNavigation() {
       section('registration', 'admin.registration.title', 'user-plus', ['admin.registration.minRatioLabel', 'admin.registration.starterCreditLabel', 'admin.registration.inviteOnlyLabel']),
       section('announcements', 'admin.announcements.title', 'megaphone'),
       section('freeleech', 'freeleech.admin.title', 'gift'),
+      section('telegram', 'telegram.title', 'telegram-logo'),
     ],
     '/admin/security': [
       section('system', 'admin.system.versionTitle', 'package'),

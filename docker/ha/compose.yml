@@ -207,6 +207,7 @@ services:
       FEDERATION_DISABLED: ${FEDERATION_DISABLED:-}
       TRACKARR_PRESERVATION_REPORT: ${TRACKARR_PRESERVATION_REPORT:-}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       # Tracker service private API (swarm peers, status)
       TRACKER_INTERNAL_URL: http://tracker:8090
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
@@ -263,6 +264,7 @@ services:
       REDIS_COMMAND_TIMEOUT_MS: "5000"
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TRACKER_INTERNAL_TOKEN: ${TRACKER_INTERNAL_TOKEN:?TRACKER_INTERNAL_TOKEN is required}
       # Behind Caddy, which sets X-Forwarded-For: trust that one proxy
       TRACKER_TRUST_PROXY: "true"
