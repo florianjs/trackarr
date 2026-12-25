@@ -117,6 +117,9 @@ const settingsCache = new Map<
   { value: string | null; timestamp: number }
 >();
 const CACHE_TTL = 60000; // 1 minute cache for settings
+// The appearance names an uploaded file that is deleted when it is replaced:
+// other app processes must not serve its old address for a minute
+const APPEARANCE_TTL = 5000;
 
 /** The pool, or the transaction the caller is in */
 export type SettingsTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -181,7 +184,7 @@ export async function getSetting(
   executor: SettingsExecutor = db
 ): Promise<string | null> {
   const cached = settingsCache.get(key);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+  if (cached && Date.now() - cached.timestamp < (key === SETTINGS_KEYS.APPEARANCE ? APPEARANCE_TTL : CACHE_TTL)) {
     return cached.value;
   }
   if (executor !== db) return readSetting(key, executor);

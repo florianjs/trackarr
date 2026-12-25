@@ -5,17 +5,26 @@ import { z } from 'zod';
 import { db, schema } from '../../../db';
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
+import { knownTexts, logGeneralUpdate, mergeGeneral, settleQuestImage } from '../../../utils/appearancePublication';
 import { optimizePoster } from '../../../utils/poster';
 import { MAX_JSON_BODY_BYTES } from '../../../utils/requestGuards';
 import { validateBody } from '../../../utils/schemas';
 import { forgetSetting, lockAppearance, setSetting, SETTINGS_KEYS } from '../../../utils/settings';
-import { homeSchema, type HomeSettings } from '../../../../shared/utils/appearance';
+import { appearanceSchema, homeSchema, type Appearance } from '../../../../shared/utils/appearance';
 import { detectImage } from '../../../../shared/utils/imageType';
 import { QUEST_IMAGE_BYTES, QUEST_IMAGE_RE } from '../../../../shared/utils/questBackgrounds';
 
-const request = z.object({ home: homeSchema, publish: z.boolean() });
+const request = z.object({
+  home: homeSchema,
+  publish: z.boolean(),
+  // The image this publication replaces or removes, as the editor last saw it
+  replaces: z.string().regex(QUEST_IMAGE_RE).nullish(),
+  // The other settings of the visual editor: both go live together, or neither
+  appearance: appearanceSchema.omit({ home: true }).optional(),
+}).refine(body => body.publish || !body.appearance);
+type HomeRequest = z.infer<typeof request> & { image?: Buffer };
 
-async function readHome(event: H3Event): Promise<{ home: HomeSettings; publish: boolean; image?: Buffer }> {
+async function readHome(event: H3Event): Promise<HomeRequest> {
   if (!getHeader(event, 'content-type')?.toLowerCase().startsWith('multipart/form-data')) {
     return validateBody(event, request);
   }
@@ -24,15 +33,20 @@ async function readHome(event: H3Event): Promise<{ home: HomeSettings; publish: 
   const form = await readMultipartFormData(event);
   const json = form?.find(field => field.name === 'home')?.data;
   const file = form?.find(field => field.name === 'image')?.data;
-  if (form?.length !== 2 || !json?.length || !file?.length) {
+  const general = form?.find(field => field.name === 'appearance')?.data;
+  if (!json?.length || !file?.length || form?.length !== (general ? 3 : 2)) {
     throw createError({ statusCode: 400, message: 'Expected home settings and an image' });
   }
-  if (json.length > MAX_JSON_BODY_BYTES || file.length > QUEST_IMAGE_BYTES) {
+  if (json.length + (general?.length ?? 0) > MAX_JSON_BODY_BYTES || file.length > QUEST_IMAGE_BYTES) {
     throw createError({ statusCode: 413, message: 'File or settings too large' });
   }
-  let home: HomeSettings;
+  let settings: HomeRequest;
   try {
-    home = homeSchema.parse(JSON.parse(json.toString('utf8')));
+    settings = request.parse({
+      home: JSON.parse(json.toString('utf8')),
+      publish: true,
+      appearance: general && JSON.parse(general.toString('utf8')),
+    });
   } catch {
     throw createError({ statusCode: 400, message: 'Invalid home settings' });
   }
@@ -41,23 +55,28 @@ async function readHome(event: H3Event): Promise<{ home: HomeSettings; publish: 
   const image = await optimizePoster(file, 'banner').catch(() => {
     throw createError({ statusCode: 400, message: 'Invalid image' });
   });
-  return { home, publish: true, image };
+  return { ...settings, image };
 }
 
+/**
+ * PUT /api/admin/appearance/home
+ * Save a home draft or publish it, alone or with the other settings of the
+ * visual editor. Returns the home, or the whole appearance when both were sent.
+ */
 export default defineEventHandler(async (event) => {
   const { user } = await requireAdminSession(event);
-  const { home, publish, image } = await readHome(event);
-  const key = 'home_draft_' + home.design;
+  const { home: sent, publish, replaces, appearance: general, image } = await readHome(event);
+  const key = 'home_draft_' + sent.design;
+  const texts = general && await knownTexts(general.texts);
 
   // Commit the new file, settings and old file removal together.
-  await db.transaction(async tx => {
+  const { current, next } = await db.transaction(async tx => {
     const live = await lockAppearance(tx);
     const previous = live.home.questImage;
-    if (home.questImage && home.questImage !== previous) {
+    const home = settleQuestImage(sent, live.home, { publish, uploading: Boolean(image), replaces });
+    if (!home) {
       throw createError({ statusCode: 409, message: 'Quest image changed. Check it, then publish again.' });
     }
-    // Older clients omit the field. Only an explicit null removes the image.
-    if (home.questImage === undefined && previous) home.questImage = previous;
     if (image) {
       const name = `quest-${randomBytes(8).toString('hex')}.webp`;
       await tx.insert(schema.uploads).values({ name, contentType: 'image/webp', data: image });
@@ -66,20 +85,24 @@ export default defineEventHandler(async (event) => {
     if (!home.questImage && home.sections?.some(row => row.id === 'quests' && row.options?.questBackdrop === 'custom')) {
       throw createError({ statusCode: 400, message: 'Missing quest image' });
     }
+    const next: Appearance = { ...(general && texts ? mergeGeneral(live, general, texts) : live), home };
     await setSetting(key, JSON.stringify(home), tx);
-    if (!publish) return;
-    await setSetting(SETTINGS_KEYS.APPEARANCE, JSON.stringify({ ...live, home }), tx);
-    if (previous && previous !== home.questImage && QUEST_IMAGE_RE.test(previous)) {
-      await tx.delete(schema.uploads).where(eq(schema.uploads.name, previous.slice('/uploads/'.length)));
+    if (publish) {
+      await setSetting(SETTINGS_KEYS.APPEARANCE, JSON.stringify(next), tx);
+      if (previous && previous !== home.questImage && QUEST_IMAGE_RE.test(previous)) {
+        await tx.delete(schema.uploads).where(eq(schema.uploads.name, previous.slice('/uploads/'.length)));
+      }
     }
+    return { current: live, next };
   });
   forgetSetting(key);
   if (publish) forgetSetting(SETTINGS_KEYS.APPEARANCE);
+  if (general) await logGeneralUpdate(event, user, current, next);
   await logAdminAction(event, user, {
     action: publish ? 'appearance.home.publish' : 'appearance.home.draft',
     targetType: 'settings',
-    targetId: home.design,
-    summary: (publish ? 'Published home design ' : 'Saved home draft ') + home.design,
+    targetId: next.home.design,
+    summary: (publish ? 'Published home design ' : 'Saved home draft ') + next.home.design,
   });
-  return home;
+  return general ? next : next.home;
 });

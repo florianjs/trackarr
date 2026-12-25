@@ -191,12 +191,13 @@ function setQuestImage(file: File | null) {
   }
 }
 
-function publication(home: HomeSettings) {
+function publication(home: HomeSettings, appearance?: Omit<Appearance, 'home'>) {
   const image = home.questImage && localImages.get(home.questImage);
-  if (!image) return { home, publish: true };
+  if (!image) return { home, publish: true, replaces: saved.value?.home.questImage ?? null, appearance };
   const form = new FormData();
   form.append('home', JSON.stringify({ ...home, questImage: saved.value?.home.questImage }));
   form.append('image', image);
+  if (appearance) form.append('appearance', JSON.stringify(appearance));
   return form;
 }
 
@@ -207,9 +208,10 @@ async function resyncQuestImage() {
   if (!homes || !saved.value || !draft.value) return;
   const { questImage: current, questFocus } = homes.live;
   // Only one uploaded image exists at a time: any other address is dead, in the undo history too.
+  // A removal is dropped as well: it was meant for the image that is gone.
   const update = (look: Appearance) => {
     const { home } = look;
-    if (!home.questImage?.startsWith('/uploads/') || home.questImage === current) return look;
+    if ((home.questImage && localImages.has(home.questImage)) || (home.questImage ?? null) === (current ?? null)) return look;
     Object.assign(home, { questImage: current, questFocus }); // The framing belongs to the image
     const row = home.sections?.find(row => row.id === 'quests');
     if (!current && row?.options?.questBackdrop === 'custom') {
@@ -245,22 +247,28 @@ async function publish() {
   if (!confirmed) return;
   saving.value = true;
   try {
-    // Two stores: the home page, and everything else
-    if (!same({ ...next, home: null }, { ...saved.value, home: null })) {
-      const result = await $fetch<Appearance>('/api/admin/appearance', { method: 'PUT', body: { ...next, home: saved.value.home } });
-      live.value = copyAppearance(result);
-      saved.value = copyAppearance({ ...result, home: saved.value.home });
-    }
-    if (!same(next.home, saved.value.home)) {
-      const home = await $fetch<HomeSettings>('/api/admin/appearance/home', { method: 'PUT', body: publication(next.home) });
+    const { home: nextHome, ...general } = next;
+    const generalChanged = !same({ ...next, home: null }, { ...saved.value, home: null });
+    if (same(nextHome, saved.value.home)) {
+      if (generalChanged) {
+        const result = await $fetch<Appearance>('/api/admin/appearance', { method: 'PUT', body: { ...general, home: saved.value.home } });
+        live.value = copyAppearance(result);
+        saved.value = copyAppearance({ ...result, home: saved.value.home });
+      }
+    } else {
+      // One request: a refused image must not leave the other settings live alone
+      const answer = await $fetch<Appearance | HomeSettings>('/api/admin/appearance/home', {
+        method: 'PUT', body: publication(nextHome, generalChanged ? general : undefined),
+      });
+      const result = 'home' in answer ? answer : { ...live.value, home: answer };
       // An old image is removed on replacement. History must not restore a dead URL.
-      if (localImages.size || saved.value.home.questImage !== home.questImage) {
+      if (localImages.size || saved.value.home.questImage !== result.home.questImage) {
         steps.value = [];
         at.value = -1;
         releaseImages();
       }
-      live.value = copyAppearance({ ...live.value, home });
-      saved.value = copyAppearance({ ...saved.value, home: editable(home) });
+      live.value = copyAppearance(result);
+      saved.value = copyAppearance({ ...result, home: editable(result.home) });
       stored.value = undefined;
     }
     draft.value = copyAppearance(saved.value);
