@@ -408,6 +408,16 @@
         "name": "Minimal",
         "text": "The essentials: search, banner, latest torrents."
       }
+    },
+    "themeFile": {
+      "title": "Share this look",
+      "hint": "A file with the blocks, colours, fonts and menus, for any other Trackarr site. Your links, texts, titles, categories, featured torrents and images are never in it, and stay as they are when you open one. The names of menu groups you added are in it.",
+      "export": "Export",
+      "import": "Import",
+      "done": "Theme applied",
+      "doneHint": "Look it over, then publish. Undo brings the previous look back.",
+      "invalid": "This file is not a theme",
+      "invalidHint": "Choose a theme file exported from this page, by the same version of Trackarr or an older one."
     }
   }
 }

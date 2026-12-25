@@ -71,7 +71,7 @@
           </label>
           <AdminAppearanceLayout :key="area" v-model="draft" v-model:editing="editing" :only="area" />
         </template>
-        <AdminSiteTemplates v-else-if="area === 'templates'" v-model="draft" />
+        <AdminSiteTemplates v-else-if="area === 'templates'" :model-value="draft" @update:model-value="replace" />
         <template v-else>
           <h2><Icon name="ph:palette" />{{ t('appearance.editor.style') }}</h2>
           <AdminAppearanceTheme v-model="draft" />
@@ -126,6 +126,11 @@ function travel(by: -1 | 1) {
   at.value += by;
   draft.value = JSON.parse(step);
 }
+/** Another look over the draft: a change made less than a pause ago keeps its own step */
+function replace(next: Appearance) {
+  record();
+  draft.value = next;
+}
 watchDebounced(draft, record, { deep: true, debounce: 250 });
 const canUndo = computed(() => at.value > 0);
 const canRedo = computed(() => at.value < steps.value.length - 1);
@@ -166,7 +171,8 @@ async function publish() {
       saved.value = copyAppearance({ ...saved.value, home: editable(home) });
       stored.value = undefined;
     }
-    draft.value = copyAppearance(saved.value);
+    // A look imported meanwhile stays, as a draft
+    if (draft.value === next) draft.value = copyAppearance(saved.value);
     notifications.success(t('appearance.saved'));
   } catch (error) {
     notifications.error(t('appearance.saveFailed'), (error as { data?: { message?: string } }).data?.message);
