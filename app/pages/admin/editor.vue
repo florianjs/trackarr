@@ -257,7 +257,7 @@ async function publish() {
       }
     } else {
       // One request: a refused image must not leave the other settings live alone
-      const answer = await $fetch<Appearance | HomeSettings>('/api/admin/appearance/home', {
+      const answer = await $fetch<Appearance | HomeSettings>('/api/admin/appearance/publish', {
         method: 'PUT', body: publication(nextHome, generalChanged ? general : undefined),
       });
       const result = 'home' in answer ? answer : { ...live.value, home: answer };
