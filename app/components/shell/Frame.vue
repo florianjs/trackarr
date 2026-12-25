@@ -35,6 +35,7 @@
       <button
         v-if="entry.id === 'search'"
         type="button"
+        :aria-label="t('shell.search.trigger')"
         class="compact-search flex-1 min-w-0 max-w-md flex items-center gap-2.5 h-9 px-3 rounded border border-border bg-bg-secondary text-sm text-text-muted hover:border-border-hover transition-colors"
         @click="emit('search')"
       >
@@ -48,6 +49,7 @@
 
       <HomeSiteStats v-else-if="entry.id === 'stats'" />
       <ShellBarLink v-else-if="isMenuLink(entry)" :link="entry" @click.capture="follow($event, entry)" />
+      <ShellBalance v-else-if="entry.id === 'points'" :amount="preview ? 1250 : points" />
       <slot v-else :name="entry.id" />
       </template>
 
@@ -57,6 +59,7 @@
       <div class="flex items-center gap-2 sm:gap-4" :class="admin ? 'sm:ms-2 sm:border-s sm:border-border sm:ps-4' : 'ms-auto'">
         <template v-for="entry in bar.tail" :key="entry.id">
           <ShellBarLink v-if="isMenuLink(entry)" :link="entry" @click.capture="follow($event, entry)" />
+          <ShellBalance v-else-if="entry.id === 'points'" :amount="preview ? 1250 : points" />
           <slot v-else :name="entry.id" />
         </template>
         <slot name="account" />
@@ -74,6 +77,7 @@ import type { HomeBranding } from '~/utils/home';
 const props = defineProps<{
   home: HomeSettings;
   branding: HomeBranding | null;
+  points?: number | null;
   preview?: boolean;
 }>();
 const emit = defineEmits<{ search: []; preview: [path: string, label: string] }>();
@@ -145,4 +149,10 @@ onMounted(() => {
 .app-bar.admin-bar .compact-search { flex:1 1 420px; max-width:420px; border-radius:10px; height:38px; color:rgb(var(--ink-2)) }
 .admin-bar > a { flex:none }
 @media(max-width:639px) { .app-bar.admin-bar { padding-inline:14px; gap:10px; height:58px } }
+@media(max-width:440px) {
+  .app-bar:has(.balance) { gap:8px; padding-inline:12px }
+  .app-bar:has(.balance) .compact-search { flex:0 0 36px; padding:0; justify-content:center }
+  .app-bar:has(.balance) .compact-search span { display:none }
+  .app-bar:has(.balance) .compact-search :deep(.iconify) { display:block; font-size:17px }
+}
 </style>

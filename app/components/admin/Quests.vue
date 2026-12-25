@@ -1,150 +1,201 @@
 <template>
-  <div class="space-y-5">
-    <div v-if="settings" class="card card-body space-y-4">
-      <h2 class="font-semibold">{{ t('quests.title') }}</h2>
-      <div class="grid gap-3 sm:grid-cols-3">
-        <label class="space-y-1 text-sm">
-          {{ t('quests.mode') }}
-          <select v-model="settings.mode" class="input w-full">
-            <option value="full">{{ t('quests.modeFull') }}</option>
-            <option value="trophies_only">{{ t('quests.modeTrophiesOnly') }}</option>
-            <option value="off">{{ t('quests.modeOff') }}</option>
-          </select>
-        </label>
-        <label class="space-y-1 text-sm">
-          {{ t('quests.threshold') }}
-          <input v-model.number="settings.thresholdSeconds" class="input w-full" type="number" min="0" max="86400" />
-        </label>
-        <label class="flex items-center gap-2 text-sm"><input v-model="settings.autoClaim" type="checkbox" /> {{ t('quests.autoClaim') }}</label>
+  <div class="studio">
+    <nav>
+      <button v-for="tab in ['quests', 'rules']" :key="tab" class="tab" :aria-pressed="page === tab" @click="page = tab">
+        <Icon :name="tab === 'quests' ? 'ph:flag-checkered' : 'ph:fire'" />
+        {{ tab === 'quests' ? t('quests.nav.label') : t('quests.builder.rules') }}
+      </button>
+      <NuxtLink class="visit" to="/trophies">{{ t('quests.builder.view') }} <Icon name="ph:arrow-up-right" /></NuxtLink>
+    </nav>
+    <p v-if="!settings || !quests || !trophies || !bonus" role="alert">
+      {{ t('quests.loadFailed') }} <button class="btn btn-secondary" @click="reload">{{ t('common.refresh') }}</button>
+    </p>
+    <template v-else>
+      <p v-if="branding?.trophiesEnabled === false" class="notice">
+        <NuxtLink to="/admin/trophies">{{ t('admin.layout.globalTrophies') }} ↗</NuxtLink> · {{ t('admin.layout.trophyHint') }}
+      </p>
+      <p v-if="error" role="alert" class="notice">{{ error }} <button class="btn btn-ghost" @click="error = ''">{{ t('common.close') }}</button></p>
+      <div v-if="requested" class="notice">
+        <img :src="requested.art" alt="" class="rounded-full" width="38" height="38" />
+        <strong>{{ t('quests.builder.prize') }} · {{ requested.label }}</strong>
+        {{ t('quests.builder.attach') }}
       </div>
-      <div class="grid grid-cols-3 gap-1 text-xs">
-        <span class="font-semibold text-text-muted">{{ t('quests.milestoneDays') }}</span>
-        <span class="font-semibold text-text-muted">{{ t('quests.milestonePoints') }}</span>
-        <span class="font-semibold text-text-muted">{{ t('quests.milestoneTrophy') }}</span>
-        <template v-for="step in settings.ladder" :key="step.days">
-          <span class="self-center">{{ step.days }}</span>
-          <input v-model.number="step.rewardPoints" class="input text-center" type="number" min="0" :max="500" />
-          <select v-model="step.trophyId" class="input" :aria-label="t('quests.milestoneTrophy')">
-            <option :value="null">{{ t('quests.noTrophy') }}</option>
-            <option v-for="trophy in rewards" :key="trophy.id" :value="trophy.id">{{ trophyName(trophy) }}</option>
-          </select>
-        </template>
+      <div v-show="page === 'quests'">
+        <button v-if="settings.mode === 'off' || onlyTrophies" class="notice mb-4" @click="page = 'rules'">
+          <Icon name="ph:info" /> {{ t(settings.mode === 'off' ? 'quests.builder.off' : 'quests.builder.only') }} →
+        </button>
+        <div class="workspace">
+          <AdminQuestComposer ref="composer" :rows="quests" :rules="settings" :prizes="prizes" :busy="busy" :only-trophies="onlyTrophies"
+            @save="save" @refresh="refreshPrizes" />
+          <div class="catalogue">
+            <section v-for="group in groups" :key="group.id" class="card">
+              <header>
+                <h2><Icon :name="group.id === 'daily' ? 'ph:sun-duotone' : 'ph:calendar-dots-duotone'" />{{ t('quests.' + group.id) }}</h2>
+                <span class="capacity">{{ t('quests.builder.active', { n: group.active, max: MAX_ENABLED_QUESTS_PER_CADENCE }) }}</span>
+              </header>
+              <article v-for="row in group.rows" :key="row.id" :class="{ muted: !row.enabled }">
+                <span :class="['token', row.metric]"><Icon :name="'ph:' + questTemplates[row.metric].icon + '-duotone'" /></span>
+                <div class="detail">
+                  <button class="name" :disabled="busy" @click="composer?.start(row)">{{ row.name }}</button>
+                  <p>{{ t('quests.builder.' + row.metric) }} · {{ target(row) }}</p>
+                  <p v-if="row.rewardTrophyId" class="prize">
+                    <img v-if="prizeById.has(row.rewardTrophyId)" width="22" height="22" class="rounded-full" :src="prizeById.get(row.rewardTrophyId)?.art" alt="" />
+                    {{ prizeById.get(row.rewardTrophyId)?.label ?? t('common.unknown') }}
+                  </p>
+                  <small v-if="!row.enabled">{{ t('quests.builder.paused') }}</small>
+                  <small v-else-if="onlyTrophies && !prizes.some(item => item.enabled && item.id === row.rewardTrophyId)">{{ t('quests.builder.only') }}</small>
+                </div>
+                <span v-if="row.rewardPoints" class="amount"><Icon name="ph:coins-duotone" />+{{ bonusAmount(row.rewardPoints) }}</span>
+                <div class="operations">
+                  <ToggleSwitch :aria-label="row.name" :model-value="row.enabled" :disabled="busy" @update:model-value="toggle(row, $event)" />
+                  <button v-for="action in actions" :key="action.icon" class="tool" :disabled="busy"
+                    :title="t(action.key)" :aria-label="t(action.key) + ' · ' + row.name" @click="action.run(row)">
+                    <Icon :name="'ph:' + action.icon" />
+                  </button>
+                </div>
+              </article>
+              <p v-if="!group.rows.length" class="p-5">{{ t('quests.noQuests') }}</p>
+            </section>
+          </div>
+        </div>
       </div>
-      <p class="text-xs text-text-secondary">{{ t('quests.milestoneHelp', { condition: t('rewards.quest') }) }}</p>
-      <button class="btn btn-primary" :disabled="busy" @click="saveSettings">{{ t('common.save') }}</button>
-    </div>
-
-    <div v-if="questsError" class="card card-body text-center text-red-400 text-sm space-y-2">
-      {{ t('quests.loadFailed') }}
-      <button class="btn btn-secondary" @click="refresh()">{{ t('common.refresh') }}</button>
-    </div>
-
-    <form class="card card-body grid gap-3 sm:grid-cols-4" @submit.prevent="create">
-      <input v-model.trim="draft.name" class="input" required maxlength="80" :placeholder="t('quests.placeholderName')" />
-      <select v-model="draft.cadence" class="input">
-        <option value="daily">{{ t('quests.daily') }}</option>
-        <option value="weekly">{{ t('quests.weekly') }}</option>
-      </select>
-      <select v-model="draft.metric" class="input">
-        <option v-for="metric in QUEST_METRICS" :key="metric" :value="metric">{{ t(metricLabels[metric]) }}</option>
-      </select>
-      <input v-model.number="draft.target" class="input" type="number" min="1" required :placeholder="t('quests.placeholderTarget')" />
-      <input v-model.number="draft.rewardPoints" class="input" type="number" min="0" max="100" :placeholder="t('quests.placeholderRewardPoints')" />
-      <select v-model="draft.rewardTrophyId" class="input" :aria-label="t('quests.milestoneTrophy')">
-        <option :value="null">{{ t('quests.noTrophy') }}</option>
-        <option v-for="trophy in rewards" :key="trophy.id" :value="trophy.id">{{ trophyName(trophy) }}</option>
-      </select>
-      <input v-model.trim="draft.description" class="input sm:col-span-2" maxlength="500" :placeholder="t('quests.placeholderDescription')" />
-      <button class="btn btn-primary" :disabled="busy" type="submit">{{ t('common.add') }}</button>
-    </form>
-    <div class="card divide-y divide-border">
-      <div v-for="quest in quests" :key="quest.id" class="p-3 flex flex-wrap items-center gap-3">
-        <div class="min-w-0 flex-1"><strong>{{ quest.name }}</strong><p class="text-xs text-text-secondary">{{ t('quests.' + quest.cadence) }} · {{ t(metricLabels[quest.metric]) }} · {{ quest.target }} · {{ quest.rewardPoints }} {{ t('quests.points') }}</p></div>
-        <label class="flex items-center gap-2 text-sm"><input v-model="quest.enabled" type="checkbox" @change="update(quest)" :disabled="busy" /> {{ t('common.enabled') }}</label>
-        <button class="btn text-red-400" :disabled="busy" @click="remove(quest.id)">{{ t('common.delete') }}</button>
-      </div>
-      <p v-if="quests?.length === 0" class="p-4 text-sm text-text-secondary">{{ t('quests.noQuests') }}</p>
-    </div>
+      <AdminQuestRules v-show="page === 'rules'" :settings="settings" :rows="quests" :prizes="prizes" :busy="busy" @save="saveRules" />
+    </template>
   </div>
 </template>
+
 <script setup lang="ts">
-import { QUEST_METRICS, type QuestCadence, type QuestMetric } from '~~/shared/utils/quests';
+import { QUEST_CADENCES, MAX_ENABLED_QUESTS_PER_CADENCE, effectiveRewardsMode } from '~~/shared/utils/quests';
+import { questDraft, questTemplates, quotaFull, type AdminQuest, type QuestDraft, type QuestRules } from '~/utils/questAdmin';
+import { trophyArt } from '~~/shared/utils/trophies';
+import { duration } from '~/utils/questDisplay';
 import { useNotificationStore } from '~/stores/notifications';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { bonusAmount } = useBonusUnit();
 const trophyName = useTrophyName();
 const notices = useNotificationStore();
 const busy = ref(false);
-const { data: settings, refresh: refreshSettings } = await useFetch<QuestSettings>('/api/admin/quests/settings');
-const { data: quests, error: questsError, refresh } = await useFetch<Quest[]>('/api/admin/quests');
-const { data: trophies } = await useFetch('/api/admin/trophies');
-const rewards = computed(() => trophies.value?.filter(trophy => trophy.metric === 'quest') ?? []);
-const metricLabels: Record<QuestMetric, string> = {
-  seed_seconds: 'quests.metricSeedSeconds',
-  approved_uploads: 'quests.metricApprovedUploads',
-  reseed_answers: 'quests.metricReseedAnswers',
-  bounty_points: 'quests.metricBountyPoints',
-};
-const draft = reactive<QuestDraft>({ name: '', description: '', cadence: 'daily', metric: 'seed_seconds', target: 3600, rewardPoints: 0, rewardTrophyId: null, enabled: true, sortOrder: 0 });
-async function saveSettings() {
+const route = useRoute();
+const page = ref(route.query.rules ? 'rules' : 'quests');
+const composer = useTemplateRef('composer');
+const error = ref('');
+const { data: settings, refresh: refreshSettings } = await useFetch<QuestRules>('/api/admin/quests/settings');
+const { data: quests, refresh } = await useFetch<AdminQuest[]>('/api/admin/quests');
+const { data: trophies, refresh: refreshPrizes } = await useFetch('/api/admin/trophies');
+const { data: bonus, refresh: refreshBonus } = await useFetch('/api/admin/bonus/settings');
+const { data: branding } = await useSharedFetch<{ trophiesEnabled: boolean }>('/api/branding');
+const onlyTrophies = computed(() => !!settings.value && effectiveRewardsMode(settings.value.mode, !!bonus.value?.enabled) === 'trophies_only');
+const prizes = computed(() => trophies.value?.filter(item => item.metric === 'quest')
+  .map(item => ({ id: item.id, label: trophyName(item), enabled: item.enabled, art: trophyArt(item.icon, item.image) })) ?? []);
+const prizeById = computed(() => new Map(prizes.value.map(prize => [prize.id, prize])));
+const requested = computed(() => prizes.value.find(prize => prize.id === route.query.reward &&
+  !quests.value?.some(row => row.rewardTrophyId === prize.id) && !settings.value?.ladder.some(row => row.trophyId === prize.id)));
+const groups = computed(() => QUEST_CADENCES.map(id => {
+  const rows = quests.value?.filter(row => row.cadence === id) ?? [];
+  return { id, rows, active: rows.filter(row => row.enabled).length };
+}));
+const actions = [
+  { icon: 'pencil-simple', key: 'common.edit', run: (row: AdminQuest) => composer.value?.start(row) },
+  { icon: 'copy', key: 'quests.builder.duplicate', run: (row: AdminQuest) => composer.value?.start(row, true) },
+  { icon: 'trash', key: 'common.delete', run: remove },
+];
+function target(row: AdminQuest) {
+  if (row.metric === 'seed_seconds') return duration(row.target, locale.value);
+  return row.metric === 'bounty_points' ? bonusAmount(row.target) : row.target;
+}
+
+onMounted(() => {
+  const row = quests.value?.find(q => q.id === route.query.quest);
+  if (row) composer.value?.start(row);
+  window.addEventListener('focus', refreshRewards);
+});
+onUnmounted(() => window.removeEventListener('focus', refreshRewards));
+function refreshRewards() { void refreshPrizes(); }
+async function reload() { await Promise.all([refresh(), refreshSettings(), refreshPrizes(), refreshBonus()]); }
+async function perform(action: () => Promise<void>) {
+  if (busy.value) return;
   busy.value = true;
+  error.value = '';
   try {
-    await $fetch('/api/admin/quests/settings', { method: 'PUT', body: settings.value });
-    await refreshSettings();
+    await action();
     notices.success(t('common.saved'));
-  } catch { notices.error(t('common.error')); } finally { busy.value = false; }
-}
-async function create() {
-  busy.value = true;
-  try {
-    await $fetch('/api/admin/quests', { method: 'POST', body: draft });
-    Object.assign(draft, { name: '', description: '', target: 3600, rewardPoints: 0, rewardTrophyId: null });
+  } catch (e) {
+    error.value = (e as { statusCode?: number }).statusCode === 400 ? t('quests.builder.recheck') : t('common.error');
+    notices.error(error.value);
     await refresh();
-  } catch { notices.error(t('common.error')); } finally { busy.value = false; }
+    await refreshPrizes();
+  } finally { busy.value = false; }
 }
-async function update(quest: Quest) {
-  busy.value = true;
-  try {
-    await $fetch(`/api/admin/quests/${quest.id}`, { method: 'PUT', body: { name: quest.name, description: quest.description, cadence: quest.cadence, metric: quest.metric, target: quest.target, rewardPoints: quest.rewardPoints, rewardTrophyId: quest.rewardTrophyId, enabled: quest.enabled, sortOrder: quest.sortOrder } });
-  } catch { notices.error(t('common.error')); await refresh(); } finally { busy.value = false; }
+function saveRules(body: QuestRules) {
+  return perform(async () => {
+    await $fetch('/api/admin/quests/settings', { method: 'PUT', body });
+    await refreshSettings();
+  });
 }
-async function remove(id: string) {
-  if (!await requestConfirmation(t('common.delete'))) return;
-  busy.value = true;
-  try {
-    await $fetch<unknown>(`/api/admin/quests/${id}` as string, { method: 'DELETE' });
+function toggle(row: AdminQuest, enabled: boolean) {
+  if (enabled && quotaFull(quests.value ?? [], row.cadence, row.id)) {
+    notices.error(t('quests.builder.full'));
+    return;
+  }
+  return save({ ...questDraft(row.metric, row), enabled }, row.id, false);
+}
+function save(body: QuestDraft, id?: string, reset = true) {
+  return perform(async () => {
+    if (id) await $fetch(`/api/admin/quests/${id}`, { method: 'PUT', body });
+    else await $fetch('/api/admin/quests', { method: 'POST', body });
+    if (reset) composer.value?.reset();
     await refresh();
-  } catch { notices.error(t('common.error')); } finally { busy.value = false; }
+  });
 }
-interface QuestSettings {
-  mode: string;
-  autoClaim: boolean;
-  thresholdSeconds: number;
-  ladder: { days: number; rewardPoints: number; trophyId: string | null }[];
-}
-interface Quest {
-  id: string;
-  name: string;
-  description: string;
-  cadence: QuestCadence;
-  metric: QuestMetric;
-  target: number;
-  rewardPoints: number;
-  rewardTrophyId: string | null;
-  enabled: boolean;
-  sortOrder: number;
-  createdAt: string;
-  updatedAt: string;
-}
-interface QuestDraft {
-  name: string;
-  description: string;
-  cadence: QuestCadence;
-  metric: QuestMetric;
-  target: number;
-  rewardPoints: number;
-  rewardTrophyId: string | null;
-  enabled: boolean;
-  sortOrder: number;
+async function remove(row: AdminQuest) {
+  if (!await requestConfirmation(t('quests.builder.remove', { name: row.name }))) return;
+  await perform(async () => {
+    await $fetch<unknown>(`/api/admin/quests/${row.id}` as string, { method: 'DELETE' });
+    if (composer.value?.editing === row.id) composer.value?.reset();
+    await refresh();
+  });
 }
 </script>
+
+<style scoped>
+.studio { container-type:inline-size; font-size:14px; --accent:var(--site-tone,rgb(var(--free))); --pad:clamp(16px,1.8cqi,26px) }
+nav,.tab,.visit,header,h2,.operations,.amount,.prize,.notice { display:flex; align-items:center; gap:8px }
+nav { border-bottom:1px solid rgb(var(--line)); margin-bottom:22px; gap:24px; flex-wrap:wrap }
+.tab { padding:0 2px 13px; border-bottom:2px solid transparent; font-weight:600; color:rgb(var(--ink-2)) }
+.tab[aria-pressed=true] { border-color:currentColor; color:var(--accent) }
+.tab .iconify,header .iconify { font-size:20px }
+.visit { margin-inline-start:auto; font-size:13px; padding-bottom:12px; color:rgb(var(--ink-2)) }
+.visit:hover,.name:hover { color:var(--accent) }
+.notice { padding:12px 16px; border-radius:10px; background:rgb(var(--leech)/.1); margin-bottom:16px; flex-wrap:wrap }
+.workspace { display:grid; grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr); align-items:start; gap:22px }
+.catalogue { display:grid; gap:18px; min-width:0; container-type:inline-size }
+.card { border-radius:16px; overflow:hidden }
+header { justify-content:space-between; padding:16px 18px; flex-wrap:wrap; background:rgb(var(--ink)/.025) }
+h2 { font-size:16px; font-weight:600 }
+header .iconify { color:var(--accent) }
+.capacity { color:rgb(var(--ink-2)); font-size:12px; font-variant-numeric:tabular-nums }
+article { padding:16px 18px; border-top:1px solid rgb(var(--line)); display:flex; flex-wrap:wrap; align-items:center; gap:12px }
+.token { display:grid; place-items:center; color:var(--accent); background:color-mix(in srgb,currentColor 10%,transparent); font-size:21px; width:38px; height:38px; border-radius:11px }
+.seed_seconds { color:rgb(var(--seed)) }
+.approved_uploads { color:light-dark(#3959ba,#9cb2ff) }
+.detail { min-width:130px; flex:1; overflow-wrap:anywhere }
+.detail p,small { font-size:12px; color:rgb(var(--ink-2)); margin-top:3px }
+.name { font-size:14px; font-weight:600; text-align:start }
+.amount,.prize { font-size:13px; gap:5px; font-weight:500; overflow-wrap:anywhere }
+.amount .iconify,.prize .iconify { color:rgb(var(--leech)); font-size:17px }
+.operations { margin-inline-start:auto; gap:2px }
+.operations [role=switch] { margin-inline-end:7px }
+.tool { border-radius:6px; width:30px; height:34px; display:grid; place-items:center; font-size:17px; color:rgb(var(--ink-2)) }
+.tool:hover { background:rgb(var(--ink)/.08); color:var(--accent) }
+.tool:last-child:hover { color:#f47575 }
+.muted .token,.muted .name { opacity:.62 }
+@container (max-width:970px) { .workspace { grid-template-columns:minmax(0,1fr) } }
+@container (max-width:520px) {
+  nav { gap:10px; font-size:13px }
+  .visit { display:none }
+  .operations { width:100%; justify-content:end; gap:6px }
+  .operations [role=switch] { margin-inline-end:auto }
+  article { padding:12px 14px; gap:8px }
+}
+</style>

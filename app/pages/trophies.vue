@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <MemberHeading icon="ph:trophy-duotone" :title="t('rewards.title')" :subtitle="t('rewards.intro')">
-      <span class="member-chip"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(data?.points ?? 0) }) }}</span>
+      <span v-if="data?.enabled" class="member-chip"><Icon name="ph:coins" />{{ bonusAmount(number(data?.points ?? 0)) }}</span>
       <NuxtLink :to="profile" class="btn btn-secondary"><Icon name="ph:user-circle" />{{ t('rewards.edit') }}</NuxtLink>
     </MemberHeading>
     <MemberQuestCard @rewarded="refresh()" />
@@ -21,7 +21,7 @@
           <span class="text-xs font-semibold" style="color:var(--tone)"><Icon name="ph:sparkle-fill" /> {{ t('rewards.secret') }}</span>
           <p>{{ condition(item) }}</p>
         </div>
-        <div v-else-if="item.metric === 'price'" class="my-4 flex gap-2 items-center justify-center num"><Icon name="ph:coins" />{{ t('bonus.points', { n: number(item.target) }) }}</div>
+        <div v-else-if="item.metric === 'price'" class="my-4 flex gap-2 items-center justify-center num"><Icon name="ph:coins" />{{ bonusAmount(number(item.target)) }}</div>
         <template v-else>
         <p class="text-sm text-text-secondary">{{ t(item.metric === 'bio' ? 'rewards.bioLength' : 'rewards.' + item.metric) }}</p>
         <div v-if="item.metric !== 'quest'" class="my-4 space-y-2 num text-sm">
@@ -51,6 +51,7 @@
 import { frameColor, trophyArt } from '~~/shared/utils/trophies';
 import { useNotificationStore } from '~/stores/notifications';
 
+const { bonusAmount, unitName } = useBonusUnit();
 const { t, locale } = useI18n();
 const trophyName = useTrophyName();
 const { user } = useUserSession();
@@ -83,11 +84,12 @@ const number = (value: number) => value.toLocaleString(locale.value, { maximumFr
 const busy = ref('');
 async function claim(item: Entry) {
   const price = item.metric === 'price' ? item.target : 0;
-  if (busy.value || (price && !await requestConfirmation(t('bonus.shop.confirmBuy', { name: trophyName(item), price }), { price, balance: data.value?.points ?? 0, art: trophyArt(item.icon, item.image) }))) return;
+  if (busy.value || (price && !await requestConfirmation(t('bonus.shop.confirmBuy', { unit: unitName.value || t('bonus.unit'), name: trophyName(item), price }), { price, balance: data.value?.points ?? 0, art: trophyArt(item.icon, item.image) }))) return;
   busy.value = item.id;
   try {
     const result = await $fetch('/api/trophies', { method: 'POST', body: { id: item.id, price } });
     if (result?.acquired) celebrate(item);
+    if (price) void refreshBarBalance();
   } catch {
     notices.error(t('common.error'));
   } finally {

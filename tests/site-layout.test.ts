@@ -22,6 +22,14 @@ describe('site layout', () => {
     expect(accountEntries(DEFAULT_LAYOUT).map((entry) => entry.id)).toEqual([...ACCOUNT_ITEMS]);
   });
 
+  it('keeps the balance opt-in and accepts a short literal name independently of its position', () => {
+    expect(barEntries(DEFAULT_LAYOUT).find(row => row.id === 'points')?.hidden).toBe(true);
+    const saved = siteLayoutSchema.parse({ ...DEFAULT_LAYOUT, bar: [{ id: 'points' }], pointName: '  Perles  ' });
+    expect(saved.pointName).toBe('Perles');
+    expect(splitBar(barEntries(saved)).main[0]?.id).toBe('points');
+    expect(siteLayoutSchema.safeParse({ ...saved, pointName: 'a'.repeat(25) }).success).toBe(false);
+  });
+
   it('keeps the saved order and adds the entries it does not mention', () => {
     const layout = withNav([{ id: 'group-x', label: 'Mine', items: [{ id: 'forum' }, link, { id: 'home', hidden: true }] }]);
     expect(siteLayoutSchema.parse(layout)).toEqual(layout);

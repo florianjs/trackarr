@@ -13,23 +13,50 @@
       <div class="flex flex-wrap gap-2 min-w-0">
         <select v-model="status" class="input" :aria-label="t('rewards.title')">
           <option value="all">{{ t('common.all') }}</option>
+          <option value="quest">{{ t('quests.builder.filter') }}</option>
           <option value="on">{{ t('common.enabled') }}</option>
           <option value="off">{{ t('common.disabled') }}</option>
         </select>
         <input v-model="search" type="search" class="input w-full sm:w-72" :placeholder="t('common.search')" :aria-label="t('common.search')" />
       </div>
-      <button class="btn btn-primary" :disabled="busy" @click="edit()"><Icon name="ph:plus" />{{ t('common.add') }}</button>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-secondary" :disabled="busy" @click="edit(undefined, true)"><Icon name="ph:flag-checkered" />{{ t('quests.builder.newPrize') }}</button>
+        <button class="btn btn-primary" :disabled="busy" @click="edit()"><Icon name="ph:plus" />{{ t('common.add') }}</button>
+      </div>
     </div>
     <form v-if="draft" class="card" @submit.prevent="save()">
       <fieldset :disabled="busy" class="card-body space-y-5 min-w-0">
-        <div class="grid md:grid-cols-3 gap-3">
+        <div class="method">
+          <h2>{{ t('quests.builder.assignment') }}</h2>
+          <div class="routes">
+            <button v-for="way in ways" :key="way.key" type="button" :data-method="way.key"
+              :aria-pressed="method === way.key" :disabled="locked && way.key !== 'grant'" @click="method !== way.key && (draft.metric = way.metric)">
+              <Icon :name="'ph:' + way.icon" />
+              <strong>{{ t('quests.builder.' + way.key) }}</strong>
+              <Icon v-if="method === way.key" name="ph:check-circle-fill" class="selected" />
+              <small>{{ way.key === 'grant' ? t('quests.builder.attach') : t('quests.builder.' + way.help) }}</small>
+            </button>
+          </div>
+          <div v-if="method === 'grant'" class="info">
+            <Icon name="ph:flag-checkered" /><div>
+              <strong>{{ t('quests.builder.prize') }}</strong>
+              <p v-if="locked">{{ t('quests.builder.linkedHint') }}</p>
+              <p v-else>{{ t('quests.builder.prizeHint') }}</p>
+            </div>
+            <NuxtLink v-if="locked" :to="linkFor(draft.id)">{{ assignment(draft.id) }} ↗</NuxtLink>
+          </div>
+        </div>
+        <div class="spec" :class="method">
           <label>{{ t('common.name') }}<input ref="field" v-model.trim="draft.name" class="input w-full" required maxlength="44" /></label>
-          <label>{{ t('rewards.condition') }}
+          <label v-if="method === 'automatic'">{{ t('rewards.condition') }}
             <select v-model="draft.metric" class="input w-full">
-              <option v-for="key in metrics" :key="key" :value="key">{{ t(key === 'bio' ? 'rewards.bioLength' : 'rewards.' + key) }}</option>
+              <option v-for="key in conditions" :key="key" :value="key">{{ t(key === 'bio' ? 'rewards.bioLength' : 'rewards.' + key) }}</option>
             </select>
           </label>
-          <label>{{ t('rewards.threshold') }}<input v-model.number="draft.target" class="input w-full" type="number" :step="step" :min="step" :max="maximum" required /></label>
+          <label v-if="method !== 'grant' && draft.metric !== 'avatar'">
+            {{ method === 'shop' ? unitName || t('quests.milestonePoints') : t('rewards.threshold') }}
+            <input v-model.number="draft.target" class="input w-full" type="number" :step="step" :min="step" :max="maximum" required />
+          </label>
         </div>
         <label v-if="!['price', 'quest'].includes(draft.metric)" class="flex gap-2 items-center">
           <input v-model="draft.secret" type="checkbox" />{{ t('rewards.secret') }}
@@ -62,7 +89,18 @@
       <div v-for="item in filtered" :key="item.id" class="flex items-center flex-wrap gap-3 p-3">
         <img class="rounded-full" :class="{ 'grayscale opacity-50': !item.enabled }" width="50" height="50" :src="trophyArt(item.icon, item.image)" alt="" />
         <div class="flex-1 min-w-32 break-words"><strong>{{ trophyName(item) }}</strong> <span v-if="item.secret" class="text-xs text-text-secondary"> · {{ t('rewards.secret') }}</span>
-          <p class="text-sm text-text-secondary">{{ t(item.metric === 'bio' ? 'rewards.bioLength' : 'rewards.' + item.metric) }} · {{ item.target }}</p>
+          <div v-if="item.metric === 'quest'" class="source">
+            <span><Icon name="ph:flag-checkered" />{{ t('quests.builder.prize') }}</span>
+            <NuxtLink v-if="assignment(item.id)" :to="linkFor(item.id)">{{ assignment(item.id) }} ↗</NuxtLink>
+            <template v-else-if="item.enabled">
+              <NuxtLink :to="linkFor(item.id)">{{ t('quests.nav.label') }} ↗</NuxtLink>
+              <NuxtLink :to="{ path: '/admin/quests', query: { rules: '1', reward: item.id } }">{{ t('quests.builder.milestones') }} ↗</NuxtLink>
+            </template>
+            <span v-else>{{ t('quests.builder.available') }}</span>
+          </div>
+          <p v-else class="text-sm text-text-secondary">
+            {{ item.metric === 'price' ? bonusAmount(item.target) : t(item.metric === 'bio' ? 'rewards.bioLength' : 'rewards.' + item.metric) + ' · ' + item.target }}
+          </p>
         </div>
         <label class="inline-flex items-center gap-2 text-sm sm:min-w-32" :class="item.enabled ? 'text-success' : 'text-text-muted'">
           <ToggleSwitch :aria-label="trophyName(item)" :model-value="item.enabled" :disabled="busy" @update:model-value="toggle(item.id, $event)" />
@@ -80,6 +118,30 @@ import { toWebP } from '~/utils/webp';
 import { metrics, trophyArt, trophyIconCount, type Trophy } from '~~/shared/utils/trophies';
 import { useNotificationStore } from '~/stores/notifications';
 const { t } = useI18n();
+const { unitName, bonusAmount } = useBonusUnit();
+const route = useRoute();
+const { data: quests } = await useFetch('/api/admin/quests');
+const { data: settings } = await useFetch('/api/admin/quests/settings');
+const ways = [
+  { key: 'automatic', icon: 'medal-duotone', metric: 'uploads', help: 'automaticHint' },
+  { key: 'grant', icon: 'flag-checkered-duotone', metric: 'quest', help: 'grant' },
+  { key: 'shop', icon: 'storefront-duotone', metric: 'price', help: 'shopHint' },
+] as const;
+const conditions = metrics.filter(m => m !== 'quest' && m !== 'price');
+const method = computed(() => draft.value?.metric === 'quest' ? 'grant' : draft.value?.metric === 'price' ? 'shop' : 'automatic');
+const questFor = (id: string) => quests.value?.find(row => row.rewardTrophyId === id);
+const stepFor = (id: string) => settings.value?.ladder.find(step => step.trophyId === id);
+function assignment(id: string) {
+  const count = stepFor(id)?.days;
+  const name = count ? t('quests.seedStreak') + ' · ' + t('quests.days', { count },count) : questFor(id)?.name;
+  return name ? t('quests.builder.linked', { name }) : '';
+}
+function linkFor(id: string) {
+  const quest = questFor(id);
+  return { path: '/admin/quests', query: quest ? { quest: quest.id } : stepFor(id) ? { rules: '1' } : { reward: id } };
+}
+const locked = computed(() => !!draft.value?.id && !!assignment(draft.value.id));
+onMounted(() => { if (route.query.new === 'quest') void edit(undefined, true); });
 const trophyName = useTrophyName();
 const notices = useNotificationStore();
 const { data: items, error, refresh } = await useFetch('/api/admin/trophies');
@@ -109,7 +171,7 @@ async function toggle(id: string, enabled: boolean) {
     notices.error(t('common.error'));
   } finally { busy.value = false; }
 }
-const filtered = computed(() => items.value?.filter(item => (status.value === 'all' || item.enabled === (status.value === 'on')) && trophyName(item).toLowerCase().includes(search.value.trim().toLowerCase())));
+const filtered = computed(() => items.value?.filter(item => (status.value === 'quest' ? item.metric === 'quest' : status.value === 'all' || item.enabled === (status.value === 'on')) && trophyName(item).toLowerCase().includes(search.value.trim().toLowerCase())));
 const picker = ref<HTMLInputElement>();
 const photo = shallowRef<File>();
 const preview = ref('');
@@ -151,15 +213,16 @@ const maximum = computed(() => {
 watch(() => draft.value?.metric, metric => {
   if (!draft.value) return;
   if (metric === 'price' || metric === 'quest') draft.value.secret = false;
-  if (draft.value.target > maximum.value) draft.value.target = maximum.value;
+  if (metric === 'quest' || metric === 'avatar' || draft.value.target > maximum.value) draft.value.target = maximum.value;
+  if (!['gib','ratio'].includes(metric ?? '')) draft.value.target = Math.ceil(draft.value.target);
 });
-async function edit(item?: Trophy) {
+async function edit(item?: Trophy, quest = false) {
   clearPreview();
   original.value = item;
-  draft.value = item ? { ...item, name: trophyName(item) } : { id: '', name: '', icon: 1, metric: 'uploads', target: 1, secret: false };
+  draft.value = item ? { ...item, name: trophyName(item) } : { id: '', name: '', icon: 1, metric: quest ? 'quest' : 'uploads', target: 1, secret: false };
   await nextTick();
-  field.value?.focus();
-  field.value?.scrollIntoView({ block: 'center' });
+  field.value?.focus({ preventScroll: true });
+  field.value?.closest('form')?.scrollIntoView({ block: 'start' });
 }
 async function save(remove?: Trophy) {
   const source = remove ?? draft.value;
@@ -182,6 +245,8 @@ async function save(remove?: Trophy) {
       clearPreview();
       draft.value = null;
       search.value = '';
+      if (!remove && metric === 'quest') status.value = 'quest';
+      else if (!remove && status.value === 'quest') status.value = 'all';
     }
     await refresh();
     notices.success(t('common.saved'));
@@ -197,4 +262,30 @@ async function save(remove?: Trophy) {
 .art-picker { display:flex; flex-wrap:wrap; align-items:center; gap:18px; padding:16px; border-radius:14px; background:linear-gradient(110deg,color-mix(in srgb,var(--site-tone,#bbaaff) 12%,transparent),transparent); border:1px dashed rgb(var(--line)) }
 .art-picker img { box-shadow:0 6px 24px #0003 }
 button[aria-pressed=true] { color:var(--site-tone,#bbaaff) }
+form { scroll-margin-top:84px; border-radius:16px }
+.method h2 { font-size:18px; font-weight:600; margin-bottom:14px }
+.routes,.spec { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.routes button { padding:16px; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:4px 10px; text-align:start; border-radius:12px; border:1px solid rgb(var(--line-strong)); font-size:15px }
+.routes button:hover,.routes button[aria-pressed=true] { border-color:var(--site-tone); background:rgb(var(--free)/.09) }
+.routes button:disabled { opacity:.5 }
+.routes .iconify { font-size:22px; color:var(--site-tone) }
+.routes small { grid-column:2/-1; color:rgb(var(--ink-2)); font-size:13px }
+.spec.shop { grid-template-columns:2fr 1fr }
+.spec.grant { grid-template-columns:1fr }
+.spec label { font-size:13px; font-weight:600 }
+.spec .input { margin-top:5px; font-weight:400 }
+.info,.source,.source span { display:flex; align-items:center; gap:10px; font-size:13px }
+.info { padding:15px; border-radius:12px; margin-top:14px; background:rgb(var(--free)/.07) }
+.info p { color:rgb(var(--ink-2)); margin-top:3px }
+.info .iconify { font-size:24px; color:var(--site-tone); flex:none }
+.info a { margin-inline-start:auto }
+.source { flex-wrap:wrap; margin-top:5px }
+.source span { border-radius:6px; background:rgb(var(--free)/.11); color:var(--site-tone); padding:3px 8px; gap:5px; font-weight:600 }
+.source a,.info a { color:var(--site-tone); overflow-wrap:anywhere }
+.source a:hover,.info a:hover { text-decoration:underline }
+@media(max-width:1050px) {
+  .routes,.spec,.spec.shop { grid-template-columns:minmax(0,1fr) }
+  .routes button { padding:12px }
+  .info { flex-wrap:wrap }
+}
 </style>

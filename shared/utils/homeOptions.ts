@@ -1,3 +1,5 @@
+import { backdropKind } from './questBackgrounds';
+
 /**
  * Options of the home page blocks. This list is the single source: the server
  * validates with it, the visual editor builds its panel from it, the blocks
@@ -7,6 +9,7 @@
  * admin touches something. Only what differs from the default is stored.
  */
 type Field = { when?: { field: string; is: readonly string[] } } & (
+  | { kind: 'backdrop'; default: string }
   | { kind: 'text'; max: number; default: string }
   | { kind: 'switch'; default: boolean }
   | { kind: 'range'; min: number; max: number; step?: number; unit?: 's'; default: number }
@@ -104,6 +107,7 @@ export const BLOCK_OPTIONS = {
   },
   categories: { ...titled, heading: toggle(false), look: pick(['cards', 'tiles', 'pills'], 'cards'), icons: toggle(true), gap, ...placed },
   welcome: { tone: pick(['plain', 'accent', 'warning'], 'plain'), icons: toggle(true), align: pick(['start', 'center'], 'start'), ...placed },
+  quests: { questBackdrop: { kind: 'backdrop', default: 'beacon' }, ...linked, density: pick(['comfortable', 'compact'], 'comfortable'), ...placed },
   online: { ...titled, count: range(5, 50, 20), ...placed },
   shoutbox: { height: pick(SIZES, 'medium'), ...placed },
 } as const satisfies Record<string, Record<string, Field>>;
@@ -124,6 +128,7 @@ export const MAX_CATEGORIES = 20;
 /** The value when it fits the field, or undefined */
 function accept(field: Field, value: unknown) {
   switch (field.kind) {
+    case 'backdrop': return typeof value === 'string' && backdropKind(value) ? value : undefined;
     case 'switch': return typeof value === 'boolean' ? value : undefined;
     case 'range': return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max ? value : undefined;
     case 'pick': return typeof value === 'string' && field.values.includes(value) ? value : undefined;

@@ -58,7 +58,7 @@
           </div>
         </div>
         <p class="text-xs text-text-muted">
-          {{ t('bonus.bounties.form.pointsHint', { min: minPoints }) }}
+          {{ t('bonus.bounties.form.pointsHint', { min: minPoints, unit: unitName || t('bonus.unit') }) }}
         </p>
         <p v-if="formError" class="text-xs text-error">{{ formError }}</p>
         <div class="flex gap-2">
@@ -140,7 +140,7 @@
               </div>
               <div class="text-end shrink-0">
                 <p class="member-chip num">
-                  {{ t('bonus.points', { n: Math.floor(b.totalPoints).toLocaleString(locale) }) }}
+                  {{ bonusAmount(Math.floor(b.totalPoints).toLocaleString(locale)) }}
                 </p>
                 <p class="text-xs text-text-muted">
                   {{ t(`bonus.bounties.status.${b.status}`) }}
@@ -177,6 +177,7 @@ interface CategoryNode {
   subcategories?: CategoryNode[];
 }
 
+const { bonusAmount, unitName } = useBonusUnit();
 const { t, locale } = useI18n();
 useHead({ title: () => t('bonus.bounties.title') });
 
@@ -231,6 +232,7 @@ async function runBulk(action: 'cancel' | 'delete') {
     );
     selected.value = [];
     await refresh();
+    void refreshBarBalance();
   } catch (err) {
     notifications.error(t('bonus.bounties.bulk.failed'), (err as { data?: { message?: string } }).data?.message);
   } finally {
@@ -275,6 +277,7 @@ async function create() {
         points: form.points,
       },
     });
+    void refreshBarBalance();
     await navigateTo(`/bounties/${res.id}`);
   } catch (err) {
     formError.value = (err as { data?: { message?: string } }).data?.message ?? 'Error';

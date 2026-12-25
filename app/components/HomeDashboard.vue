@@ -10,6 +10,8 @@
           </slot>
           <Shoutbox v-else embedded />
         </section>
+        <LazyMemberQuestCard v-else-if="block.id==='quests'" :data-edit="mark(block.id)" class="member-page"
+          :class="place(block)" :options="look.quests" :preview="preview" @rewarded="refresh()" />
         <HomeOnline v-else-if="block.id==='online'" :data-edit="mark(block.id)" :class="place(block)"
           :options="look.online" :preview="preview" />
         <HomeFeature :data-edit="mark(block.id)" v-else-if="block.id==='hero'" :class="['edge hero',place(block)]" :featured="data?.posters?.featured" :preview="preview" :home="home" :greeting="greeting" />
@@ -97,7 +99,7 @@
               <li v-for="bounty in data.bounties.slice(0,look.bounties.count)" :key="bounty.id">
                 <NuxtLink :to="`/bounties/${bounty.id}`" class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-bg-hover/60">
                   <span class="text-sm truncate">{{ bounty.title }}</span>
-                  <span v-if="look.bounties.facts.includes('points')" class="num text-xs text-text-secondary shrink-0">{{ t('bonus.points', { n: Math.floor(bounty.totalPoints).toLocaleString(locale) }) }}</span>
+                  <span v-if="look.bounties.facts.includes('points')" class="num text-xs text-text-secondary shrink-0">{{ bonusAmount(Math.floor(bounty.totalPoints).toLocaleString(locale)) }}</span>
                 </NuxtLink>
               </li>
             </ul>
@@ -157,6 +159,7 @@ interface Dashboard {
   topics: { id: string; title: string; updatedAt: string; author: string | null; category: string | null }[];
 }
 
+const { bonusAmount } = useBonusUnit();
 const { t, locale } = useI18n();
 
 const props = defineProps<{ home: HomeSettings; preview?: boolean }>();
@@ -166,11 +169,12 @@ const mark = (id: string) => props.preview ? 'block:' + id : undefined;
 
 const { user } = useUserSession();
 const dashboardUrl = props.preview ? '/api/dashboard' : '/api/dashboard?home=1';
-const { data } = await useAsyncData(dashboardUrl, usePageLoader<Dashboard>(dashboardUrl));
+const { data, refresh } = await useAsyncData(dashboardUrl, usePageLoader<Dashboard>(dashboardUrl));
 
 const { data: branding } = useSharedFetch<HomeBranding>('/api/branding');
 const blocks = computed(() => homeSections(props.home).filter(block =>
-  block.visible && (block.id !== 'shoutbox' || branding.value?.shoutboxEnabled)));
+  block.visible && (block.id !== 'shoutbox' || branding.value?.shoutboxEnabled)
+  && (block.id !== 'quests' || props.preview || branding.value?.trophiesEnabled !== false)));
 
 // ---- Options of the blocks
 type Block = ReturnType<typeof homeSections>[number];

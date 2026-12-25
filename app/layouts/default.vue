@@ -9,7 +9,7 @@
 
     <ShellFeedback />
     <TrophyToast v-if="user && branding?.trophiesEnabled !== false" :key="user.id" />
-    <ShellFrame :home="home" :branding="branding ?? null" @search="paletteOpen = true">
+    <ShellFrame :home="home" :points="summary?.points" :branding="branding ?? null" @search="paletteOpen = true">
       <template #freeleech>
         <ClientOnly>
           <span
@@ -33,7 +33,7 @@
         />
       </template>
       <template #account>
-        <ShellUserMenu @logout="handleLogout" />
+        <ShellUserMenu :summary="summary" @logout="handleLogout" />
       </template>
 
       <div v-if="branding?.demoMode && user" class="flex items-center justify-center gap-2 px-4 py-2 text-sm text-accent bg-accent/10">
@@ -112,6 +112,21 @@ const appearance = useAppearance();
 const home = computed(() => ({ ...appearance.value.home, design: 'cinema' as const }));
 provide(homeSettingsKey, home);
 const paletteOpen = ref(false);
+
+// The member menu and optional balance share one summary, including refreshes.
+const request = useRequestFetch();
+const showBalance = computed(() => appearance.value.layout.bar.some(entry => entry.id === 'points' && !entry.hidden));
+const { data: account } = await useAsyncData('bar-balance', async () => {
+  const id = user.value?.id;
+  if (!id) return { id, summary: undefined };
+  const me = await request('/api/bonus/me', { query: { summary: 1 } });
+  const equipped = (type: string) => me.inventory.find(item => item.type === type && item.equipped)?.variant;
+  return { id, summary: {
+    points: me.enabled ? me.points : null, avatarUrl: me.avatarUrl,
+    frame: equipped('avatar_frame'), color: equipped('name_color'),
+  } };
+}, { server: showBalance.value, watch: [() => user.value?.id] });
+const summary = computed(() => account.value?.id === user.value?.id ? account.value?.summary : undefined);
 
 // ---------------------------------------------------------------------------
 // The member notices refresh includes freeleech. Check expiry locally too.
@@ -221,6 +236,7 @@ const transfer = ref<{ uploaded: number; downloaded: number } | null>(
   authStatus.value?.transfer ?? null
 );
 async function refreshStats() {
+  if (showBalance.value) void refreshBarBalance();
   const status = await $fetch<{ user: { uploaded: number; downloaded: number } | null }>(
     '/api/auth/status'
   ).catch(() => null);
@@ -239,7 +255,7 @@ onUnmounted(() => clearInterval(transferPoll));
 
 async function handleLogout() {
   await clear();
-  clearNuxtData(['member-notices', 'catalog-presets']);
+  clearNuxtData(['member-notices', 'catalog-presets', 'bar-balance']);
   router.push('/auth/login');
 }
 </script>

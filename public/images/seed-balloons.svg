@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220" fill="none">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop offset="0.00" stop-color="#396cb0"/><stop offset="0.33" stop-color="#91bde6"/><stop offset="0.67" stop-color="#f9bc84"/><stop offset="1.00" stop-color="#ffecbe"/></linearGradient>
+<g id="balloon"><path stroke="#53223b" stroke-width="2" d="M-10 42l5 13h10l5-13"/><path fill="#62354a" d="M-7 51H7l-2 8H-5z"/><path fill="#dd3949" d="M-10 45C-14 31-37 20-37-4a37 35 0 0 1 74 0C37 20 14 31 10 45Z"/><path fill="#ffecb4" d="M0-39C-27-38-33-2-8 44h5Q-17-23 0-39M0-39C27-38 33-2 8 44h-5Q17-23 0-39"/><path fill="#6d275544" d="M0-39Q37 0-8 45h18C14 31 37 20 37-4Q36-35 0-39"/><path fill="#ffc26a" d="M-12 40h24v4h-24z"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h540v220H0z"/>
+<circle cx="318" cy="122" r="58" fill="#fff9da12"/>
+<circle cx="318" cy="122" r="47" fill="#fff9da22"/>
+<circle cx="318" cy="122" r="38" fill="#fff9da"/>
+<path fill="#ffefd74a" d="M56 70h178l-27-4-16-2-19-9-11 1-16 7-25-3-15 6zM307 98h186l-29-7-28-3-18-8-20 1-26 9-21-1zM238 112h139l-35-5-21-6-12-1-32 8z"/>
+<path fill="#998aa7" d="M0 162l117-40 67 11 25-12 68 15 62-16 47 6 103-32 51 17v109H0z"/>
+<path fill="#776c91" d="M0 160l64-23q92-7 161 13t186-17l129-4v91H0z"/>
+<path fill="#d48162" d="M0 187q71-39 204-16t195-14q28-16 141 0v63H0z"/>
+<path fill="#ffc876" d="M151 189q37-23 92-17t92-4q-5 14-51 26z"/>
+<path fill="#824364" d="M0 146q114-9 208 33t208-12l124-19v72H0z"/>
+<use href="#balloon" transform="translate(351 91) scale(.5)"/><use href="#balloon" transform="translate(175 102) scale(.36)"/><use href="#balloon" transform="translate(260 75) scale(1.25)"/><path fill="#392a50" d="M0 160q82-9 173 35t144 3q82-37 223-14v36H0z"/>
+<g fill="#392a50"><path transform="translate(331 159) scale(0.8)" d="M0 0l-6 19 3-2-7 14 5-2-9 17 12-3v7h4v-7l12 3-9-17 5 2-7-14 3 2z"/><path transform="translate(367 138) scale(1)" d="M0 0l-6 19 3-2-7 14 5-2-9 17 12-3v7h4v-7l12 3-9-17 5 2-7-14 3 2z"/><path transform="translate(176 155) scale(1)" d="M0 0l-6 19 3-2-7 14 5-2-9 17 12-3v7h4v-7l12 3-9-17 5 2-7-14 3 2z"/><path transform="translate(194 169) scale(0.7)" d="M0 0l-6 19 3-2-7 14 5-2-9 17 12-3v7h4v-7l12 3-9-17 5 2-7-14 3 2z"/><path transform="translate(214 183) scale(0.6)" d="M0 0l-6 19 3-2-7 14 5-2-9 17 12-3v7h4v-7l12 3-9-17 5 2-7-14 3 2z"/></g>
+
+</svg>

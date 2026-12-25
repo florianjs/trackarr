@@ -14,6 +14,12 @@
           <span class="line">{{ label(name) }}<output class="num">{{ field.unit === 's' ? t('appearance.options.seconds', { n: values[name] }) : values[name] }}</output></span>
           <input type="range" :min="field.min" :max="field.max" :step="field.step ?? 1" :value="values[name]" @input="set(name, Number(($event.target as HTMLInputElement).value))" />
         </label>
+        <div v-else-if="field.kind === 'backdrop'" role="group" :aria-label="label(name)">
+          <span>{{ label(name) }}</span>
+          <QuestBackgroundPicker :model-value="String(values[name])" @update:model-value="set(name, $event)">
+            <template #custom><slot name="questImage" /></template>
+          </QuestBackgroundPicker>
+        </div>
         <div v-else role="group" :aria-label="label(name)">
           <span>{{ label(name) }}</span>
           <div class="choices">
@@ -51,7 +57,7 @@ const label = (name: string) => t('appearance.options.fields.' + name);
 const GROUPS = {
   content: ['heading', 'title', 'link', 'categories', 'count', 'facts', 'description', 'greeting', 'since', 'stats', 'buttons', 'numbers', 'posters', 'score', 'icons'],
   motion: ['scroll', 'speed', 'transition', 'interval', 'arrows', 'dots', 'hover'],
-  look: ['size', 'cover', 'shape', 'height', 'lead', 'columns', 'look', 'tone', 'align', 'density', 'gap', 'caption', 'veil'],
+  look: ['questBackdrop', 'size', 'cover', 'shape', 'height', 'lead', 'columns', 'look', 'tone', 'align', 'density', 'gap', 'caption', 'veil'],
   place: ['space', 'screens'],
 };
 const groups = computed(() => {

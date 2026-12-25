@@ -63,12 +63,23 @@
           <h3>{{ t('appearance.layout.' + list.key) }}</h3>
           <p class="text-sm text-text-secondary">{{ t('appearance.layout.' + list.key + 'Hint') }}</p>
         </div>
-        <button type="button" class="btn btn-ghost" @click="layout[list.key] = []">{{ t('common.reset') }}</button>
+        <button type="button" class="btn btn-ghost" @click="resetList(list.key)">{{ t('common.reset') }}</button>
       </header>
       <AdminLayoutEntries v-model:editing="editing" :title="t('appearance.layout.' + list.key)" :rows="list.rows" :names="list.names"
         @place="(id, index) => setList(list.key, placed(list.rows, id, index))"
         @change="(id, change) => setList(list.key, changed(list.rows, id, change))"
         @remove="id => setList(list.key, list.rows.filter(row => row.id !== id))" />
+      <label v-if="list.key === 'bar'" class="block text-sm">
+        {{ t('quests.currencyName') }}
+        <input class="input w-full mt-1" :maxlength="MAX_POINT_NAME" :value="layout.pointName"
+          :placeholder="t('appearance.options.values.points')" @input="layout.pointName = ($event.target as HTMLInputElement).value || undefined" />
+        <span class="block text-xs text-text-secondary mt-1">{{ t('quests.currencyHelp') }}</span>
+      </label>
+      <label v-else class="flex items-center justify-between gap-3 text-sm">
+        {{ t('dashboard.points') }}
+        <ToggleSwitch :aria-label="t('dashboard.points')" :model-value="!layout.hideAccountBalance"
+          @update:model-value="layout.hideAccountBalance = !$event || undefined" />
+      </label>
       <button type="button" class="btn btn-secondary" :disabled="linkCount(list.rows) >= MAX_BAR_LINKS" @click="setList(list.key, [...list.rows, newLink()])">
         <Icon name="ph:plus" />{{ t('appearance.layout.addLink') }}
       </button>
@@ -85,7 +96,7 @@
 <script setup lang="ts">
 import type { Appearance } from '~~/shared/utils/appearance';
 import {
-  DEFAULT_LAYOUT, MAX_BAR_LINKS, MAX_LABEL_LENGTH, MAX_MENU_LINKS, MAX_NAV_GROUPS, NAV_GROUPS, NAV_ITEMS, NAV_POSITIONS,
+  DEFAULT_LAYOUT, MAX_POINT_NAME, MAX_BAR_LINKS, MAX_LABEL_LENGTH, MAX_MENU_LINKS, MAX_NAV_GROUPS, NAV_GROUPS, NAV_ITEMS, NAV_POSITIONS,
   accountEntries, barEntries, isMenuLink, menuGroups, placeNavEntry,
   type AccountEntry, type BarEntry, type MenuLink, type NavEntry, type NavGroup, type NavGroupId, type SiteLayout,
 } from '~~/shared/utils/siteLayout';
@@ -120,6 +131,7 @@ const lists = computed((): FlatList[] => [
     search: { text: t('appearance.layout.search'), icon: 'ph:magnifying-glass' },
     stats: { text: t('dashboard.site.title'), icon: 'ph:chart-bar' },
     freeleech: { text: t('shell.freeleech.pill'), icon: 'ph:gift' },
+    points: { text: t('dashboard.points'), icon: 'ph:coins' },
     transfer: { text: t('appearance.layout.transfer'), icon: 'ph:arrows-down-up' },
   } },
   { key: 'account', rows: accountEntries(layout.value), names: <Names>{
@@ -146,6 +158,11 @@ function placed<T extends { id: string }>(rows: T[], id: string, index: number):
 }
 function changed<T extends { id: string }>(rows: T[], id: string, change: EntryChange): T[] {
   return rows.map((row) => (row.id === id ? { ...row, ...change } : row));
+}
+function resetList(key: FlatList['key']) {
+  layout.value[key] = [];
+  if (key === 'bar') delete layout.value.pointName;
+  else delete layout.value.hideAccountBalance;
 }
 function setList(key: 'bar' | 'account', rows: { id: string }[]) {
   Object.assign(layout.value, { [key]: rows } as Partial<SiteLayout>);

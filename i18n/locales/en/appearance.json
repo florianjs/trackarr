@@ -308,6 +308,7 @@
         "caption": "Titles",
         "veil": "Dark veil",
         "space": "Space above",
+        "questBackdrop": "Streak background",
         "screens": "Show on"
       },
       "values": {
@@ -418,6 +419,20 @@
       "doneHint": "Look it over, then publish. Undo brings the previous look back.",
       "invalid": "This file is not a theme",
       "invalidHint": "Choose a theme file exported from this page, by the same version of Trackarr or an older one."
+    },
+    "myTemplates": {
+      "title": "My templates",
+      "name": "Template name",
+      "hint": "Save the current look to your account without publishing it.",
+      "apply": "Apply",
+      "rename": "Rename",
+      "update": "Replace with current look",
+      "replace": "Replace “{name}” with the current look?",
+      "remove": "Delete template “{name}”?",
+      "duplicate": "That name is already in use.",
+      "full": "Limit of {count} templates reached.",
+      "failed": "Unable to load your templates.",
+      "contents": "File contents"
     }
   }
 }
