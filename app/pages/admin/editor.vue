@@ -170,7 +170,11 @@ function selectQuestImage() {
   if (row) change('quests', { options: { ...row.options, questBackdrop: 'custom' } });
 }
 function setQuestImage(file: File | null) {
-  if (!draft.value || saving.value) return;
+  if (!draft.value) return;
+  if (saving.value || confirming.value) {
+    waitingImage.value = { file };
+    return;
+  }
   const home = draft.value.home;
   home.questFocus = undefined;
   if (file) {
@@ -198,6 +202,14 @@ function publication(home: HomeSettings) {
 
 const saving = ref(false);
 const confirming = ref(false); // An import read meanwhile waits: it would be lost
+// Same for an image still being checked when the publication starts.
+const waitingImage = shallowRef<{ file: File | null }>();
+watch([saving, confirming], () => {
+  if (saving.value || confirming.value || !waitingImage.value) return;
+  const { file } = waitingImage.value;
+  waitingImage.value = undefined;
+  setQuestImage(file);
+});
 async function publish() {
   const next = draft.value;
   if (!next || !saved.value || saving.value) return;

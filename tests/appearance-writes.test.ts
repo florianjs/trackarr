@@ -34,10 +34,13 @@ vi.mock('../server/db', () => {
 });
 vi.mock('../server/tracker/client', () => ({ invalidateTracker: vi.fn() }));
 
-import { getAppearance, updateAppearance } from '../server/utils/settings';
+import { forgetSetting, getAppearance, SETTINGS_KEYS, updateAppearance } from '../server/utils/settings';
 
 describe('appearance writers', () => {
-  beforeEach(() => { store.value = null; });
+  beforeEach(() => {
+    store.value = null;
+    forgetSetting(SETTINGS_KEYS.APPEARANCE);
+  });
 
   it('keeps both changes when two saves overlap, even the first ones', async () => {
     await Promise.all([
@@ -50,8 +53,10 @@ describe('appearance writers', () => {
   });
 
   it('starts from the database, not from the cache of this node', async () => {
-    await getAppearance(); // Cached
-    store.value = JSON.stringify({ ...DEFAULT_APPEARANCE, login: { ...DEFAULT_APPEARANCE.login, image: '/uploads/appearance-fedcba9876543210.webp' } });
+    const withImage = (image: string) => JSON.stringify({ ...DEFAULT_APPEARANCE, login: { ...DEFAULT_APPEARANCE.login, image } });
+    store.value = withImage('/uploads/appearance-0000000000000000.webp');
+    expect((await getAppearance()).login.image).toBe('/uploads/appearance-0000000000000000.webp'); // Cached
+    store.value = withImage('/uploads/appearance-fedcba9876543210.webp'); // Written by another node
     const { current, next } = await updateAppearance((a) => a);
     expect(current.login.image).toBe('/uploads/appearance-fedcba9876543210.webp');
     expect(next).toEqual(current);

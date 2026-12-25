@@ -7,10 +7,10 @@
       </button>
       <NuxtLink class="visit" to="/trophies">{{ t('quests.builder.view') }} <Icon name="ph:arrow-up-right" /></NuxtLink>
     </nav>
-    <p v-if="!settings || !quests || !trophies || !bonus" role="alert">
+    <p v-if="unavailable" role="alert">
       {{ t('quests.loadFailed') }} <button class="btn btn-secondary" @click="reload">{{ t('common.refresh') }}</button>
     </p>
-    <template v-else>
+    <template v-if="settings && quests && trophies && bonus">
       <p v-if="branding?.trophiesEnabled === false" class="notice">
         <NuxtLink to="/admin/trophies">{{ t('admin.layout.globalTrophies') }} ↗</NuxtLink> · {{ t('admin.layout.trophyHint') }}
       </p>
@@ -80,10 +80,21 @@ const route = useRoute();
 const page = ref(route.query.rules ? 'rules' : 'quests');
 const composer = useTemplateRef('composer');
 const error = ref('');
-const { data: settings, refresh: refreshSettings } = await useFetch<QuestRules>('/api/admin/quests/settings');
-const { data: quests, refresh } = await useFetch<AdminQuest[]>('/api/admin/quests');
-const { data: trophies, refresh: refreshPrizes } = await useFetch('/api/admin/trophies');
-const { data: bonus, refresh: refreshBonus } = await useFetch('/api/admin/bonus/settings');
+const { data: freshSettings, refresh: refreshSettings } = await useFetch<QuestRules>('/api/admin/quests/settings');
+const { data: freshQuests, refresh } = await useFetch<AdminQuest[]>('/api/admin/quests');
+const { data: freshTrophies, refresh: refreshPrizes } = await useFetch('/api/admin/trophies');
+const { data: freshBonus, refresh: refreshBonus } = await useFetch('/api/admin/bonus/settings');
+// A failed refresh empties its data. Keep the last answer, or the composer closes and loses its draft.
+function lastAnswer<T>(source: Ref<T | undefined>) {
+  const last = shallowRef(source.value);
+  watch(source, value => { if (value) last.value = value; }, { flush: 'sync' });
+  return last;
+}
+const settings = lastAnswer(freshSettings);
+const quests = lastAnswer(freshQuests);
+const trophies = lastAnswer(freshTrophies);
+const bonus = lastAnswer(freshBonus);
+const unavailable = computed(() => !freshSettings.value || !freshQuests.value || !freshTrophies.value || !freshBonus.value);
 const { data: branding } = await useSharedFetch<{ trophiesEnabled: boolean }>('/api/branding');
 const onlyTrophies = computed(() => !!settings.value && effectiveRewardsMode(settings.value.mode, !!bonus.value?.enabled) === 'trophies_only');
 const prizes = computed(() => trophies.value?.filter(item => item.metric === 'quest')
@@ -146,7 +157,10 @@ function save(body: QuestDraft, id?: string, reset = true) {
     else await $fetch('/api/admin/quests', { method: 'POST', body });
     if (reset) composer.value?.reset();
     // Switched from the catalogue: the open draft must not switch it back.
-    else if (id && composer.value?.editing === id) composer.value.draft.enabled = body.enabled;
+    else if (id && composer.value?.editing === id) {
+      const { draft } = composer.value;
+      draft.enabled = body.enabled && !quotaFull(quests.value ?? [], draft.cadence, id);
+    }
     await refresh();
   });
 }
