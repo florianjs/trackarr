@@ -20,11 +20,15 @@
 
       <!-- Links to other sites -->
       <div class="space-y-2">
-        <label class="flex items-center gap-2 text-sm text-text-primary">
-          <input v-model="form.blockExternalLinks" type="checkbox" :disabled="saving" @change="save()" />
-          {{ t('safeguards.admin.descriptions.blockLinks') }}
+        <label for="external-link-mode" class="block text-sm text-text-primary">
+          {{ t('safeguards.admin.descriptions.linkMode') }}
         </label>
-        <p class="text-xs text-text-muted">{{ t('safeguards.admin.descriptions.blockLinksHint') }}</p>
+        <select id="external-link-mode" v-model="form.externalLinkMode" class="input w-full max-w-md" :disabled="saving" @change="save()">
+          <option value="block">{{ t('safeguards.admin.descriptions.linkModeBlock') }}</option>
+          <option value="warn">{{ t('safeguards.admin.descriptions.linkModeWarn') }}</option>
+          <option value="direct">{{ t('safeguards.admin.descriptions.linkModeDirect') }}</option>
+        </select>
+        <p class="text-xs text-text-muted">{{ t('safeguards.admin.descriptions.linkModeHint') }}</p>
       </div>
 
       <!-- Images hosted on other sites -->
@@ -84,7 +88,7 @@ async function save() {
     form.value = await $fetch<DescriptionPolicy>('/api/admin/security/descriptions', {
       method: 'PUT',
       body: {
-        blockExternalLinks: form.value.blockExternalLinks,
+        externalLinkMode: form.value.externalLinkMode,
         blockExternalImages: form.value.blockExternalImages,
         trustedHosts: draftHosts(),
       },
