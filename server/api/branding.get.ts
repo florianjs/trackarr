@@ -12,6 +12,7 @@ import {
   getFooterText,
   getPageTitleSuffix,
   getFooterLinks,
+  getFooterIconSize,
   getFooterTagline,
   isShoutboxEnabled,
   getWarrantCanary,
@@ -36,8 +37,9 @@ export default defineEventHandler(async () => {
   const authSubtitle = await getAuthSubtitle();
   const footerText = await getFooterText();
   const pageTitleSuffix = await getPageTitleSuffix();
-  const [footerLinks, footerTagline, shoutboxEnabled, canary] = await Promise.all([
+  const [footerLinks, footerIconSize, footerTagline, shoutboxEnabled, canary] = await Promise.all([
     getFooterLinks(),
+    getFooterIconSize(),
     getFooterTagline(),
     isShoutboxEnabled(),
     getWarrantCanary(),
@@ -60,6 +62,7 @@ export default defineEventHandler(async () => {
     footerText: sanitizeRichText(footerText),
     pageTitleSuffix, // Rendered as text in <title>, never as HTML
     footerLinks, // Validated: known icons, http(s)/mailto URLs only
+    footerIconSize, // Pixels: whole number from 12 to 32
     footerTagline, // Plain text; null = default, '' = hidden
     shoutboxEnabled, // Hides the shoutbox link and widget when off
     // Yellow canary of the footer: shown while this date is in the future

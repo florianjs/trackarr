@@ -1248,6 +1248,8 @@
       "taglineDefault": "Default text",
       "resetTagline": "Use default",
       "resetLinks": "Restore default links",
+      "iconSize": "Icon size",
+      "iconSizeDescription": "Size of the footer icons in pixels.",
       "save": "Save footer",
       "saved": "Saved",
       "invalid": "Each link needs a label and an http(s) or mailto URL."
@@ -1348,6 +1350,9 @@
     }
   },
   "dashboard": {
+    "online": "Members online",
+    "onlineWindow": "Active in the last two minutes",
+    "onlineEmpty": "No visible members online.",
     "greeting": {
       "morning": "Good morning, {name}",
       "afternoon": "Good afternoon, {name}",

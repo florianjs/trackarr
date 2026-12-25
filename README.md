@@ -176,7 +176,7 @@ Thanks to all our contributors! Sorted by number of commits.
 
 | Avatar | Contributor | Commits |
 | :----: | ----------- | :-----: |
-| <img src="https://avatars.githubusercontent.com/u/184500545?s=80" width="40" height="40" alt=""> | **[Leadernelson](https://github.com/Leadernelson)** | 5 |
+| <img src="https://avatars.githubusercontent.com/u/184500545?s=80" width="40" height="40" alt=""> | **[Leadernelson](https://github.com/Leadernelson)** | 6 |
 | <img src="https://avatars.githubusercontent.com/u/50747004?s=80" width="40" height="40" alt=""> | **[Dim145](https://github.com/Dim145)** | 4 |
 | <img src="https://avatars.githubusercontent.com/u/64362443?s=80" width="40" height="40" alt=""> | **[IkiaeM](https://github.com/IkiaeM)** | 3 |
 | <img src="https://avatars.githubusercontent.com/u/176767717?s=80" width="40" height="40" alt=""> | **[BalderSKY](https://github.com/BalderSKY)** | 1 |

@@ -1248,6 +1248,8 @@
       "taglineDefault": "デフォルトのテキスト",
       "resetTagline": "デフォルトを使用",
       "resetLinks": "デフォルトのリンクに戻す",
+      "iconSize": "アイコンのサイズ",
+      "iconSizeDescription": "フッターのアイコンのサイズ（ピクセル単位）。",
       "save": "フッターを保存",
       "saved": "保存しました",
       "invalid": "各リンクにはラベルと、http(s) または mailto の URL が必要です。"
@@ -1348,6 +1350,9 @@
     }
   },
   "dashboard": {
+    "online": "オンラインのメンバー",
+    "onlineWindow": "過去2分間にアクティブだったメンバー",
+    "onlineEmpty": "表示できるオンラインのメンバーはいません。",
     "greeting": {
       "morning": "おはようございます、{name} さん",
       "afternoon": "こんにちは、{name} さん",

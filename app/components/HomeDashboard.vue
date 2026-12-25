@@ -10,6 +10,8 @@
           </slot>
           <Shoutbox v-else embedded />
         </section>
+        <HomeOnline v-else-if="block.id==='online'" :data-edit="mark(block.id)" :class="place(block)"
+          :options="look.online" :preview="preview" />
         <HomeFeature :data-edit="mark(block.id)" v-else-if="block.id==='hero'" :class="['edge hero',place(block)]" :featured="data?.posters?.featured" :preview="preview" :home="home" :greeting="greeting" />
         <HomeShowcase :data-edit="mark(block.id)" v-else-if="block.id==='account'" :class="['edge summary',place(block)]" part="account" :home="home" :slides="[]">
           <HomeAccount modern :options="look.account" :account="account" :greeting="greeting" />
