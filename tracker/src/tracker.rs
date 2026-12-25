@@ -11,7 +11,7 @@ use time::OffsetDateTime;
 
 use crate::abuse::{self, FailureLimiter};
 use crate::config::Config;
-use crate::credit::{self, SeedingSets};
+use crate::credit::{self, SeedClock, SeedingSets};
 use crate::crypto::hash_ip;
 use crate::discovery::Discovery;
 use crate::events::{AbuseEvent, AbuseEvents};
@@ -61,6 +61,7 @@ pub struct Tracker {
     pub limiter: FailureLimiter,
     pub events: AbuseEvents,
     seeding: SeedingSets,
+    seed_clock: SeedClock,
     ip_secret: String,
     settings: RwLock<Arc<Settings>>,
     /// Successful announces since start
@@ -134,6 +135,7 @@ impl Tracker {
             pool,
             ledger: Ledger::default(),
             seeding: SeedingSets::default(),
+            seed_clock: SeedClock::default(),
             ip_secret,
             settings: RwLock::new(Arc::new(settings)),
         }
@@ -390,12 +392,10 @@ impl Tracker {
         // Split credited seed time at UTC midnight so each day gets its share.
         // An announce spanning midnight must not push all seconds into the later day.
         if seeding_credit.seconds > 0 {
-            let mut remaining = seeding_credit.seconds;
-            // Anchor at the start of the credited trailing window. The cap in
-            // `seeding_credit` already bounds how far back it reaches; walking
-            // from `previous.updated_at` would credit a second peer's seconds
-            // to the wrong day when its last update predates the window.
-            let mut cursor = now.saturating_sub(seeding_credit.seconds * 1000);
+            // Real hours: torrents seeded at the same time count once
+            let (mut cursor, mut remaining) =
+                self.seed_clock
+                    .advance(user.owner, seeding_credit.seconds, now);
             while remaining > 0 {
                 let day = ledger::utc_day(cursor);
                 let day_end_ms = (day as u64 + 1) * ledger::DAY_MS;
@@ -621,6 +621,7 @@ impl Tracker {
         }
         let expired = self.swarms.expire(now);
         self.seeding.purge(now);
+        self.seed_clock.purge(now);
         self.discovery.sweep();
         if expired > 0 {
             tracing::debug!("expired {expired} peers");

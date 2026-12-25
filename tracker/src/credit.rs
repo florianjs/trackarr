@@ -144,9 +144,58 @@ impl SeedingSets {
     }
 }
 
+/// Real time each user spent seeding, whatever the number of torrents: an hour
+/// on ten torrents is one hour. Bonus points stay per torrent.
+/// Kept in memory: a restart can count the interval in progress twice, once.
+#[derive(Default)]
+pub struct SeedClock {
+    /// Time (ms) up to which seeding was already counted
+    users: Shards<HashMap<Owner, u64>>,
+}
+
+impl SeedClock {
+    /// The part of the last `seconds` not counted yet: its start (ms) and
+    /// length (s). A fraction of a second is left for the next announce.
+    pub fn advance(&self, owner: Owner, seconds: u64, now: u64) -> (u64, u64) {
+        let mut users = self.users.lock(owner as usize);
+        let counted = users.entry(owner).or_default();
+        let start = now.saturating_sub(seconds * 1000).max(*counted);
+        let fresh = now.saturating_sub(start) / 1000;
+        if fresh > 0 {
+            *counted = start + fresh * 1000;
+        }
+        (start, fresh)
+    }
+
+    pub fn purge(&self, now: u64) {
+        for mut users in self.users.iter() {
+            // No announce reaches further back than the accrual cap
+            users.retain(|_, counted| now.saturating_sub(*counted) < MAX_ACCRUAL_SECONDS * 1000);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seed_clock_counts_real_time_once() {
+        let clock = SeedClock::default();
+        let t = 10_000_000;
+        assert_eq!(clock.advance(1, 1800, t), (t - 1_800_000, 1800));
+        // A second torrent over the same half hour, then ten minutes later
+        assert_eq!(clock.advance(1, 1800, t).1, 0);
+        assert_eq!(clock.advance(1, 1800, t + 600_000), (t, 600));
+        // Fractions add up instead of being lost
+        assert_eq!(clock.advance(1, 1800, t + 600_600).1, 0);
+        assert_eq!(clock.advance(1, 1800, t + 601_200), (t + 600_000, 1));
+        // Time without seeding is not counted, and users are independent
+        assert_eq!(clock.advance(1, 60, t + 3_000_000).1, 60);
+        assert_eq!(clock.advance(2, 1800, t).1, 1800);
+        clock.purge(t + 6_600_000);
+        assert!(clock.users.iter().all(|users| users.is_empty()));
+    }
 
     const MIB: u64 = 1024 * 1024;
 

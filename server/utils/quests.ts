@@ -85,7 +85,7 @@ export async function getQuestSettings(executor: SettingsExecutor = db): Promise
 export const questSettingsInputSchema = z.object({
   mode: z.enum(STREAKS_MODES),
   autoClaim: z.boolean(),
-  thresholdSeconds: z.number().int().min(0).max(7 * 86400),
+  thresholdSeconds: z.number().int().min(0).max(86400),
   ladder: milestoneLadderSchema,
 }).strict();
 
@@ -99,7 +99,10 @@ export const questInputSchema = z.object({
   rewardTrophyId: z.preprocess(value => value === '' ? null : value, z.string().trim().min(1).max(64).nullable().default(null)),
   enabled: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(100_000).default(0),
-}).strict().refine(quest => quest.rewardPoints > 0 || !!quest.rewardTrophyId, 'A quest needs a reward');
+}).strict().refine(quest => quest.rewardPoints > 0 || !!quest.rewardTrophyId, 'A quest needs a reward')
+  // Seed time is real time, whatever the number of torrents
+  .refine(quest => quest.metric !== 'seed_seconds' || quest.target <= (quest.cadence === 'daily' ? 1 : 7) * 86400,
+    'More seed time than the period holds');
 
 /** Serializes reward assignment edits so one trophy never rewards two things. */
 export async function lockQuestRewards(tx: Tx): Promise<void> {

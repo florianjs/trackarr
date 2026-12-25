@@ -13,7 +13,7 @@
         </label>
         <label class="space-y-1 text-sm">
           {{ t('quests.threshold') }}
-          <input v-model.number="settings.thresholdSeconds" class="input w-full" type="number" min="0" />
+          <input v-model.number="settings.thresholdSeconds" class="input w-full" type="number" min="0" max="86400" />
         </label>
         <label class="flex items-center gap-2 text-sm"><input v-model="settings.autoClaim" type="checkbox" /> {{ t('quests.autoClaim') }}</label>
       </div>
