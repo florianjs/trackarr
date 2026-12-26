@@ -25,6 +25,7 @@ const MAX_REDIS_IMAGE_BYTES = 256 * 1024;
 const PASS_WINDOW_MS = 25_000;
 const REQUEST_SPACING_MS = 500;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
+const LEASE_RENEW_INTERVAL_MS = Math.floor(ARTWORK_ENRICHMENT_LEASE_MS / 3);
 
 export interface ArtworkCursor { id: string }
 interface Candidate {
@@ -37,7 +38,7 @@ interface Candidate {
   poster: string | null;
   banner: string | null;
 }
-export type ArtworkResult = 'added' | 'skipped' | 'retry' | 'rate_limited';
+export type ArtworkResult = 'added' | 'skipped' | 'retry' | 'rate_limited' | 'panic';
 export interface ArtworkPass {
   processed: number;
   added: number;
@@ -171,13 +172,16 @@ export async function consumeArtworkBudget(
   releaseId: string,
   lease: ArtworkEnrichmentLease,
 ): Promise<ArtworkBudgetReservation> {
-  const script = `if redis.call('get', KEYS[1]) ~= ARGV[1] then return 3 end
+  const script = `local owner = ARGV[1]
+local limit = tonumber(ARGV[2])
+local expiry = tonumber(ARGV[3])
+if redis.call('get', KEYS[1]) ~= owner then return 3 end
 local current=tonumber(redis.call('GET', KEYS[2]) or '0')
 if redis.call('EXISTS', KEYS[3]) == 1 then return 2 end
-if current >= tonumber(ARGV[1]) then return 0 end
+if current >= limit then return 0 end
 current=redis.call('INCR', KEYS[2])
-if current == 1 then redis.call('PEXPIRE', KEYS[2], ARGV[2]) end
-redis.call('PSETEX', KEYS[3], ARGV[2], '1')
+if current == 1 then redis.call('PEXPIRE', KEYS[2], expiry) end
+redis.call('PSETEX', KEYS[3], expiry, '1')
 return 1`;
   const now = Date.now();
   const key = budgetKey(now);
@@ -399,7 +403,7 @@ async function storeIfStillEmpty(candidate: Candidate, kind: ArtworkKind, data: 
   return db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     const [panic] = await tx.select().from(schema.panicState).limit(1);
-    if (panic?.isEncrypted) return false;
+    if (panic?.isEncrypted) throw createError({ statusCode: 423, message: 'Artwork enrichment is unavailable while panic mode is active' });
     // Take the same row lock as manual deletion. The following update then
     // sees any hold inserted by the editor that previously owned the lock.
     const [torrent] = await tx.select({
@@ -445,6 +449,7 @@ async function enrichFromProvider(
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 429) return 'rate_limited';
+    if (status === 423) return 'panic';
     await redis.set(key, '1', 'EX', TRANSIENT_CACHE_SECONDS).catch(() => {});
     return 'retry';
   }
@@ -465,6 +470,7 @@ async function enrichKind(
     if (!id) continue;
     const result = await enrichFromProvider({ provider, id }, kind, candidate, stats, lease);
     if (result === 'added') return result;
+    if (result === 'panic') return result;
     rateLimited ||= result === 'rate_limited';
     retry ||= result === 'retry';
   }
@@ -488,8 +494,25 @@ export async function runArtworkEnrichment(
     metadataCacheHits: 0, imageCacheHits: 0, paused: false, incomplete: false, panic: false,
   };
   const startedAt = new Date().toISOString();
+  let leaseFailure: unknown;
+  let renewal: Promise<void> | undefined;
+  const keepLeaseAlive = () => {
+    if (!renewal) {
+      renewal = renewArtworkEnrichmentLease(lease)
+        .catch(error => { leaseFailure = error; })
+        .finally(() => { renewal = undefined; });
+    }
+    return renewal;
+  };
+  const assertLease = async () => {
+    if (leaseFailure) throw leaseFailure;
+    await keepLeaseAlive();
+    if (leaseFailure) throw leaseFailure;
+  };
+  const renewalTimer = setInterval(() => { void keepLeaseAlive(); }, LEASE_RENEW_INTERVAL_MS);
+  renewalTimer.unref?.();
   const updateScan = async (state: ArtworkScanState, finished = false, reason?: ArtworkScanReason) => {
-    await renewArtworkEnrichmentLease(lease);
+    await assertLease();
     await writeScan({
       mode, state, processed: stats.processed, total: target, added: stats.added, startedAt,
       ...(finished ? { finishedAt: new Date().toISOString() } : {}),
@@ -497,6 +520,7 @@ export async function runArtworkEnrichment(
     }, lease);
   };
   try {
+    await assertLease();
     if (await isArtworkEnrichmentPaused()) {
       stats.paused = true;
       await updateScan('paused', true);
@@ -550,7 +574,7 @@ export async function runArtworkEnrichment(
         await updateScan('failed', true);
         return stats;
       }
-      await renewArtworkEnrichmentLease(lease);
+      await assertLease();
       const candidate = await nextCandidate(kinds, providers, lease, cursor);
       if (!candidate || seen.has(candidate.id)) break;
       seen.add(candidate.id);
@@ -572,6 +596,11 @@ export async function runArtworkEnrichment(
       for (const kind of kinds) {
         const result = await enrichKind(providers, kind, candidate, stats, lease);
         if (result === 'added') stats.added++;
+        if (result === 'panic') {
+          stats.panic = true;
+          await updateScan('failed', true);
+          return stats;
+        }
         if (result === 'retry') {
           stats.incomplete = true;
           await updateScan('incomplete', true, 'retry');
@@ -600,5 +629,9 @@ export async function runArtworkEnrichment(
   } catch (error) {
     await updateScan('failed', true).catch(() => {});
     throw error;
+  } finally {
+    clearInterval(renewalTimer);
+    await renewal;
+    if (leaseFailure) throw leaseFailure;
   }
 }

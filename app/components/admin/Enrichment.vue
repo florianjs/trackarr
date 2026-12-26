@@ -224,7 +224,7 @@ const scanStateLabel = computed(() => {
   if (!scanStatus.value) return t(scanStatusError.value ? 'enrichment.failed' : 'common.loading');
   const state = activeScan.value?.state;
   if (scanStatus.value?.paused && state === 'running') return t('enrichment.scanStatus.suspending');
-  if (scanStatus.value?.paused || state === 'paused') return t('enrichment.scanStatus.paused');
+  if (scanStatus.value?.paused || state === 'paused') return t('enrichment.scanStatus.states.paused');
   if (!state) return t('enrichment.scanStatus.idle');
   return t(`enrichment.scanStatus.states.${state}`);
 });
