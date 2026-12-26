@@ -407,7 +407,7 @@ async function handleRegister() {
     // Paid registration: locked until the payment is confirmed
     router.push(result.user?.paymentPending ? '/auth/payment' : '/');
   } catch (err: any) {
-    error.value = err.data?.message || t('auth.register.failed');
+    error.value = err.data?.data?.code === 'STAFF_VPN' ? t('plugins.vpn') : err.data?.message || t('auth.register.failed');
   } finally {
     loading.value = false;
     authStatus.value = '';

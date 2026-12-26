@@ -1,3 +1,5 @@
+import { getClientIP } from './rateLimit';
+import { requireStaffNetwork } from './staffNetwork';
 import type { H3Event } from 'h3';
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
@@ -44,6 +46,7 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
       .where(eq(users.apiKey, credential.value))
       .limit(1);
     if (!user || (user.reservedUntil && user.reservedUntil > Date.now())) throw createError({ statusCode: 401, message: 'Invalid API key' });
+    requireStaffNetwork(user, getClientIP(event));
     if (user.isBanned) throw createError({ statusCode: 403, message: 'Your account has been banned' });
     if (user.paymentPending) {
       throw createError({ statusCode: 402, message: 'Payment required to activate your account' });

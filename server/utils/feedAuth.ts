@@ -1,3 +1,5 @@
+import { getClientIP } from './rateLimit';
+import { requireStaffNetwork } from './staffNetwork';
 import type { H3Event } from 'h3';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
@@ -20,7 +22,7 @@ export async function requireFeedAccess(event: H3Event): Promise<string> {
   }
 
   const [user] = await db
-    .select({ id: users.id })
+    .select({ id: users.id, isAdmin: users.isAdmin, isModerator: users.isModerator })
     .from(users)
     .where(
       and(
@@ -38,5 +40,6 @@ export async function requireFeedAccess(event: H3Event): Promise<string> {
   if (!user) {
     throw createError({ statusCode: 401, message: 'Invalid passkey' });
   }
+  requireStaffNetwork(user, getClientIP(event));
   return user.id;
 }
