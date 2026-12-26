@@ -292,10 +292,13 @@ function canMute(m: Shout): boolean {
 // ---------------------------------------------------------------------------
 
 async function loadChannels() {
-  if (disabled.value) return;
   try {
     const data = await $fetch<{ channels: Channel[]; mutedUntil: string | null }>('/api/shoutbox/channels');
-    if (disabled.value) return;
+    if (disabled.value) {
+      disabled.value = false;
+      loadError.value = '';
+      void refreshNuxtData('shared:/api/branding');
+    }
     channels.value = data.channels;
     mutedUntil.value = data.mutedUntil;
     if (!channels.value.some((c) => c.id === activeId.value)) {
@@ -310,10 +313,11 @@ async function loadChannels() {
     }
   } catch (err) {
     // A missing channel can be a permissions change. Only a 404 for the
-    // whole list means the feature is gone. Stop both timers in this tab.
+    // whole list means the feature is gone. Keep checking for a restart.
     if ((err as { statusCode?: number }).statusCode === 404) {
+      if (disabled.value) return;
       disabled.value = true;
-      stopPolling();
+      feedPoll.reset();
       channels.value = [];
       activeId.value = null;
       feed.value = null;
@@ -571,11 +575,11 @@ onMounted(() => {
   // Timers first: if the member leaves before the channels load, onUnmounted
   // still finds and clears them
   poll = setInterval(() => {
-    if (watching() && feedPoll.due()) loadFeed(false);
+    if (!disabled.value && watching() && feedPoll.due()) loadFeed(false);
   }, POLL_MS);
   // Rights, new channels and mutes change rarely
   channelsPoll = setInterval(() => {
-    if (watching()) loadChannels();
+    if (watching() || (disabled.value && document.visibilityState === 'visible')) loadChannels();
   }, 60_000);
   if (!props.embedded) loadChannels();
 });
