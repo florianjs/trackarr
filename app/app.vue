@@ -12,7 +12,7 @@ import { publicShareImage, publicShareUrl, shouldLoadShareBranding } from '~/uti
 useThemeAttribute();
 
 // lang and dir on <html>: Arabic reads right to left (issue #167)
-const { localeProperties, t } = useI18n();
+const { localeProperties } = useI18n();
 useHead({
   htmlAttrs: {
     lang: () => localeProperties.value.language,
@@ -25,7 +25,8 @@ if (import.meta.server && shouldLoadShareBranding(route.path)) {
   const request = useRequestURL({ xForwardedHost: true, xForwardedProto: true });
   const { data: branding } = await useSharedFetch<AuthBranding & { siteSubtitle: string | null }>('/api/branding');
   const title = authDocumentTitle(branding.value);
-  const description = authDocumentDescription(branding.value) || t('auth.defaultSubtitle');
+  // Without a subtitle, repeat the name: nothing says what kind of site it is
+  const description = authDocumentDescription(branding.value) || title;
   const image = publicShareImage(request, branding.value?.siteLogoImage || branding.value?.siteFavicon);
   useSeoMeta({
     description,

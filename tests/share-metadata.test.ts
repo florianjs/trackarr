@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { authDocumentDescription } from '../app/utils/authBranding';
 import { publicShareImage, publicShareUrl, shouldLoadShareBranding } from '../app/utils/shareMetadata';
 
 describe('shared URL metadata', () => {
@@ -25,5 +26,12 @@ describe('shared URL metadata', () => {
 
   it('uses the bundled icon when the branding URL cannot be used', () => {
     expect(publicShareImage(request, 'data:image/png;base64,abc')).toBe('https://tracker.example/apple-touch-icon.png');
+  });
+
+  it('describes the site only with words an admin wrote', () => {
+    const none = { authSubtitle: 'Private BitTorrent Tracker', siteSubtitle: 'v2.5.2' };
+    expect(authDocumentDescription(none)).toBeUndefined();
+    expect(authDocumentDescription({ ...none, siteSubtitle: 'A quiet place' })).toBe('A quiet place');
+    expect(authDocumentDescription({ ...none, authSubtitle: 'Members <b>only</b>' })).toBe('Members only');
   });
 });
