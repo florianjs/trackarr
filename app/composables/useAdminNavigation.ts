@@ -30,7 +30,7 @@ export function useAdminNavigation() {
     ] },
     { label: 'admin.layout.site', items: [
       page('settings', 'sliders-horizontal'), page('branding', 'paint-brush'),
-      page('appearance', 'palette', 'appearance.nav'), page('torznab', 'plugs'),
+      page('appearance', 'palette', 'appearance.nav'), page('integrations', 'plugs-connected', 'enrichment.nav'), page('torznab', 'plugs'),
       ...(demo.value === false ? [page('federation', 'share-network', 'federation')] : []),
       page('security', 'shield-check', 'safeguards.adminNav'),
     ] },
@@ -77,10 +77,14 @@ export function useAdminNavigation() {
       section('logs', 'admin.torznabLogs.title', 'list-bullets'),
       section('blacklist', 'admin.torznabBlacklist.title', 'prohibit'),
     ],
+    '/admin/integrations': [
+      section('metadata', 'enrichment.metadata.title', 'database', ['enrichment.tmdb.title', 'enrichment.posters', 'enrichment.banners', 'enrichment.rateLimit']),
+    ],
   };
   const tabs = computed(() => sections[current.value?.to ?? ''] ?? []);
   const selected = computed(() => (tabs.value.find(item => item.id === route.query.section) ?? tabs.value[0])?.id);
   const extraTerms: Record<string,string[]> = {
+    '/admin/integrations': ['enrichment.tmdb.title','enrichment.posters','enrichment.banners','enrichment.rateLimit'],
     '/admin/users': ['admin.layout.moderators','admin.layout.admins','admin.layout.banned'],
     '/admin/roles': ['admin.layout.permissions','admin.layout.auto','admin.layout.volume'],
     '/admin/bonus': ['bonus.admin.grant','bonus.admin.types.avatar_frame','bonus.admin.types.profile_banner','bonus.admin.types.name_color'],

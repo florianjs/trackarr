@@ -15,7 +15,7 @@ const querySchema = z.object({
 export default defineEventHandler(async (event) => {
   await rateLimit(event, RATE_LIMITS.public);
   await requireUploader(event);
-  if (!tmdbEnabled()) throw createError({ statusCode: 404, message: 'TMDB is not configured' });
+  if (!await tmdbEnabled()) throw createError({ statusCode: 404, message: 'TMDB is not configured' });
 
   const query = querySchema.safeParse(getQuery(event));
   if (!query.success) throw createError({ statusCode: 400, message: 'Invalid search' });

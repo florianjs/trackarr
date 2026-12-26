@@ -1,5 +1,5 @@
-import { readSecret } from './secrets';
 import { optimizePoster, POSTER_MAX_INPUT_BYTES } from './poster';
+import { tmdbCredential } from './artworkProviderKey';
 
 /**
  * TMDB lookups, from the server only (issue #168). Visitors never reach
@@ -15,12 +15,12 @@ const apiBase = () => process.env.TMDB_API_URL || 'https://api.themoviedb.org/3'
 const imageBase = () => process.env.TMDB_IMAGE_URL || 'https://image.tmdb.org/t/p';
 const TIMEOUT_MS = 8000;
 
-export function tmdbKey(): string {
-  return readSecret('TMDB_API_KEY', '');
+export async function tmdbKey(): Promise<string> {
+  return (await tmdbCredential()).value;
 }
 
-export function tmdbEnabled(): boolean {
-  return tmdbKey().length > 0;
+export async function tmdbEnabled(): Promise<boolean> {
+  return Boolean(await tmdbKey());
 }
 
 export type TmdbKind = 'movie' | 'tv';
@@ -34,10 +34,17 @@ export interface TmdbResult {
   year: number | null;
   /** Path on TMDB (/abc.jpg), never sent to the browser as a URL */
   posterPath: string | null;
+  /** Optional wide image path on TMDB, for tracker banners only. */
+  backdropPath?: string;
 }
 
+const imagePath = (value: unknown) => {
+  const path = str(value);
+  return path && /^\/[\w.-]+$/.test(path) ? path : null;
+};
+
 async function tmdbGet(path: string, params: Record<string, string> = {}): Promise<unknown> {
-  const key = tmdbKey();
+  const key = await tmdbKey();
   if (!key) throw createError({ statusCode: 503, message: 'TMDB is not configured' });
 
   const url = new URL(apiBase() + path);
@@ -50,7 +57,16 @@ async function tmdbGet(path: string, params: Record<string, string> = {}): Promi
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null);
   if (!res) throw createError({ statusCode: 502, message: 'TMDB is unreachable' });
   if (res.status === 404) return null;
-  if (!res.ok) throw createError({ statusCode: 502, message: `TMDB answered ${res.status}` });
+  if (!res.ok) {
+    // Preserve an upstream rate limit so background jobs can apply a longer
+    // backoff instead of treating it as an ordinary transient failure.
+    const retryAfterSeconds = Number(res.headers.get('retry-after'));
+    throw createError({
+      statusCode: res.status === 429 ? 429 : 502,
+      message: `TMDB answered ${res.status}`,
+      data: Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? { retryAfterSeconds } : undefined,
+    });
+  }
   return res.json();
 }
 
@@ -68,7 +84,8 @@ export function toTmdbResult(raw: unknown, fallbackKind?: TmdbKind): TmdbResult 
   const original = str(kind === 'movie' ? r.original_title : r.original_name);
   const date = str(kind === 'movie' ? r.release_date : r.first_air_date);
   const year = date && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null;
-  const posterPath = str(r.poster_path);
+  const posterPath = imagePath(r.poster_path);
+  const backdropPath = imagePath(r.backdrop_path);
   return {
     id: r.id,
     kind,
@@ -76,7 +93,8 @@ export function toTmdbResult(raw: unknown, fallbackKind?: TmdbKind): TmdbResult 
     ...(str(r.overview) ? { overview: str(r.overview)!.slice(0, 4000) } : {}),
     originalTitle: original && original !== title ? original : null,
     year,
-    posterPath: posterPath && /^\/[\w.-]+$/.test(posterPath) ? posterPath : null,
+    posterPath,
+    ...(backdropPath ? { backdropPath } : {}),
   };
 }
 
@@ -92,18 +110,24 @@ export async function searchTmdb(query: string, language: string): Promise<TmdbR
 
 /**
  * The title a torrent points at: TMDB id first (movie, then TV), else the
- * IMDb id through /find.
+ * IMDb id through /find. Existing callers look for a usable poster.
  */
 export async function findTmdbTitle(ids: {
   tmdbId?: number | null;
   imdbId?: string | null;
   kind?: TmdbKind;
+  artwork?: 'poster' | 'banner' | 'any';
 }): Promise<TmdbResult | null> {
+  const suitable = (title: TmdbResult | null): title is TmdbResult => {
+    if (!title) return false;
+    if (ids.artwork === 'any') return Boolean(title.posterPath || title.backdropPath);
+    return Boolean(ids.artwork === 'banner' ? title.backdropPath : title.posterPath);
+  };
   if (ids.tmdbId) {
     const kinds: TmdbKind[] = ids.kind ? [ids.kind] : ['movie', 'tv'];
     for (const kind of kinds) {
       const found = toTmdbResult(await tmdbGet(`/${kind}/${ids.tmdbId}`), kind);
-      if (found?.posterPath) return found;
+      if (suitable(found)) return found;
     }
   }
   if (ids.imdbId) {
@@ -113,7 +137,7 @@ export async function findTmdbTitle(ids: {
     > | null;
     for (const [field, kind] of [['movie_results', 'movie'], ['tv_results', 'tv']] as const) {
       const list = Array.isArray(data?.[field]) ? (data![field] as unknown[]) : [];
-      const found = list.map((r) => toTmdbResult(r, kind)).find((r) => r?.posterPath);
+      const found = list.map((r) => toTmdbResult(r, kind)).find(suitable);
       if (found) return found;
     }
   }
@@ -121,13 +145,20 @@ export async function findTmdbTitle(ids: {
 }
 
 /** Download a poster from TMDB's image server, w780 is enough for 500 px */
-export async function downloadTmdbPoster(posterPath: string): Promise<Uint8Array> {
-  if (!/^\/[\w.-]+$/.test(posterPath)) throw createError({ statusCode: 400, message: 'Invalid poster path' });
-  const res = await fetch(`${imageBase()}/w780${posterPath}`, {
+async function downloadTmdbImage(path: string, size: 'w780' | 'w1280'): Promise<Uint8Array> {
+  if (!/^\/[\w.-]+$/.test(path)) throw createError({ statusCode: 400, message: 'Invalid TMDB image path' });
+  const res = await fetch(`${imageBase()}/${size}${path}`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     redirect: 'error',
   }).catch(() => null);
-  if (!res?.ok) throw createError({ statusCode: 502, message: 'Could not download the poster from TMDB' });
+  if (!res?.ok) {
+    const retryAfterSeconds = Number(res?.headers.get('retry-after'));
+    throw createError({
+      statusCode: res?.status === 429 ? 429 : 502,
+      message: 'Could not download the poster from TMDB',
+      data: Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? { retryAfterSeconds } : undefined,
+    });
+  }
   const length = Number(res.headers.get('content-length') || 0);
   if (length > POSTER_MAX_INPUT_BYTES) throw createError({ statusCode: 502, message: 'TMDB poster too large' });
   const data = new Uint8Array(await res.arrayBuffer());
@@ -135,12 +166,22 @@ export async function downloadTmdbPoster(posterPath: string): Promise<Uint8Array
   return data;
 }
 
+/** Download a portrait poster. The caller still re-encodes it before storage. */
+export async function downloadTmdbPoster(posterPath: string): Promise<Uint8Array> {
+  return downloadTmdbImage(posterPath, 'w780');
+}
+
+/** Download a wide backdrop for a tracker banner. */
+export async function downloadTmdbBackdrop(backdropPath: string): Promise<Uint8Array> {
+  return downloadTmdbImage(backdropPath, 'w1280');
+}
+
 // Many episodes in one batch share a series. Reuse the optimized bytes
 // briefly, but give each torrent its own upload so removal stays independent.
 const batchPosters = new Map<string, { expires: number; data: Buffer }>();
 
 export async function batchPoster(tmdbId: number, kind: TmdbKind) {
-  if (!tmdbEnabled()) return null;
+  if (!await tmdbEnabled()) return null;
   const key = kind + '/' + tmdbId;
   const cached = batchPosters.get(key);
   if (cached && cached.expires > Date.now()) return cached.data;

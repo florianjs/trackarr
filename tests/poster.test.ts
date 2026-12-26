@@ -5,7 +5,7 @@ import { optimizePoster, PosterError, POSTER_WIDTH } from '../server/utils/poste
 vi.stubGlobal('createError', (o: { statusCode: number; message: string }) =>
   Object.assign(new Error(o.message), { statusCode: o.statusCode })
 );
-const { toTmdbResult, findTmdbTitle, downloadTmdbPoster } = await import('../server/utils/tmdb');
+const { toTmdbResult, findTmdbTitle, downloadTmdbPoster, downloadTmdbBackdrop } = await import('../server/utils/tmdb');
 
 const image = (width: number, height: number, format: 'png' | 'jpeg' | 'gif' = 'png') =>
   sharp({ create: { width, height, channels: 3, background: '#336699' } })
@@ -103,7 +103,24 @@ describe('TMDB lookups', () => {
     expect(calls[0]).toContain('external_source=imdb_id');
   });
 
+  it('keeps searching for a poster when the first title only has a backdrop', async () => {
+    const movie = { id: 42, title: 'Film', backdrop_path: '/landscape.jpg' };
+    const tv = { id: 42, name: 'Show', poster_path: '/show.jpg' };
+    vi.stubGlobal('fetch', async (url: URL | string) => {
+      const { pathname } = new URL(String(url));
+      if (pathname.endsWith('/movie/42')) return Response.json(movie);
+      if (pathname.endsWith('/tv/42')) return Response.json(tv);
+      return Response.json({ movie_results: [movie], tv_results: [tv] });
+    });
+
+    await expect(findTmdbTitle({ tmdbId: 42 })).resolves.toMatchObject({ kind: 'tv', posterPath: '/show.jpg' });
+    await expect(findTmdbTitle({ imdbId: 'tt0133093' })).resolves.toMatchObject({ kind: 'tv', posterPath: '/show.jpg' });
+    await expect(findTmdbTitle({ tmdbId: 42, artwork: 'any' })).resolves.toMatchObject({ kind: 'movie', backdropPath: '/landscape.jpg' });
+    await expect(findTmdbTitle({ tmdbId: 42, artwork: 'banner' })).resolves.toMatchObject({ kind: 'movie', backdropPath: '/landscape.jpg' });
+  });
+
   it('only downloads plain TMDB poster paths', async () => {
     await expect(downloadTmdbPoster('/../x')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(downloadTmdbBackdrop('https://example.test/wide.jpg')).rejects.toMatchObject({ statusCode: 400 });
   });
 });

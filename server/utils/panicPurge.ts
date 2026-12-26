@@ -16,6 +16,7 @@ export const PANIC_PURGED_KEYS = [
 ];
 export const PANIC_PURGED_PATTERNS = [
   'torznab:user:logs:*', // per passkey request logs
+  'artwork:*', // provider metadata, images, negative matches and previews
 ];
 
 /** Returns the number of keys deleted */

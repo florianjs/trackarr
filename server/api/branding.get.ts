@@ -14,6 +14,7 @@ import {
   getFooterLinks,
   getFooterIconSize,
   getFooterTagline,
+  getArtworkEnrichmentSettings,
   isShoutboxEnabled,
   getWarrantCanary,
 } from '../utils/settings';
@@ -37,12 +38,13 @@ export default defineEventHandler(async () => {
   const authSubtitle = await getAuthSubtitle();
   const footerText = await getFooterText();
   const pageTitleSuffix = await getPageTitleSuffix();
-  const [footerLinks, footerIconSize, footerTagline, shoutboxEnabled, canary] = await Promise.all([
+  const [footerLinks, footerIconSize, footerTagline, shoutboxEnabled, canary, artwork] = await Promise.all([
     getFooterLinks(),
     getFooterIconSize(),
     getFooterTagline(),
     isShoutboxEnabled(),
     getWarrantCanary(),
+    getArtworkEnrichmentSettings(),
   ]);
 
   // Rich text fields are rendered with v-html: sanitize on the way out so
@@ -64,6 +66,7 @@ export default defineEventHandler(async () => {
     footerLinks, // Validated: known icons, http(s)/mailto URLs only
     footerIconSize, // Pixels: whole number from 12 to 32
     footerTagline, // Plain text; null = default, '' = hidden
+    artworkCreditsVisible: artwork.creditsVisible,
     shoutboxEnabled, // Hides the shoutbox link and widget when off
     // Yellow canary of the footer: shown while this date is in the future
     canaryValidUntil: canary ? canaryExpiresAt(canary).toISOString() : null,

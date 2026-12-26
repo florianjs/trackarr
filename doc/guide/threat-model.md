@@ -43,6 +43,8 @@ It is hardened against the attacks such a site really meets: stolen databases, p
 
 **The server talks to other services when you turn them on.** Each one learns the address of your server: TMDB for posters, the webhooks for alerts, Telegram for the channel bot (it also sees the name and description of new torrents), the chain APIs for Bitcoin and Solana payments, the screenshot host of the upload assistant, the probes of the panic watchdog. The release list on GitHub is read by default, `UPDATE_CHECK=false` stops it.
 
+**Artwork scans disclose catalogue identifiers to TMDB.** When a manual or scheduled scan needs to look up an eligible film or series with missing artwork, Trackarr sends the release’s TMDB identifier and the configured API key from the server’s IP address.
+
 **Upload and download figures come from the client.** The tracker cannot see transfers. It bounds what an announce can claim and alerts on what a swarm could not have taken, no more.
 
 **Staff are trusted.** Admins see the last sign-in address of each account and can change every setting. Choose them accordingly, and require two-factor for them.

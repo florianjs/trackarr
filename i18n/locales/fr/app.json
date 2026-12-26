@@ -1421,7 +1421,7 @@
     "choose": "Choisir une image",
     "fromIds": "Utiliser l'id TMDb / IMDb",
     "search": "Chercher sur TMDB",
-    "remove": "Retirer",
+    "remove": "Retirer et garder vide",
     "searchPlaceholder": "Titre du film ou de la série",
     "searchButton": "Chercher",
     "noResults": "Aucun résultat",
@@ -1431,7 +1431,7 @@
     "privacy": "L'affiche est téléchargée une seule fois par le serveur puis stockée ici : votre navigateur ne contacte jamais TMDB.",
     "fromTmdbTitle": "Affiche TMDB : {title}",
     "fromTmdbIds": "Affiche TMDB, trouvée avec les ids ci-dessus",
-    "willRemove": "L'affiche sera retirée",
+    "willRemove": "Le visuel sera retiré et restera vide.",
     "current": "Affiche actuelle",
     "none": "Pas d'affiche",
     "badType": "PNG, JPEG ou WebP uniquement",
@@ -1441,6 +1441,105 @@
     "alt": "Affiche de {name}",
     "latest": "Dernières affiches",
     "previous": "Précédent",
-    "next": "Suivant"
+    "next": "Suivant",
+    "refreshPreview": "Actualiser le visuel",
+    "refreshSource": "Proposition {source} : {title}",
+    "refreshCurrent": "Actuel",
+    "refreshProposed": "Proposé",
+    "refreshReplace": "Cette confirmation remplacera le visuel actuel.",
+    "refreshFill": "Cette confirmation remplira le visuel vide.",
+    "refreshResume": "Cette action réactive aussi l’enrichissement automatique pour ce visuel.",
+    "refreshConfirm": "Appliquer ce visuel",
+    "refreshUnavailable": "L’aperçu externe est indisponible."
+  },
+  "enrichment": {
+    "nav": {
+      "label": "Intégrations",
+      "description": "Services externes et règles d’enrichissement des fiches"
+    },
+    "intro": "Complète les affiches et les covers paysage manquantes.",
+    "metadata": {
+      "title": "Métadonnées",
+      "description": "Source active et règles de complétion des visuels. Les données de release et les torrents ne sont jamais modifiés."
+    },
+    "posters": "Compléter les affiches manquantes",
+    "banners": "Compléter les covers paysage manquantes",
+    "scanDisclosure": "Lors d’un scan, Trackarr transmet à TMDb les identifiants TMDb des releases éligibles de films ou de séries auxquelles il manque un visuel activé. Les requêtes utilisent la clé TMDb configurée et proviennent de l’adresse IP de ce serveur.",
+    "rateLimit": "Fiches par heure",
+    "rateLimitDescription": "Objectif de fiches distinctes à examiner par heure. Les appels aux fournisseurs sont cadencés et peuvent ralentir ce rythme.",
+    "credits": "Afficher les crédits",
+    "creditsDescription": "Attribution obligatoire selon les conditions du fournisseur.",
+    "scanTitle": "Scan manuel",
+    "scan": "Lancer un scan",
+    "scanDescription": "Analyse les fiches éligibles avec le budget restant de l’heure.",
+    "scanned": "Scan terminé : {count} visuel(s) ajouté(s).",
+    "quotaReached": "Le budget horaire est utilisé. Nouveau scan dans environ {minutes} min.",
+    "providerRateLimited": "Le fournisseur limite les requêtes. {count} visuel(s) ont été ajoutés avant la pause.",
+    "saved": "Réglages d’enrichissement enregistrés",
+    "failed": "Impossible de mettre à jour les réglages d’enrichissement",
+    "settingsUnavailable": "Les réglages d’enrichissement sont indisponibles.",
+    "scanFailed": "Impossible de lancer le scan.",
+    "scanBlocked": "Le scan est indisponible pendant la protection d’urgence.",
+    "scanStatus": {
+      "title": "Activité des scans",
+      "idle": "Aucun scan en cours",
+      "suspending": "Suspension en cours",
+      "modeNone": "En attente d’un scan",
+      "modes": {
+        "manual": "Scan manuel",
+        "automatic": "Scan automatique"
+      },
+      "states": {
+        "running": "En cours",
+        "completed": "Terminé",
+        "paused": "Suspendu",
+        "rate_limited": "En attente du fournisseur",
+        "failed": "Interrompu",
+        "incomplete": "Incomplet"
+      },
+      "idleDescription": "Le prochain scan automatique utilisera le budget horaire disponible.",
+      "pausedDescription": "Les scans sont suspendus pour toute l’administration.",
+      "suspendingDescription": "Le scan actuel finit sa fiche, puis les prochains scans resteront suspendus.",
+      "incompleteDescription": "Ce passage a atteint une limite. Il reprendra automatiquement.",
+      "descriptions": {
+        "running": "Les fiches éligibles sont examinées progressivement.",
+        "completed": "Le dernier scan a terminé son lot.",
+        "paused": "Ce scan reprendra après réactivation.",
+        "rate_limited": "La source impose un délai avant la suite du scan.",
+        "failed": "Le scan a été arrêté avant la fin du lot."
+      },
+      "progress": "Fiches examinées {processed} sur {total}",
+      "progressUnknown": "Fiches examinées {processed}",
+      "added": "Visuels ajoutés {count}",
+      "pause": "Suspendre les scans",
+      "resume": "Reprendre les scans",
+      "pauseHint": "La suspension s’applique aux scans manuels et automatiques. Un scan en cours s’arrête entre deux fiches.",
+      "manualPaused": "Les scans sont suspendus par l’administration.",
+      "unavailable": "Progression indisponible",
+      "unavailableDescription": "La progression du scan est temporairement indisponible.",
+      "pauseFailed": "Impossible de mettre à jour la suspension des scans.",
+      "busy": "Un scan est déjà en cours.",
+      "incompleteManual": "Ce passage a atteint une limite après {count} mise(s) à jour de visuel. Il reprendra automatiquement."
+    },
+    "tmdb": {
+      "title": "TMDb",
+      "description": "Configurez un accès en lecture pour les affiches et covers. La clé n’est jamais réaffichée.",
+      "key": "Clé d’accès TMDb",
+      "keyPlaceholder": "Coller une nouvelle clé pour la remplacer",
+      "saveKey": "Enregistrer la clé",
+      "clearKey": "Effacer la clé enregistrée",
+      "adminKey": "Clé configurée dans l’administration",
+      "runtimeKey": "Clé fournie par le serveur",
+      "notConfigured": "Aucune clé configurée",
+      "unreadableOverride": "La clé enregistrée dans l’administration est illisible. Effacez-la ou enregistrez-en une nouvelle.",
+      "saved": "Clé TMDb enregistrée",
+      "cleared": "Clé TMDb effacée"
+    }
+  },
+  "creditsPage": {
+    "title": "Crédits",
+    "artworkTitle": "Affiches de films et de séries",
+    "tmdbNotice": "Ce produit utilise l’API TMDb, mais n’est ni approuvé ni certifié par TMDb.",
+    "empty": "Aucun crédit public n’est affiché."
   }
 }

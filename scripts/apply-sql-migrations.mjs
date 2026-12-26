@@ -23,13 +23,20 @@ export function guardedMigrations(names) {
     .sort();
 }
 
+/** Fresh installs reach these hooks only after Drizzle creates their tables. */
+export async function applyAfterPushHooks(sql) {
+  for (const file of ['federation-hooks.sql', '0059_artwork_hold_on_removal.sql']) {
+    await sql.unsafe(await readFile(join(MIGRATIONS_DIR, file), 'utf8'));
+  }
+}
+
 async function main() {
   const files = guardedMigrations(await readdir(MIGRATIONS_DIR));
   const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
   try {
     // Row triggers depend on tables created by push on a fresh install.
     if (process.argv.includes('--after-push')) {
-      await sql.unsafe(await readFile(join(MIGRATIONS_DIR, 'federation-hooks.sql'), 'utf8'));
+      await applyAfterPushHooks(sql);
       return;
     }
     // Fresh database: these files alter tables push has not created yet.

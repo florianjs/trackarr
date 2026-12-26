@@ -3,6 +3,7 @@ import { DEFAULT_AUTH_SUBTITLE, resolveSiteLogo } from '../../shared/utils/brand
 import { and, eq, sql } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
+import { clampArtworkBatchLimit, DEFAULT_ARTWORK_CREDITS_VISIBLE } from '../../shared/utils/artworkEnrichment';
 import { CANARY_SETTING, parseCanary, type WarrantCanary } from '../../shared/utils/canary';
 import { db } from '../db';
 import { settings } from '../db/schema';
@@ -119,6 +120,18 @@ export const SETTINGS_KEYS = {
   // Telegram bot (shared/utils/telegram.ts): choices, and the last torrent posted
   TELEGRAM: 'telegram',
   TELEGRAM_STATE: 'telegram_state',
+  // Optional background artwork enrichment. Both remain disabled until an
+  // administrator explicitly enables them.
+  ARTWORK_ENRICHMENT_POSTERS: 'artwork_enrichment_posters',
+  ARTWORK_ENRICHMENT_BANNERS: 'artwork_enrichment_banners',
+  ARTWORK_ENRICHMENT_RATE_LIMIT: 'artwork_enrichment_rate_limit',
+  ARTWORK_CREDITS_VISIBLE: 'artwork_credits_visible',
+  TMDB_ADMIN_CREDENTIAL: 'tmdb_admin_credential',
+  // A durable administrative stop. The worker reads this fresh between
+  // releases so a pause never waits for the one-minute settings cache.
+  ARTWORK_ENRICHMENT_PAUSED: 'artwork_enrichment_paused',
+  // Scheduler cursor, kept separately from the public configuration.
+  ARTWORK_ENRICHMENT_CURSOR: 'artwork_enrichment_cursor',
 } as const;
 
 const settingsCache = new Map<
@@ -751,6 +764,36 @@ export async function updateAppearance(
   });
   forgetSetting(SETTINGS_KEYS.APPEARANCE);
   return result;
+}
+
+// ============================================================================
+// Optional artwork enrichment
+// ============================================================================
+
+export interface ArtworkEnrichmentSettings {
+  posters: boolean;
+  banners: boolean;
+  rateLimit: number;
+  creditsVisible: boolean;
+}
+
+/**
+ * Off by default: artwork from external metadata is an explicit opt-in.
+ * The worker also refuses to run without a server-side TMDB_API_KEY.
+ */
+export async function getArtworkEnrichmentSettings(): Promise<ArtworkEnrichmentSettings> {
+  const [posters, banners, rateLimit, creditsVisible] = await Promise.all([
+    getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_POSTERS),
+    getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_BANNERS),
+    getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_RATE_LIMIT),
+    getSetting(SETTINGS_KEYS.ARTWORK_CREDITS_VISIBLE),
+  ]);
+  return {
+    posters: posters === 'true',
+    banners: banners === 'true',
+    rateLimit: clampArtworkBatchLimit(Number(rateLimit)),
+    creditsVisible: creditsVisible === null ? DEFAULT_ARTWORK_CREDITS_VISIBLE : creditsVisible === 'true',
+  };
 }
 
 /**

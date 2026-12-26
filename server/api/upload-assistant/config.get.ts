@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
     announceUrl: announce.toString(),
     // info.source: the same files shared elsewhere get another info hash here
     source: getRequestURL(event).hostname,
-    tmdbEnabled: tmdbEnabled(),
+    tmdbEnabled: await tmdbEnabled(),
     importPerMinute: user.isAdmin ? 240 : 10,
     categories,
     tags,

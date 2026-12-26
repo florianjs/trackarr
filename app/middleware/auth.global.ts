@@ -10,9 +10,9 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   const publicRoutes = ['/auth/login', '/auth/register'];
   const isPublicRoute = publicRoutes.includes(to.path);
 
-  // Open to everyone, signed in or not: the remote panic page (the admin may
-  // have no session left) and the warrant canary (anyone must be able to check it)
-  const openRoutes = ['/emergency', '/canary'];
+  // Open to everyone, signed in or not: public provider credits, the remote
+  // panic page and the warrant canary.
+  const openRoutes = ['/credits', '/emergency', '/canary'];
   const isOpenRoute = openRoutes.includes(to.path);
 
   // Setup state and fresh session stats come from /api/auth/status. On

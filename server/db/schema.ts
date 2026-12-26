@@ -12,6 +12,7 @@ import {
   customType,
   doublePrecision,
   jsonb,
+  uuid,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import type { PartialProfilePrivacy } from '../../shared/utils/profilePrivacy';
@@ -384,6 +385,43 @@ export const torrents = pgTable(
       sql`${table.name} gist_trgm_ops`
     ),
   ]
+);
+
+/**
+ * A member or staff member explicitly left this artwork slot empty. The
+ * background enrichment worker must not fill it again until somebody resumes
+ * enrichment for the same torrent and slot.
+ */
+export const torrentArtworkHolds = pgTable(
+  'torrent_artwork_holds',
+  {
+    torrentId: text('torrent_id').notNull().references(() => torrents.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().$type<'poster' | 'banner'>(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    revision: uuid('revision').defaultRandom().notNull(),
+  },
+  table => [
+    uniqueIndex('torrent_artwork_holds_pk').on(table.torrentId, table.kind),
+  ],
+);
+
+/**
+ * Durable hourly artwork budget. Redis coordinates the short worker lease,
+ * while this ledger keeps the administrator's quota intact when cache entries
+ * are evicted or a process restarts.
+ */
+export const artworkEnrichmentBudgetReservations = pgTable(
+  'artwork_enrichment_budget_reservations',
+  {
+    windowStart: bigint('window_start', { mode: 'number' }).notNull(),
+    torrentId: text('torrent_id').notNull(),
+    position: bigint('position', { mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex('artwork_enrichment_budget_reservations_pk').on(table.windowStart, table.torrentId),
+    uniqueIndex('artwork_enrichment_budget_reservations_position').on(table.windowStart, table.position),
+  ],
 );
 
 // ============================================================================
