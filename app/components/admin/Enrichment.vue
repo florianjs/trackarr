@@ -352,7 +352,7 @@ async function setPaused(paused: boolean) {
   changingPause.value = true;
   scanMessage.value = null;
   try {
-    const result = await $fetch<Pick<ScanStatus, 'paused'>>('/api/admin/artwork-enrichment/scan', { method: 'PUT', body: { paused } });
+    const result = await $fetch<Pick<ScanStatus, 'paused'>>('/api/admin/artwork-enrichment/scan', { method: 'PUT', body: { paused, previous: scanStatus.value?.paused } });
     scanStatus.value = { scan: null, ...scanStatus.value, paused: result.paused };
   } catch {
     scanMessage.value = { ok: false, text: t('enrichment.scanStatus.pauseFailed') };

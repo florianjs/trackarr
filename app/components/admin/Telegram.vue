@@ -46,11 +46,12 @@ const busy = ref(false);
 async function save() {
   busy.value = true;
   try {
-    await $fetch('/api/admin/telegram', { method: 'PUT', body: form.value });
+    await $fetch('/api/admin/telegram', { method: 'PUT', body: { ...form.value, expectedVersion: data.value?.version } });
     await refresh();
+    if (data.value) form.value = { ...data.value.config };
     notifications.success(t('telegram.saved'));
-  } catch {
-    notifications.error(t('telegram.failed'));
+  } catch (error) {
+    notifications.error(t((error as { statusCode?: number }).statusCode === 409 ? 'plugins.conflict' : 'telegram.failed'));
   } finally {
     busy.value = false;
   }

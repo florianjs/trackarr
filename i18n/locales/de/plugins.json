@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "watchlist": "Private Merklisten",
+    "watchlistHint": "Mitglieder können Torrents speichern, Uploadern folgen und einen privaten RSS-Feed abonnieren.",
+    "pauseWatchlist": "Merklisten und RSS-Feeds pausieren? Einträge und Abos bleiben erhalten.",
+    "artwork": "Bilder ergänzen",
+    "posters": "Poster",
+    "banners": "Querformate",
+    "needsFormats": "Wähle zuerst Poster oder Querformate aus.",
+    "needsChannel": "Speichere zuerst einen Kanal.",
+    "pauseTelegram": "Telegram pausieren? Beiträge aus der Pause werden übersprungen.",
+    "startTelegram": "Neue Torrents ab jetzt in {channel} posten?",
+    "demo": "Im Demomodus nicht verfügbar.",
     "pauseChat": "Shoutbox ausschalten? Mitglieder verlieren den Zugriff. Nachrichten bleiben erhalten.",
     "pauseQuests": "Quests und Belohnungen pausieren? Fortschritte und erhaltene Belohnungen bleiben gespeichert. Die Zeiträume enden wie geplant.",
     "needsTrophies": "Aktiviere Trophäen, um Quests zu nutzen.",

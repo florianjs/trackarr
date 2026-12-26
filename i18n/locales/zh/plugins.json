@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "watchlist": "个人关注列表",
+    "watchlistHint": "成员可收藏种子、关注上传者并订阅私人 RSS 源。",
+    "pauseWatchlist": "暂停关注列表和 RSS 源？收藏和关注将保留。",
+    "artwork": "补全海报和横幅",
+    "posters": "海报",
+    "banners": "横幅",
+    "needsFormats": "请先选择要补全的图片类型。",
+    "needsChannel": "请先保存频道。",
+    "pauseTelegram": "暂停 Telegram？暂停期间的内容不会补发。",
+    "startTelegram": "从现在起将新种子发布到 {channel}？",
+    "demo": "演示模式下不可用。",
     "pauseChat": "停用聊天室？成员将无法访问，消息会保留。",
     "pauseQuests": "暂停任务和奖励？已记录的进度和领取记录会保留，各周期仍将按时结束。",
     "needsTrophies": "请先启用奖杯功能。",

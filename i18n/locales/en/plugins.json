@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "watchlist": "Private watchlists",
+    "watchlistHint": "Members can save torrents, follow uploaders and subscribe to a private RSS feed.",
+    "pauseWatchlist": "Pause watchlists and RSS feeds? Saved items and follows will be kept.",
+    "artwork": "Artwork enrichment",
+    "posters": "Posters",
+    "banners": "Landscape covers",
+    "needsFormats": "Choose posters or landscape covers first.",
+    "needsChannel": "Save a channel first.",
+    "pauseTelegram": "Pause Telegram? Posts published during the pause will be skipped.",
+    "startTelegram": "Post new torrents to {channel} from now on?",
+    "demo": "Unavailable in demo mode.",
     "pauseChat": "Pause the shoutbox? Members will lose access until you turn it back on. Messages will be kept.",
     "pauseQuests": "Pause quests and rewards? Recorded progress and claims will be kept. Daily and weekly periods still end on schedule.",
     "needsTrophies": "Enable trophies to use quests.",

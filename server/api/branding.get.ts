@@ -14,7 +14,7 @@ import {
   getFooterLinks,
   getFooterIconSize,
   getFooterTagline,
-  getArtworkEnrichmentSettings,
+  artworkCreditsVisible,
   getWarrantCanary,
 } from '../utils/settings';
 import { getIntegratedPluginSettings } from '../utils/integratedPlugins';
@@ -43,7 +43,7 @@ export default defineEventHandler(async () => {
     getFooterTagline(),
     getIntegratedPluginSettings(),
     getWarrantCanary(),
-    getArtworkEnrichmentSettings(),
+    artworkCreditsVisible(),
   ]);
 
   // Rich text fields are rendered with v-html: sanitize on the way out so
@@ -66,7 +66,8 @@ export default defineEventHandler(async () => {
     footerLinks, // Validated: known icons, http(s)/mailto URLs only
     footerIconSize, // Pixels: whole number from 12 to 32
     footerTagline, // Plain text; null = default, '' = hidden
-    artworkCreditsVisible: artwork.creditsVisible,
+    artworkCreditsVisible: artwork,
+    watchlistEnabled: plugins.watchlistEnabled,
     shoutboxEnabled: plugins.shoutboxEnabled, // Hides the shoutbox link and widget when off
     // Yellow canary of the footer: shown while this date is in the future
     canaryValidUntil: canary ? canaryExpiresAt(canary).toISOString() : null,

@@ -5,7 +5,7 @@ import { questRulesSchema } from './quests';
 // Only these plugins own a site_plugins row. Existing tools keep their settings.
 export const STORED_PLUGIN_IDS = ['polls', 'countdown', 'launch'] as const;
 export type StoredPluginId = typeof STORED_PLUGIN_IDS[number];
-export const INTEGRATED_PLUGIN_IDS = ['shoutbox', 'quests'] as const;
+export const INTEGRATED_PLUGIN_IDS = ['shoutbox', 'quests', 'watchlist', 'telegram', 'artwork'] as const;
 export type IntegratedPluginId = typeof INTEGRATED_PLUGIN_IDS[number];
 export const PLUGIN_IDS = [...INTEGRATED_PLUGIN_IDS, ...STORED_PLUGIN_IDS] as const;
 export type PluginId = typeof PLUGIN_IDS[number];
@@ -56,6 +56,29 @@ export const SITE_PLUGINS = {
     path: '/admin/quests', storage: 'settings', schema: questRulesSchema,
     requires: ['trophies'], blocks: ['quests'], jobs: ['quest-activity'],
     permissions: { configure: 'admin', view: 'member', actions: { claim: 'member' } },
+  },
+  watchlist: {
+    version: 1, icon: 'bookmark-simple-duotone', title: 'plugins.watchlist', hint: 'plugins.watchlistHint',
+    path: '/watchlist', storage: 'settings', schema: z.object({ enabled: z.boolean() }).strict(),
+    requires: [], blocks: [], jobs: [],
+    permissions: { configure: 'admin', view: 'member', actions: { save: 'member', follow: 'member', feed: 'member' } },
+  },
+  telegram: {
+    version: 1, icon: 'telegram-logo', title: 'telegram.title', hint: 'telegram.hint',
+    path: '/admin/settings?section=telegram', storage: 'settings',
+    schema: z.object({ enabled: z.boolean(), expectedVersion: z.string().max(64) }).strict(),
+    requires: [], blocks: [], jobs: ['telegram'],
+    permissions: { configure: 'admin', view: 'admin', actions: { test: 'admin' } },
+  },
+  artwork: {
+    version: 1, icon: 'images-duotone', title: 'plugins.artwork', hint: 'enrichment.intro',
+    path: '/admin/integrations', storage: 'settings',
+    schema: z.object({
+      paused: z.boolean(), previous: z.boolean().optional(),
+      formats: z.object({ posters: z.boolean(), banners: z.boolean() }).strict().optional(),
+    }).strict(),
+    requires: [], blocks: [], jobs: ['artwork-enrichment'],
+    permissions: { configure: 'admin', view: 'admin', actions: { scan: 'admin' } },
   },
   polls: {
     version: 1, icon: 'chart-bar-horizontal', title: 'plugins.polls', hint: 'plugins.pollsHint',
@@ -138,6 +161,9 @@ export interface IntegratedPluginState {
   config: { id: IntegratedPluginId };
   enabled: boolean;
   available: boolean;
+  reason?: 'demo' | 'token' | 'channel' | 'key' | 'formats';
+  version?: string;
+  artwork?: { posters: boolean; banners: boolean };
   mode?: import('./quests').StreaksMode;
   rewards?: 'full' | 'trophies_only' | null;
 }

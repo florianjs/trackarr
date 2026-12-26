@@ -1,3 +1,4 @@
+import { requireWatchlistEnabled } from '../../utils/watchlist';
 import { and, eq, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { db, schema } from '../../db';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
@@ -7,6 +8,7 @@ import { watchSeenSchema } from '../../../shared/utils/watchlist';
 /** POST /api/watchlist/seen: end of a visit, for the tabs that were opened */
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
+  await requireWatchlistEnabled();
   await rateLimit(event, RATE_LIMITS.watchlist);
   const { types, at } = await validateBody(event, watchSeenSchema);
   const seen = new Date(Math.min(Date.parse(at), Date.now()));

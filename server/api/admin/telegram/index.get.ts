@@ -1,5 +1,5 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
-import { getTelegram, getTelegramState, telegramToken } from '../../../utils/telegram';
+import { telegramSnapshot, getTelegramState, telegramToken } from '../../../utils/telegram';
 
 /**
  * GET /api/admin/telegram
@@ -7,6 +7,7 @@ import { getTelegram, getTelegramState, telegramToken } from '../../../utils/tel
  */
 export default defineEventHandler(async (event) => {
   await requireAdminSession(event);
-  const [config, state] = await Promise.all([getTelegram(), getTelegramState()]);
-  return { config, hasToken: telegramToken() !== '', sentAt: state?.sentAt ?? null, error: state?.error ?? null };
+  setHeader(event, 'Cache-Control', 'private, no-store');
+  const [{ config, version }, state] = await Promise.all([telegramSnapshot(), getTelegramState()]);
+  return { config, version, hasToken: telegramToken() !== '', sentAt: state?.sentAt ?? null, error: state?.error ?? null };
 });

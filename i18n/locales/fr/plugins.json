@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "watchlist": "Listes de suivi",
+    "watchlistHint": "Chaque membre peut enregistrer des torrents, suivre des uploadeurs et s’abonner à un flux RSS privé.",
+    "pauseWatchlist": "Suspendre les listes et les flux RSS ? Les favoris et les abonnements seront conservés.",
+    "artwork": "Affiches et bannières",
+    "posters": "Affiches",
+    "banners": "Bannières",
+    "needsFormats": "Choisissez d’abord les formats à compléter.",
+    "needsChannel": "Enregistrez d’abord un canal.",
+    "pauseTelegram": "Suspendre Telegram ? Les publications de cette période ne seront pas envoyées à la reprise.",
+    "startTelegram": "Publier les prochains torrents sur {channel} ?",
+    "demo": "Indisponible en mode démo.",
     "pauseChat": "Désactiver la Shoutbox ? Les membres n’y auront plus accès. Les messages seront conservés.",
     "pauseQuests": "Mettre les quêtes et les récompenses en pause ? La progression et les gains enregistrés seront conservés. Les périodes en cours se termineront aux dates prévues.",
     "needsTrophies": "Active les trophées pour utiliser les quêtes.",

@@ -122,6 +122,7 @@ const { data, error, pending, refresh } = await useFetch<Watchlist>('/api/watchl
     categoryId: categoryId.value || undefined,
   })),
 });
+if (error.value?.statusCode === 404) throw createError({ statusCode: 404 });
 clampPage(() => data.value?.pagination.pages);
 
 const tabs = computed(() => [

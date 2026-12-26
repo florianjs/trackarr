@@ -31,15 +31,17 @@ describe('plugins with existing site settings', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(['shoutbox', 'quests'])('registers %s without allowing a second switch', id => {
+  it.each(['shoutbox', 'quests', 'watchlist', 'telegram', 'artwork'])('registers %s without allowing a second switch', id => {
     expect(isPlugin(id)).toBe(true);
     expect(isStoredPlugin(id)).toBe(false);
     expect(pluginChange.safeParse({ action: 'toggle', id, revision: 0, enabled: true }).success).toBe(false);
   });
 
   it('keeps defaults without writing them and respects demo restrictions', async () => {
-    expect(await getIntegratedPluginSettings()).toMatchObject({ mode: 'full', rewards: 'full', shoutboxEnabled: true });
+    expect(await getIntegratedPluginSettings()).toMatchObject({ mode: 'full', rewards: 'full', shoutboxEnabled: true, watchlistEnabled: true });
     expect(values.size).toBe(0);
+    values.set(SETTINGS_KEYS.WATCHLIST_ENABLED, 'false');
+    expect((await getIntegratedPluginSettings()).watchlistEnabled).toBe(false);
     values.set(SHOUTBOX_ENABLED, 'false');
     expect((await getIntegratedPluginSettings()).shoutboxEnabled).toBe(false);
     values.set(SHOUTBOX_ENABLED, 'true');

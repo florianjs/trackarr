@@ -32,6 +32,7 @@ export function useSiteMenu(branding: () => HomeBranding | null | undefined, pre
 
   function allowed(id: string) {
     const site = branding();
+    if (id === 'watchlist') return site?.watchlistEnabled !== false;
     if (id === 'shoutbox') return Boolean(site?.shoutboxEnabled);
     if (id === 'trophies') return site?.trophiesEnabled !== false;
     if (id === 'profile') return Boolean(user.value) || preview;

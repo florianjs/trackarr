@@ -98,6 +98,7 @@ export const SETTINGS_KEYS = {
   // Legacy disk uploads copied into the database (done once, by any node)
   UPLOADS_IMPORTED: 'uploads_imported',
   // Shoutbox
+  WATCHLIST_ENABLED: 'watchlist_enabled',
   SHOUTBOX_ENABLED: 'shoutbox_enabled',
   SHOUTBOX_SEEDED: 'shoutbox_seeded',
   // Moderation safeguards (on by default)
@@ -189,8 +190,12 @@ export async function getSettingFresh(
   key: string,
   executor: SettingsExecutor = db
 ): Promise<string | null> {
-  const result = await executor.select().from(settings).where(eq(settings.key, key)).limit(1);
-  return result[0]?.value ?? null;
+  return (await getSettingRow(key, executor))?.value ?? null;
+}
+
+export async function getSettingRow(key: string, executor: SettingsExecutor = db) {
+  const [row] = await executor.select().from(settings).where(eq(settings.key, key)).limit(1);
+  return row;
 }
 
 /** Read related flags from one database snapshot, including on a second replica. */
@@ -791,19 +796,25 @@ export interface ArtworkEnrichmentSettings {
  * Off by default: artwork from external metadata is an explicit opt-in.
  * The worker also refuses to run without a server-side TMDB_API_KEY.
  */
-export async function getArtworkEnrichmentSettings(): Promise<ArtworkEnrichmentSettings> {
-  const [posters, banners, rateLimit, creditsVisible] = await Promise.all([
-    getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_POSTERS),
-    getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_BANNERS),
-    getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_RATE_LIMIT),
-    getSetting(SETTINGS_KEYS.ARTWORK_CREDITS_VISIBLE),
-  ]);
+export async function getArtworkEnrichmentSettings(executor: SettingsExecutor = db): Promise<ArtworkEnrichmentSettings> {
+  const { ARTWORK_ENRICHMENT_POSTERS, ARTWORK_ENRICHMENT_BANNERS, ARTWORK_ENRICHMENT_RATE_LIMIT, ARTWORK_CREDITS_VISIBLE } = SETTINGS_KEYS;
+  const values = await getSettingsFresh([
+    ARTWORK_ENRICHMENT_POSTERS, ARTWORK_ENRICHMENT_BANNERS, ARTWORK_ENRICHMENT_RATE_LIMIT, ARTWORK_CREDITS_VISIBLE,
+  ], executor);
   return {
-    posters: posters === 'true',
-    banners: banners === 'true',
-    rateLimit: clampArtworkBatchLimit(Number(rateLimit)),
-    creditsVisible: creditsVisible === null ? DEFAULT_ARTWORK_CREDITS_VISIBLE : creditsVisible === 'true',
+    posters: values.get(ARTWORK_ENRICHMENT_POSTERS) === 'true',
+    banners: values.get(ARTWORK_ENRICHMENT_BANNERS) === 'true',
+    rateLimit: clampArtworkBatchLimit(Number(values.get(ARTWORK_ENRICHMENT_RATE_LIMIT) ?? null)),
+    creditsVisible: creditsVisible(values.get(ARTWORK_CREDITS_VISIBLE)),
   };
+}
+
+function creditsVisible(value: string | null | undefined) {
+  return value == null ? DEFAULT_ARTWORK_CREDITS_VISIBLE : value === 'true';
+}
+
+export async function artworkCreditsVisible() {
+  return creditsVisible(await getSetting(SETTINGS_KEYS.ARTWORK_CREDITS_VISIBLE));
 }
 
 /**

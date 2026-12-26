@@ -4,7 +4,7 @@ import { db, schema } from '../../db';
 import { getStatsMany } from '../../redis/cache';
 import { requireFeedAccess } from '../../utils/feedAuth';
 import { buildItemDescription, buildRSSFeed } from '../../utils/rssFeed';
-import { followedReleases } from '../../utils/watchlist';
+import { requireWatchlistEnabled, followedReleases } from '../../utils/watchlist';
 
 const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -16,6 +16,7 @@ const querySchema = z.object({
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireFeedAccess(event);
+  await requireWatchlistEnabled();
   const { limit } = querySchema.parse(getQuery(event));
   const ids = (await followedReleases(userId, limit)).map((row) => row.id);
   const torrents = ids.length ? await db.query.torrents.findMany({

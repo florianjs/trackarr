@@ -5,7 +5,7 @@ import { catalogPage } from '../../utils/catalogPage';
 import { categoryBranch } from '../../utils/categoryBranch';
 import { versionCounts } from '../../utils/releaseVersions';
 import { validateQuery } from '../../utils/schemas';
-import { followedUploaders, latestUploads, savedTorrents, visibleTo } from '../../utils/watchlist';
+import { requireWatchlistEnabled, followedUploaders, latestUploads, savedTorrents, visibleTo } from '../../utils/watchlist';
 import { sortSaved, watchlistQuerySchema } from '../../../shared/utils/watchlist';
 
 /**
@@ -15,6 +15,7 @@ import { sortSaved, watchlistQuerySchema } from '../../../shared/utils/watchlist
  */
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
+  await requireWatchlistEnabled();
   const query = validateQuery(event, watchlistQuerySchema);
   const at = new Date().toISOString();
   setHeader(event, 'Cache-Control', 'private, no-store');
