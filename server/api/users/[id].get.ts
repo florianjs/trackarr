@@ -6,7 +6,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { canViewProfileSection } from '../../utils/profilePrivacy';
 import { normalizeProfilePrivacy } from '../../../shared/utils/profilePrivacy';
-import { defaultCosmeticVisibility } from '../../../shared/utils/cosmeticVisibility';
+import { defaultCosmeticVisibility, visibleOutfit } from '../../../shared/utils/cosmeticVisibility';
 
 const paramsSchema = z.object({
   id: z.string().min(1),
@@ -61,12 +61,13 @@ export default defineEventHandler(async (event) => {
     .where(and(eq(schema.torrents.uploaderId, params.id),
       own || staff ? undefined : eq(schema.torrents.isApproved, true))) : [];
 
-  const [outfit, cosmetics] = canSeeShowcase
+  const [equipped, cosmetics] = canSeeShowcase
     ? await Promise.all([
       equippedStyles([user.id]).then(styles => styles.get(user.id) ?? {}),
       profileCosmetics(),
     ])
     : [{}, defaultCosmeticVisibility] as const;
+  const outfit = visibleOutfit(equipped, cosmetics);
 
   return {
     id: user.id,

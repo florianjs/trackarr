@@ -29,15 +29,14 @@
 <script setup lang="ts">
 import { cosmeticVisibilityKeys, defaultCosmeticVisibility, type CosmeticVisibility } from '~~/shared/utils/cosmeticVisibility';
 
-interface Settings { profileCosmetics: CosmeticVisibility }
-
 const { t } = useI18n();
-const { data: settings, error } = await useFetch<Settings>('/api/admin/bonus/settings');
+const endpoint = '/api/admin/appearance/profile-cosmetics';
+const { data: settings, error } = await useFetch<CosmeticVisibility>(endpoint);
 const draft = reactive<CosmeticVisibility>({ ...defaultCosmeticVisibility });
 const saving = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
-watch(settings, value => value && Object.assign(draft, value.profileCosmetics), { immediate: true });
-const unchanged = computed(() => !settings.value || cosmeticVisibilityKeys.every(key => draft[key] === settings.value?.profileCosmetics[key]));
+watch(settings, value => value && Object.assign(draft, value), { immediate: true });
+const unchanged = computed(() => !settings.value || cosmeticVisibilityKeys.every(key => draft[key] === settings.value?.[key]));
 
 function label(type: (typeof cosmeticVisibilityKeys)[number]) {
   return type === 'profile_scenes' ? t('bonus.shop.ambience') : t('bonus.admin.types.' + type);
@@ -47,10 +46,14 @@ async function save() {
   if (!settings.value) return;
   saving.value = true;
   message.value = null;
+  const requested = { ...draft };
   try {
-    settings.value = await $fetch<Settings>('/api/admin/bonus/settings', {
-      method: 'PUT', body: { profileCosmetics: draft },
-    });
+    const saved = await $fetch<CosmeticVisibility>(endpoint, { method: 'PUT', body: requested });
+    if (!cosmeticVisibilityKeys.every(key => saved?.[key] === requested[key])) {
+      message.value = { ok: false, text: t('appearance.profiles.failed') };
+      return;
+    }
+    settings.value = saved;
     message.value = { ok: true, text: t('appearance.profiles.saved') };
   } catch {
     message.value = { ok: false, text: t('appearance.profiles.failed') };
