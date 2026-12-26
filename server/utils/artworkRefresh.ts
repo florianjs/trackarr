@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../db';
-import { getArtworkHoldTime, type ArtworkSlot } from './artworkHold';
+import { getArtworkHoldRevision, type ArtworkSlot } from './artworkHold';
 import { requestArtworkFromProvider } from './artworkEnrichment';
 import { optimizePoster } from './poster';
 import { replacePoster } from './posterAccess';
@@ -23,14 +23,14 @@ type TorrentForPreview = {
 };
 
 type PreviewPayload = {
-  version: 1;
+  version: 2;
   torrentId: string;
   kind: ArtworkSlot;
   tmdbId: number;
   categoryId: string | null;
   media: TmdbKind;
   artwork: string | null;
-  heldAt: string | null;
+  holdRevision: string | null;
   expiresAt: number;
 };
 
@@ -68,14 +68,14 @@ export function parseArtworkPreviewToken(token: unknown): PreviewPayload {
   }
   const value = payload as Partial<PreviewPayload>;
   if (
-    value.version !== 1
+    value.version !== 2
     || typeof value.torrentId !== 'string'
     || (value.kind !== 'poster' && value.kind !== 'banner')
     || typeof value.tmdbId !== 'number' || !Number.isInteger(value.tmdbId) || value.tmdbId <= 0
     || (value.categoryId !== null && typeof value.categoryId !== 'string')
     || (value.media !== 'movie' && value.media !== 'tv')
     || (value.artwork !== null && typeof value.artwork !== 'string')
-    || (value.heldAt !== null && typeof value.heldAt !== 'string')
+    || (value.holdRevision !== null && typeof value.holdRevision !== 'string')
     || typeof value.expiresAt !== 'number' || !Number.isFinite(value.expiresAt) || value.expiresAt < Date.now()
   ) {
     throw createError({ statusCode: 409, message: 'Artwork preview has expired' });
@@ -107,21 +107,21 @@ export async function previewExternalArtwork(torrent: TorrentForPreview, kind: A
   if (!torrent.tmdbId) throw createError({ statusCode: 409, message: 'This release has no TMDB id' });
   const media = await mediaKind(torrent.categoryId);
   if (!media) throw createError({ statusCode: 409, message: 'This release category cannot use TMDB artwork' });
-  const heldAt = await getArtworkHoldTime(torrent.id, kind);
+  const holdRevision = await getArtworkHoldRevision(torrent.id, kind);
   const title = await requestArtworkFromProvider(() => findTmdbTitle({ tmdbId: torrent.tmdbId, kind: media, artwork: kind }));
   const path = kind === 'poster' ? title?.posterPath : title?.backdropPath;
   if (!title || !path) throw createError({ statusCode: 404, message: 'No matching artwork on TMDB' });
   const artwork = torrent[kind];
   const expiresAt = Date.now() + PREVIEW_TTL_MS;
   const token = signedToken({
-    version: 1,
+    version: 2,
     torrentId: torrent.id,
     kind,
     tmdbId: torrent.tmdbId,
     categoryId: torrent.categoryId,
     media,
     artwork,
-    heldAt,
+    holdRevision,
     expiresAt,
   });
   await redis.set(previewCacheKey(token), await previewBytes(kind, path), 'EX', PREVIEW_TTL_SECONDS);
@@ -130,7 +130,7 @@ export async function previewExternalArtwork(torrent: TorrentForPreview, kind: A
     title: title.title,
     media,
     current: artwork,
-    enrichmentHeld: heldAt !== null,
+    enrichmentHeld: holdRevision !== null,
     expiresAt,
     token,
   };
@@ -172,7 +172,7 @@ export async function refreshExternalArtwork(torrent: TorrentForPreview, kind: A
       categoryId: preview.categoryId,
       tmdbId: preview.tmdbId,
       media: preview.media,
-      heldAt: preview.heldAt,
+      holdRevision: preview.holdRevision,
     },
   });
   return { [kind]: name, enrichmentHeld: false };

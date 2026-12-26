@@ -12,6 +12,7 @@ import {
   customType,
   doublePrecision,
   jsonb,
+  uuid,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import type { PartialProfilePrivacy } from '../../shared/utils/profilePrivacy';
@@ -397,6 +398,7 @@ export const torrentArtworkHolds = pgTable(
     torrentId: text('torrent_id').notNull().references(() => torrents.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull().$type<'poster' | 'banner'>(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
+    revision: uuid('revision').defaultRandom().notNull(),
   },
   table => [
     uniqueIndex('torrent_artwork_holds_pk').on(table.torrentId, table.kind),

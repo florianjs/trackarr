@@ -18,13 +18,17 @@ export function artworkHoldAbsent(torrentId: string | typeof schema.torrents.id,
   );
 }
 
-export async function getArtworkHoldTime(torrentId: string, kind: ArtworkSlot): Promise<string | null> {
-  const [row] = await db.select({ createdAt: schema.torrentArtworkHolds.createdAt })
+export async function getArtworkHoldRevision(
+  torrentId: string,
+  kind: ArtworkSlot,
+  executor: Pick<typeof db, 'select'> = db,
+): Promise<string | null> {
+  const [row] = await executor.select({ revision: schema.torrentArtworkHolds.revision })
     .from(schema.torrentArtworkHolds)
     .where(and(
       eq(schema.torrentArtworkHolds.torrentId, torrentId),
       eq(schema.torrentArtworkHolds.kind, kind),
     ))
     .limit(1);
-  return row?.createdAt.toISOString() ?? null;
+  return row?.revision ?? null;
 }

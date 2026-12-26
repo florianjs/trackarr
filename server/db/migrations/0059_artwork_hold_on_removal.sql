@@ -1,5 +1,9 @@
+-- Backfill existing decisions without changing which slots are held.
+ALTER TABLE torrent_artwork_holds
+  ADD COLUMN IF NOT EXISTS revision uuid NOT NULL DEFAULT gen_random_uuid();
+
 -- Record artwork removals at the write boundary, including from older app
--- versions. The hold timestamp doubles as the revision seen by a preview.
+-- versions. Every decision gets its own revision independently of the clock.
 CREATE OR REPLACE FUNCTION record_torrent_artwork_removal()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -9,7 +13,7 @@ BEGIN
     SET created_at = GREATEST(
       EXCLUDED.created_at,
       date_trunc('milliseconds', torrent_artwork_holds.created_at) + INTERVAL '1 millisecond'
-    );
+    ), revision = EXCLUDED.revision;
   RETURN NEW;
 END;
 $$;

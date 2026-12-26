@@ -7,6 +7,7 @@ import { rateLimit, RATE_LIMITS } from './rateLimit';
 import { infoHashSchema, validateParam } from './schemas';
 import { PANIC_LOCK_ID } from './panic';
 import { BANNER_NAME_RE, POSTER_NAME_RE, POSTER_MAX_INPUT_BYTES } from './poster';
+import { getArtworkHoldRevision } from './artworkHold';
 
 /**
  * Torrent whose poster the session may change: owner or staff, and not while
@@ -59,7 +60,7 @@ export async function replacePoster(
       categoryId: string | null;
       tmdbId: number | null;
       media: 'movie' | 'tv';
-      heldAt: string | null;
+      holdRevision: string | null;
     };
   } = {},
 ): Promise<void> {
@@ -84,17 +85,13 @@ export async function replacePoster(
         .from(schema.categories)
         .where(eq(schema.categories.id, row.categoryId))
         .for('share') : [];
-      const [hold] = await tx.select({ createdAt: schema.torrentArtworkHolds.createdAt })
-        .from(schema.torrentArtworkHolds).where(and(
-          eq(schema.torrentArtworkHolds.torrentId, torrentId),
-          eq(schema.torrentArtworkHolds.kind, kind),
-        ));
+      const holdRevision = await getArtworkHoldRevision(torrentId, kind, tx);
       if (
         row.previous !== options.expected.artwork
         || row.categoryId !== options.expected.categoryId
         || row.tmdbId !== options.expected.tmdbId
         || nativeTmdbKind(category?.newznabId ?? null) !== options.expected.media
-        || (hold?.createdAt.toISOString() ?? null) !== options.expected.heldAt
+        || holdRevision !== options.expected.holdRevision
       ) {
         throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
       }
@@ -127,7 +124,7 @@ export async function replacePoster(
 export async function resumeArtworkEnrichment(
   torrentId: string,
   kind: 'poster' | 'banner',
-  expectedHeldAt: string | null,
+  expectedHoldRevision: string | null,
 ): Promise<void> {
   await db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
@@ -140,14 +137,9 @@ export async function resumeArtworkEnrichment(
       .where(eq(schema.torrents.id, torrentId))
       .for('update');
     if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
-    const [hold] = await tx.select({ createdAt: schema.torrentArtworkHolds.createdAt })
-      .from(schema.torrentArtworkHolds)
-      .where(and(
-        eq(schema.torrentArtworkHolds.torrentId, torrentId),
-        eq(schema.torrentArtworkHolds.kind, kind),
-      ));
-    if (!hold) return;
-    if (hold.createdAt.toISOString() !== expectedHeldAt) {
+    const holdRevision = await getArtworkHoldRevision(torrentId, kind, tx);
+    if (!holdRevision) return;
+    if (holdRevision !== expectedHoldRevision) {
       throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
     }
     await tx.delete(schema.torrentArtworkHolds).where(and(
