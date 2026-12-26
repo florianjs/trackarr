@@ -17,7 +17,7 @@ import {
   artworkCreditsVisible,
   getWarrantCanary,
 } from '../utils/settings';
-import { getIntegratedPluginSettings } from '../utils/integratedPlugins';
+import { getBrandingPluginSettings } from '../utils/integratedPlugins';
 import { canaryExpiresAt } from '../../shared/utils/canary';
 import { sanitizeRichText } from '../utils/sanitize';
 
@@ -41,7 +41,7 @@ export default defineEventHandler(async () => {
     getFooterLinks(),
     getFooterIconSize(),
     getFooterTagline(),
-    getIntegratedPluginSettings(),
+    getBrandingPluginSettings(),
     getWarrantCanary(),
     artworkCreditsVisible(),
   ]);

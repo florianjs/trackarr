@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isPlugin, isStoredPlugin, pluginChange } from '../shared/utils/sitePlugins';
-import { getIntegratedPluginSettings } from '../server/utils/integratedPlugins';
+import { getBrandingPluginSettings, getIntegratedPluginSettings } from '../server/utils/integratedPlugins';
 import { getQuestSettings, questSettingsInputSchema, saveQuestSettings } from '../server/utils/quests';
-import { SETTINGS_KEYS } from '../server/utils/settings';
+import { forgetSetting, SETTINGS_KEYS } from '../server/utils/settings';
 import { defaultMilestoneLadder } from '../shared/utils/quests';
 
 const values = vi.hoisted(() => new Map<string, string>());
@@ -14,15 +14,18 @@ vi.mock('../server/utils/settings', async importOriginal => ({
   ...await importOriginal<typeof import('../server/utils/settings')>(),
   getSettingsFresh: async () => new Map(values),
   getSettingFresh: async (key: string) => values.get(key) ?? null,
-  setSetting: async (key: string, value: string) => { values.set(key, value); },
+  setSetting: async (key: string, value: string, _tx: unknown, date: Date) => { values.set(key, value); stamps.set(key, date); },
 }));
 
 const { STREAKS_MODE, STREAKS_RESUME_MODE, SHOUTBOX_ENABLED, TROPHIES_ENABLED, BONUS_ENABLED } = SETTINGS_KEYS;
-const tx = { execute: vi.fn(), select: () => ({ from: async () => [] }) } as unknown as Parameters<typeof saveQuestSettings>[0];
+const stamps = new Map<string, Date>();
+const tx = { execute: vi.fn(), select: () => ({ from: () => Object.assign([], { where: async () =>
+  [...values].map(([key, value]) => ({ key, value, updatedAt: stamps.get(key) })) }) }) } as unknown as Parameters<typeof saveQuestSettings>[0];
 
 describe('plugins with existing site settings', () => {
   beforeEach(() => {
     values.clear();
+    stamps.clear();
     vi.stubEnv('TRACKARR_DEMO', 'false');
     vi.stubGlobal('createError', (input: object) => Object.assign(new Error(), input));
   });
@@ -71,6 +74,21 @@ describe('plugins with existing site settings', () => {
     await saveQuestSettings(tx, { previous: await getQuestSettings(), mode: 'off', autoClaim: true, thresholdSeconds: 1500, ladder: defaultMilestoneLadder() });
     expect(await saveQuestSettings(tx, { enabled: true, expectedMode: 'off' }))
       .toMatchObject({ mode: 'trophies_only', autoClaim: true, thresholdSeconds: 1500 });
+  });
+
+  it('shares public branding reads but refreshes after a local write', async () => {
+    const first = getBrandingPluginSettings();
+    expect(getBrandingPluginSettings()).toBe(first);
+    await first;
+    forgetSetting(SHOUTBOX_ENABLED);
+    expect(getBrandingPluginSettings()).not.toBe(first);
+  });
+
+  it('requires an explicit choice after a legacy writer replaces the pause', async () => {
+    await saveQuestSettings(tx, { enabled: false, expectedMode: 'full' });
+    stamps.set(STREAKS_MODE, new Date(0));
+    await expect(saveQuestSettings(tx, { enabled: true, expectedMode: 'off' })).rejects.toMatchObject({ statusCode: 409 });
+    expect(values.get(STREAKS_MODE)).toBe('off');
   });
 
   it('does not overwrite a newer set of quest rules with a stale editor draft', async () => {
