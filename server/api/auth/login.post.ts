@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { REGISTRATION_LOCK } from '../../utils/sitePlugins';
 import { db } from '../../db';
 import { users, bannedIps } from '../../db/schema';
 import { validateBody, loginSchema } from '../../utils/schemas';
@@ -27,6 +28,7 @@ import {
   knownDeviceToken,
 } from '../../utils/knownDevice';
 import { checkSecondFactor } from '../../utils/totp';
+import { requireStaffNetwork, staffNetwork } from '../../utils/staffNetwork';
 import { burnSecondFactor, staffTwoFactorPending } from '../../utils/twoFactor';
 import type { LoginTwoFactorState } from '../../../shared/utils/twoFactor';
 
@@ -138,9 +140,20 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  if (user.reservedUntil && user.reservedUntil > Date.now()) {
-    throw createError({ statusCode: 423, message: 'Account reserved until launch', data: { code: 'PRE_LAUNCH' } });
+  if (user.reservedUntil != null) {
+    // The opening may have moved during password verification. Once the
+    // deadline passes under this lock, launch edits cannot move it again.
+    await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK})`);
+      const [current] = await tx.select({ until: users.reservedUntil }).from(users).where(eq(users.id, user.id));
+      if (!current) throw createError({ statusCode: 401 });
+      if (current.until && current.until > Date.now()) {
+        throw createError({ statusCode: 423, message: 'Account reserved until launch', data: { code: 'PRE_LAUNCH' } });
+      }
+    });
   }
+
+  requireStaffNetwork(user, ip);
 
   // Second factor, only now that the password is proven: asked any earlier,
   // it would tell anyone which accounts have two-factor on
@@ -175,7 +188,8 @@ export default defineEventHandler(async (event) => {
   // decision), unless staff exempted the account meanwhile.
   // When STORE_LAST_LOGIN_IP=false, storedLastIp is null so no IP is persisted
   // (and any previously stored value is cleared on the next sign-in).
-  const storedLastIp = shouldStoreLastLoginIp() ? clientIp : null;
+  const privateStaff = staffNetwork.configured && (user.isAdmin || user.isModerator);
+  const storedLastIp = !privateStaff && shouldStoreLastLoginIp() ? clientIp : null;
   const ipHold = await db.transaction(async (tx) => {
     await lockSharedIp(tx, storedLastIp);
     const detected = !user.ipHold && (await detectSharedIp(storedLastIp, user.id, user, tx));

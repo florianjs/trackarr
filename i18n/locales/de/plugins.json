@@ -44,6 +44,7 @@
     "film": "Was schauen wir heute Abend?",
     "scifi": "Wie wäre es mit einem Science-Fiction-Abend?",
     "idea": "Gute Idee! Ich starte eine Umfrage.",
+    "vpn": "Verbinde dich vor der Anmeldung mit dem freigegebenen Team-VPN.",
     "nav": {
       "label": "Plugins",
       "description": "Integrierte Funktionen einrichten und aktivieren."

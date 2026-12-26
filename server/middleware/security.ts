@@ -4,6 +4,7 @@
  * Implements request validation, suspicious activity detection, and security headers
  */
 
+import { requireStaffNetwork, staffNetwork } from '../utils/staffNetwork';
 import { isDemoMode } from '../utils/demo';
 import {
   blacklistIP,
@@ -259,7 +260,8 @@ export default defineEventHandler(async (event) => {
 
   // 2. Check User Ban and session revocation (for authenticated sessions)
   // Skip for auth routes and Torznab API (has its own passkey auth)
-  if (!pathname.startsWith('/api/auth/') && !pathname.startsWith('/api/torznab')) {
+  const checkNetwork = staffNetwork.configured && !internal;
+  if (checkNetwork || (!pathname.startsWith('/api/auth/') && !pathname.startsWith('/api/torznab'))) {
     const session = await getUserSession(event);
 
     if (session.user) {
@@ -279,6 +281,10 @@ export default defineEventHandler(async (event) => {
           throw sessionRejection(check);
         }
       } else {
+        if (checkNetwork && dbUser && !staffNetwork.allows(dbUser, ip)) {
+          await clearUserSession(event);
+          requireStaffNetwork(dbUser, ip);
+        }
         // Cache DB state to avoid redundant queries in requireAuthSession
         event.context.authUser = dbUser;
       }

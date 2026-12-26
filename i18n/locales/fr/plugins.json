@@ -44,6 +44,7 @@
     "film": "On regarde quoi ce soir ?",
     "scifi": "Et si on faisait une soirée science-fiction ?",
     "idea": "Bonne idée ! Je lance un sondage.",
+    "vpn": "Connectez-vous au VPN autorisé pour le staff avant de vous identifier.",
     "nav": {
       "label": "Plugins",
       "description": "Configurez les outils intégrés et choisissez ceux à activer."

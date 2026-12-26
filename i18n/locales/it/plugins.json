@@ -44,6 +44,7 @@
     "film": "Cosa guardiamo stasera?",
     "scifi": "Che ne dite di una serata di fantascienza?",
     "idea": "Bella idea! Avvio un sondaggio.",
+    "vpn": "Collegati alla VPN autorizzata dello staff prima di accedere.",
     "nav": {
       "label": "Plugin",
       "description": "Configura e attiva le funzioni integrate."

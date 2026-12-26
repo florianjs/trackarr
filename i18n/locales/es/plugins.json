@@ -44,6 +44,7 @@
     "film": "¿Qué vemos esta noche?",
     "scifi": "¿Qué tal una sesión de ciencia ficción?",
     "idea": "¡Buena idea! Voy a crear una encuesta.",
+    "vpn": "Conéctate a la VPN autorizada del equipo antes de iniciar sesión.",
     "nav": {
       "label": "Plugins",
       "description": "Configura y activa las funciones integradas."

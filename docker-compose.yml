@@ -12,6 +12,8 @@ services:
       - "24678:24678" # Vite HMR
     environment:
       - NODE_ENV=development
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-none}
+      - STAFF_VPN_EXITS=${STAFF_VPN_EXITS:-}
       - TRACKARR_DEMO=${TRACKARR_DEMO:-false}
       - FEDERATION_PEERS=${FEDERATION_PEERS:-}
       - FEDERATION_DISABLED=${FEDERATION_DISABLED:-}
