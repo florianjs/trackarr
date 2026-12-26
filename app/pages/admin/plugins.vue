@@ -25,7 +25,7 @@ const { t } = useI18n();
 const filter = ref('all');
 const query = ref('');
 const { data: rows, error, refresh, status } = await useFetch<(PluginState | IntegratedPluginState)[]>('/api/admin/plugins');
-const integrated = computed(() => rows.value?.filter(row => !('revision' in row)) ?? []);
+const integrated = computed(() => rows.value?.filter((row): row is IntegratedPluginState => 'available' in row) ?? []);
 const stored = computed(() => new Map(rows.value?.filter(row => 'revision' in row).map(row => [row.config.id, row])));
 const matches = computed(() => PLUGIN_IDS.filter(id => {
   const row = rows.value?.find(row => row.config.id === id);

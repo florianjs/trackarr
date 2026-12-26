@@ -52,7 +52,7 @@
       </div>
     </form>
     <p v-if="failed" class="px-5 pb-4 text-error text-sm" role="alert">
-      {{ t(failed) }} <button v-if="failed === 'plugins.failed'" class="underline" @click="reload">{{ t('common.refresh') }}</button>
+      {{ t(failed) }} <button v-if="failed !== 'plugins.complete'" class="underline" @click="reload">{{ t('common.refresh') }}</button>
     </p>
     <p v-else-if="saved" class="px-5 pb-4 text-sm text-seed" role="status">{{ t('common.saved') }}</p>
   </section>
@@ -135,8 +135,9 @@ async function save(body: PluginChange) {
     emit('changed', next);
     open.value = false;
     saved.value = true;
-  } catch { failed.value = 'plugins.failed'; }
-  finally { saving.value = false; }
+  } catch (error) {
+    failed.value = (error as { statusCode?: number }).statusCode === 409 ? 'plugins.conflict' : 'plugins.failed';
+  } finally { saving.value = false; }
 }
 </script>
 

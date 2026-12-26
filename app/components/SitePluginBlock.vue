@@ -4,21 +4,25 @@
       :busy="busy" :preview="preview" @vote="vote" />
     <PluginCountdown v-else-if="block?.config.id === 'countdown'" :config="block.config" @expired="refresh()" />
     <p v-else-if="preview && !failed" class="card p-5">{{ t('plugins.unavailable') }}</p>
-    <p v-if="failed" role="alert" class="text-sm p-3">{{ t('plugins.failed') }}
+    <p v-if="failed" role="alert" class="text-sm p-3">{{ t(voteError ? 'plugins.failed' : 'plugins.blockFailed') }}
       <button class="underline" @click="retry">{{ t('common.refresh') }}</button>
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { PluginBlocks, StoredPluginId } from '~~/shared/utils/sitePlugins';
+import type { PluginBlocks, PluginPreview, StoredPluginId } from '~~/shared/utils/sitePlugins';
 const props = defineProps<{ id: StoredPluginId; preview?: boolean }>();
 const { t } = useI18n();
-const { data, refresh, error } = await useAsyncData('member-plugins', usePageLoader<PluginBlocks>('/api/plugins'));
+const loadPreview = usePageLoader<PluginPreview>('/api/admin/plugins/preview?audience=member');
+const { data, refresh, error } = await useAsyncData(
+  props.preview ? 'editor-plugins' : 'member-plugins',
+  props.preview ? async (app, ctx) => (await loadPreview(app, ctx)).blocks : usePageLoader<PluginBlocks>('/api/plugins'),
+);
 const block = computed(() => data.value?.[props.id]);
 const busy = ref(false);
 const voteError = ref(false);
-const failed = computed(() => error.value || voteError.value);
+const failed = computed(() => error.value || voteError.value || data.value?.failed?.includes(props.id));
 async function retry() {
   voteError.value = false;
   await refresh();

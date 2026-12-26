@@ -15,6 +15,12 @@ Quests require trophies. If bonus points are disabled, only trophy rewards are a
 
 New requests check the database. An open chat clears at its next visible poll. A quiet homepage may wait up to 24 seconds between polls. A background tab waits until it is visible again. Reload to see changes to a menu already on screen.
 
+## Editing safely
+
+The visual editor loads published polls and countdowns through an admin-only preview. It never requests ballots or vote totals. A visitor preview can only show a public launch page. The preview has no write operations. If a block fails to load, use its refresh button to retry.
+
+If another administrator changes a setting while you are editing it, the server refuses to overwrite their changes. Reload the current configuration before applying your own changes. After an upgrade, reload any admin tabs that were already open.
+
 ## Polls and events
 
 Use **Open the visual editor** to add **Polls** or **Countdown**, move the block, choose its width and screens, then publish. These settings control placement. Members can access enabled plugin data through the authenticated API even when the block is absent from the homepage. Disable the plugin to stop access. Re-enabling restores the placement and data.

@@ -50,6 +50,13 @@ export const milestoneStepSchema = z.object({
 export const milestoneLadderSchema = z.array(milestoneStepSchema).min(1).max(STREAK_MILESTONE_DAYS.length)
   .refine(steps => new Set(steps.map(step => step.days)).size === steps.length, 'Duplicate milestone day');
 
+export const questRulesSchema = z.object({
+  mode: z.enum(STREAKS_MODES),
+  autoClaim: z.boolean(),
+  thresholdSeconds: z.number().int().min(0).max(86400),
+  ladder: milestoneLadderSchema,
+}).strict();
+
 export const questCadenceSchema = z.enum(QUEST_CADENCES);
 export const questMetricSchema = z.enum(QUEST_METRICS);
 

@@ -31,6 +31,8 @@
     "complete": "Saisissez un titre et une date future ou une question avec 2 à 8 réponses distinctes.",
     "openNow": "Ouvrir maintenant ? Les comptes réservés seront accessibles immédiatement.",
     "hide": "Masquer ce bloc ? Sa position et ses données seront conservées.",
+    "conflict": "Ces réglages ont changé. Vérifiez la dernière version avant de réessayer.",
+    "blockFailed": "Impossible de charger ce bloc.",
     "failed": "Échec de la mise à jour. Actualisez puis réessayez.",
     "unavailable": "Activez ce plugin dans l’administration et vérifiez ses dates.",
     "reserve": "Réserver un compte",

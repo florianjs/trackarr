@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SITE_PLUGINS } from '../../shared/utils/sitePlugins';
 import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
@@ -33,7 +34,6 @@ import {
   effectiveReward,
   effectiveRewardsMode,
   isQualifiedSeedDay,
-  milestoneLadderSchema,
   nextMilestone,
   normalizeMilestoneLadder,
   parseAutoClaim,
@@ -81,15 +81,9 @@ export async function getQuestSettings(executor: SettingsExecutor = db): Promise
   };
 }
 
-const questRulesSchema = z.object({
-  mode: z.enum(STREAKS_MODES),
-  autoClaim: z.boolean(),
-  thresholdSeconds: z.number().int().min(0).max(86400),
-  ladder: milestoneLadderSchema,
-}).strict();
-
+const questRulesSchema = SITE_PLUGINS.quests.schema;
 export const questSettingsInputSchema = z.union([
-  questRulesSchema,
+  questRulesSchema.extend({ previous: questRulesSchema }),
   z.object({ enabled: z.boolean(), expectedMode: z.enum(STREAKS_MODES) }).strict(),
 ]);
 
@@ -180,7 +174,10 @@ export async function saveQuestSettings(
   const current = parseStreaksMode(await getSettingFresh(SETTINGS_KEYS.STREAKS_MODE, tx));
   // Both entry points remember the configured mode, even when bonus points
   // are temporarily disabled and the effective mode is trophies only.
-  if ('enabled' in input && current !== input.expectedMode) {
+  const stale = 'enabled' in input
+    ? current !== input.expectedMode
+    : JSON.stringify(await getQuestSettings(tx)) !== JSON.stringify(input.previous);
+  if (stale) {
     throw createError({ statusCode: 409, message: 'Quest settings changed. Refresh and try again.' });
   }
   if (current !== 'off' && ('enabled' in input ? !input.enabled : input.mode === 'off')) {

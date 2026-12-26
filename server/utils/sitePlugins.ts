@@ -4,9 +4,19 @@ import { panicState, pollVotes, sitePlugins, users } from '../db/schema';
 import { PANIC_LOCK_ID, decryptJsonOrKeep, decryptOrKeep, encrypt, encryptJson } from './panic';
 import type { PanicTx } from './panicRun';
 import {
-  activeLaunch, acceptsVote, nextPluginState, pluginConfig, type PluginBlocks, type PluginChange,
+  activeLaunch, acceptsVote, nextPluginState, pluginConfig, SITE_PLUGINS, validatePluginRegistry,
+  isStoredPlugin, type PluginBlocks, type PluginChange,
   type PluginState, type PollResults,
 } from '../../shared/utils/sitePlugins';
+
+// Validate at the plugin entry points. A bad graph should never block login
+// or the ability to recover a site through the panic controls.
+let validated = false;
+function checkRegistry() {
+  if (validated) return;
+  validatePluginRegistry(SITE_PLUGINS);
+  validated = true;
+}
 
 function stateOf(row: typeof sitePlugins.$inferSelect): PluginState | undefined {
   const config = pluginConfig.safeParse(row.config);
@@ -33,6 +43,7 @@ export async function getLaunch(connection: PanicTx | typeof db = db) {
 }
 
 export async function listSitePlugins() {
+  checkRegistry();
   const rows = await db.select().from(sitePlugins);
   return rows.flatMap(row => stateOf(row) ?? []);
 }
@@ -42,6 +53,7 @@ function conflict(): never {
 }
 
 export async function saveSitePlugin(change: PluginChange) {
+  checkRegistry();
   const id = change.action === 'toggle' ? change.id : change.config.id;
   return db.transaction(async tx => {
     await checkPanic(tx);
@@ -91,20 +103,35 @@ async function results(tx: PanicTx, size: number, userId: string): Promise<PollR
 // Shared row locks let members vote concurrently. Disabling or replacing a poll
 // waits for accepted votes, and a stale tab cannot vote on a different question.
 export async function memberPluginBlocks(userId: string, vote?: { choice: number; revision: number }) {
+  checkRegistry();
   return db.transaction(async tx => {
     await checkPanic(tx);
     const rows = await tx.select().from(sitePlugins).where(eq(sitePlugins.enabled, true)).for('share');
     const blocks: PluginBlocks = {};
     for (const row of rows) {
       const state = stateOf(row);
-      if (!state) continue;
+      if (!state) {
+        if (isStoredPlugin(row.id)) (blocks.failed ??= []).push(row.id);
+        continue;
+      }
       const { config, revision } = state;
       if (config.id === 'polls') {
         if (vote) {
           if (!acceptsVote(state, vote)) conflict();
           await tx.insert(pollVotes).values({ userId, choice: String(vote.choice) }).onConflictDoNothing();
         }
-        blocks.polls = { config, revision, results: await results(tx, config.choices.length, userId) };
+        try {
+          // A failed aggregate must not abort a sibling countdown. The nested
+          // transaction is a savepoint on the same connection. Never mask a
+          // failed vote or acknowledge a write that will be rolled back.
+          const tally = vote
+            ? await results(tx, config.choices.length, userId)
+            : await tx.transaction(inner => results(inner, config.choices.length, userId));
+          blocks.polls = { config, revision, results: tally };
+        } catch (error) {
+          if (vote) throw error;
+          (blocks.failed ??= []).push('polls');
+        }
       } else if (config.id === 'countdown' && Date.parse(config.endsAt) > Date.now()) {
         blocks.countdown = { config, revision };
       }

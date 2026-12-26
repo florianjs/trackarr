@@ -5,6 +5,7 @@ const LOCALE_FILES = ['app.json', 'shop.json', 'messages.json', 'shoutbox.json',
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  experimental: { ssrErrorBoundary: true },
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
