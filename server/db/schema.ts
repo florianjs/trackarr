@@ -386,6 +386,23 @@ export const torrents = pgTable(
   ]
 );
 
+/**
+ * A member or staff member explicitly left this artwork slot empty. The
+ * background enrichment worker must not fill it again until somebody resumes
+ * enrichment for the same torrent and slot.
+ */
+export const torrentArtworkHolds = pgTable(
+  'torrent_artwork_holds',
+  {
+    torrentId: text('torrent_id').notNull().references(() => torrents.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().$type<'poster' | 'banner'>(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex('torrent_artwork_holds_pk').on(table.torrentId, table.kind),
+  ],
+);
+
 // ============================================================================
 // Torrent Stats (Aggregated, updated periodically from Redis)
 // ============================================================================

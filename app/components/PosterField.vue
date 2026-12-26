@@ -140,7 +140,7 @@ const status = computed(() => {
     case 'tmdb':
       return model.value.label ? t('poster.fromTmdbTitle', { title: model.value.label }) : t('poster.fromTmdbIds');
     case 'remove':
-      return t(props.banner ? 'appearance.home.bannerRemoved' : 'poster.willRemove');
+      return t('poster.willRemove');
     default:
       if (props.banner) return t('poster.bannerHint');
       return props.current ? t('poster.current') : t('poster.none');

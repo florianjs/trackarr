@@ -5,7 +5,7 @@ import { optimizePoster, PosterError, POSTER_WIDTH } from '../server/utils/poste
 vi.stubGlobal('createError', (o: { statusCode: number; message: string }) =>
   Object.assign(new Error(o.message), { statusCode: o.statusCode })
 );
-const { toTmdbResult, findTmdbTitle, downloadTmdbPoster } = await import('../server/utils/tmdb');
+const { toTmdbResult, findTmdbTitle, downloadTmdbPoster, downloadTmdbBackdrop } = await import('../server/utils/tmdb');
 
 const image = (width: number, height: number, format: 'png' | 'jpeg' | 'gif' = 'png') =>
   sharp({ create: { width, height, channels: 3, background: '#336699' } })
@@ -105,5 +105,6 @@ describe('TMDB lookups', () => {
 
   it('only downloads plain TMDB poster paths', async () => {
     await expect(downloadTmdbPoster('/../x')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(downloadTmdbBackdrop('https://example.test/wide.jpg')).rejects.toMatchObject({ statusCode: 400 });
   });
 });

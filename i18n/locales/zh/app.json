@@ -1418,7 +1418,7 @@
     "choose": "选择图片",
     "fromIds": "使用 TMDb / IMDb ID",
     "search": "在 TMDB 搜索",
-    "remove": "移除",
+    "remove": "移除并保持为空",
     "searchPlaceholder": "电影或剧集标题",
     "searchButton": "搜索",
     "noResults": "无结果",
@@ -1428,7 +1428,7 @@
     "privacy": "海报由服务器下载一次并保存在本站：你的浏览器不会访问 TMDB。",
     "fromTmdbTitle": "TMDB 海报：{title}",
     "fromTmdbIds": "TMDB 海报，通过上方的 ID 查找",
-    "willRemove": "海报将被移除",
+    "willRemove": "图片将被移除，位置保持为空。",
     "current": "当前海报",
     "none": "无海报",
     "badType": "仅支持 PNG、JPEG 或 WebP",
@@ -1438,6 +1438,85 @@
     "alt": "{name} 的海报",
     "latest": "最新海报",
     "previous": "上一个",
-    "next": "下一个"
+    "next": "下一个",
+    "refreshPreview": "更新图片",
+    "refreshSource": "建议来源 {source}: {title}",
+    "refreshCurrent": "当前",
+    "refreshProposed": "建议",
+    "refreshReplace": "确认后将替换当前图片。",
+    "refreshFill": "确认后将填充空图片位置。",
+    "refreshResume": "这也会恢复此图片的自动补全。",
+    "refreshConfirm": "应用此图片",
+    "refreshUnavailable": "外部预览不可用。"
+  },
+  "enrichment": {
+    "nav": {
+      "label": "集成",
+      "description": "外部服务和条目补全设置"
+    },
+    "intro": "仅补全缺失的海报和横向封面。发布信息和 torrent 文件不会更改。",
+    "metadata": {
+      "title": "元数据",
+      "description": "当前来源和图片补全规则。发布信息和 torrent 文件绝不会被修改。"
+    },
+    "posters": "补全缺失海报",
+    "banners": "补全缺失横向封面",
+    "rateLimit": "每小时发布数",
+    "rateLimitDescription": "每小时要检查的不同发布数。提供方的节奏限制可能会降低该速度。",
+    "credits": "显示公开署名",
+    "creditsDescription": "根据提供方条款，必须标注来源。",
+    "scanTitle": "手动扫描",
+    "scan": "开始扫描",
+    "scanDescription": "使用剩余的每小时配额扫描符合条件的发布。",
+    "scanned": "扫描完成：已添加 {count} 个图片。",
+    "quotaReached": "每小时配额已用完。下次扫描约在 {minutes} 分钟后。",
+    "providerRateLimited": "提供方正在限制请求。暂停前已添加 {count} 个图片。",
+    "saved": "补全设置已保存",
+    "failed": "无法更新补全设置",
+    "scanStatus": {
+      "title": "扫描活动",
+      "idle": "没有正在运行的扫描",
+      "suspending": "正在暂停",
+      "modeNone": "等待扫描",
+      "modes": { "manual": "手动扫描", "automatic": "自动扫描" },
+      "states": { "running": "进行中", "completed": "已完成", "paused": "已暂停", "rate_limited": "等待提供方", "failed": "已中断" },
+      "idleDescription": "下一次自动扫描将使用可用的每小时配额。",
+      "pausedDescription": "整个管理后台的扫描均已暂停。",
+      "suspendingDescription": "当前扫描将完成当前发布，之后的扫描会保持暂停。",
+      "descriptions": {
+        "running": "正在逐步检查符合条件的发布。",
+        "completed": "上一次扫描已完成其批次。",
+        "paused": "重新启用后将继续此扫描。",
+        "rate_limited": "来源要求等待后才能继续扫描。",
+        "failed": "该扫描在完成批次前已停止。"
+      },
+      "progress": "已检查发布 {processed}/{total}",
+      "progressUnknown": "已检查发布 {processed}",
+      "added": "已添加图片 {count}",
+      "pause": "暂停扫描",
+      "resume": "恢复扫描",
+      "pauseHint": "暂停同时适用于手动和自动扫描。正在运行的扫描会在两个发布之间停止。",
+      "manualPaused": "管理后台已暂停扫描。",
+      "pauseFailed": "无法更新扫描暂停状态。"
+    },
+    "tmdb": {
+      "title": "TMDb",
+      "description": "为海报和封面配置只读访问。密钥不会再次显示。",
+      "key": "TMDb 访问密钥",
+      "keyPlaceholder": "粘贴新密钥以替换",
+      "saveKey": "保存密钥",
+      "clearKey": "清除已保存的密钥",
+      "adminKey": "已在管理后台配置密钥",
+      "runtimeKey": "服务器提供的密钥",
+      "notConfigured": "未配置密钥",
+      "saved": "TMDb 密钥已保存",
+      "cleared": "TMDb 密钥已清除"
+    }
+  },
+  "creditsPage": {
+    "title": "鸣谢",
+    "artworkTitle": "电影和剧集图片",
+    "tmdbNotice": "本产品使用 TMDb API，但未获得 TMDb 的认可或认证。",
+    "empty": "未显示公开署名。"
   }
 }

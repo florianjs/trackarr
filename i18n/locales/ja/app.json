@@ -1418,7 +1418,7 @@
     "choose": "画像を選択",
     "fromIds": "TMDb / IMDb ID を使う",
     "search": "TMDB で検索",
-    "remove": "削除",
+    "remove": "削除して空欄のままにする",
     "searchPlaceholder": "映画またはシリーズのタイトル",
     "searchButton": "検索",
     "noResults": "結果なし",
@@ -1428,7 +1428,7 @@
     "privacy": "ポスターはサーバーが一度だけダウンロードしてここに保存します。ブラウザが TMDB に接続することはありません。",
     "fromTmdbTitle": "TMDB のポスター：{title}",
     "fromTmdbIds": "TMDB のポスター（上の ID で検索）",
-    "willRemove": "ポスターは削除されます",
+    "willRemove": "画像が削除され、枠は空欄のままになります。",
     "current": "現在のポスター",
     "none": "ポスターなし",
     "badType": "PNG、JPEG、WebP のみ",
@@ -1438,6 +1438,85 @@
     "alt": "{name} のポスター",
     "latest": "最新のポスター",
     "previous": "前へ",
-    "next": "次へ"
+    "next": "次へ",
+    "refreshPreview": "画像を更新",
+    "refreshSource": "提案元 {source}: {title}",
+    "refreshCurrent": "現在",
+    "refreshProposed": "提案",
+    "refreshReplace": "確認すると現在の画像を置き換えます。",
+    "refreshFill": "確認すると空の画像枠を埋めます。",
+    "refreshResume": "この画像の自動補完も再開します。",
+    "refreshConfirm": "この画像を適用",
+    "refreshUnavailable": "外部プレビューを利用できません。"
+  },
+  "enrichment": {
+    "nav": {
+      "label": "連携",
+      "description": "外部サービスとリリース画像の補完設定"
+    },
+    "intro": "不足しているポスターと横長カバーのみを補完します。リリース情報と torrent ファイルは変更されません。",
+    "metadata": {
+      "title": "メタデータ",
+      "description": "有効な提供元と画像補完のルールです。リリース情報と torrent ファイルは変更されません。"
+    },
+    "posters": "不足しているポスターを補完",
+    "banners": "不足している横長カバーを補完",
+    "rateLimit": "1 時間あたりのリリース数",
+    "rateLimitDescription": "1 時間に確認する異なるリリース数の目標です。提供元の制限により、この速度は下がることがあります。",
+    "credits": "公開クレジットを表示",
+    "creditsDescription": "提供元の規約により出典表示が必要です。",
+    "scanTitle": "手動スキャン",
+    "scan": "スキャンを開始",
+    "scanDescription": "残りの時間予算内で、対象となるリリースをスキャンします。",
+    "scanned": "スキャン完了: {count} 件の画像を追加しました。",
+    "quotaReached": "時間予算を使い切りました。次のスキャンは約 {minutes} 分後です。",
+    "providerRateLimited": "提供元がリクエストを制限しています。一時停止前に {count} 件の画像を追加しました。",
+    "saved": "補完設定を保存しました",
+    "failed": "補完設定を更新できませんでした",
+    "scanStatus": {
+      "title": "スキャンの状態",
+      "idle": "実行中のスキャンはありません",
+      "suspending": "一時停止を処理中",
+      "modeNone": "スキャン待ち",
+      "modes": { "manual": "手動スキャン", "automatic": "自動スキャン" },
+      "states": { "running": "実行中", "completed": "完了", "paused": "一時停止中", "rate_limited": "提供元を待機中", "failed": "中断" },
+      "idleDescription": "次の自動スキャンは利用可能な時間予算を使います。",
+      "pausedDescription": "管理画面全体でスキャンが一時停止されています。",
+      "suspendingDescription": "現在のスキャンはリリースを完了してから、以降のスキャンを一時停止します。",
+      "descriptions": {
+        "running": "対象となるリリースを順次確認しています。",
+        "completed": "最後のスキャンはバッチを完了しました。",
+        "paused": "再度有効にすると、このスキャンは再開されます。",
+        "rate_limited": "提供元の待機時間後にスキャンを続行します。",
+        "failed": "バッチが完了する前にスキャンが停止しました。"
+      },
+      "progress": "確認済みリリース {processed} / {total}",
+      "progressUnknown": "確認済みリリース {processed}",
+      "added": "追加画像 {count}",
+      "pause": "スキャンを一時停止",
+      "resume": "スキャンを再開",
+      "pauseHint": "一時停止は手動・自動スキャンの両方に適用されます。実行中のスキャンはリリース間で停止します。",
+      "manualPaused": "管理者がスキャンを一時停止しています。",
+      "pauseFailed": "スキャンの一時停止を更新できませんでした。"
+    },
+    "tmdb": {
+      "title": "TMDb",
+      "description": "ポスターとカバーへの読み取り専用アクセスを設定します。キーは再表示されません。",
+      "key": "TMDb アクセスキー",
+      "keyPlaceholder": "新しいキーを貼り付けて置き換える",
+      "saveKey": "キーを保存",
+      "clearKey": "保存したキーを削除",
+      "adminKey": "管理画面で設定されたキー",
+      "runtimeKey": "サーバーが提供するキー",
+      "notConfigured": "キーが設定されていません",
+      "saved": "TMDb キーを保存しました",
+      "cleared": "TMDb キーを削除しました"
+    }
+  },
+  "creditsPage": {
+    "title": "クレジット",
+    "artworkTitle": "映画・シリーズの画像",
+    "tmdbNotice": "この製品は TMDb API を使用していますが、TMDb による承認または認定を受けていません。",
+    "empty": "公開クレジットは表示されていません。"
   }
 }

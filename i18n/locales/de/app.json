@@ -1418,7 +1418,7 @@
     "choose": "Bild auswählen",
     "fromIds": "TMDb- / IMDb-ID verwenden",
     "search": "Auf TMDB suchen",
-    "remove": "Entfernen",
+    "remove": "Entfernen und leer lassen",
     "searchPlaceholder": "Titel des Films oder der Serie",
     "searchButton": "Suchen",
     "noResults": "Keine Treffer",
@@ -1428,7 +1428,7 @@
     "privacy": "Das Poster wird einmal vom Server heruntergeladen und hier gespeichert: Dein Browser kontaktiert TMDB nie.",
     "fromTmdbTitle": "Poster von TMDB: {title}",
     "fromTmdbIds": "Poster von TMDB, über die IDs oben gefunden",
-    "willRemove": "Das Poster wird entfernt",
+    "willRemove": "Das Bild wird entfernt und der Platz bleibt leer.",
     "current": "Aktuelles Poster",
     "none": "Kein Poster",
     "badType": "Nur PNG, JPEG oder WebP",
@@ -1438,6 +1438,85 @@
     "alt": "Poster von {name}",
     "latest": "Neueste Poster",
     "previous": "Zurück",
-    "next": "Weiter"
+    "next": "Weiter",
+    "refreshPreview": "Bild aktualisieren",
+    "refreshSource": "Vorgeschlagene Quelle {source}: {title}",
+    "refreshCurrent": "Aktuell",
+    "refreshProposed": "Vorgeschlagen",
+    "refreshReplace": "Die Bestätigung ersetzt das aktuelle Bild.",
+    "refreshFill": "Die Bestätigung füllt den leeren Bildplatz.",
+    "refreshResume": "Dies aktiviert die automatische Ergänzung für dieses Bild erneut.",
+    "refreshConfirm": "Dieses Bild übernehmen",
+    "refreshUnavailable": "Die externe Vorschau ist nicht verfügbar."
+  },
+  "enrichment": {
+    "nav": {
+      "label": "Integrationen",
+      "description": "Externe Dienste und Einstellungen für Release-Bilder"
+    },
+    "intro": "Ergänzt fehlende Poster und Querformat-Cover. Release-Daten und Torrent-Dateien bleiben unverändert.",
+    "metadata": {
+      "title": "Metadaten",
+      "description": "Aktive Quelle und Regeln zum Ergänzen von Bildern. Release-Daten und Torrent-Dateien werden nie verändert."
+    },
+    "posters": "Fehlende Poster ergänzen",
+    "banners": "Fehlende Querformat-Cover ergänzen",
+    "rateLimit": "Releases pro Stunde",
+    "rateLimitDescription": "Zahl unterschiedlicher Releases, die pro Stunde geprüft werden sollen. Die Taktung des Anbieters kann diesen Wert verringern.",
+    "credits": "Öffentliche Quellenangaben anzeigen",
+    "creditsDescription": "Die Bedingungen des Anbieters erfordern eine Quellenangabe.",
+    "scanTitle": "Manueller Scan",
+    "scan": "Scan starten",
+    "scanDescription": "Prüft berechtigte Releases mit dem verbleibenden Stundenbudget.",
+    "scanned": "Scan abgeschlossen: {count} Bild(er) ergänzt.",
+    "quotaReached": "Das Stundenbudget ist aufgebraucht. Nächster Scan in etwa {minutes} Min.",
+    "providerRateLimited": "Der Anbieter begrenzt Anfragen. Vor der Pause wurden {count} Bild(er) ergänzt.",
+    "saved": "Einstellungen zur Ergänzung gespeichert",
+    "failed": "Einstellungen zur Ergänzung konnten nicht aktualisiert werden",
+    "scanStatus": {
+      "title": "Scan-Aktivität",
+      "idle": "Kein Scan läuft",
+      "suspending": "Pause wird vorbereitet",
+      "modeNone": "Wartet auf einen Scan",
+      "modes": { "manual": "Manueller Scan", "automatic": "Automatischer Scan" },
+      "states": { "running": "Läuft", "completed": "Abgeschlossen", "paused": "Pausiert", "rate_limited": "Wartet auf Anbieter", "failed": "Unterbrochen" },
+      "idleDescription": "Der nächste automatische Scan verwendet das verfügbare Stundenbudget.",
+      "pausedDescription": "Scans sind für die gesamte Administration pausiert.",
+      "suspendingDescription": "Der aktuelle Scan beendet sein Release, danach bleiben weitere Scans pausiert.",
+      "descriptions": {
+        "running": "Berechtigte Releases werden schrittweise geprüft.",
+        "completed": "Der letzte Scan hat sein Paket abgeschlossen.",
+        "paused": "Dieser Scan wird nach der Reaktivierung fortgesetzt.",
+        "rate_limited": "Die Quelle verlangt eine Wartezeit, bevor der Scan weiterläuft.",
+        "failed": "Der Scan wurde vor Abschluss des Pakets angehalten."
+      },
+      "progress": "Geprüfte Releases {processed} von {total}",
+      "progressUnknown": "Geprüfte Releases {processed}",
+      "added": "Ergänzte Bilder {count}",
+      "pause": "Scans pausieren",
+      "resume": "Scans fortsetzen",
+      "pauseHint": "Die Pause gilt für manuelle und automatische Scans. Ein laufender Scan hält zwischen zwei Releases an.",
+      "manualPaused": "Scans wurden durch die Administration pausiert.",
+      "pauseFailed": "Die Scan-Pause konnte nicht aktualisiert werden."
+    },
+    "tmdb": {
+      "title": "TMDb",
+      "description": "Konfigurieren Sie Lesezugriff für Poster und Cover. Der Schlüssel wird nie erneut angezeigt.",
+      "key": "TMDb-Zugangsschlüssel",
+      "keyPlaceholder": "Neuen Schlüssel einfügen, um ihn zu ersetzen",
+      "saveKey": "Schlüssel speichern",
+      "clearKey": "Gespeicherten Schlüssel löschen",
+      "adminKey": "Schlüssel in der Administration konfiguriert",
+      "runtimeKey": "Vom Server bereitgestellter Schlüssel",
+      "notConfigured": "Kein Schlüssel konfiguriert",
+      "saved": "TMDb-Schlüssel gespeichert",
+      "cleared": "TMDb-Schlüssel gelöscht"
+    }
+  },
+  "creditsPage": {
+    "title": "Danksagungen",
+    "artworkTitle": "Film- und Serienbilder",
+    "tmdbNotice": "Dieses Produkt verwendet die TMDb-API, wird jedoch nicht von TMDb unterstützt oder zertifiziert.",
+    "empty": "Es werden keine öffentlichen Quellenangaben angezeigt."
   }
 }

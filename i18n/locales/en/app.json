@@ -1418,7 +1418,7 @@
     "choose": "Choose an image",
     "fromIds": "Use the TMDb / IMDb id",
     "search": "Search TMDB",
-    "remove": "Remove",
+    "remove": "Remove and keep empty",
     "searchPlaceholder": "Title of the movie or show",
     "searchButton": "Search",
     "noResults": "No result",
@@ -1428,7 +1428,7 @@
     "privacy": "The poster is downloaded once by the server and stored here: your browser never contacts TMDB.",
     "fromTmdbTitle": "Poster from TMDB: {title}",
     "fromTmdbIds": "Poster from TMDB, found with the ids above",
-    "willRemove": "The poster will be removed",
+    "willRemove": "The artwork will be removed and the position kept empty.",
     "current": "Current poster",
     "none": "No poster",
     "badType": "PNG, JPEG or WebP only",
@@ -1438,6 +1438,94 @@
     "alt": "Poster of {name}",
     "latest": "Latest posters",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "refreshPreview": "Refresh artwork",
+    "refreshSource": "Proposed {source} source: {title}",
+    "refreshCurrent": "Current",
+    "refreshProposed": "Proposed",
+    "refreshReplace": "Confirming replaces the current artwork.",
+    "refreshFill": "Confirming fills the empty artwork slot.",
+    "refreshResume": "This also resumes automatic enrichment for this artwork.",
+    "refreshConfirm": "Apply this artwork",
+    "refreshUnavailable": "The external preview is unavailable."
+  },
+  "enrichment": {
+    "nav": {
+      "label": "Integrations",
+      "description": "External services and artwork enrichment settings"
+    },
+    "intro": "Completes posters and landscape covers only. Release data and torrent files stay unchanged.",
+    "metadata": {
+      "title": "Metadata",
+      "description": "Active source and artwork completion rules. Release data and torrent files are never changed."
+    },
+    "posters": "Fill missing posters",
+    "banners": "Fill missing landscape covers",
+    "rateLimit": "Releases per hour",
+    "rateLimitDescription": "Target number of distinct releases to examine each hour. Provider pacing can slow this rate.",
+    "credits": "Show public credits",
+    "creditsDescription": "Attribution is required under the provider’s terms.",
+    "scanTitle": "Manual scan",
+    "scan": "Run a scan",
+    "scanDescription": "Scans eligible releases with the remaining hourly budget.",
+    "scanned": "Scan completed: {count} artwork added.",
+    "quotaReached": "The hourly budget is used. Next scan in about {minutes} min.",
+    "providerRateLimited": "The provider is rate-limiting requests. {count} artwork added before pausing.",
+    "saved": "Enrichment settings saved",
+    "failed": "Could not update enrichment settings",
+    "scanStatus": {
+      "title": "Scan activity",
+      "idle": "No scan is running",
+      "suspending": "Pause in progress",
+      "modeNone": "Waiting for a scan",
+      "modes": {
+        "manual": "Manual scan",
+        "automatic": "Automatic scan"
+      },
+      "states": {
+        "running": "Running",
+        "completed": "Completed",
+        "paused": "Paused",
+        "rate_limited": "Waiting for provider",
+        "failed": "Interrupted"
+      },
+      "idleDescription": "The next automatic scan will use the available hourly budget.",
+      "pausedDescription": "Scans are paused for the entire administration.",
+      "suspendingDescription": "The current scan finishes its release, then upcoming scans stay paused.",
+      "descriptions": {
+        "running": "Eligible releases are being reviewed progressively.",
+        "completed": "The last scan finished its batch.",
+        "paused": "This scan will resume when scanning is re-enabled.",
+        "rate_limited": "The source requires a delay before the scan continues.",
+        "failed": "The scan stopped before the batch was complete."
+      },
+      "progress": "Releases reviewed {processed} of {total}",
+      "progressUnknown": "Releases reviewed {processed}",
+      "added": "Artwork added {count}",
+      "pause": "Pause scans",
+      "resume": "Resume scans",
+      "pauseHint": "Pausing applies to manual and automatic scans. A scan already running stops between releases.",
+      "manualPaused": "Scans are paused by the administration.",
+      "pauseFailed": "Could not update the scan pause."
+    },
+    "tmdb": {
+      "title": "TMDb",
+      "description": "Configure read-only access for posters and covers. The key is never shown again.",
+      "key": "TMDb access key",
+      "keyPlaceholder": "Paste a new key to replace it",
+      "saveKey": "Save key",
+      "clearKey": "Clear saved key",
+      "adminKey": "Key configured in administration",
+      "runtimeKey": "Key provided by the server",
+      "notConfigured": "No key configured",
+      "saved": "TMDb key saved",
+      "cleared": "TMDb key cleared"
+    }
+  },
+  "creditsPage": {
+    "title": "Credits",
+    "artworkTitle": "Movie and TV artwork",
+    "tmdbNotice": "This product uses the TMDb API but is not endorsed or certified by TMDb.",
+    "empty": "No public credits are displayed."
   }
 }

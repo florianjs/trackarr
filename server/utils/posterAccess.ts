@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { requireAuthSession } from './adminAuth';
 import { rateLimit, RATE_LIMITS } from './rateLimit';
@@ -23,7 +23,16 @@ export async function requirePosterEditor(event: H3Event) {
   const infoHash = validateParam(event, 'hash', infoHashSchema);
   const torrent = await db.query.torrents.findFirst({
     where: eq(schema.torrents.infoHash, infoHash),
-    columns: { id: true, infoHash: true, uploaderId: true, poster: true, tmdbId: true, imdbId: true },
+    columns: {
+      id: true,
+      infoHash: true,
+      uploaderId: true,
+      categoryId: true,
+      poster: true,
+      banner: true,
+      tmdbId: true,
+      imdbId: true,
+    },
   });
   if (!torrent) throw createError({ statusCode: 404, message: 'Torrent not found' });
   if (torrent.uploaderId !== user.id && !user.isAdmin && !user.isModerator) {
@@ -38,7 +47,16 @@ export async function requirePosterEditor(event: H3Event) {
  * encryption either runs first and this is refused, or waits for it. The row
  * lock orders concurrent replacements, so each old image is deleted once.
  */
-export async function replacePoster(torrentId: string, next: { name: string; data: Buffer } | null, kind: 'poster' | 'banner' = 'poster'): Promise<void> {
+export async function replacePoster(
+  torrentId: string,
+  next: { name: string; data: Buffer } | null,
+  kind: 'poster' | 'banner' = 'poster',
+  options: {
+    holdWhenEmpty?: boolean;
+    clearHold?: boolean;
+    expected?: { artwork: string | null; categoryId: string | null; tmdbId: number | null; heldAt: string | null };
+  } = {},
+): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     const [state] = await tx.select().from(schema.panicState).limit(1);
@@ -46,20 +64,70 @@ export async function replacePoster(torrentId: string, next: { name: string; dat
       throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
     }
     const [row] = await tx
-      .select({ previous: schema.torrents[kind] })
+      .select({
+        previous: schema.torrents[kind],
+        categoryId: schema.torrents.categoryId,
+        tmdbId: schema.torrents.tmdbId,
+      })
       .from(schema.torrents)
       .where(eq(schema.torrents.id, torrentId))
       .for('update');
     if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
+    if (options.expected) {
+      const [hold] = await tx.select({ createdAt: schema.torrentArtworkHolds.createdAt })
+        .from(schema.torrentArtworkHolds).where(and(
+          eq(schema.torrentArtworkHolds.torrentId, torrentId),
+          eq(schema.torrentArtworkHolds.kind, kind),
+        ));
+      if (
+        row.previous !== options.expected.artwork
+        || row.categoryId !== options.expected.categoryId
+        || row.tmdbId !== options.expected.tmdbId
+        || (hold?.createdAt.toISOString() ?? null) !== options.expected.heldAt
+      ) {
+        throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
+      }
+    }
 
     if (next) {
       await tx.insert(schema.uploads).values({ name: next.name, contentType: 'image/webp', data: next.data });
     }
     await tx.update(schema.torrents).set({ [kind]: next?.name ?? null }).where(eq(schema.torrents.id, torrentId));
+    if (next === null && options.holdWhenEmpty) {
+      await tx.insert(schema.torrentArtworkHolds)
+        .values({ torrentId, kind })
+        .onConflictDoNothing();
+    }
+    if (options.clearHold) {
+      await tx.delete(schema.torrentArtworkHolds).where(and(
+        eq(schema.torrentArtworkHolds.torrentId, torrentId),
+        eq(schema.torrentArtworkHolds.kind, kind),
+      ));
+    }
     const validName = kind === 'banner' ? BANNER_NAME_RE : POSTER_NAME_RE;
     if (row.previous && validName.test(row.previous)) {
       await tx.delete(schema.uploads).where(eq(schema.uploads.name, row.previous));
     }
+  });
+}
+
+/** Resume automatic enrichment only after an explicit action by an editor. */
+export async function resumeArtworkEnrichment(torrentId: string, kind: 'poster' | 'banner'): Promise<void> {
+  await db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+    const [state] = await tx.select().from(schema.panicState).limit(1);
+    if (state?.isEncrypted) {
+      throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
+    }
+    const [row] = await tx.select({ id: schema.torrents.id })
+      .from(schema.torrents)
+      .where(eq(schema.torrents.id, torrentId))
+      .for('update');
+    if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
+    await tx.delete(schema.torrentArtworkHolds).where(and(
+      eq(schema.torrentArtworkHolds.torrentId, torrentId),
+      eq(schema.torrentArtworkHolds.kind, kind),
+    ));
   });
 }
 

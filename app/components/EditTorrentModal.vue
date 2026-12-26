@@ -49,11 +49,21 @@
 
           <PosterField
             v-model="poster"
-            :current="torrent.poster"
+            :current="currentPoster"
             :has-media-ids="Boolean(mediaIds.imdbId.trim() || mediaIds.tmdbId.trim())"
             @pick-tmdb="(id) => { if (!mediaIds.tmdbId.trim()) mediaIds.tmdbId = String(id) }"
           />
-          <PosterField banner v-model="banner" :current="torrent.banner" />
+          <ArtworkRefreshButton
+            v-if="artworkRefreshAvailable"
+            :info-hash="torrent.infoHash" kind="poster" :current="currentPoster"
+            @refreshed="onPosterRefreshed"
+          />
+          <PosterField banner v-model="banner" :current="currentBanner" />
+          <ArtworkRefreshButton
+            v-if="artworkRefreshAvailable"
+            :info-hash="torrent.infoHash" kind="banner" :current="currentBanner"
+            @refreshed="onBannerRefreshed"
+          />
 
           <!-- Category Select -->
           <div class="space-y-2">
@@ -157,6 +167,8 @@ const name = ref('');
 const mediaIds = ref({ imdbId: '', tmdbId: '', tvdbId: '' });
 const banner = ref<PosterChoice>({ kind: 'keep' });
 const poster = ref<PosterChoice>({ kind: 'keep' });
+const currentPoster = ref<string | null>(null);
+const currentBanner = ref<string | null>(null);
 
 function loadForm(torrent: TorrentData) {
   selectedCategoryId.value = torrent.categoryId || '';
@@ -167,12 +179,17 @@ function loadForm(torrent: TorrentData) {
     tmdbId: torrent.tmdbId?.toString() ?? '',
     tvdbId: torrent.tvdbId?.toString() ?? '',
   };
+  currentPoster.value = torrent.poster;
+  currentBanner.value = torrent.banner;
 }
 const description = ref('');
 const isSaving = ref(false);
 const error = ref<string | null>(null);
 
 const { data: categories } = await useSharedFetch<Category[]>('/api/categories');
+const { data: tmdbStatus } = await useSharedFetch<{ enabled: boolean }>('/api/tmdb/status', { server: false });
+const artworkRefreshAvailable = computed(() => Boolean(props.torrent.tmdbId && tmdbStatus.value?.enabled));
+let artworkRefreshed = false;
 
 // Initialize form data when torrent prop changes
 watch(
@@ -219,8 +236,23 @@ function getFlattenedCategories(
 
 function close() {
   emit('close');
+  if (artworkRefreshed) {
+    artworkRefreshed = false;
+    emit('saved');
+  }
 }
 
+function onPosterRefreshed(name: string) {
+  currentPoster.value = name;
+  poster.value = { kind: 'keep' };
+  artworkRefreshed = true;
+}
+
+function onBannerRefreshed(name: string) {
+  currentBanner.value = name;
+  banner.value = { kind: 'keep' };
+  artworkRefreshed = true;
+}
 
 async function save() {
   isSaving.value = true;
@@ -259,6 +291,7 @@ async function save() {
     if (!posterFailure) poster.value = { kind: 'keep' };
     if (!bannerFailure) banner.value = { kind: 'keep' };
     const failed = [posterFailure, bannerFailure].filter(Boolean).join(' ');
+    artworkRefreshed = false;
     emit('saved');
     if (failed) {
       // Stay open so the poster can be retried
