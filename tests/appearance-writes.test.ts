@@ -62,6 +62,33 @@ describe('appearance writers', () => {
     expect(next).toEqual(current);
   });
 
+  it('shows and preserves a home page published by a newer version', async () => {
+    const row = (id: string) => ({ id, visible: true });
+    const home = {
+      ...DEFAULT_APPEARANCE.home, title: 'Our site', fromTheFuture: true,
+      sections: [row('hero'), row('future-block'), { ...row('latest'), options: { newer: 1 } }, row('another-future-block')],
+    };
+    store.value = JSON.stringify({ ...DEFAULT_APPEARANCE, home });
+    const shown = (await getAppearance()).home;
+    expect(shown.title).toBe('Our site');
+    expect(shown.sections?.map(({ id }) => id)).toEqual(['hero', 'latest']);
+
+    await updateAppearance((a) => ({ ...a, radius: 'none' }));
+    await updateAppearance((a) => ({ ...a, login: { ...a.login, image: '/uploads/appearance-0123456789abcdef.webp' } }));
+    const saved = JSON.parse(store.value!);
+    expect(saved.home).toEqual(home);
+    expect(saved.radius).toBe('none');
+    expect(saved.login.image).toBe('/uploads/appearance-0123456789abcdef.webp');
+  });
+
+  it('keeps an unreadable home page while showing the default one', async () => {
+    const home = { design: 'unknown', sections: [{ id: 'future-block', visible: true }] };
+    store.value = JSON.stringify({ ...DEFAULT_APPEARANCE, home });
+    expect((await getAppearance()).home).toEqual(DEFAULT_APPEARANCE.home);
+    await updateAppearance((a) => ({ ...a, radius: 'none' }));
+    expect(JSON.parse(store.value!).home).toEqual(home);
+  });
+
   it('serves a change made by another process within seconds', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

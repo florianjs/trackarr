@@ -788,14 +788,29 @@ export async function lockAppearance(tx: SettingsTransaction): Promise<Appearanc
   return parseAppearance(await getSettingFresh(SETTINGS_KEYS.APPEARANCE, tx));
 }
 
-/** Change the stored appearance without losing a concurrent change */
+/** The home page exactly as stored, including what this version cannot read */
+function storedHome(raw: string | null): unknown {
+  try {
+    const value: unknown = JSON.parse(raw ?? 'null');
+    return value && typeof value === 'object' && 'home' in value ? value.home : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Change everything but the home page without losing a concurrent change. The
+ * home page is written back untouched: a newer version may have published it.
+ * Only PUT /api/admin/appearance/home replaces it.
+ */
 export async function updateAppearance(
   change: (current: Appearance) => Appearance
 ): Promise<{ current: Appearance; next: Appearance }> {
   const result = await db.transaction(async (tx) => {
     const current = await lockAppearance(tx);
     const next = change(current);
-    await setSetting(SETTINGS_KEYS.APPEARANCE, JSON.stringify(next), tx);
+    const home = storedHome(await getSettingFresh(SETTINGS_KEYS.APPEARANCE, tx));
+    await setSetting(SETTINGS_KEYS.APPEARANCE, JSON.stringify(home === undefined ? next : { ...next, home }), tx);
     return { current, next };
   });
   forgetSetting(SETTINGS_KEYS.APPEARANCE);
