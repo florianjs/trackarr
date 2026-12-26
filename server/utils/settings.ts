@@ -156,11 +156,17 @@ const pendingReads = new Map<string, Promise<string | null>>();
 // served as valid for another minute)
 const generations = new Map<string, number>();
 
+let settingsRevision = 0;
+export function localSettingsRevision() {
+  return settingsRevision;
+}
+
 /**
- * Drop what this process remembers of a setting. Done by every write here;
- * call it yourself after the commit when the write went through a transaction.
+ * Drop what this process remembers of a setting. Done by every write here.
+ * Call it after commit when the write went through a transaction.
  */
 export function forgetSetting(key: string): void {
+  settingsRevision++;
   generations.set(key, (generations.get(key) ?? 0) + 1);
   settingsCache.delete(key);
   pendingReads.delete(key);
@@ -191,6 +197,20 @@ export async function getSettingFresh(
 ): Promise<string | null> {
   const result = await executor.select().from(settings).where(eq(settings.key, key)).limit(1);
   return result[0]?.value ?? null;
+}
+
+// Older versions can change the active policy without updating the resume
+// preference. Only trust a preference saved together with the current pause.
+export async function questResumePreference(tx: SettingsTransaction) {
+  const { STREAKS_MODE, STREAKS_RESUME_MODE } = SETTINGS_KEYS;
+  const rows = await tx.select().from(settings).where(inArray(settings.key, [STREAKS_MODE, STREAKS_RESUME_MODE]));
+  const saved = rows.find(row => row.key === STREAKS_RESUME_MODE);
+  if (!saved) return null;
+  const mode = rows.find(row => row.key === STREAKS_MODE);
+  if (mode?.updatedAt.getTime() !== saved.updatedAt.getTime()) {
+    throw createError({ statusCode: 409, message: 'Select a reward mode in quest settings before resuming.' });
+  }
+  return saved.value;
 }
 
 /** Read related flags from one database snapshot, including on a second replica. */
@@ -237,14 +257,15 @@ export async function getSetting(
 export async function setSetting(
   key: string,
   value: string,
-  executor: SettingsExecutor = db
+  executor: SettingsExecutor = db,
+  updatedAt = new Date()
 ): Promise<void> {
   await executor
     .insert(settings)
-    .values({ key, value, updatedAt: new Date() })
+    .values({ key, value, updatedAt })
     .onConflictDoUpdate({
       target: settings.key,
-      set: { value, updatedAt: new Date() },
+      set: { value, updatedAt },
     });
 
   // Invalidate cache

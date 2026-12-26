@@ -15,7 +15,7 @@ Quests require trophies. If bonus points are disabled, only trophy rewards are a
 
 A pause stops new quest activity when each tracker receives the settings update. If that notification is missed, a healthy tracker refreshes settings every 30 seconds. Activity already accepted by the tracker still counts, even when it reaches the database after the pause.
 
-New requests check the database. An open chat clears at its next visible poll. A quiet homepage may wait up to 24 seconds between polls. A background tab waits until it is visible again. Reload to see changes to a menu already on screen.
+New requests check the database. An open chat clears at its next visible poll. A quiet homepage may wait up to 24 seconds between polls. A background tab waits until it is visible again. Public menu hints can lag a remote change by two seconds. Reload to see changes to a menu already on screen.
 
 ## Editing safely
 
@@ -42,11 +42,12 @@ Moving the opening time reschedules pending accounts. Disabling the launch page 
 
 The registry uses the existing `shoutbox_enabled` and `streaks_mode` settings. It writes no duplicate entries in `site_plugins`. The optional `streaks_resume_mode` key records the previous mode on pause. Older versions ignore that key. For rollback, note the current mode, follow the reservation precautions below, then restore the previous web and tracker versions together. Keep the existing settings, messages, activity and claims. Recheck both switches after restarting the replicas.
 
-Back up the database and uploads, then apply the guarded database migration. Drain old web processes, trackers and background workers before activating the launch page, even when reservations are off. Older servers ignore the launch policy and may admit members immediately. Never mix versions for panic activation or recovery.
+Back up the database and uploads. Apply the guarded database migration `0061_site_plugins.sql` before starting **any** updated web, worker or tracker process. Drain old web processes, trackers and background workers before activating the launch page, even when reservations are off. Older servers ignore the launch policy and may admit members immediately. Never mix versions for panic activation or recovery.
 
 ### Before rolling back
 
-1. Keep the current build running until all reservations have opened and **every** reserved account subject to payment cleanup has paid or completed its full grace period measured from opening. Let the current watcher finish reconciliation. If any invoice is unresolved, postpone rollback. The older watcher counts from signup and may delete accounts early.
-2. Finish any panic recovery on the same compatible release that encrypted the database. Verify plugin settings and poll results before proceeding. An older restore endpoint may clear the recovery metadata while leaving plugin data encrypted. If recovery is pending, keep all older processes offline.
-3. Disable the launch page, stop all writers and take a fresh backup including the appearance setting and referenced uploads. Older editors can discard the entire homepage when they encounter new section IDs, even hidden ones. Keep appearance, theme and image writes disabled throughout rollback. If you need those writes, prepare a compatible layout on a copy first and retain the original layout and files for the next upgrade.
-4. Switch all services together. On re-upgrade, verify the original layout and media against the backup before reopening the editors.
+1. Block all new registrations including invitations at the ingress and drain in-flight signups. Freeze launch changes and wait for existing reservations to open. Disable Launch on the current release. Keep admissions closed until rollback is complete.
+2. With Launch disabled, verify again that no pending reservations remain and **every** reserved account subject to payment cleanup has paid or completed its full grace period measured from opening. Let the current watcher finish reconciliation. If any invoice is unresolved, postpone rollback. The older watcher counts from signup and may delete accounts early.
+3. Finish any panic recovery on the same compatible release that encrypted the database. Verify plugin settings and poll results before proceeding. An older restore endpoint may clear the recovery metadata while leaving plugin data encrypted. If recovery is pending, keep all older processes offline.
+4. Stop all writers and take a fresh backup including the appearance setting and referenced uploads. Older editors can discard the entire homepage when they encounter new section IDs, even hidden ones. Keep appearance, theme and image writes disabled throughout rollback. If you need those writes, prepare a compatible layout on a copy first and retain the original layout and files for the next upgrade.
+5. Repeat the final reservation and payment checks after writers stop. If interrupted, restart from step 1. Only then switch all services together. On re-upgrade, verify the original layout and media against the backup before reopening the editors. If an older version edited the quest rules, explicitly select the intended reward mode in the detailed settings before resuming quests. The switch rejects an outdated resume preference.
