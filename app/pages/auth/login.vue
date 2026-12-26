@@ -218,6 +218,10 @@ async function handleLogin() {
     await fetchSession();
     router.push('/');
   } catch (err: any) {
+    if (err.data?.data?.code === 'STAFF_VPN') {
+      error.value = t('plugins.vpn');
+      return;
+    }
     if (err.data?.data?.code === 'PRE_LAUNCH') {
       await navigateTo('/launch');
       return;

@@ -27,6 +27,7 @@ import {
   knownDeviceToken,
 } from '../../utils/knownDevice';
 import { checkSecondFactor } from '../../utils/totp';
+import { requireStaffNetwork, staffNetwork } from '../../utils/staffNetwork';
 import { burnSecondFactor, staffTwoFactorPending } from '../../utils/twoFactor';
 import type { LoginTwoFactorState } from '../../../shared/utils/twoFactor';
 
@@ -142,6 +143,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 423, message: 'Account reserved until launch', data: { code: 'PRE_LAUNCH' } });
   }
 
+  requireStaffNetwork(user, ip);
+
   // Second factor, only now that the password is proven: asked any earlier,
   // it would tell anyone which accounts have two-factor on
   const secondFactor = checkSecondFactor(user, body.code, Date.now());
@@ -175,7 +178,8 @@ export default defineEventHandler(async (event) => {
   // decision), unless staff exempted the account meanwhile.
   // When STORE_LAST_LOGIN_IP=false, storedLastIp is null so no IP is persisted
   // (and any previously stored value is cleared on the next sign-in).
-  const storedLastIp = shouldStoreLastLoginIp() ? clientIp : null;
+  const privateStaff = staffNetwork.configured && (user.isAdmin || user.isModerator);
+  const storedLastIp = !privateStaff && shouldStoreLastLoginIp() ? clientIp : null;
   const ipHold = await db.transaction(async (tx) => {
     await lockSharedIp(tx, storedLastIp);
     const detected = !user.ipHold && (await detectSharedIp(storedLastIp, user.id, user, tx));

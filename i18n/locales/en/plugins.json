@@ -44,6 +44,7 @@
     "film": "Which film should we watch tonight?",
     "scifi": "How about a science fiction double bill?",
     "idea": "Great idea! I’ll start a poll.",
+    "vpn": "Connect to the approved staff VPN before signing in.",
     "nav": {
       "label": "Plugins",
       "description": "Configure built-in tools and choose which ones to enable."

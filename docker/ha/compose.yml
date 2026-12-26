@@ -202,6 +202,8 @@ services:
       TRACKER_BACKUP_HTTP_URLS: ${TRACKER_BACKUP_HTTP_URLS:-}
       IP_HASH_SECRET: ${IP_HASH_SECRET:?IP_HASH_SECRET is required}
       # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
+      STAFF_VPN_EXITS: ${STAFF_VPN_EXITS:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
       BROWSER_CACHE_SECONDS: ${BROWSER_CACHE_SECONDS:-}
       FEDERATION_PEERS: ${FEDERATION_PEERS:-}

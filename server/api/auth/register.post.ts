@@ -22,6 +22,7 @@ import { validateBody, registerSchema } from '../../utils/schemas';
 import { verifyPoWSolution } from '../../utils/pow';
 import { getClientIP, protectEndpoint } from '../../utils/rateLimit';
 import { detectSharedIp, lockSharedIp, recordSharedIpPeers } from '../../utils/multiAccount';
+import { requireStaffNetwork, staffNetwork } from '../../utils/staffNetwork';
 import { getLaunch, REGISTRATION_LOCK } from '../../utils/sitePlugins';
 
 /**
@@ -81,6 +82,8 @@ export default defineEventHandler(async (event) => {
   // Check if any users exist (setup mode)
   const userCount = await db.select({ count: count() }).from(users);
   const isFirstUser = userCount[0]!.count === 0;
+
+  if (isFirstUser) requireStaffNetwork({ isAdmin: true, isModerator: false }, ip);
 
   if (isReservedUsername(body.username, isFirstUser)) {
     throw createError({ statusCode: 400, message: 'This username is reserved' });
@@ -178,7 +181,7 @@ export default defineEventHandler(async (event) => {
     panicPasswordHash = await hashPassword(body.panicPassword);
   }
 
-  const storedLastIp = shouldStoreLastLoginIp() ? clientIp : null;
+  const storedLastIp = !(isFirstUser && staffNetwork.configured) && shouldStoreLastLoginIp() ? clientIp : null;
 
   const reservedUntil = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK})`);

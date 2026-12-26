@@ -95,3 +95,5 @@ Watchlists use the optional `watchlist_enabled` setting. Upgrade all web replica
 The registry uses the existing `shoutbox_enabled` and `streaks_mode` settings. It writes no duplicate entries in `site_plugins`. The optional `streaks_resume_mode` key records the previous mode on pause. Older versions ignore that key. For rollback, note the current mode, follow the reservation precautions below, then restore the previous web and tracker versions together. Keep the existing settings, messages, activity and claims. Recheck both switches after restarting the replicas.
 
 Apply the guarded database migration before starting updated web and tracker processes. Upgrade all replicas before enabling reservations. Older servers do not enforce the reservation timestamp. Let outstanding reservations open before rolling back.
+
+For staff sign-in protection, see [staff VPN access](./staff-vpn.md).
