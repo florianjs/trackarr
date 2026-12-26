@@ -6,9 +6,7 @@
       </template>
       <template #account><div data-edit="account"><ShellUserMenu :summary="summary" /></div></template>
       <div class="flex-1 w-full showcase-page pb-20">
-        <HomeDashboard :home="home" preview>
-          <template #shoutbox><Shoutbox embedded /></template>
-        </HomeDashboard>
+        <HomeDashboard :home="home" preview />
       </div>
     </ShellFrame>
 

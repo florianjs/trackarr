@@ -7,7 +7,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   const { loggedIn, user, fetch: fetchSession } = useUserSession();
 
   // Public routes that don't require auth
-  const publicRoutes = ['/auth/login', '/auth/register'];
+  const publicRoutes = ['/auth/login', '/auth/register', '/launch'];
   const isPublicRoute = publicRoutes.includes(to.path);
 
   // Open to everyone, signed in or not: public provider credits, the remote
@@ -27,6 +27,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   const enteringStaffArea = isStaffArea(to.path) && !isStaffArea(from.path);
   const stale =
     !lastStatus.value ||
+    (!loggedIn.value && (to.path === '/' || isPublicRoute)) ||
     lastStatus.value.needsSetup ||
     enteringStaffArea ||
     Date.now() - lastStatus.value.at > 60_000;
@@ -43,6 +44,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     const fresh = await $fetch('/api/auth/status');
     status = {
       needsSetup: Boolean(fresh?.needsSetup),
+      launch: fresh?.launch,
       at: Date.now(),
       // Live upload/download, for the meter of the layout
       transfer: fresh?.user
@@ -66,6 +68,11 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   }
 
   if (isOpenRoute) return;
+
+  if (!loggedIn.value && status?.launch &&
+      (to.path === '/' || (to.path === '/auth/register' && !status.launch.reservations))) {
+    return navigateTo('/launch');
+  }
 
   // If not authenticated and trying to access protected route
   if (!loggedIn.value && !isPublicRoute) {

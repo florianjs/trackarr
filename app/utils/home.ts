@@ -13,6 +13,7 @@ export interface HomeBranding {
   siteNameColor?: string | null;
   siteNameBold?: boolean;
   trophiesEnabled?: boolean;
+  questsEnabled?: boolean;
   shoutboxEnabled?: boolean;
 }
 

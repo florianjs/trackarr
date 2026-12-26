@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { users } from '../db/schema';
 
@@ -26,6 +26,7 @@ export async function requireFeedAccess(event: H3Event): Promise<string> {
       and(
         eq(users.passkey, passkey.toLowerCase()),
         eq(users.isBanned, false),
+        sql`(${users.reservedUntil} is null or ${users.reservedUntil} <= ${Date.now()})`,
         // Locked until the sign-up payment is confirmed
         eq(users.paymentPending, false),
         // Held by the multi-account guard

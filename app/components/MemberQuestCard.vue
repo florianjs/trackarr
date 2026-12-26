@@ -8,7 +8,7 @@
         <span>{{ data.quests.filter(q => q.complete).length }} / {{ data.quests.length }}</span>
       </h3>
       <NuxtLink v-if="options?.link" to="/trophies" class="all-link">{{ t('rewards.title') }} <Icon name="ph:arrow-up-right" /></NuxtLink>
-      <button v-if="ready.length > 1" type="button" class="btn btn-secondary" :disabled="!!busy" @click="claim(ready)">
+      <button v-if="ready.length > 1" type="button" class="btn btn-secondary" :disabled="preview || !!busy" @click="claim(ready)">
         <Icon name="ph:gift-duotone" />{{ t('quests.claimAll', { count: ready.length }) }}
       </button>
     </div>
@@ -36,7 +36,7 @@
               <bdi>{{ progress(quest) }}</bdi>
               <progress v-if="!quest.complete" :value="quest.progress" :max="quest.target" :aria-label="quest.name" :aria-valuetext="progress(quest)" />
             </div>
-            <button v-if="quest.claimable" type="button" class="btn btn-primary" :disabled="!!busy"
+            <button v-if="quest.claimable" type="button" class="btn btn-primary" :disabled="preview || !!busy"
               :aria-busy="busy === quest.id" @click="claim([quest])">
               <Icon :name="busy === quest.id ? 'ph:spinner' : 'ph:gift'" :class="{ 'animate-spin': busy === quest.id }" />
               {{ t('quests.claim') }}
@@ -68,9 +68,10 @@ const trophyName = useTrophyName();
 const props = defineProps<{ options?: BlockOptions<'quests'>; preview?: boolean }>();
 const compact = computed(() => props.options?.density === 'compact');
 const now = useState('quest-clock', () => Date.now());
-const { data: live, error, refresh } = await useFetch('/api/quests', {
-  key: props.preview ? 'quests:preview' : 'quests:member', immediate: !props.preview,
-});
+// Do not register a rewards endpoint in the editor, even for global data refreshes.
+const { data: live, error, refresh } = props.preview
+  ? { data: ref(null), error: ref(null), refresh: async () => {} }
+  : await useFetch('/api/quests', { key: 'quests:member' });
 const sample = props.preview ? (await import('~/utils/previewQuests')).previewQuests : null;
 const data = computed(() => sample ? sample(now.value, t) : live.value);
 const busy = ref('');

@@ -21,7 +21,8 @@ export default defineEventHandler(async event => {
   invalidateTracker('settings');
   await logAdminAction(event, session.user, {
     action: 'quests.settings.update', targetType: 'setting', targetId: 'streaks',
-    summary: 'Updated streak and quest settings', metadata: { ...saved },
+    summary: 'Updated streak and quest settings',
+    metadata: { mode: saved.mode, autoClaim: saved.autoClaim, thresholdSeconds: saved.thresholdSeconds },
   });
   return saved;
 });

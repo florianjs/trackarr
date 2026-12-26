@@ -1,8 +1,15 @@
 <template>
   <AuthShell>
+    <div v-if="opens" class="card p-6 text-center">
+      <Icon name="ph:check-circle" class="text-4xl text-seed" />
+      <h2 class="mt-3 text-xl font-semibold">{{ t('plugins.reserved') }}</h2>
+      <p class="mt-2 text-sm text-text-secondary">{{ t('plugins.wait') }}</p>
+      <PluginClock :ends-at="opens" @expired="router.push('/auth/login')" />
+      <NuxtLink class="btn btn-secondary mt-6" to="/launch">{{ t('plugins.launch') }}</NuxtLink>
+    </div>
     <!-- Registration Closed -->
     <div
-      v-if="
+      v-else-if="
         !status?.registrationOpen &&
         !status?.inviteEnabled &&
         !status?.needsSetup
@@ -29,7 +36,7 @@
     <div v-else class="bg-bg-secondary border border-border rounded-lg p-6">
       <h2 class="text-lg font-semibold mb-6">
         {{
-          status?.needsSetup
+          status?.launch ? t('plugins.reserve') : status?.needsSetup
             ? t('auth.register.createAdminAccount')
             : !status?.registrationOpen && status?.inviteEnabled
               ? t('auth.register.inviteOnlyTitle')
@@ -47,6 +54,7 @@
         </p>
       </div>
 
+      <p v-if="status?.launch" class="mb-4 text-sm">{{ t('plugins.wait') }}</p>
       <!-- ZKE Warning -->
       <div class="mb-6 p-3 bg-red-500/10 border border-red-500/20 rounded">
         <p class="text-red-400 text-sm">
@@ -235,7 +243,7 @@
           <span v-else>{{
             status?.needsSetup
               ? t('auth.register.createAdminAccount')
-              : t('auth.register.createAccount')
+              : status?.launch ? t('plugins.reserve') : t('auth.register.createAccount')
           }}</span>
         </button>
         <!-- Honeypot: invisible to people, filled by bots (server/utils/honeypot.ts) -->
@@ -279,6 +287,7 @@ definePageMeta({
 const { t } = useI18n();
 const { fetch: fetchSession } = useUserSession();
 const router = useRouter();
+const opens = ref('');
 
 const { data: status } = await useFetch('/api/auth/status');
 const { data: paidInfo } = await useFetch('/api/payment/info');
@@ -389,10 +398,14 @@ async function handleRegister() {
       },
     });
 
+    if (!result.user && result.reservedUntil) {
+      opens.value = new Date(result.reservedUntil).toISOString();
+      return;
+    }
     // Refresh session and redirect
     await fetchSession();
     // Paid registration: locked until the payment is confirmed
-    router.push(result.user.paymentPending ? '/auth/payment' : '/');
+    router.push(result.user?.paymentPending ? '/auth/payment' : '/');
   } catch (err: any) {
     error.value = err.data?.message || t('auth.register.failed');
   } finally {

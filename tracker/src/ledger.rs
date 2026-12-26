@@ -268,6 +268,8 @@ async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
     let mut client = pool.get().await.map_err(|e| e.to_string())?;
     let tx = client.transaction().await.map_err(|e| e.to_string())?;
 
+    // Eligibility is decided at announce time. A pause between accepting
+    // contributions and flushing them must not discard the accepted batch.
     if !pending.daily_seed.is_empty() {
         let mut user_ids = Vec::with_capacity(pending.daily_seed.len());
         let mut days = Vec::with_capacity(pending.daily_seed.len());
@@ -383,6 +385,41 @@ pub async fn create_hnr_entry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires a test DATABASE_URL and DB_POOL_MAX=1 for temporary tables"]
+    async fn pause_preserves_already_accepted_quest_activity() {
+        assert_eq!(std::env::var("DB_POOL_MAX").as_deref(), Ok("1"));
+        assert!(std::env::var("DATABASE_URL").is_ok());
+        let pool = crate::db::pool().unwrap();
+        let db = pool.get().await.unwrap();
+        db.batch_execute(
+            "CREATE TEMP TABLE settings (key text, value text);
+             CREATE TEMP TABLE users (id text PRIMARY KEY, is_banned boolean);
+             CREATE TEMP TABLE member_daily_activity (user_id text, day date, seed_seconds bigint, UNIQUE(user_id, day));
+             INSERT INTO users VALUES ('u1', false);
+             INSERT INTO settings VALUES ('streaks_mode', 'off');",
+        ).await.unwrap();
+        drop(db);
+
+        let ledger = Ledger::default();
+        let id = Arc::from("u1");
+        ledger.add_daily_seed(&id, 1, 100);
+        ledger.flush(&pool).await.unwrap();
+        let db = pool.get().await.unwrap();
+        db.batch_execute("UPDATE settings SET value = 'trophies_only'")
+            .await
+            .unwrap();
+        drop(db);
+        ledger.add_daily_seed(&id, 1, 30);
+        ledger.flush(&pool).await.unwrap();
+        let db = pool.get().await.unwrap();
+        let row = db
+            .query_one("SELECT seed_seconds FROM member_daily_activity", &[])
+            .await
+            .unwrap();
+        assert_eq!(row.get::<_, i64>(0), 130);
+    }
 
     #[test]
     fn merges_deltas_and_restores() {

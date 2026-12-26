@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitepress'
 
-const adminPages = 'admin|roles|invitations|canary-signing|moderation|maintenance|warrant-canary|federation|appearance|paid-registration|safeguards'
+const adminPages = 'admin|roles|invitations|canary-signing|moderation|maintenance|warrant-canary|federation|appearance|plugins|paid-registration|safeguards'
 
 function section(text: string, pages: Record<string, string>, collapsed = false) {
   return {
@@ -54,6 +54,7 @@ export default defineConfig({
         'canary-signing': 'Sign & verify a canary',
         federation: 'Federation',
         appearance: 'Appearance',
+        plugins: 'Built-in plugins',
         'paid-registration': 'Paid registration',
         safeguards: 'Community safeguards',
       }),

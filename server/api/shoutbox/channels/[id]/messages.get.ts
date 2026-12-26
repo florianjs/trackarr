@@ -11,7 +11,7 @@ const querySchema = z.object({
   // Version the client already has: answer without messages if unchanged
   v: z.string().max(16).optional(),
   before: z.iso.datetime().optional(),
-});
+}).strict();
 
 /**
  * GET /api/shoutbox/channels/:id/messages

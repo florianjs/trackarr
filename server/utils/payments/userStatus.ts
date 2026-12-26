@@ -15,7 +15,7 @@ export async function requirePaymentSession(event: H3Event) {
 export async function paymentStatus(userId: string) {
   const config = await getPaidRegistration();
   const [user] = await db
-    .select({ paymentPending: users.paymentPending, createdAt: users.createdAt })
+    .select({ paymentPending: users.paymentPending, createdAt: users.createdAt, reservedUntil: users.reservedUntil })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -25,7 +25,7 @@ export async function paymentStatus(userId: string) {
   return {
     paymentPending: user.paymentPending,
     // Unpaid accounts on which nothing arrived are deleted after this date
-    deadline: new Date(user.createdAt.getTime() + config.pendingDays * 86_400_000),
+    deadline: new Date(Math.max(user.createdAt.getTime(), user.reservedUntil ?? 0) + config.pendingDays * 86_400_000),
     options: offeredCurrencies(config).map((currency) => ({
       currency,
       price: config[currency].price,

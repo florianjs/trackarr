@@ -36,8 +36,8 @@ export async function requireShoutboxEnabled(): Promise<void> {
 
 /** Enabled shoutbox + signed-in member, with the role used by channel access */
 export async function requireShoutViewer(event: H3Event): Promise<ShoutViewer> {
-  await requireShoutboxEnabled();
   const { user } = await requireAuthSession(event);
+  await requireShoutboxEnabled();
   // Loaded with the auth state on every request: no extra query per poll
   const { roleId } = event.context.authUser as AuthUserState;
   return {

@@ -474,6 +474,8 @@ export const RATE_LIMITS = {
   // Download - moderate
   download: { windowSec: 60, maxRequests: 20, prefix: 'dl' },
 
+  pollVote: { windowSec: 60, maxRequests: 20, prefix: 'poll-vote' },
+
   // Watchlist buttons - quick clicks down a list, without auto-blacklist
   watchlist: { windowSec: 60, maxRequests: 60, prefix: 'watch' },
 

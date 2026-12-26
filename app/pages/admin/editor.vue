@@ -53,6 +53,7 @@
         <template v-if="block">
           <h2><Icon :name="blockIcon(block.id)" />{{ blockLabel(block.id) }}</h2>
           <p v-if="shown && block.visible && !shown.includes(block.id)" class="note">{{ t('appearance.editor.nothing') }}</p>
+          <NuxtLink v-if="isPlugin(block.id)" to="/admin/plugins" target="_blank" class="note underline">{{ t('plugins.nav.label') }} ↗</NuxtLink>
           <p v-if="block.id === 'quests'" class="note">{{ t('quests.preview') }}</p>
           <p v-if="block.id === 'shoutbox'" class="note warn">{{ t('appearance.layout.shoutboxWarning') }}</p>
           <label class="row">{{ t('appearance.editor.visible') }}
@@ -98,6 +99,7 @@
 <script setup lang="ts">
 import { useElementSize, useEventListener, watchDebounced } from '@vueuse/core';
 import { useNotificationStore } from '~/stores/notifications';
+import { isPlugin } from '~~/shared/utils/sitePlugins';
 import { keyId, onFrameMessage, type CanvasMessage, type EditorMessage } from '~/utils/siteEditor';
 import { FULL_WIDTH_BLOCKS, HOME_HEADERS, homeSections, type Appearance, type HomeBlock, type HomeSettings } from '~~/shared/utils/appearance';
 import { blockOptions, cleanOptions } from '~~/shared/utils/homeOptions';

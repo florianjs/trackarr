@@ -1,3 +1,4 @@
+import { getLaunch } from '../../utils/sitePlugins';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { users } from '../../db/schema';
@@ -106,6 +107,13 @@ export default defineEventHandler(async (event) => {
   return {
     // If no users exist, show setup page
     needsSetup: !hasUsers,
+    // A broken poster must not lock people out of login or recovery.
+    // Registration still checks the launch inside its own transaction.
+    launch: hasUsers && !publicUser ? await db.transaction(async tx => {
+      // Cancel the query in PostgreSQL even if a migration holds the table.
+      await tx.execute(sql`set local statement_timeout = '500ms'`);
+      return getLaunch(tx);
+    }).catch(() => null) : null,
     // Current user info (null if not logged in) - passkey excluded
     user: publicUser,
     // Whether new registrations are allowed

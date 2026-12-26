@@ -189,6 +189,8 @@ export const users = pgTable(
     isModerator: boolean('is_moderator').default(false).notNull(),
     isBanned: boolean('is_banned').default(false).notNull(),
     // Paid registration: locked until the sign-up payment is confirmed on-chain
+    // UTC milliseconds. Null for accounts created outside pre-registration.
+    reservedUntil: bigint('reserved_until', { mode: 'number' }),
     paymentPending: boolean('payment_pending').default(false).notNull(),
     // Multi-account guard: held while sharing an IP with another account,
     // until staff approve an appeal (then exempt from the check)
@@ -1402,3 +1404,15 @@ export const watchlist = pgTable('watchlist', {
   index('watchlist_torrent_ref_idx').on(table.torrentId),
   index('watchlist_uploader_ref_idx').on(table.uploaderId),
 ]);
+
+export const sitePlugins = pgTable('site_plugins', {
+  id: text('id').primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  revision: integer('revision').notNull(),
+  config: jsonb('config').notNull(),
+});
+
+export const pollVotes = pgTable('poll_votes', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  choice: text('choice').notNull(),
+});

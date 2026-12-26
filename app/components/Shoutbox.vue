@@ -1,5 +1,6 @@
 <template>
-  <section ref="root" class="chat" :class="{ embedded }" :aria-label="t('shoutbox.title')">
+  <p v-if="disabled && !embedded" class="card p-5 text-text-secondary" role="status">{{ t('shoutbox.title') }} · {{ t('common.disabled') }}</p>
+  <section v-else-if="!disabled" ref="root" class="chat" :class="{ embedded }" :aria-label="t('shoutbox.title')">
     <aside class="rooms card">
       <component :is="embedded ? 'h2' : 'h1'" class="room-title flex items-center gap-2 font-semibold text-xl">
         <Icon name="ph:chats-circle-duotone" class="text-free text-2xl" />
@@ -244,6 +245,7 @@ const { t, locale } = useI18n();
 const { user } = useUserSession();
 const route = useRoute();
 
+const disabled = ref(false);
 const channels = ref<Channel[]>([]);
 const mutedUntil = ref<string | null>(null);
 const activeId = ref<string | null>(null);
@@ -292,6 +294,11 @@ function canMute(m: Shout): boolean {
 async function loadChannels() {
   try {
     const data = await $fetch<{ channels: Channel[]; mutedUntil: string | null }>('/api/shoutbox/channels');
+    if (disabled.value) {
+      disabled.value = false;
+      loadError.value = '';
+      void refreshNuxtData('shared:/api/branding');
+    }
     channels.value = data.channels;
     mutedUntil.value = data.mutedUntil;
     if (!channels.value.some((c) => c.id === activeId.value)) {
@@ -305,6 +312,18 @@ async function loadChannels() {
         ?? channels.value.find((c) => c.id === saved)?.id ?? channels.value[0]?.id ?? null;
     }
   } catch (err) {
+    // A missing channel can be a permissions change. Only a 404 for the
+    // whole list means the feature is gone. Keep checking for a restart.
+    if ((err as { statusCode?: number }).statusCode === 404) {
+      if (disabled.value) return;
+      disabled.value = true;
+      feedPoll.reset();
+      channels.value = [];
+      activeId.value = null;
+      feed.value = null;
+      void refreshNuxtData('shared:/api/branding');
+      return;
+    }
     loadError.value = apiError(err);
   }
 }
@@ -556,22 +575,23 @@ onMounted(() => {
   // Timers first: if the member leaves before the channels load, onUnmounted
   // still finds and clears them
   poll = setInterval(() => {
-    if (watching() && feedPoll.due()) loadFeed(false);
+    if (!disabled.value && watching() && feedPoll.due()) loadFeed(false);
   }, POLL_MS);
   // Rights, new channels and mutes change rarely
   channelsPoll = setInterval(() => {
-    if (watching()) loadChannels();
+    if (watching() || (disabled.value && document.visibilityState === 'visible')) loadChannels();
   }, 60_000);
   if (!props.embedded) loadChannels();
 });
 watch(onScreen, (visible) => {
   if (props.embedded && visible && !channels.value.length) loadChannels();
 });
-onUnmounted(() => {
+onUnmounted(stopPolling);
+function stopPolling() {
   feedPoll.reset();
   clearInterval(poll);
   clearInterval(channelsPoll);
-});
+}
 </script>
 
 <style scoped>

@@ -53,6 +53,7 @@ export async function authenticateTorznab(
   const users = await db
     .select({
       id: schema.users.id,
+      reservedUntil: schema.users.reservedUntil,
       username: schema.users.username,
       passkey: schema.users.passkey,
       isBanned: schema.users.isBanned,
@@ -67,7 +68,7 @@ export async function authenticateTorznab(
 
   const user = users[0];
 
-  if (!user) {
+  if (!user || (user.reservedUntil && user.reservedUntil > Date.now())) {
     throw createTorznabError(event, TORZNAB_ERRORS.INCORRECT_CREDENTIALS);
   }
 

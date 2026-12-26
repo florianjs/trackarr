@@ -31,6 +31,7 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
     const [user] = await db
       .select({
         id: users.id,
+        reservedUntil: users.reservedUntil,
         isAdmin: users.isAdmin,
         isModerator: users.isModerator,
         isBanned: users.isBanned,
@@ -42,7 +43,7 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
       .from(users)
       .where(eq(users.apiKey, credential.value))
       .limit(1);
-    if (!user) throw createError({ statusCode: 401, message: 'Invalid API key' });
+    if (!user || (user.reservedUntil && user.reservedUntil > Date.now())) throw createError({ statusCode: 401, message: 'Invalid API key' });
     if (user.isBanned) throw createError({ statusCode: 403, message: 'Your account has been banned' });
     if (user.paymentPending) {
       throw createError({ statusCode: 402, message: 'Payment required to activate your account' });

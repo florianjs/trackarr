@@ -5,6 +5,7 @@
  */
 export interface AuthStatusState {
   needsSetup: boolean;
+  launch?: { endsAt: string; reservations: boolean } | null;
   /** When it was read (ms) */
   at: number;
   transfer?: { uploaded: number; downloaded: number } | null;

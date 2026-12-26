@@ -149,7 +149,7 @@ type Draft = Omit<Channel, 'id' | 'description'> & { id?: string; description: s
 
 const { t } = useI18n();
 
-const { data: settings } = await useFetch<{ enabled: boolean }>('/api/admin/shoutbox/settings');
+const { data: settings, refresh: refreshSettings } = await useFetch<{ enabled: boolean }>('/api/admin/shoutbox/settings');
 const { data: channels, refresh } = await useFetch<Channel[]>('/api/admin/shoutbox/channels', { default: () => [] });
 const { data: roles } = await useFetch<Array<{ id: string; name: string; color: string }>>('/api/admin/roles', {
   default: () => [],
@@ -167,7 +167,8 @@ async function run(fn: () => Promise<unknown>) {
     await fn();
     message.value = { ok: true, text: t('shoutbox.admin.saved') };
   } catch (err) {
-    message.value = { ok: false, text: (err as { data?: { message?: string } }).data?.message ?? t('shoutbox.error') };
+    message.value = { ok: false, text: (err as { statusCode?: number }).statusCode === 409
+      ? t('plugins.conflict') : (err as { data?: { message?: string } }).data?.message ?? t('shoutbox.error') };
   } finally {
     saving.value = false;
   }
@@ -180,11 +181,13 @@ function saveSettings() {
     try {
       settings.value = await $fetch<{ enabled: boolean }>('/api/admin/shoutbox/settings', {
         method: 'PUT',
-        body: { enabled },
+        body: { enabled, previous: { enabled: !enabled } },
       });
+      void refreshNuxtData('shared:/api/branding');
     } catch (err) {
       // The checkbox already flipped: put it back to what is saved
       if (settings.value) settings.value.enabled = !enabled;
+      if ((err as { statusCode?: number }).statusCode === 409) await refreshSettings();
       throw err;
     }
   });

@@ -50,12 +50,25 @@ export const milestoneStepSchema = z.object({
 export const milestoneLadderSchema = z.array(milestoneStepSchema).min(1).max(STREAK_MILESTONE_DAYS.length)
   .refine(steps => new Set(steps.map(step => step.days)).size === steps.length, 'Duplicate milestone day');
 
+export const questRulesSchema = z.object({
+  mode: z.enum(STREAKS_MODES),
+  autoClaim: z.boolean(),
+  thresholdSeconds: z.number().int().min(0).max(86400),
+  ladder: milestoneLadderSchema,
+}).strict();
+
 export const questCadenceSchema = z.enum(QUEST_CADENCES);
 export const questMetricSchema = z.enum(QUEST_METRICS);
 
 export function parseStreaksMode(value: string | null | undefined): StreaksMode {
   const mode = value?.trim();
   return (STREAKS_MODES as readonly string[]).includes(mode ?? '') ? mode as StreaksMode : DEFAULT_STREAKS_MODE;
+}
+
+/** A legacy installation already set to off has no previous mode. */
+export function resumeStreaksMode(value: string | null | undefined) {
+  const mode = parseStreaksMode(value);
+  return mode === 'off' ? 'full' : mode;
 }
 
 export function parseAutoClaim(value: string | null | undefined): boolean {

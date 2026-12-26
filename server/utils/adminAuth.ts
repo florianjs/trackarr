@@ -7,6 +7,7 @@ import { isStaffTwoFactorRequired } from './settings';
 import { TWO_FACTOR_SETUP_REQUIRED, staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
 
 export const authUserColumns = {
+  reservedUntil: users.reservedUntil,
   isBanned: users.isBanned,
   paymentPending: users.paymentPending,
   ipHold: users.ipHold,
@@ -29,6 +30,7 @@ export async function readAuthUser(userId: string) {
 }
 
 export interface AuthUserState {
+  reservedUntil?: number | null;
   isBanned: boolean;
   paymentPending: boolean;
   ipHold: boolean;
@@ -83,6 +85,8 @@ export async function requireAuthSession(
     await clearUserSession(event);
     throw sessionRejection(check);
   }
+
+  if (dbUser.reservedUntil && dbUser.reservedUntil > Date.now()) throw createError({ statusCode: 423, message: 'Account reserved' });
 
   if (dbUser.paymentPending && !options.allowPaymentPending) {
     throw createError({ statusCode: 402, message: 'Payment required to activate your account' });

@@ -169,7 +169,9 @@ impl Lookups {
             "SELECT u.id, u.is_banned, u.is_admin, u.is_moderator, u.uploaded, u.downloaded,
                     u.ip_hold, u.payment_pending
              FROM unnest($1::text[]) WITH ORDINALITY AS k(passkey, n)
-             LEFT JOIN users u ON u.passkey = k.passkey ORDER BY k.n",
+             LEFT JOIN users u ON u.passkey = k.passkey
+               AND (u.reserved_until IS NULL OR u.reserved_until <= extract(epoch from now()) * 1000)
+             ORDER BY k.n",
             &[&keys],
         )
         .await?;

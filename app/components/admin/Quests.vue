@@ -132,7 +132,9 @@ async function perform(action: () => Promise<void>) {
     await action();
     notices.success(t('common.saved'));
   } catch (e) {
-    error.value = (e as { statusCode?: number }).statusCode === 400 ? t('quests.builder.recheck') : t('common.error');
+    const status = (e as { statusCode?: number }).statusCode;
+    if (status === 409) await refreshSettings();
+    error.value = t(status === 409 ? 'plugins.conflict' : status === 400 ? 'quests.builder.recheck' : 'common.error');
     notices.error(error.value);
     await refresh();
     await refreshPrizes();
@@ -140,7 +142,8 @@ async function perform(action: () => Promise<void>) {
 }
 function saveRules(body: QuestRules) {
   return perform(async () => {
-    await $fetch('/api/admin/quests/settings', { method: 'PUT', body });
+    await $fetch('/api/admin/quests/settings', { method: 'PUT', body: { ...body, previous: settings.value } });
+    void refreshNuxtData('shared:/api/branding');
     await refreshSettings();
   });
 }

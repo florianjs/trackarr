@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SITE_PLUGINS } from '../../shared/utils/sitePlugins';
 import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
@@ -16,8 +17,8 @@ import {
 import { changeBonusPoints, type Tx } from './bonus';
 import {
   SETTINGS_KEYS,
-  getBonusSettings,
-  getSetting,
+  questResumePreference,
+  getSettingsFresh,
   getSettingFresh,
   setSetting,
   type SettingsExecutor,
@@ -34,12 +35,12 @@ import {
   effectiveReward,
   effectiveRewardsMode,
   isQualifiedSeedDay,
-  milestoneLadderSchema,
   nextMilestone,
   normalizeMilestoneLadder,
   parseAutoClaim,
   parseMilestoneLadder,
   parseStreaksMode,
+  resumeStreaksMode,
   parseThresholdSeconds,
   pendingMilestoneGrants,
   periodBounds,
@@ -69,26 +70,23 @@ export interface QuestSettings {
 }
 
 export async function getQuestSettings(executor: SettingsExecutor = db): Promise<QuestSettings> {
-  const [mode, autoClaim, threshold, ladder] = await Promise.all([
-    getSetting(SETTINGS_KEYS.STREAKS_MODE, executor),
-    getSetting(SETTINGS_KEYS.QUESTS_AUTO_CLAIM, executor),
-    getSetting(SETTINGS_KEYS.STREAK_THRESHOLD_SECONDS, executor),
-    getSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, executor),
-  ]);
+  const { STREAKS_MODE, QUESTS_AUTO_CLAIM, STREAK_THRESHOLD_SECONDS, STREAK_MILESTONE_LADDER } = SETTINGS_KEYS;
+  const values = await getSettingsFresh([
+    STREAKS_MODE, QUESTS_AUTO_CLAIM, STREAK_THRESHOLD_SECONDS, STREAK_MILESTONE_LADDER,
+  ], executor);
   return {
-    mode: parseStreaksMode(mode),
-    autoClaim: parseAutoClaim(autoClaim),
-    thresholdSeconds: parseThresholdSeconds(threshold),
-    ladder: parseMilestoneLadder(ladder),
+    mode: parseStreaksMode(values.get(STREAKS_MODE)),
+    autoClaim: parseAutoClaim(values.get(QUESTS_AUTO_CLAIM)),
+    thresholdSeconds: parseThresholdSeconds(values.get(STREAK_THRESHOLD_SECONDS)),
+    ladder: parseMilestoneLadder(values.get(STREAK_MILESTONE_LADDER)),
   };
 }
 
-export const questSettingsInputSchema = z.object({
-  mode: z.enum(STREAKS_MODES),
-  autoClaim: z.boolean(),
-  thresholdSeconds: z.number().int().min(0).max(86400),
-  ladder: milestoneLadderSchema,
-}).strict();
+const questRulesSchema = SITE_PLUGINS.quests.schema;
+export const questSettingsInputSchema = z.union([
+  questRulesSchema.extend({ previous: questRulesSchema }),
+  z.object({ enabled: z.boolean(), expectedMode: z.enum(STREAKS_MODES) }).strict(),
+]);
 
 export const questInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -173,10 +171,32 @@ export async function saveQuestSettings(
   tx: Tx,
   input: z.infer<typeof questSettingsInputSchema>
 ): Promise<QuestSettings> {
-  const ladder = normalizeMilestoneLadder(input.ladder);
   await lockQuestRewards(tx);
+  const current = parseStreaksMode(await getSettingFresh(SETTINGS_KEYS.STREAKS_MODE, tx));
+  // Both entry points remember the configured mode, even when bonus points
+  // are temporarily disabled and the effective mode is trophies only.
+  const stale = 'enabled' in input
+    ? current !== input.expectedMode
+    : JSON.stringify(await getQuestSettings(tx)) !== JSON.stringify(input.previous);
+  if (stale) {
+    throw createError({ statusCode: 409, message: 'Quest settings changed. Refresh and try again.' });
+  }
+  const updatedAt = new Date();
+  if (current !== 'off' && ('enabled' in input ? !input.enabled : input.mode === 'off')) {
+    await setSetting(SETTINGS_KEYS.STREAKS_RESUME_MODE, current, tx, updatedAt);
+  }
+  if ('enabled' in input) {
+    if (input.enabled !== (current !== 'off')) {
+      const mode = input.enabled
+        ? resumeStreaksMode(await questResumePreference(tx))
+        : 'off';
+      await setSetting(SETTINGS_KEYS.STREAKS_MODE, mode, tx, updatedAt);
+    }
+    return getQuestSettings(tx);
+  }
+  const ladder = normalizeMilestoneLadder(input.ladder);
   await validateRewardAssignments(tx, { ladder });
-  await setSetting(SETTINGS_KEYS.STREAKS_MODE, input.mode, tx);
+  if (input.mode !== current) await setSetting(SETTINGS_KEYS.STREAKS_MODE, input.mode, tx, updatedAt);
   await setSetting(SETTINGS_KEYS.QUESTS_AUTO_CLAIM, String(input.autoClaim), tx);
   await setSetting(SETTINGS_KEYS.STREAK_THRESHOLD_SECONDS, String(input.thresholdSeconds), tx);
   await setSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, serializeMilestoneLadder(ladder), tx);
@@ -405,8 +425,8 @@ export async function evaluateMemberQuests(
   // Quests live on the trophies page: both are off together
   await requireTrophies(tx);
   const settings = await getQuestSettings(tx);
-  const bonus = await getBonusSettings(tx);
-  const mode = effectiveRewardsMode(settings.mode, bonus.enabled);
+  const bonusEnabled = await getSettingFresh(SETTINGS_KEYS.BONUS_ENABLED, tx) !== 'false';
+  const mode = effectiveRewardsMode(settings.mode, bonusEnabled);
   if (!mode) throw createError({ statusCode: 404 });
 
   if (!await lockMember(tx, userId)) throw createError({ statusCode: 403 });
@@ -549,7 +569,7 @@ export async function evaluateMemberQuests(
   return {
     memberId: userId,
     mode,
-    bonusEnabled: bonus.enabled,
+    bonusEnabled,
     autoClaim: settings.autoClaim,
     thresholdSeconds: settings.thresholdSeconds,
     streak: {

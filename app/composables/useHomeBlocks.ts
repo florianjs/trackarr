@@ -1,7 +1,9 @@
+import { SITE_PLUGINS } from '~~/shared/utils/sitePlugins';
 import type { HomeBlock } from '~~/shared/utils/appearance';
 import { isShelf } from '~~/shared/utils/homeOptions';
 
 const BLOCKS: Record<Exclude<HomeBlock, 'shelf2' | 'shelf3' | 'shelf4'>, [label: string, icon: string]> = {
+  polls:['plugins.polls', SITE_PLUGINS.polls.icon], countdown:['plugins.countdown', SITE_PLUGINS.countdown.icon],
   hero:['appearance.home.featured','projector-screen'], account:['appearance.home.hideAccount','user-circle'],
   shelf:['appearance.home.latest','film-strip'], downloads:['appearance.home.downloads','download-simple'],
   comments:['appearance.home.discussed','chats'], welcome:['admin.branding.welcomeMessage','megaphone'],
