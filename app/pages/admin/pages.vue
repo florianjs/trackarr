@@ -9,6 +9,9 @@
       </select>
       <button class="btn btn-secondary" @click="start('blank')">＋ {{ t('common.create') }}</button>
       <button v-if="current" class="btn btn-ghost" @click="duplicate">{{ t('sitePages.duplicate') }}</button>
+      <button class="btn btn-ghost" @click="download"><Icon name="ph:download-simple" />{{ t('appearance.themeFile.export') }}</button>
+      <button class="btn btn-ghost" @click="picker?.click()"><Icon name="ph:upload-simple" />{{ t('appearance.themeFile.import') }}</button>
+      <input ref="picker" type="file" accept=".json,application/json" class="hidden" :aria-label="t('appearance.themeFile.import')" @change="openFile" />
       <span class="ms-auto text-sm text-text-secondary" role="status">{{ dirty ? t('appearance.unsaved') : notice }}</span>
       <button class="btn btn-secondary" :disabled="busy || !dirty" @click="save('save')">{{ t('sitePages.save') }}</button>
       <button class="btn btn-primary" :disabled="busy" @click="save('publish')"><Icon name="ph:broadcast" />{{ t('appearance.home.publish') }}</button>
@@ -16,6 +19,11 @@
     <div v-if="error || problem" class="card p-4 text-sm" role="alert">
       {{ t(problem || 'plugins.failed') }}
       <button class="underline" @click="reload">{{ t('common.refresh') }}</button>
+    </div>
+    <div v-if="opened" class="card p-4 text-sm space-y-1" role="status">
+      <p>{{ t('sitePages.file.opened') }}</p>
+      <p v-if="opened.skipped">{{ t('sitePages.file.skipped', { count: opened.skipped }) }}</p>
+      <p v-if="opened.categories">{{ t('sitePages.file.categories', { count: opened.categories }) }}</p>
     </div>
     <div class="workspace" :inert="busy">
       <aside class="card">
@@ -94,6 +102,7 @@
 import { SCENES } from '~~/shared/utils/scenes';
 import { APPEARANCE_LOCALES } from '~~/shared/utils/appearance';
 import { PAGE_ROLES, pageAllowed, pageSchema, pageText, type PageEdit, type PageDraft, type PageRole, type PageChange, type PageView } from '~~/shared/utils/sitePages';
+import { MAX_PAGE_FILE_SIZE, openPageFile, pageFile, type OpenedPage } from '~~/shared/utils/pageFile';
 import { pageTemplate } from '~/utils/pageTemplates';
 definePageMeta({ middleware: 'admin' });
 const { t, locale, locales } = useI18n();
@@ -117,6 +126,7 @@ const busy = ref(false);
 const notice = ref('');
 const problem = ref('');
 const previewMessage = ref('sitePages.instructions');
+const opened = ref<Omit<OpenedPage, 'draft'>>();
 const canLeave = () => !busy.value && (!dirty.value || window.confirm(t('appearance.editor.leave')));
 onBeforeRouteLeave(canLeave);
 function load(row?: PageEdit) {
@@ -126,6 +136,7 @@ function load(row?: PageEdit) {
   language.value = draft.value.fallback;
   role.value = draft.value.audience;
   notice.value = problem.value = '';
+  opened.value = undefined;
 }
 if (pages.value?.length) load(pages.value[0]);
 function open(input: HTMLSelectElement) {
@@ -144,6 +155,32 @@ function duplicate() {
   original.value = '';
   problem.value = '';
 }
+// ---- Page files: made and read here, an import is a new draft until saved
+const picker = ref<HTMLInputElement>();
+function download() {
+  const page = pageSchema.safeParse(draft.value);
+  problem.value = page.success ? '' : 'sitePages.instructions';
+  if (!page.success) return;
+  const url = URL.createObjectURL(new Blob([pageFile(page.data)], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: `trackarr-page-${page.data.slug}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function openFile() {
+  const file = picker.value?.files?.[0];
+  if (!file) return;
+  const text = file.size <= MAX_PAGE_FILE_SIZE ? await file.text().catch(() => '') : '';
+  if (picker.value) picker.value.value = ''; // The same file can be chosen again
+  const taken = new Set((pages.value ?? []).flatMap(row => [row.draft.slug, row.liveSlug ?? '']));
+  const page = openPageFile(text, taken);
+  if (!page) { problem.value = 'sitePages.file.invalid'; return; }
+  if (!canLeave()) return;
+  load();
+  draft.value = page.draft;
+  language.value = page.draft.fallback;
+  role.value = page.draft.audience;
+  opened.value = { skipped: page.skipped, categories: page.categories };
+}
+
 async function reload() {
   if (!canLeave()) return;
   const id = current.value?.id;
