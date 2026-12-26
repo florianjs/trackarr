@@ -10,6 +10,7 @@
       </p>
     </div>
 
+    <NuxtLink v-if="status?.launch" class="block mb-5 text-center underline" to="/launch">{{ t('plugins.launch') }}</NuxtLink>
     <form @submit.prevent="handleLogin" class="space-y-4">
       <!-- Hidden during the code step; what was typed stays in `form` -->
       <div v-if="!codeStep">
@@ -117,7 +118,7 @@
     </form>
 
     <div
-      v-if="status?.registrationOpen"
+      v-if="status?.registrationOpen && (!status.launch || status.launch.reservations)"
       class="mt-6 pt-6 border-t border-border text-center"
     >
       <p class="text-text-muted text-sm">
@@ -217,6 +218,10 @@ async function handleLogin() {
     await fetchSession();
     router.push('/');
   } catch (err: any) {
+    if (err.data?.data?.code === 'PRE_LAUNCH') {
+      await navigateTo('/launch');
+      return;
+    }
     const twoFactor = loginTwoFactorState(err);
     if (twoFactor) {
       // 'required': the password was right, show the code field (no error).

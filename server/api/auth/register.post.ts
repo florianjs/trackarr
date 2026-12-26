@@ -22,10 +22,7 @@ import { validateBody, registerSchema } from '../../utils/schemas';
 import { verifyPoWSolution } from '../../utils/pow';
 import { getClientIP, protectEndpoint } from '../../utils/rateLimit';
 import { detectSharedIp, lockSharedIp, recordSharedIpPeers } from '../../utils/multiAccount';
-
-// Serializes registrations so the first-user (admin) check and invite
-// consumption cannot race.
-const REGISTER_LOCK_ID = 7_202_601;
+import { getLaunch, REGISTRATION_LOCK } from '../../utils/sitePlugins';
 
 /**
  * POST /api/auth/register
@@ -183,8 +180,14 @@ export default defineEventHandler(async (event) => {
 
   const storedLastIp = shouldStoreLastLoginIp() ? clientIp : null;
 
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(${REGISTER_LOCK_ID})`);
+  const reservedUntil = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK})`);
+
+    const launch = isFirstUser ? null : await getLaunch(tx);
+    if (launch && !launch.reservations) {
+      throw createError({ statusCode: 403, message: 'Pre-registration is closed' });
+    }
+    const opens = launch ? Date.parse(launch.endsAt) : null;
 
     // Another account already uses this IP (serialized with sign-ins from it)
     if (!isFirstUser) {
@@ -223,6 +226,7 @@ export default defineEventHandler(async (event) => {
       authSalt: body.authSalt,
       authVerifier,
       passkey,
+      reservedUntil: opens,
       isAdmin: isFirstUser,
       isModerator: false,
       lastIp: storedLastIp,
@@ -263,7 +267,11 @@ export default defineEventHandler(async (event) => {
         });
       }
     }
+    return opens;
   });
+
+  // No session, credentials or tracker access before launch.
+  if (reservedUntil) return { success: true, reservedUntil, isFirstUser: false, user: null };
 
   // If first user, close registration by default
   if (isFirstUser) {
@@ -288,6 +296,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     success: true,
+    reservedUntil: null,
     isFirstUser,
     user: {
       id: userId,

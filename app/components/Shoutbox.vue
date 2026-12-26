@@ -1,5 +1,6 @@
 <template>
-  <section ref="root" class="chat" :class="{ embedded }" :aria-label="t('shoutbox.title')">
+  <p v-if="disabled && !embedded" class="card p-5 text-text-secondary" role="status">{{ t('shoutbox.title') }} · {{ t('common.disabled') }}</p>
+  <section v-else-if="!disabled" ref="root" class="chat" :class="{ embedded }" :aria-label="t('shoutbox.title')">
     <aside class="rooms card">
       <component :is="embedded ? 'h2' : 'h1'" class="room-title flex items-center gap-2 font-semibold text-xl">
         <Icon name="ph:chats-circle-duotone" class="text-free text-2xl" />
@@ -244,6 +245,7 @@ const { t, locale } = useI18n();
 const { user } = useUserSession();
 const route = useRoute();
 
+const disabled = ref(false);
 const channels = ref<Channel[]>([]);
 const mutedUntil = ref<string | null>(null);
 const activeId = ref<string | null>(null);
@@ -290,8 +292,10 @@ function canMute(m: Shout): boolean {
 // ---------------------------------------------------------------------------
 
 async function loadChannels() {
+  if (disabled.value) return;
   try {
     const data = await $fetch<{ channels: Channel[]; mutedUntil: string | null }>('/api/shoutbox/channels');
+    if (disabled.value) return;
     channels.value = data.channels;
     mutedUntil.value = data.mutedUntil;
     if (!channels.value.some((c) => c.id === activeId.value)) {
@@ -305,6 +309,17 @@ async function loadChannels() {
         ?? channels.value.find((c) => c.id === saved)?.id ?? channels.value[0]?.id ?? null;
     }
   } catch (err) {
+    // A missing channel can be a permissions change. Only a 404 for the
+    // whole list means the feature is gone. Stop both timers in this tab.
+    if ((err as { statusCode?: number }).statusCode === 404) {
+      disabled.value = true;
+      stopPolling();
+      channels.value = [];
+      activeId.value = null;
+      feed.value = null;
+      void refreshNuxtData('shared:/api/branding');
+      return;
+    }
     loadError.value = apiError(err);
   }
 }
@@ -567,11 +582,12 @@ onMounted(() => {
 watch(onScreen, (visible) => {
   if (props.embedded && visible && !channels.value.length) loadChannels();
 });
-onUnmounted(() => {
+onUnmounted(stopPolling);
+function stopPolling() {
   feedPoll.reset();
   clearInterval(poll);
   clearInterval(channelsPoll);
-});
+}
 </script>
 
 <style scoped>

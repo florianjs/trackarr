@@ -1,6 +1,6 @@
 import { isDemoMode } from './demo';
 import { DEFAULT_AUTH_SUBTITLE, resolveSiteLogo } from '../../shared/utils/brand';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
 import { clampArtworkBatchLimit, DEFAULT_ARTWORK_CREDITS_VISIBLE } from '../../shared/utils/artworkEnrichment';
@@ -88,6 +88,7 @@ export const SETTINGS_KEYS = {
   PROFILE_COSMETICS: 'profile_cosmetics',
   // Seed streaks & quests (issue #265)
   STREAKS_MODE: 'streaks_mode',
+  STREAKS_RESUME_MODE: 'streaks_resume_mode',
   QUESTS_AUTO_CLAIM: 'quests_auto_claim',
   STREAK_THRESHOLD_SECONDS: 'streak_threshold_seconds',
   STREAK_MILESTONE_LADDER: 'streak_milestone_ladder',
@@ -190,6 +191,13 @@ export async function getSettingFresh(
 ): Promise<string | null> {
   const result = await executor.select().from(settings).where(eq(settings.key, key)).limit(1);
   return result[0]?.value ?? null;
+}
+
+/** Read related flags from one database snapshot, including on a second replica. */
+export async function getSettingsFresh(keys: string[], executor: SettingsExecutor = db) {
+  const rows = await executor.select({ key: settings.key, value: settings.value })
+    .from(settings).where(inArray(settings.key, keys));
+  return new Map(rows.map(row => [row.key, row.value]));
 }
 
 /**
@@ -367,11 +375,13 @@ export async function setNoRolePermissions(permissions: NoRolePermissions): Prom
   await setSetting(SETTINGS_KEYS.NO_ROLE_PERMISSIONS, JSON.stringify(permissions));
 }
 
-/**
- * Check if the shoutbox is enabled (on by default)
- */
+export function shoutboxAllowed(value: string | null | undefined) {
+  return !isDemoMode() && value !== 'false';
+}
+
+/** Check the committed setting, including for polls on another replica. */
 export async function isShoutboxEnabled(): Promise<boolean> {
-  return !isDemoMode() && (await getSetting(SETTINGS_KEYS.SHOUTBOX_ENABLED)) !== 'false';
+  return shoutboxAllowed(await getSettingFresh(SETTINGS_KEYS.SHOUTBOX_ENABLED));
 }
 
 /**

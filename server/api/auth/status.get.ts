@@ -1,3 +1,4 @@
+import { getLaunch } from '../../utils/sitePlugins';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { users } from '../../db/schema';
@@ -106,6 +107,7 @@ export default defineEventHandler(async (event) => {
   return {
     // If no users exist, show setup page
     needsSetup: !hasUsers,
+    launch: hasUsers && !publicUser ? await getLaunch() : null,
     // Current user info (null if not logged in) - passkey excluded
     user: publicUser,
     // Whether new registrations are allowed

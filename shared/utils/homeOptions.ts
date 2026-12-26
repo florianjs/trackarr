@@ -109,6 +109,8 @@ export const BLOCK_OPTIONS = {
   welcome: { tone: pick(['plain', 'accent', 'warning'], 'plain'), icons: toggle(true), align: pick(['start', 'center'], 'start'), ...placed },
   quests: { questBackdrop: { kind: 'backdrop', default: 'beacon' }, ...linked, density: pick(['comfortable', 'compact'], 'comfortable'), ...placed },
   online: { ...titled, count: range(5, 50, 20), ...placed },
+  polls: placed,
+  countdown: placed,
   shoutbox: { height: pick(SIZES, 'medium'), ...placed },
 } as const satisfies Record<string, Record<string, Field>>;
 
