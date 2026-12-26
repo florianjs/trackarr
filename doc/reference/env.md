@@ -80,6 +80,7 @@ Accepted retention exception: alerts keep the client address in the Redis inbox 
 | `ENABLE_DEV_ALERTS`    | Send webhooks outside production too                                               | `false` |
 | `HONEYPOT_BAN`         | `false`: honeypot paths (`/wp-admin`, `/.env`, `*.php`…) only alert, without blocking the IP (otherwise each probe blocks it for 5 min) | `true` |
 | `STORE_LAST_LOGIN_IP`  | `false`: do not store `users.last_ip` on registration or login (addresses already stored are erased when the server starts; existing address bans remain removable on unban). Disables the multi-account guard and new "ban user and their last IP" address bans | `true` |
+| `BROWSER_CACHE_SECONDS` | How long an open tab keeps the categories and the description policy before asking again, in seconds. `0`: on every page; `3600` at most. A higher value sends fewer requests, but a change made by an admin takes longer to show in open tabs | `300` |
 | `UPDATE_CHECK`         | `false`: never read the release list on GitHub. The admin panel then shows no update notice, security updates included | `true` |
 
 `IP_HASH_SECRET` must be at least 32 random characters in production and identical on every app node and the tracker. Address hashes are scoped to the UTC date (`YYYY-MM-DD:<ip>`) and cannot be correlated across days. Rotation is manual, not scheduled: replace the value everywhere and restart the app nodes and tracker together.
