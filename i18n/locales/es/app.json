@@ -1473,16 +1473,20 @@
     "providerRateLimited": "El proveedor limita las solicitudes. Se añadieron {count} imagen(es) antes de la pausa.",
     "saved": "Configuración de enriquecimiento guardada",
     "failed": "No se pudo actualizar la configuración de enriquecimiento",
+    "settingsUnavailable": "Los ajustes de enriquecimiento no están disponibles.",
+    "scanFailed": "No se pudo ejecutar el análisis.",
+    "scanBlocked": "El análisis no está disponible mientras la protección de emergencia está activa.",
     "scanStatus": {
       "title": "Actividad de análisis",
       "idle": "No hay análisis en curso",
       "suspending": "Pausa en curso",
       "modeNone": "En espera de un análisis",
       "modes": { "manual": "Análisis manual", "automatic": "Análisis automático" },
-      "states": { "running": "En curso", "completed": "Terminado", "paused": "En pausa", "rate_limited": "En espera del proveedor", "failed": "Interrumpido" },
+      "states": { "running": "En curso", "completed": "Terminado", "paused": "En pausa", "rate_limited": "En espera del proveedor", "failed": "Interrumpido", "incomplete": "Incompleto" },
       "idleDescription": "El próximo análisis automático usará el presupuesto horario disponible.",
       "pausedDescription": "Los análisis están en pausa para toda la administración.",
       "suspendingDescription": "El análisis actual termina su publicación y los siguientes quedarán en pausa.",
+      "incompleteDescription": "Este pase alcanzó un límite. Se reanudará automáticamente.",
       "descriptions": {
         "running": "Las publicaciones aptas se revisan progresivamente.",
         "completed": "El último análisis terminó su lote.",
@@ -1497,7 +1501,9 @@
       "resume": "Reanudar análisis",
       "pauseHint": "La pausa se aplica a los análisis manuales y automáticos. Un análisis en curso se detiene entre dos publicaciones.",
       "manualPaused": "La administración ha puesto los análisis en pausa.",
-      "pauseFailed": "No se pudo actualizar la pausa de los análisis."
+      "pauseFailed": "No se pudo actualizar la pausa de los análisis.",
+      "busy": "Ya hay un análisis en curso.",
+      "incompleteManual": "Este pase alcanzó un límite después de {count} actualización(es) de imagen. Se reanudará automáticamente."
     },
     "tmdb": {
       "title": "TMDb",
@@ -1509,6 +1515,7 @@
       "adminKey": "Clave configurada en la administración",
       "runtimeKey": "Clave proporcionada por el servidor",
       "notConfigured": "No hay clave configurada",
+      "unreadableOverride": "No se puede leer la clave guardada en la administración. Bórrala o guarda una nueva.",
       "saved": "Clave de TMDb guardada",
       "cleared": "Clave de TMDb borrada"
     }

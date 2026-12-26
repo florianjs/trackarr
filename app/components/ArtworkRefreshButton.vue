@@ -4,7 +4,7 @@
       v-if="!preview"
       type="button"
       class="btn btn-ghost !py-1.5 !px-3 text-xs"
-      :disabled="loading"
+      :disabled="loading || locked"
       @click="inspect"
     >
       <Icon :name="loading ? 'ph:circle-notch' : 'ph:arrows-clockwise'" :class="{ 'animate-spin': loading }" />
@@ -26,11 +26,11 @@
       <p class="text-text-muted">{{ current ? t('poster.refreshReplace') : t('poster.refreshFill') }}</p>
       <p v-if="preview.enrichmentHeld" class="text-text-muted">{{ t('poster.refreshResume') }}</p>
       <div class="flex flex-wrap gap-2 pt-1">
-        <button type="button" class="btn btn-primary !py-1.5 !px-3 text-xs" :disabled="loading" @click="confirm">
+        <button type="button" class="btn btn-primary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="confirm">
           <Icon :name="loading ? 'ph:circle-notch' : 'ph:check-bold'" :class="{ 'animate-spin': loading }" />
           {{ t('poster.refreshConfirm') }}
         </button>
-        <button type="button" class="btn btn-secondary !py-1.5 !px-3 text-xs" :disabled="loading" @click="preview = null">
+        <button type="button" class="btn btn-secondary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="preview = null">
           {{ t('common.cancel') }}
         </button>
       </div>
@@ -51,12 +51,13 @@ type Preview = {
   token: string;
 };
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   infoHash: string;
   kind: ArtworkKind;
   current: string | null;
-}>();
-const emit = defineEmits<{ refreshed: [name: string] }>();
+  locked?: boolean;
+}>(), { locked: false });
+const emit = defineEmits<{ refreshed: [name: string]; applying: [active: boolean] }>();
 const { t } = useI18n();
 const preview = ref<Preview | null>(null);
 const loading = ref(false);
@@ -69,6 +70,7 @@ const previewClass = computed(() => props.kind === 'banner' ? 'h-16 w-28' : 'h-2
 const providerName = computed(() => preview.value?.source === 'tmdb' ? 'TMDb' : preview.value?.source ?? '');
 
 async function inspect() {
+  if (props.locked) return;
   loading.value = true;
   error.value = null;
   try {
@@ -81,8 +83,9 @@ async function inspect() {
 }
 
 async function confirm() {
-  if (!preview.value) return;
+  if (!preview.value || loading.value || props.locked) return;
   loading.value = true;
+  emit('applying', true);
   error.value = null;
   try {
     const result = await $fetch<Record<ArtworkKind, string>>(`/api/torrents/${props.infoHash}/${props.kind}/refresh`, {
@@ -94,6 +97,7 @@ async function confirm() {
   } catch {
     error.value = t('poster.refreshUnavailable');
   } finally {
+    emit('applying', false);
     loading.value = false;
   }
 }

@@ -5,7 +5,7 @@ import { getArtworkHoldTime, type ArtworkSlot } from './artworkHold';
 import { requestArtworkFromProvider } from './artworkEnrichment';
 import { optimizePoster } from './poster';
 import { replacePoster } from './posterAccess';
-import { downloadTmdbBackdrop, downloadTmdbPoster, findTmdbTitle, tmdbEnabled } from './tmdb';
+import { downloadTmdbBackdrop, downloadTmdbPoster, findTmdbTitle, tmdbEnabled, type TmdbKind } from './tmdb';
 import { readSecret } from './secrets';
 import { nativeTmdbKind } from '../../shared/utils/artworkEnrichment';
 import { redis } from '../redis/client';
@@ -28,6 +28,7 @@ type PreviewPayload = {
   kind: ArtworkSlot;
   tmdbId: number;
   categoryId: string | null;
+  media: TmdbKind;
   artwork: string | null;
   heldAt: string | null;
   expiresAt: number;
@@ -72,6 +73,7 @@ export function parseArtworkPreviewToken(token: unknown): PreviewPayload {
     || (value.kind !== 'poster' && value.kind !== 'banner')
     || typeof value.tmdbId !== 'number' || !Number.isInteger(value.tmdbId) || value.tmdbId <= 0
     || (value.categoryId !== null && typeof value.categoryId !== 'string')
+    || (value.media !== 'movie' && value.media !== 'tv')
     || (value.artwork !== null && typeof value.artwork !== 'string')
     || (value.heldAt !== null && typeof value.heldAt !== 'string')
     || typeof value.expiresAt !== 'number' || !Number.isFinite(value.expiresAt) || value.expiresAt < Date.now()
@@ -106,7 +108,7 @@ export async function previewExternalArtwork(torrent: TorrentForPreview, kind: A
   const media = await mediaKind(torrent.categoryId);
   if (!media) throw createError({ statusCode: 409, message: 'This release category cannot use TMDB artwork' });
   const heldAt = await getArtworkHoldTime(torrent.id, kind);
-  const title = await requestArtworkFromProvider(() => findTmdbTitle({ tmdbId: torrent.tmdbId, kind: media }));
+  const title = await requestArtworkFromProvider(() => findTmdbTitle({ tmdbId: torrent.tmdbId, kind: media, artwork: kind }));
   const path = kind === 'poster' ? title?.posterPath : title?.backdropPath;
   if (!title || !path) throw createError({ statusCode: 404, message: 'No matching artwork on TMDB' });
   const artwork = torrent[kind];
@@ -117,6 +119,7 @@ export async function previewExternalArtwork(torrent: TorrentForPreview, kind: A
     kind,
     tmdbId: torrent.tmdbId,
     categoryId: torrent.categoryId,
+    media,
     artwork,
     heldAt,
     expiresAt,
@@ -164,7 +167,13 @@ export async function refreshExternalArtwork(torrent: TorrentForPreview, kind: A
   const name = `${kind}-${randomBytes(8).toString('hex')}.webp`;
   await replacePoster(torrent.id, { name, data }, kind, {
     clearHold: true,
-    expected: { artwork: preview.artwork, categoryId: preview.categoryId, tmdbId: preview.tmdbId, heldAt: preview.heldAt },
+    expected: {
+      artwork: preview.artwork,
+      categoryId: preview.categoryId,
+      tmdbId: preview.tmdbId,
+      media: preview.media,
+      heldAt: preview.heldAt,
+    },
   });
   return { [kind]: name, enrichmentHeld: false };
 }

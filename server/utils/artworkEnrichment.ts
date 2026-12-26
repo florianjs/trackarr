@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { and, asc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
+import { claimOwned, releaseClaim, renewClaim } from '../redis/claim';
 import { getArtworkEnrichmentSettings, getSetting, getSettingFresh, setSetting, SETTINGS_KEYS } from './settings';
 import { PANIC_LOCK_ID } from './panic';
 import { artworkHoldAbsent } from './artworkHold';
@@ -14,6 +15,7 @@ export const ARTWORK_ENRICHMENT_INTERVAL_MS = 60_000;
 export const ARTWORK_ENRICHMENT_JOB_KEY = 'job:artwork-enrichment:running';
 export const ARTWORK_ENRICHMENT_LEASE_MS = 55_000;
 const ARTWORK_ENRICHMENT_SCAN_KEY = 'artwork:enrichment:scan';
+const ARTWORK_ENRICHMENT_CURSOR_KEY = 'artwork:enrichment:cursor';
 const PREVIOUS_ARTWORK_LEASE_KEY = 'job:artwork-enrichment';
 const METADATA_TTL_SECONDS = 24 * 60 * 60;
 const IMAGE_TTL_SECONDS = 24 * 60 * 60;
@@ -44,10 +46,13 @@ export interface ArtworkPass {
   metadataCacheHits: number;
   imageCacheHits: number;
   paused: boolean;
+  incomplete: boolean;
+  panic: boolean;
 }
 
 export type ArtworkScanMode = 'manual' | 'automatic';
-export type ArtworkScanState = 'running' | 'completed' | 'paused' | 'rate_limited' | 'failed';
+export type ArtworkScanState = 'running' | 'completed' | 'paused' | 'rate_limited' | 'incomplete' | 'failed';
+export type ArtworkScanReason = 'quota' | 'window' | 'retry';
 export interface ArtworkScan {
   mode: ArtworkScanMode;
   state: ArtworkScanState;
@@ -56,6 +61,11 @@ export interface ArtworkScan {
   added: number;
   startedAt: string;
   finishedAt?: string;
+  reason?: ArtworkScanReason;
+}
+
+interface StoredArtworkScan extends ArtworkScan {
+  owner?: string;
 }
 
 export interface ArtworkScanStatus {
@@ -63,29 +73,54 @@ export interface ArtworkScanStatus {
   scan: ArtworkScan | null;
 }
 
-const hourBucket = () => Math.floor(Date.now() / 3_600_000);
-const budgetKey = () => `artwork:enrichment:hour:${hourBucket()}`;
-const budgetExpiryMs = () => 3_600_000 - (Date.now() % 3_600_000) + 60_000;
+const HOUR_MS = 3_600_000;
+const budgetKey = (now = Date.now()) => `artwork:enrichment:hour:${Math.floor(now / HOUR_MS)}`;
 
-function parseScan(raw: string | null): ArtworkScan | null {
+export interface ArtworkEnrichmentLease {
+  token: string;
+}
+
+export async function claimArtworkEnrichmentLease(): Promise<ArtworkEnrichmentLease | null> {
+  const token = randomBytes(16).toString('base64url');
+  return await claimOwned(redis, ARTWORK_ENRICHMENT_JOB_KEY, ARTWORK_ENRICHMENT_LEASE_MS, token)
+    ? { token } : null;
+}
+
+export async function releaseArtworkEnrichmentLease(lease: ArtworkEnrichmentLease): Promise<void> {
+  await releaseClaim(redis, ARTWORK_ENRICHMENT_JOB_KEY, lease.token).catch(() => {});
+}
+
+async function renewArtworkEnrichmentLease(lease: ArtworkEnrichmentLease): Promise<void> {
+  if (!await renewClaim(redis, ARTWORK_ENRICHMENT_JOB_KEY, lease.token, ARTWORK_ENRICHMENT_LEASE_MS)) {
+    throw createError({ statusCode: 409, message: 'Artwork enrichment lease was lost' });
+  }
+}
+
+function parseScan(raw: string | null): StoredArtworkScan | null {
   try {
-    const value = JSON.parse(raw ?? 'null') as Partial<ArtworkScan> | null;
+    const value = JSON.parse(raw ?? 'null') as Partial<StoredArtworkScan> | null;
     if (!value || (value.mode !== 'manual' && value.mode !== 'automatic')
-      || !['running', 'completed', 'paused', 'rate_limited', 'failed'].includes(value.state ?? '')
+      || !['running', 'completed', 'paused', 'rate_limited', 'incomplete', 'failed'].includes(value.state ?? '')
       || !Number.isSafeInteger(value.processed) || !Number.isSafeInteger(value.total)
       || !Number.isSafeInteger(value.added) || typeof value.startedAt !== 'string') return null;
-    return value as ArtworkScan;
+    if (value.reason !== undefined && value.reason !== 'quota' && value.reason !== 'window' && value.reason !== 'retry') return null;
+    if (value.owner !== undefined && typeof value.owner !== 'string') return null;
+    return value as StoredArtworkScan;
   } catch { return null; }
 }
 
-async function readScan(): Promise<ArtworkScan | null> {
-  return parseScan(await redis.get(ARTWORK_ENRICHMENT_SCAN_KEY).catch(() => null));
-}
-
-async function writeScan(scan: ArtworkScan): Promise<void> {
-  // No expiry: administrators should retain the last completed or failed pass
-  // through restarts. Redis remains the right place for operational state.
-  await redis.set(ARTWORK_ENRICHMENT_SCAN_KEY, JSON.stringify(scan)).catch(() => {});
+async function writeScan(scan: ArtworkScan, lease: ArtworkEnrichmentLease): Promise<void> {
+  // Keep the last state across restarts, but only the current worker may
+  // overwrite it. The claim token fences a late worker after a lease takeover.
+  const wrote = await redis.eval(
+    `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[2], ARGV[2]); return 1 end return 0`,
+    2,
+    ARTWORK_ENRICHMENT_JOB_KEY,
+    ARTWORK_ENRICHMENT_SCAN_KEY,
+    lease.token,
+    JSON.stringify({ ...scan, owner: lease.token }),
+  ).catch(() => 0);
+  if (wrote !== 1) throw createError({ statusCode: 409, message: 'Artwork enrichment lease was lost' });
 }
 
 export async function isArtworkEnrichmentPaused(): Promise<boolean> {
@@ -93,10 +128,20 @@ export async function isArtworkEnrichmentPaused(): Promise<boolean> {
 }
 
 export async function getArtworkScanStatus(): Promise<ArtworkScanStatus> {
-  const [paused, scan, lease] = await Promise.all([
-    isArtworkEnrichmentPaused(), readScan(), redis.pttl(ARTWORK_ENRICHMENT_JOB_KEY),
+  const [paused, state] = await Promise.all([
+    isArtworkEnrichmentPaused(),
+    redis.mget(ARTWORK_ENRICHMENT_SCAN_KEY, ARTWORK_ENRICHMENT_JOB_KEY),
   ]);
-  return { paused, scan: scan?.state === 'running' && lease === -2 ? { ...scan, state: 'failed' } : scan };
+  const [rawScan, jobOwner] = state;
+  const scan = parseScan(rawScan);
+  if (!scan) return { paused, scan: null };
+  const { owner: scanOwner, ...publicScan } = scan;
+  return {
+    paused,
+    scan: scan.state === 'running' && (typeof scanOwner !== 'string' || scanOwner !== jobOwner)
+      ? { ...publicScan, state: 'failed', finishedAt: new Date().toISOString() }
+      : publicScan,
+  };
 }
 
 export async function setArtworkEnrichmentPaused(paused: boolean): Promise<ArtworkScanStatus> {
@@ -105,25 +150,51 @@ export async function setArtworkEnrichmentPaused(paused: boolean): Promise<Artwo
 }
 
 /** Honor an hourly batch already started by the previous scheduler during an upgrade. */
-export async function previousArtworkLeaseSeconds(): Promise<number> {
-  const remaining = await redis.pttl(PREVIOUS_ARTWORK_LEASE_KEY);
-  return Math.max(0, Math.ceil(remaining / 1000));
+export async function artworkEnrichmentBusySeconds(): Promise<number | null> {
+  const [current, previous] = await Promise.all([
+    redis.pttl(ARTWORK_ENRICHMENT_JOB_KEY),
+    redis.pttl(PREVIOUS_ARTWORK_LEASE_KEY),
+  ]);
+  const remaining = Math.max(current, previous);
+  if (remaining === -2) return null;
+  return remaining > 0 ? Math.ceil(remaining / 1000) : 1;
 }
 
 /**
  * Atomically consume one release only once we have selected it. Redis trouble
  * fails closed, avoiding a surprise bulk run while coordination is down.
  */
-export async function consumeArtworkBudget(hourlyLimit: number): Promise<boolean> {
-  const script = `local current=tonumber(redis.call('GET', KEYS[1]) or '0')
+export type ArtworkBudgetReservation = 'reserved' | 'already_reserved' | 'exhausted' | 'lease_lost';
+
+export async function consumeArtworkBudget(
+  hourlyLimit: number,
+  releaseId: string,
+  lease: ArtworkEnrichmentLease,
+): Promise<ArtworkBudgetReservation> {
+  const script = `if redis.call('get', KEYS[1]) ~= ARGV[1] then return 3 end
+local current=tonumber(redis.call('GET', KEYS[2]) or '0')
+if redis.call('EXISTS', KEYS[3]) == 1 then return 2 end
 if current >= tonumber(ARGV[1]) then return 0 end
-current=redis.call('INCR', KEYS[1])
-if current == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
+current=redis.call('INCR', KEYS[2])
+if current == 1 then redis.call('PEXPIRE', KEYS[2], ARGV[2]) end
+redis.call('PSETEX', KEYS[3], ARGV[2], '1')
 return 1`;
+  const now = Date.now();
+  const key = budgetKey(now);
   try {
-    return await redis.eval(script, 1, budgetKey(), String(clampArtworkBatchLimit(hourlyLimit)), String(budgetExpiryMs())) === 1;
+    const result = await redis.eval(
+      script,
+      3,
+      ARTWORK_ENRICHMENT_JOB_KEY,
+      key,
+      `${key}:release:${releaseId}`,
+      lease.token,
+      String(clampArtworkBatchLimit(hourlyLimit)),
+      String(HOUR_MS - (now % HOUR_MS) + 60_000),
+    );
+    return result === 1 ? 'reserved' : result === 2 ? 'already_reserved' : result === 3 ? 'lease_lost' : 'exhausted';
   } catch {
-    return false;
+    return 'exhausted';
   }
 }
 
@@ -150,7 +221,7 @@ const artworkProviders: readonly ArtworkProvider[] = [{
   matches: () => gt(schema.torrents.tmdbId, 0),
   exactId: candidate => candidate.tmdbId,
   async paths(candidate, id) {
-    const title = await findTmdbTitle({ tmdbId: Number(id), kind: candidate.kind });
+    const title = await findTmdbTitle({ tmdbId: Number(id), kind: candidate.kind, artwork: 'any' });
     return title ? { poster: title.posterPath ?? undefined, banner: title.backdropPath } : null;
   },
   download: { poster: downloadTmdbPoster, banner: downloadTmdbBackdrop },
@@ -173,11 +244,23 @@ function parseCursor(raw: string | null): ArtworkCursor | undefined {
 }
 
 async function readCursor(): Promise<ArtworkCursor | undefined> {
-  return parseCursor(await getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_CURSOR));
+  const operational = await redis.get(ARTWORK_ENRICHMENT_CURSOR_KEY).catch(() => null);
+  // Existing installs retain their database cursor until the first successful
+  // fenced write. An explicit Redis object is a deliberate wrap to the start.
+  return parseCursor(operational ?? await getSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_CURSOR));
 }
 
-async function writeCursor(cursor: ArtworkCursor | undefined): Promise<void> {
-  await setSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_CURSOR, JSON.stringify(cursor ?? {}));
+async function writeCursor(cursor: ArtworkCursor | undefined, lease: ArtworkEnrichmentLease): Promise<void> {
+  await renewArtworkEnrichmentLease(lease);
+  const wrote = await redis.eval(
+    `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[2], ARGV[2]); return 1 end return 0`,
+    2,
+    ARTWORK_ENRICHMENT_JOB_KEY,
+    ARTWORK_ENRICHMENT_CURSOR_KEY,
+    lease.token,
+    JSON.stringify(cursor ?? {}),
+  ).catch(() => 0);
+  if (wrote !== 1) throw createError({ statusCode: 409, message: 'Artwork enrichment lease was lost' });
 }
 
 function categoryIsFilmOrTv() {
@@ -234,10 +317,15 @@ async function waitForProviderSlot(providerKey = 'tmdb'): Promise<void> {
   throw createError({ statusCode: 429, message: 'Artwork provider is busy' });
 }
 
-async function nextCandidate(kinds: ArtworkKind[], providers: ArtworkProvider[], cursor?: ArtworkCursor): Promise<Candidate | null> {
+async function nextCandidate(
+  kinds: ArtworkKind[],
+  providers: ArtworkProvider[],
+  lease: ArtworkEnrichmentLease,
+  cursor?: ArtworkCursor,
+): Promise<Candidate | null> {
   let candidate = await findCandidate(kinds, providers, cursor);
   if (!candidate && cursor) {
-    await writeCursor(undefined);
+    await writeCursor(undefined, lease);
     candidate = await findCandidate(kinds, providers);
   }
   return candidate;
@@ -260,6 +348,10 @@ export async function requestArtworkFromProvider<T>(request: () => Promise<T>, p
     throw createError({ statusCode: 429, message: 'Artwork provider is temporarily rate-limited' });
   }
   await waitForProviderSlot(providerKey);
+  // Another worker can receive a 429 while this worker waits its turn.
+  if (await providerBackoffActive(providerKey)) {
+    throw createError({ statusCode: 429, message: 'Artwork provider is temporarily rate-limited' });
+  }
   try {
     return await request();
   } catch (error) {
@@ -302,7 +394,7 @@ async function optimizedImage(match: ProviderMatch, kind: ArtworkKind, candidate
   return data;
 }
 
-async function storeIfStillEmpty(candidate: Candidate, kind: ArtworkKind, data: Buffer): Promise<boolean> {
+async function storeIfStillEmpty(candidate: Candidate, kind: ArtworkKind, data: Buffer, lease: ArtworkEnrichmentLease): Promise<boolean> {
   const name = `${kind}-${randomBytes(8).toString('hex')}.webp`;
   return db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
@@ -310,9 +402,15 @@ async function storeIfStillEmpty(candidate: Candidate, kind: ArtworkKind, data: 
     if (panic?.isEncrypted) return false;
     // Take the same row lock as manual deletion. The following update then
     // sees any hold inserted by the editor that previously owned the lock.
-    const [torrent] = await tx.select({ id: schema.torrents.id }).from(schema.torrents)
+    const [torrent] = await tx.select({
+      id: schema.torrents.id,
+      categoryId: schema.torrents.categoryId,
+      newznabId: schema.categories.newznabId,
+    }).from(schema.torrents)
+      .innerJoin(schema.categories, eq(schema.categories.id, schema.torrents.categoryId))
       .where(eq(schema.torrents.id, candidate.id)).for('update');
-    if (!torrent) return false;
+    if (!torrent || torrent.categoryId !== candidate.categoryId || nativeTmdbKind(torrent.newznabId) !== candidate.kind) return false;
+    await renewArtworkEnrichmentLease(lease);
     const empty = kind === 'poster' ? isNull(schema.torrents.poster) : isNull(schema.torrents.banner);
     const update = kind === 'poster' ? { poster: name } : { banner: name };
     const updated = await tx.update(schema.torrents).set(update).where(and(
@@ -326,7 +424,13 @@ async function storeIfStillEmpty(candidate: Candidate, kind: ArtworkKind, data: 
   });
 }
 
-async function enrichFromProvider(match: ProviderMatch, kind: ArtworkKind, candidate: Candidate, stats: ArtworkPass): Promise<ArtworkResult> {
+async function enrichFromProvider(
+  match: ProviderMatch,
+  kind: ArtworkKind,
+  candidate: Candidate,
+  stats: ArtworkPass,
+  lease: ArtworkEnrichmentLease,
+): Promise<ArtworkResult> {
   const key = negativeKey(match, kind, candidate);
   if (await redis.get(key).catch(() => null)) return 'skipped';
   try {
@@ -337,7 +441,7 @@ async function enrichFromProvider(match: ProviderMatch, kind: ArtworkKind, candi
       await redis.set(key, '1', 'EX', NEGATIVE_CACHE_SECONDS).catch(() => {});
       return 'skipped';
     }
-    return await storeIfStillEmpty(candidate, kind, data) ? 'added' : 'skipped';
+    return await storeIfStillEmpty(candidate, kind, data, lease) ? 'added' : 'skipped';
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 429) return 'rate_limited';
@@ -346,57 +450,90 @@ async function enrichFromProvider(match: ProviderMatch, kind: ArtworkKind, candi
   }
 }
 
-async function enrichKind(providers: ArtworkProvider[], kind: ArtworkKind, candidate: Candidate, stats: ArtworkPass): Promise<ArtworkResult> {
+async function enrichKind(
+  providers: ArtworkProvider[],
+  kind: ArtworkKind,
+  candidate: Candidate,
+  stats: ArtworkPass,
+  lease: ArtworkEnrichmentLease,
+): Promise<ArtworkResult> {
   if (candidate[kind]) return 'skipped';
   let rateLimited = false;
+  let retry = false;
   for (const provider of providers) {
     const id = provider.exactId(candidate);
     if (!id) continue;
-    const result = await enrichFromProvider({ provider, id }, kind, candidate, stats);
+    const result = await enrichFromProvider({ provider, id }, kind, candidate, stats, lease);
     if (result === 'added') return result;
     rateLimited ||= result === 'rate_limited';
+    retry ||= result === 'retry';
   }
-  return rateLimited ? 'rate_limited' : 'skipped';
+  return rateLimited ? 'rate_limited' : retry ? 'retry' : 'skipped';
 }
 
-async function panicActive(): Promise<boolean> {
+export async function artworkEnrichmentPanicActive(): Promise<boolean> {
   return (await db.select({ encrypted: schema.panicState.isEncrypted }).from(schema.panicState).limit(1))[0]?.encrypted === true;
 }
 
 /** Bounded queue pass. A release counts once even when both portrait and cover are filled. */
-export async function runArtworkEnrichment(limit: number, hourlyLimit?: number, mode: ArtworkScanMode = 'automatic'): Promise<ArtworkPass> {
+export async function runArtworkEnrichment(
+  limit: number,
+  hourlyLimit: number | undefined,
+  mode: ArtworkScanMode,
+  lease: ArtworkEnrichmentLease,
+): Promise<ArtworkPass> {
   let target = 0;
-  const stats: ArtworkPass = { processed: 0, added: 0, rateLimited: false, quotaReached: false, metadataCacheHits: 0, imageCacheHits: 0, paused: false };
+  const stats: ArtworkPass = {
+    processed: 0, added: 0, rateLimited: false, quotaReached: false,
+    metadataCacheHits: 0, imageCacheHits: 0, paused: false, incomplete: false, panic: false,
+  };
   const startedAt = new Date().toISOString();
-  const updateScan = async (state: ArtworkScanState, finished = false) => {
-    await writeScan({ mode, state, processed: stats.processed, total: target, added: stats.added, startedAt, ...(finished ? { finishedAt: new Date().toISOString() } : {}) });
+  const updateScan = async (state: ArtworkScanState, finished = false, reason?: ArtworkScanReason) => {
+    await renewArtworkEnrichmentLease(lease);
+    await writeScan({
+      mode, state, processed: stats.processed, total: target, added: stats.added, startedAt,
+      ...(finished ? { finishedAt: new Date().toISOString() } : {}),
+      ...(reason ? { reason } : {}),
+    }, lease);
   };
   try {
     if (await isArtworkEnrichmentPaused()) {
       stats.paused = true;
+      await updateScan('paused', true);
       return stats;
     }
-    if (await panicActive()) return stats;
+    if (await artworkEnrichmentPanicActive()) {
+      stats.panic = true;
+      await updateScan('failed', true);
+      return stats;
+    }
     const settings = await getArtworkEnrichmentSettings();
     const providers = await activeArtworkProviders();
     const kinds = selectedArtworkKinds(settings);
     const budget = hourlyLimit ?? settings.rateLimit;
-    if (kinds.length === 0 || providers.length === 0) return stats;
+    if (kinds.length === 0 || providers.length === 0) {
+      await updateScan('completed', true);
+      return stats;
+    }
     const exhausted = Number(await redis.get(budgetKey())) >= budget;
     if (exhausted) {
       stats.quotaReached = true;
+      await updateScan('incomplete', true, 'quota');
       return stats;
     }
     if ((await Promise.all(providers.map(provider => providerBackoffActive(provider.key)))).every(Boolean)) {
       stats.rateLimited = true;
-      if (mode === 'manual') await updateScan('rate_limited', true);
+      await updateScan('rate_limited', true);
       return stats;
     }
     const window = await db.select({ id: schema.torrents.id }).from(schema.torrents)
       .innerJoin(schema.categories, eq(schema.categories.id, schema.torrents.categoryId))
       .where(eligibleArtwork(kinds, providers)).limit(clampArtworkBatchLimit(limit));
     target = window.length;
-    if (!target && mode === 'automatic') return stats;
+    if (!target && mode === 'automatic') {
+      await updateScan('completed', true);
+      return stats;
+    }
     await updateScan('running');
     let cursor = await readCursor();
     const seen = new Set<string>();
@@ -408,17 +545,38 @@ export async function runArtworkEnrichment(limit: number, hourlyLimit?: number, 
         await updateScan('paused', true);
         return stats;
       }
-      const candidate = await nextCandidate(kinds, providers, cursor);
-      if (!candidate || seen.has(candidate.id)) break;
-      if (!(await consumeArtworkBudget(budget))) {
-        stats.quotaReached = true;
-        await updateScan('completed', true);
+      if (await artworkEnrichmentPanicActive()) {
+        stats.panic = true;
+        await updateScan('failed', true);
         return stats;
       }
+      await renewArtworkEnrichmentLease(lease);
+      const candidate = await nextCandidate(kinds, providers, lease, cursor);
+      if (!candidate || seen.has(candidate.id)) break;
       seen.add(candidate.id);
+      const reservation = await consumeArtworkBudget(budget, candidate.id, lease);
+      if (reservation === 'lease_lost') {
+        throw createError({ statusCode: 409, message: 'Artwork enrichment lease was lost' });
+      }
+      if (reservation === 'exhausted') {
+        stats.quotaReached = true;
+        stats.incomplete = true;
+        await updateScan('incomplete', true, 'quota');
+        return stats;
+      }
+      if (reservation === 'already_reserved') {
+        cursor = { id: candidate.id };
+        await writeCursor(cursor, lease);
+        continue;
+      }
       for (const kind of kinds) {
-        const result = await enrichKind(providers, kind, candidate, stats);
+        const result = await enrichKind(providers, kind, candidate, stats, lease);
         if (result === 'added') stats.added++;
+        if (result === 'retry') {
+          stats.incomplete = true;
+          await updateScan('incomplete', true, 'retry');
+          return stats;
+        }
         if (result === 'rate_limited') {
           stats.rateLimited = true;
           await updateScan('rate_limited', true);
@@ -427,14 +585,20 @@ export async function runArtworkEnrichment(limit: number, hourlyLimit?: number, 
       }
       cursor = { id: candidate.id };
       stats.processed++;
-      await writeCursor(cursor);
+      await writeCursor(cursor, lease);
       await updateScan('running');
     }
     stats.paused = await isArtworkEnrichmentPaused();
-    await updateScan(stats.paused && stats.processed < target ? 'paused' : 'completed', true);
+    const exhaustedWindow = stats.processed < target;
+    stats.incomplete = exhaustedWindow && !stats.paused;
+    await updateScan(
+      stats.paused ? 'paused' : stats.incomplete ? 'incomplete' : 'completed',
+      true,
+      stats.incomplete ? 'window' : undefined,
+    );
     return stats;
   } catch (error) {
-    await updateScan('failed', true);
+    await updateScan('failed', true).catch(() => {});
     throw error;
   }
 }

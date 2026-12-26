@@ -13,6 +13,12 @@
           <SettingsGroup :label="t('enrichment.tmdb.title')" :description="t('enrichment.tmdb.description')">
             <div class="space-y-3">
               <p class="text-sm text-text-primary">{{ providerStatus }}</p>
+              <p v-if="settings.tmdbAdminOverride === 'unreadable'" class="text-sm text-warning">
+                {{ t('enrichment.tmdb.unreadableOverride') }}
+              </p>
+              <p v-else-if="settings.tmdbAdminOverride === 'unavailable'" class="text-sm text-warning">
+                {{ t('enrichment.settingsUnavailable') }}
+              </p>
               <label class="block space-y-1">
                 <span class="text-xs text-text-muted">{{ t('enrichment.tmdb.key') }}</span>
                 <input
@@ -28,7 +34,7 @@
                 <button type="button" class="btn btn-primary !py-2 text-xs" :disabled="saving || !tmdbKey.trim()" @click="saveKey">
                   {{ saving ? t('common.loading') : t('enrichment.tmdb.saveKey') }}
                 </button>
-                <button v-if="settings.tmdbSource === 'admin'" type="button" class="btn btn-secondary !py-2 text-xs" :disabled="saving" @click="clearKey">
+                <button v-if="settings.tmdbAdminOverride === 'readable' || settings.tmdbAdminOverride === 'unreadable'" type="button" class="btn btn-secondary !py-2 text-xs" :disabled="saving" @click="clearKey">
                   {{ t('enrichment.tmdb.clearKey') }}
                 </button>
               </div>
@@ -62,6 +68,12 @@
             {{ saving ? t('common.loading') : t('common.save') }}
           </button>
         </template>
+        <div v-else-if="settingsError" role="alert" class="space-y-3 text-sm text-error">
+          <p>{{ t('enrichment.settingsUnavailable') }}</p>
+          <button type="button" class="btn btn-secondary !py-2 text-xs" @click="refreshSettings()">
+            {{ t('list.retry') }}
+          </button>
+        </div>
         <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
       </div>
     </div>
@@ -131,15 +143,19 @@ interface Settings {
   creditsVisible: boolean;
   tmdbConfigured: boolean;
   tmdbSource: 'admin' | 'runtime' | 'none';
+  tmdbAdminOverride: 'none' | 'readable' | 'unreadable' | 'unavailable';
 }
 type Backfill =
   | { status: 'completed' | 'provider_rate_limited'; added: number }
   | { status: 'quota_reached'; nextRunAfterSeconds: number }
+  | { status: 'busy'; nextRunAfterSeconds: number }
+  | { status: 'incomplete'; added: number }
   | { status: 'paused' };
 
 interface Scan {
   mode: 'manual' | 'automatic';
-  state: 'running' | 'completed' | 'paused' | 'rate_limited' | 'failed';
+  state: 'running' | 'completed' | 'paused' | 'rate_limited' | 'failed' | 'incomplete';
+  reason?: 'window' | 'quota' | 'retry';
   processed: number;
   total: number;
   added: number;
@@ -153,7 +169,7 @@ interface ScanStatus {
 }
 
 const { t } = useI18n();
-const { data: settings } = await useFetch<Settings>('/api/admin/artwork-enrichment/settings');
+const { data: settings, error: settingsError, refresh: refreshSettings } = await useFetch<Settings>('/api/admin/artwork-enrichment/settings');
 const draft = reactive({
   posters: false,
   banners: false,
@@ -170,13 +186,23 @@ const { data: scanStatus, error: scanStatusError, refresh: refreshScanStatus } =
   server: false,
 });
 let scanPoll: ReturnType<typeof setInterval> | undefined;
+const settingsInitialized = ref(false);
 
-watch(settings, value => value && Object.assign(draft, {
-  posters: value.posters,
-  banners: value.banners,
-  rateLimit: value.rateLimit,
-  creditsVisible: value.creditsVisible,
-}), { immediate: true });
+function syncDraft(value: Settings) {
+  Object.assign(draft, {
+    posters: value.posters,
+    banners: value.banners,
+    rateLimit: value.rateLimit,
+    creditsVisible: value.creditsVisible,
+  });
+}
+
+watch(settings, value => {
+  if (value && !settingsInitialized.value) {
+    syncDraft(value);
+    settingsInitialized.value = true;
+  }
+}, { immediate: true });
 
 const validRate = computed(() => Number.isSafeInteger(draft.rateLimit) && draft.rateLimit > 0);
 const unchanged = computed(() => !settings.value || (
@@ -212,6 +238,7 @@ const scanDescription = computed(() => {
   if (scanStatus.value?.paused && activeScan.value?.state === 'running') return t('enrichment.scanStatus.suspendingDescription');
   if (scanStatus.value?.paused) return t('enrichment.scanStatus.pausedDescription');
   if (!activeScan.value) return t('enrichment.scanStatus.idleDescription');
+  if (activeScan.value.state === 'incomplete') return t('enrichment.scanStatus.incompleteDescription');
   return t(`enrichment.scanStatus.descriptions.${activeScan.value.state}`);
 });
 const scanProgressLabel = computed(() => {
@@ -249,10 +276,11 @@ onUnmounted(() => {
 });
 
 async function put(body: Record<string, unknown>) {
-  const next = await $fetch<Omit<Settings, 'tmdbConfigured'> & { tmdbSource: Settings['tmdbSource'] }>('/api/admin/artwork-enrichment/settings', {
+  const next = await $fetch<Settings>('/api/admin/artwork-enrichment/settings', {
     method: 'PUT', body,
   });
-  if (settings.value) settings.value = { ...settings.value, ...next, tmdbConfigured: next.tmdbSource !== 'none' };
+  if (settings.value) settings.value = { ...settings.value, ...next };
+  return next;
 }
 
 async function save() {
@@ -260,7 +288,8 @@ async function save() {
   saving.value = true;
   message.value = null;
   try {
-    await put({ ...draft });
+    const next = await put({ ...draft });
+    syncDraft(next);
     message.value = { ok: true, text: t('enrichment.saved') };
   } catch {
     message.value = { ok: false, text: t('enrichment.failed') };
@@ -268,6 +297,7 @@ async function save() {
 }
 
 async function saveKey() {
+  if (saving.value || !tmdbKey.value.trim()) return;
   saving.value = true;
   message.value = null;
   try {
@@ -280,6 +310,7 @@ async function saveKey() {
 }
 
 async function clearKey() {
+  if (saving.value) return;
   saving.value = true;
   message.value = null;
   try {
@@ -291,18 +322,21 @@ async function clearKey() {
 }
 
 async function scan() {
-  if (busy.value || scanStatus.value?.paused) return;
+  if (busy.value || changingPause.value || scanStatus.value?.paused) return;
   busy.value = true;
   scanMessage.value = null;
   try {
     const result = await $fetch<Backfill>('/api/admin/artwork-enrichment/backfill', { method: 'POST', body: {} });
     if (result.status === 'quota_reached') scanMessage.value = { ok: false, text: t('enrichment.quotaReached', { minutes: Math.ceil(result.nextRunAfterSeconds / 60) }) };
+    else if (result.status === 'busy') scanMessage.value = { ok: false, text: t('enrichment.scanStatus.busy') };
     else if (result.status === 'provider_rate_limited') scanMessage.value = { ok: false, text: t('enrichment.providerRateLimited', { count: result.added }) };
     else if (result.status === 'paused') scanMessage.value = { ok: false, text: t('enrichment.scanStatus.manualPaused') };
+    else if (result.status === 'incomplete') scanMessage.value = { ok: true, text: t('enrichment.scanStatus.incompleteManual', { count: result.added }) };
     else scanMessage.value = { ok: true, text: t('enrichment.scanned', { count: result.added }) };
     await refreshScan();
-  } catch {
-    scanMessage.value = { ok: false, text: t('enrichment.failed') };
+  } catch (error) {
+    const statusCode = (error as { statusCode?: number }).statusCode;
+    scanMessage.value = { ok: false, text: t(statusCode === 423 ? 'enrichment.scanBlocked' : 'enrichment.scanFailed') };
   } finally { busy.value = false; }
 }
 

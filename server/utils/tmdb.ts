@@ -110,18 +110,24 @@ export async function searchTmdb(query: string, language: string): Promise<TmdbR
 
 /**
  * The title a torrent points at: TMDB id first (movie, then TV), else the
- * IMDb id through /find.
+ * IMDb id through /find. Existing callers look for a usable poster.
  */
 export async function findTmdbTitle(ids: {
   tmdbId?: number | null;
   imdbId?: string | null;
   kind?: TmdbKind;
+  artwork?: 'poster' | 'banner' | 'any';
 }): Promise<TmdbResult | null> {
+  const suitable = (title: TmdbResult | null): title is TmdbResult => {
+    if (!title) return false;
+    if (ids.artwork === 'any') return Boolean(title.posterPath || title.backdropPath);
+    return Boolean(ids.artwork === 'banner' ? title.backdropPath : title.posterPath);
+  };
   if (ids.tmdbId) {
     const kinds: TmdbKind[] = ids.kind ? [ids.kind] : ['movie', 'tv'];
     for (const kind of kinds) {
       const found = toTmdbResult(await tmdbGet(`/${kind}/${ids.tmdbId}`), kind);
-      if (found?.posterPath || found?.backdropPath) return found;
+      if (suitable(found)) return found;
     }
   }
   if (ids.imdbId) {
@@ -131,7 +137,7 @@ export async function findTmdbTitle(ids: {
     > | null;
     for (const [field, kind] of [['movie_results', 'movie'], ['tv_results', 'tv']] as const) {
       const list = Array.isArray(data?.[field]) ? (data![field] as unknown[]) : [];
-      const found = list.map((r) => toTmdbResult(r, kind)).find((r) => r?.posterPath || r?.backdropPath);
+      const found = list.map((r) => toTmdbResult(r, kind)).find(suitable);
       if (found) return found;
     }
   }

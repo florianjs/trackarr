@@ -1473,16 +1473,20 @@
     "providerRateLimited": "Der Anbieter begrenzt Anfragen. Vor der Pause wurden {count} Bild(er) ergänzt.",
     "saved": "Einstellungen zur Ergänzung gespeichert",
     "failed": "Einstellungen zur Ergänzung konnten nicht aktualisiert werden",
+    "settingsUnavailable": "Die Einstellungen zur Ergänzung sind nicht verfügbar.",
+    "scanFailed": "Der Scan konnte nicht gestartet werden.",
+    "scanBlocked": "Der Scan ist während des Notfallschutzes nicht verfügbar.",
     "scanStatus": {
       "title": "Scan-Aktivität",
       "idle": "Kein Scan läuft",
       "suspending": "Pause wird vorbereitet",
       "modeNone": "Wartet auf einen Scan",
       "modes": { "manual": "Manueller Scan", "automatic": "Automatischer Scan" },
-      "states": { "running": "Läuft", "completed": "Abgeschlossen", "paused": "Pausiert", "rate_limited": "Wartet auf Anbieter", "failed": "Unterbrochen" },
+      "states": { "running": "Läuft", "completed": "Abgeschlossen", "paused": "Pausiert", "rate_limited": "Wartet auf Anbieter", "failed": "Unterbrochen", "incomplete": "Unvollständig" },
       "idleDescription": "Der nächste automatische Scan verwendet das verfügbare Stundenbudget.",
       "pausedDescription": "Scans sind für die gesamte Administration pausiert.",
       "suspendingDescription": "Der aktuelle Scan beendet sein Release, danach bleiben weitere Scans pausiert.",
+      "incompleteDescription": "Dieser Durchlauf hat eine Grenze erreicht. Er wird automatisch fortgesetzt.",
       "descriptions": {
         "running": "Berechtigte Releases werden schrittweise geprüft.",
         "completed": "Der letzte Scan hat sein Paket abgeschlossen.",
@@ -1497,7 +1501,9 @@
       "resume": "Scans fortsetzen",
       "pauseHint": "Die Pause gilt für manuelle und automatische Scans. Ein laufender Scan hält zwischen zwei Releases an.",
       "manualPaused": "Scans wurden durch die Administration pausiert.",
-      "pauseFailed": "Die Scan-Pause konnte nicht aktualisiert werden."
+      "pauseFailed": "Die Scan-Pause konnte nicht aktualisiert werden.",
+      "busy": "Ein Scan läuft bereits.",
+      "incompleteManual": "Dieser Durchlauf erreichte nach {count} Bildaktualisierung(en) eine Grenze. Er wird automatisch fortgesetzt."
     },
     "tmdb": {
       "title": "TMDb",
@@ -1509,6 +1515,7 @@
       "adminKey": "Schlüssel in der Administration konfiguriert",
       "runtimeKey": "Vom Server bereitgestellter Schlüssel",
       "notConfigured": "Kein Schlüssel konfiguriert",
+      "unreadableOverride": "Der gespeicherte Administrationsschlüssel kann nicht gelesen werden. Lösche ihn oder speichere einen neuen.",
       "saved": "TMDb-Schlüssel gespeichert",
       "cleared": "TMDb-Schlüssel gelöscht"
     }

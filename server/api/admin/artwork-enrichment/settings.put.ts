@@ -32,5 +32,11 @@ export default defineEventHandler(async event => {
     // Credential material must never enter the audit table, even encrypted.
     metadata: Object.fromEntries(fields.map(field => [field, field === 'tmdbCredential' ? 'updated' : body[field as keyof typeof body]])),
   });
-  return { ...(await getArtworkEnrichmentSettings()), tmdbSource: (await tmdbCredential()).source };
+  const credential = await tmdbCredential();
+  return {
+    ...(await getArtworkEnrichmentSettings()),
+    tmdbConfigured: Boolean(credential.value),
+    tmdbSource: credential.source,
+    tmdbAdminOverride: credential.adminOverride,
+  };
 });

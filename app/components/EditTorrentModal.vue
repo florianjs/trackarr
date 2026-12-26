@@ -23,6 +23,7 @@
           <button
             class="text-text-muted hover:text-white transition-colors"
             :aria-label="t('common.close')"
+            :disabled="isSaving || artworkApplying > 0"
             @click="close"
           >
             <Icon name="ph:x-bold" />
@@ -56,13 +57,13 @@
           <ArtworkRefreshButton
             v-if="artworkRefreshAvailable"
             :info-hash="torrent.infoHash" kind="poster" :current="currentPoster"
-            @refreshed="onPosterRefreshed"
+            :locked="isSaving || artworkApplying > 0" @refreshed="onPosterRefreshed" @applying="setArtworkApplying"
           />
           <PosterField banner v-model="banner" :current="currentBanner" />
           <ArtworkRefreshButton
             v-if="artworkRefreshAvailable"
             :info-hash="torrent.infoHash" kind="banner" :current="currentBanner"
-            @refreshed="onBannerRefreshed"
+            :locked="isSaving || artworkApplying > 0" @refreshed="onBannerRefreshed" @applying="setArtworkApplying"
           />
 
           <!-- Category Select -->
@@ -105,14 +106,14 @@
           <div class="flex gap-2">
             <button
               class="btn btn-secondary flex-1 text-xs font-medium"
-              :disabled="isSaving"
+              :disabled="isSaving || artworkApplying > 0"
               @click="close"
             >
               {{ t('common.cancel') }}
             </button>
             <button
               class="btn btn-primary flex-1 text-xs font-medium flex items-center justify-center gap-2"
-              :disabled="isSaving"
+              :disabled="isSaving || artworkApplying > 0"
               @click="save"
             >
               <Icon
@@ -184,6 +185,7 @@ function loadForm(torrent: TorrentData) {
 }
 const description = ref('');
 const isSaving = ref(false);
+const artworkApplying = ref(0);
 const error = ref<string | null>(null);
 
 const { data: categories } = await useSharedFetch<Category[]>('/api/categories');
@@ -235,11 +237,20 @@ function getFlattenedCategories(
 }
 
 function close() {
-  emit('close');
+  if (isSaving.value || artworkApplying.value > 0) return;
+  finishClose();
+}
+
+function finishClose() {
   if (artworkRefreshed) {
     artworkRefreshed = false;
     emit('saved');
   }
+  emit('close');
+}
+
+function setArtworkApplying(active: boolean) {
+  artworkApplying.value = Math.max(0, artworkApplying.value + (active ? 1 : -1));
 }
 
 function onPosterRefreshed(name: string) {
@@ -255,6 +266,7 @@ function onBannerRefreshed(name: string) {
 }
 
 async function save() {
+  if (isSaving.value || artworkApplying.value > 0) return;
   isSaving.value = true;
   error.value = null;
   const posterChoice = poster.value;
@@ -298,7 +310,7 @@ async function save() {
       error.value = failed;
       return;
     }
-    close();
+    finishClose();
   } catch (err: unknown) {
     const fetchError = err as { message?: string };
     error.value = fetchError.message || t('edit.saveFailed');

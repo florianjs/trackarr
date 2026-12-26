@@ -1473,16 +1473,20 @@
     "providerRateLimited": "提供元がリクエストを制限しています。一時停止前に {count} 件の画像を追加しました。",
     "saved": "補完設定を保存しました",
     "failed": "補完設定を更新できませんでした",
+    "settingsUnavailable": "補完設定を利用できません。",
+    "scanFailed": "スキャンを実行できませんでした。",
+    "scanBlocked": "緊急保護が有効な間はスキャンを利用できません。",
     "scanStatus": {
       "title": "スキャンの状態",
       "idle": "実行中のスキャンはありません",
       "suspending": "一時停止を処理中",
       "modeNone": "スキャン待ち",
       "modes": { "manual": "手動スキャン", "automatic": "自動スキャン" },
-      "states": { "running": "実行中", "completed": "完了", "paused": "一時停止中", "rate_limited": "提供元を待機中", "failed": "中断" },
+      "states": { "running": "実行中", "completed": "完了", "paused": "一時停止中", "rate_limited": "提供元を待機中", "failed": "中断", "incomplete": "未完了" },
       "idleDescription": "次の自動スキャンは利用可能な時間予算を使います。",
       "pausedDescription": "管理画面全体でスキャンが一時停止されています。",
       "suspendingDescription": "現在のスキャンはリリースを完了してから、以降のスキャンを一時停止します。",
+      "incompleteDescription": "この実行は上限に達しました。自動的に再開されます。",
       "descriptions": {
         "running": "対象となるリリースを順次確認しています。",
         "completed": "最後のスキャンはバッチを完了しました。",
@@ -1497,7 +1501,9 @@
       "resume": "スキャンを再開",
       "pauseHint": "一時停止は手動・自動スキャンの両方に適用されます。実行中のスキャンはリリース間で停止します。",
       "manualPaused": "管理者がスキャンを一時停止しています。",
-      "pauseFailed": "スキャンの一時停止を更新できませんでした。"
+      "pauseFailed": "スキャンの一時停止を更新できませんでした。",
+      "busy": "すでにスキャンが実行中です。",
+      "incompleteManual": "{count} 件の画像を更新した後、この実行は上限に達しました。自動的に再開されます。"
     },
     "tmdb": {
       "title": "TMDb",
@@ -1509,6 +1515,7 @@
       "adminKey": "管理画面で設定されたキー",
       "runtimeKey": "サーバーが提供するキー",
       "notConfigured": "キーが設定されていません",
+      "unreadableOverride": "保存された管理キーを読み取れません。削除するか、新しいキーを保存してください。",
       "saved": "TMDb キーを保存しました",
       "cleared": "TMDb キーを削除しました"
     }

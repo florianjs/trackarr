@@ -15,35 +15,43 @@ function encrypt(value: string) {
   return [VERSION, iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), encrypted.toString('base64url')].join('.');
 }
 
-function decrypt(value: string) {
+function decrypt(value: string): string | null {
   const [version, iv, tag, encrypted, extra] = value.split('.');
-  if (version !== VERSION || !iv || !tag || !encrypted || extra) return '';
+  if (version !== VERSION || !iv || !tag || !encrypted || extra) return null;
   try {
     const decipher = createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64url'));
     decipher.setAuthTag(Buffer.from(tag, 'base64url'));
     return Buffer.concat([decipher.update(Buffer.from(encrypted, 'base64url')), decipher.final()]).toString('utf8');
   } catch {
-    return '';
+    return null;
   }
 }
 
 export type TmdbKeySource = 'admin' | 'runtime' | 'none';
+export type TmdbAdminOverride = 'none' | 'readable' | 'unreadable' | 'unavailable';
 
 /** The admin key wins when configured. Runtime secrets retain installer compatibility. */
-export async function tmdbCredential(): Promise<{ value: string; source: TmdbKeySource }> {
+export async function tmdbCredential(): Promise<{
+  value: string;
+  source: TmdbKeySource;
+  adminOverride: TmdbAdminOverride;
+}> {
   // A runtime key is still usable during early boot and isolated tooling that
   // deliberately has no database. Once settings are available, an admin key
   // takes precedence.
   let stored: string | null = null;
+  let unavailable = false;
   try {
     stored = await getSetting(SETTINGS_KEYS.TMDB_ADMIN_CREDENTIAL);
   } catch {
-    stored = null;
+    unavailable = true;
   }
-  const admin = stored ? decrypt(stored) : '';
-  if (admin) return { value: admin, source: 'admin' };
+  const admin = stored ? decrypt(stored) : null;
+  if (admin) return { value: admin, source: 'admin', adminOverride: 'readable' };
   const runtime = readSecret('TMDB_API_KEY', '');
-  return runtime ? { value: runtime, source: 'runtime' } : { value: '', source: 'none' };
+  return runtime
+    ? { value: runtime, source: 'runtime', adminOverride: unavailable ? 'unavailable' : stored ? 'unreadable' : 'none' }
+    : { value: '', source: 'none', adminOverride: unavailable ? 'unavailable' : stored ? 'unreadable' : 'none' };
 }
 
 export function encodeAdminTmdbCredential(value: string | null): string {

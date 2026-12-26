@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3';
 import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
+import { nativeTmdbKind } from '../../shared/utils/artworkEnrichment';
 import { requireAuthSession } from './adminAuth';
 import { rateLimit, RATE_LIMITS } from './rateLimit';
 import { infoHashSchema, validateParam } from './schemas';
@@ -52,9 +53,14 @@ export async function replacePoster(
   next: { name: string; data: Buffer } | null,
   kind: 'poster' | 'banner' = 'poster',
   options: {
-    holdWhenEmpty?: boolean;
     clearHold?: boolean;
-    expected?: { artwork: string | null; categoryId: string | null; tmdbId: number | null; heldAt: string | null };
+    expected?: {
+      artwork: string | null;
+      categoryId: string | null;
+      tmdbId: number | null;
+      media: 'movie' | 'tv';
+      heldAt: string | null;
+    };
   } = {},
 ): Promise<void> {
   await db.transaction(async (tx) => {
@@ -74,6 +80,10 @@ export async function replacePoster(
       .for('update');
     if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
     if (options.expected) {
+      const [category] = row.categoryId ? await tx.select({ newznabId: schema.categories.newznabId })
+        .from(schema.categories)
+        .where(eq(schema.categories.id, row.categoryId))
+        .for('share') : [];
       const [hold] = await tx.select({ createdAt: schema.torrentArtworkHolds.createdAt })
         .from(schema.torrentArtworkHolds).where(and(
           eq(schema.torrentArtworkHolds.torrentId, torrentId),
@@ -83,6 +93,7 @@ export async function replacePoster(
         row.previous !== options.expected.artwork
         || row.categoryId !== options.expected.categoryId
         || row.tmdbId !== options.expected.tmdbId
+        || nativeTmdbKind(category?.newznabId ?? null) !== options.expected.media
         || (hold?.createdAt.toISOString() ?? null) !== options.expected.heldAt
       ) {
         throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
@@ -93,11 +104,6 @@ export async function replacePoster(
       await tx.insert(schema.uploads).values({ name: next.name, contentType: 'image/webp', data: next.data });
     }
     await tx.update(schema.torrents).set({ [kind]: next?.name ?? null }).where(eq(schema.torrents.id, torrentId));
-    if (next === null && options.holdWhenEmpty) {
-      await tx.insert(schema.torrentArtworkHolds)
-        .values({ torrentId, kind })
-        .onConflictDoNothing();
-    }
     if (options.clearHold) {
       await tx.delete(schema.torrentArtworkHolds).where(and(
         eq(schema.torrentArtworkHolds.torrentId, torrentId),

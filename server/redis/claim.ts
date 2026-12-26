@@ -19,6 +19,7 @@ export interface OwnedClaimStore extends ClaimStore {
 // Deleted only by the one who holds it: a claim that expired and was taken
 // by someone else is theirs
 const RELEASE_SCRIPT = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`;
+const RENEW_SCRIPT = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end return 0`;
 
 /** Like claim(), but returns a token that releaseClaim() needs: null when someone else holds the key. */
 export async function claimOwned(
@@ -33,4 +34,9 @@ export async function claimOwned(
 /** Gives a claim back before it expires. Does nothing if it is no longer the caller's. */
 export async function releaseClaim(store: OwnedClaimStore, key: string, token: string): Promise<boolean> {
   return (await store.eval(RELEASE_SCRIPT, 1, key, token)) === 1;
+}
+
+/** Extends a claim only while the caller still owns it. */
+export async function renewClaim(store: OwnedClaimStore, key: string, token: string, ttlMs: number): Promise<boolean> {
+  return (await store.eval(RENEW_SCRIPT, 1, key, token, String(ttlMs))) === 1;
 }

@@ -1473,6 +1473,9 @@
     "providerRateLimited": "Le fournisseur limite les requêtes. {count} visuel(s) ont été ajoutés avant la pause.",
     "saved": "Réglages d’enrichissement enregistrés",
     "failed": "Impossible de mettre à jour les réglages d’enrichissement",
+    "settingsUnavailable": "Les réglages d’enrichissement sont indisponibles.",
+    "scanFailed": "Impossible de lancer le scan.",
+    "scanBlocked": "Le scan est indisponible pendant la protection d’urgence.",
     "scanStatus": {
       "title": "Activité des scans",
       "idle": "Aucun scan en cours",
@@ -1487,11 +1490,13 @@
         "completed": "Terminé",
         "paused": "Suspendu",
         "rate_limited": "En attente du fournisseur",
-        "failed": "Interrompu"
+        "failed": "Interrompu",
+        "incomplete": "Incomplet"
       },
       "idleDescription": "Le prochain scan automatique utilisera le budget horaire disponible.",
       "pausedDescription": "Les scans sont suspendus pour toute l’administration.",
       "suspendingDescription": "Le scan actuel finit sa fiche, puis les prochains scans resteront suspendus.",
+      "incompleteDescription": "Ce passage a atteint une limite. Il reprendra automatiquement.",
       "descriptions": {
         "running": "Les fiches éligibles sont examinées progressivement.",
         "completed": "Le dernier scan a terminé son lot.",
@@ -1506,7 +1511,9 @@
       "resume": "Reprendre les scans",
       "pauseHint": "La suspension s’applique aux scans manuels et automatiques. Un scan en cours s’arrête entre deux fiches.",
       "manualPaused": "Les scans sont suspendus par l’administration.",
-      "pauseFailed": "Impossible de mettre à jour la suspension des scans."
+      "pauseFailed": "Impossible de mettre à jour la suspension des scans.",
+      "busy": "Un scan est déjà en cours.",
+      "incompleteManual": "Ce passage a atteint une limite après {count} mise(s) à jour de visuel. Il reprendra automatiquement."
     },
     "tmdb": {
       "title": "TMDb",
@@ -1518,6 +1525,7 @@
       "adminKey": "Clé configurée dans l’administration",
       "runtimeKey": "Clé fournie par le serveur",
       "notConfigured": "Aucune clé configurée",
+      "unreadableOverride": "La clé enregistrée dans l’administration est illisible. Effacez-la ou enregistrez-en une nouvelle.",
       "saved": "Clé TMDb enregistrée",
       "cleared": "Clé TMDb effacée"
     }

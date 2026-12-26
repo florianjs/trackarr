@@ -1473,16 +1473,20 @@
     "providerRateLimited": "Il fornitore limita le richieste. Aggiunte {count} immagine/i prima della pausa.",
     "saved": "Impostazioni di arricchimento salvate",
     "failed": "Impossibile aggiornare le impostazioni di arricchimento",
+    "settingsUnavailable": "Le impostazioni di arricchimento non sono disponibili.",
+    "scanFailed": "Impossibile eseguire la scansione.",
+    "scanBlocked": "La scansione non è disponibile durante la protezione di emergenza.",
     "scanStatus": {
       "title": "Attività delle scansioni",
       "idle": "Nessuna scansione in corso",
       "suspending": "Sospensione in corso",
       "modeNone": "In attesa di una scansione",
       "modes": { "manual": "Scansione manuale", "automatic": "Scansione automatica" },
-      "states": { "running": "In corso", "completed": "Completata", "paused": "In pausa", "rate_limited": "In attesa del fornitore", "failed": "Interrotta" },
+      "states": { "running": "In corso", "completed": "Completata", "paused": "In pausa", "rate_limited": "In attesa del fornitore", "failed": "Interrotta", "incomplete": "Incompleta" },
       "idleDescription": "La prossima scansione automatica userà il budget orario disponibile.",
       "pausedDescription": "Le scansioni sono sospese per tutta l’amministrazione.",
       "suspendingDescription": "La scansione corrente termina la sua release, poi le successive resteranno sospese.",
+      "incompleteDescription": "Questo passaggio ha raggiunto un limite. Riprenderà automaticamente.",
       "descriptions": {
         "running": "Le release idonee vengono esaminate progressivamente.",
         "completed": "L’ultima scansione ha terminato il suo lotto.",
@@ -1497,7 +1501,9 @@
       "resume": "Riprendi scansioni",
       "pauseHint": "La sospensione vale per le scansioni manuali e automatiche. Una scansione in corso si ferma tra due release.",
       "manualPaused": "Le scansioni sono state sospese dall’amministrazione.",
-      "pauseFailed": "Impossibile aggiornare la sospensione delle scansioni."
+      "pauseFailed": "Impossibile aggiornare la sospensione delle scansioni.",
+      "busy": "Una scansione è già in corso.",
+      "incompleteManual": "Questo passaggio ha raggiunto un limite dopo {count} aggiornamento/i di immagini. Riprenderà automaticamente."
     },
     "tmdb": {
       "title": "TMDb",
@@ -1509,6 +1515,7 @@
       "adminKey": "Chiave configurata nell’amministrazione",
       "runtimeKey": "Chiave fornita dal server",
       "notConfigured": "Nessuna chiave configurata",
+      "unreadableOverride": "La chiave amministrativa salvata non può essere letta. Cancellala o salvane una nuova.",
       "saved": "Chiave TMDb salvata",
       "cleared": "Chiave TMDb cancellata"
     }

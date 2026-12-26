@@ -1473,16 +1473,20 @@
     "providerRateLimited": "提供方正在限制请求。暂停前已添加 {count} 个图片。",
     "saved": "补全设置已保存",
     "failed": "无法更新补全设置",
+    "settingsUnavailable": "补全设置不可用。",
+    "scanFailed": "无法运行扫描。",
+    "scanBlocked": "紧急保护启用时，扫描不可用。",
     "scanStatus": {
       "title": "扫描活动",
       "idle": "没有正在运行的扫描",
       "suspending": "正在暂停",
       "modeNone": "等待扫描",
       "modes": { "manual": "手动扫描", "automatic": "自动扫描" },
-      "states": { "running": "进行中", "completed": "已完成", "paused": "已暂停", "rate_limited": "等待提供方", "failed": "已中断" },
+      "states": { "running": "进行中", "completed": "已完成", "paused": "已暂停", "rate_limited": "等待提供方", "failed": "已中断", "incomplete": "未完成" },
       "idleDescription": "下一次自动扫描将使用可用的每小时配额。",
       "pausedDescription": "整个管理后台的扫描均已暂停。",
       "suspendingDescription": "当前扫描将完成当前发布，之后的扫描会保持暂停。",
+      "incompleteDescription": "本次扫描已达到限制，将自动继续。",
       "descriptions": {
         "running": "正在逐步检查符合条件的发布。",
         "completed": "上一次扫描已完成其批次。",
@@ -1497,7 +1501,9 @@
       "resume": "恢复扫描",
       "pauseHint": "暂停同时适用于手动和自动扫描。正在运行的扫描会在两个发布之间停止。",
       "manualPaused": "管理后台已暂停扫描。",
-      "pauseFailed": "无法更新扫描暂停状态。"
+      "pauseFailed": "无法更新扫描暂停状态。",
+      "busy": "已有扫描正在运行。",
+      "incompleteManual": "更新 {count} 个图片后，本次扫描已达到限制，将自动继续。"
     },
     "tmdb": {
       "title": "TMDb",
@@ -1509,6 +1515,7 @@
       "adminKey": "已在管理后台配置密钥",
       "runtimeKey": "服务器提供的密钥",
       "notConfigured": "未配置密钥",
+      "unreadableOverride": "无法读取已保存的管理密钥。请清除它或保存新的密钥。",
       "saved": "TMDb 密钥已保存",
       "cleared": "TMDb 密钥已清除"
     }

@@ -1,6 +1,13 @@
-import { redis } from '../redis/client';
-import { claim } from '../redis/claim';
-import { ARTWORK_ENRICHMENT_INTERVAL_MS, ARTWORK_ENRICHMENT_JOB_KEY, ARTWORK_ENRICHMENT_LEASE_MS, artworkProviderAvailable, isArtworkEnrichmentPaused, previousArtworkLeaseSeconds, runArtworkEnrichment } from '../utils/artworkEnrichment';
+import {
+  ARTWORK_ENRICHMENT_INTERVAL_MS,
+  artworkEnrichmentBusySeconds,
+  artworkEnrichmentPanicActive,
+  artworkProviderAvailable,
+  claimArtworkEnrichmentLease,
+  isArtworkEnrichmentPaused,
+  releaseArtworkEnrichmentLease,
+  runArtworkEnrichment,
+} from '../utils/artworkEnrichment';
 import { getArtworkEnrichmentSettings } from '../utils/settings';
 import { artworkPassSize } from '../../shared/utils/artworkEnrichment';
 
@@ -16,10 +23,21 @@ export default defineNitroPlugin(app => {
     running = true;
     try {
       const settings = await getArtworkEnrichmentSettings();
-      if (await isArtworkEnrichmentPaused() || !await artworkProviderAvailable() || (!settings.posters && !settings.banners)) return;
-      if (await previousArtworkLeaseSeconds()) return;
-      if (!(await claim(redis, ARTWORK_ENRICHMENT_JOB_KEY, ARTWORK_ENRICHMENT_LEASE_MS))) return;
-      const result = await runArtworkEnrichment(artworkPassSize(settings.rateLimit), settings.rateLimit, 'automatic');
+      if (
+        await isArtworkEnrichmentPaused()
+        || await artworkEnrichmentPanicActive()
+        || !await artworkProviderAvailable()
+        || (!settings.posters && !settings.banners)
+        || await artworkEnrichmentBusySeconds() !== null
+      ) return;
+      const lease = await claimArtworkEnrichmentLease();
+      if (!lease) return;
+      const result = await runArtworkEnrichment(
+        artworkPassSize(settings.rateLimit),
+        settings.rateLimit,
+        'automatic',
+        lease,
+      ).finally(() => releaseArtworkEnrichmentLease(lease));
       if (result.processed) console.info('[Artwork] Enrichment pass', JSON.stringify(result));
     } catch (error) {
       console.warn('[Artwork] Enrichment deferred:', (error as Error).message);

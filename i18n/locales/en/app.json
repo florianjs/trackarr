@@ -1473,6 +1473,9 @@
     "providerRateLimited": "The provider is rate-limiting requests. {count} artwork added before pausing.",
     "saved": "Enrichment settings saved",
     "failed": "Could not update enrichment settings",
+    "settingsUnavailable": "Enrichment settings are unavailable.",
+    "scanFailed": "Could not run the scan.",
+    "scanBlocked": "The scan is unavailable while emergency protection is active.",
     "scanStatus": {
       "title": "Scan activity",
       "idle": "No scan is running",
@@ -1487,11 +1490,13 @@
         "completed": "Completed",
         "paused": "Paused",
         "rate_limited": "Waiting for provider",
-        "failed": "Interrupted"
+        "failed": "Interrupted",
+        "incomplete": "Incomplete"
       },
       "idleDescription": "The next automatic scan will use the available hourly budget.",
       "pausedDescription": "Scans are paused for the entire administration.",
       "suspendingDescription": "The current scan finishes its release, then upcoming scans stay paused.",
+      "incompleteDescription": "This pass reached a limit. It will resume automatically.",
       "descriptions": {
         "running": "Eligible releases are being reviewed progressively.",
         "completed": "The last scan finished its batch.",
@@ -1506,7 +1511,9 @@
       "resume": "Resume scans",
       "pauseHint": "Pausing applies to manual and automatic scans. A scan already running stops between releases.",
       "manualPaused": "Scans are paused by the administration.",
-      "pauseFailed": "Could not update the scan pause."
+      "pauseFailed": "Could not update the scan pause.",
+      "busy": "A scan is already running.",
+      "incompleteManual": "This pass reached a limit after {count} artwork update(s). It will resume automatically."
     },
     "tmdb": {
       "title": "TMDb",
@@ -1518,6 +1525,7 @@
       "adminKey": "Key configured in administration",
       "runtimeKey": "Key provided by the server",
       "notConfigured": "No key configured",
+      "unreadableOverride": "The saved administration key cannot be read. Clear it or save a new one.",
       "saved": "TMDb key saved",
       "cleared": "TMDb key cleared"
     }
