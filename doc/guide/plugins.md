@@ -53,9 +53,25 @@ Choose categories and optionally limit results to the last seven days or names c
 
 If another admin saved first, copy your edits before reloading. A failed block can be retried without publishing a new version. Existing homepage shelves and templates keep their settings.
 
+### Visibility conditions
+
+Open a block and expand **Visibility conditions** to limit who sees it. Five kinds of condition are available. Every one you set must match, and an empty set adds no restriction. They only narrow access: a block stays subject to the page audience and to the permissions of its own plugin.
+
+| Condition | Matches when |
+| --- | --- |
+| Minimum role | The member has at least this role. |
+| Account age | Below: strictly less than this many days since sign-up. At least: that many days or more. A guide for new members uses "below 7". |
+| Ratio | Below: strictly under the value. At least: equal or higher. A member with no downloads never counts as below and always counts as at least. |
+| Plugin state | The chosen plugin is on, or off. |
+| Schedule | From the first instant shown until the second, which is excluded. Dates use your browser's time zone. |
+
+The server checks the conditions on every read, before it loads the block. The page response leaves out hidden blocks and never mentions a condition. If a member's record or a plugin's state cannot be read, the blocks that depend on it stay hidden. An open page keeps what it loaded until the next visit.
+
+The preview uses the role you select and a sample member for age and ratio. Under each hidden block, the editor lists the conditions that did not match.
+
 ### Upgrading pages
 
-Apply `0062_site_pages.sql` before updating the web replicas. Finish upgrading all replicas before publishing. To roll back, unpublish pages first, retain the table and return every replica to the previous version. Use the same version for a panic lock and its restore so the page documents are included in both operations.
+Apply `0062_site_pages.sql` before updating the web replicas. Finish upgrading all replicas before publishing. Upgrade every replica before saving a visibility condition: older versions refuse the whole page. To roll back, remove visibility conditions from drafts, unpublish pages first, retain the table and return every replica to the previous version. Use the same version for a panic lock and its restore so the page documents are included in both operations.
 
 ## Editing safely
 

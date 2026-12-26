@@ -12,6 +12,20 @@ const language = z.enum(APPEARANCE_LOCALES);
 const audience = z.enum(PAGE_ROLES);
 const translated = (length: number) => z.partialRecord(language, z.string().trim().max(length));
 export const pageSlug = z.string().trim().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+// Member-facing tools an admin can test for. Kept here because the plugin
+// registry already depends on this file.
+export const CONDITION_PLUGINS = ['shoutbox', 'quests', 'watchlist', 'polls', 'countdown', 'guides', 'sponsor'] as const;
+export type ConditionPlugin = typeof CONDITION_PLUGINS[number];
+// Every condition set here must match. No condition means no restriction.
+export const blockConditions = z.object({
+  role: audience.optional(),
+  age: z.object({ op: z.enum(['under', 'from']), days: z.number().int().min(1).max(3650) }).strict().optional(),
+  ratio: z.object({ op: z.enum(['under', 'from']), value: z.number().min(0).max(1000) }).strict().optional(),
+  plugin: z.object({ id: z.enum(CONDITION_PLUGINS), on: z.boolean() }).strict().optional(),
+  from: z.iso.datetime().optional(),
+  until: z.iso.datetime().optional(),
+}).strict().refine(c => !c.from || !c.until || Date.parse(c.from) < Date.parse(c.until));
 const blockSchema = z.object({
   id: z.uuid(),
   type: z.enum(PAGE_TYPES),
@@ -24,6 +38,7 @@ const blockSchema = z.object({
   week: z.boolean().optional(),
   uhd: z.boolean().optional(),
   grid: z.boolean().optional(),
+  when: blockConditions.optional(),
 }).strict().transform(({ options, text, order, week, uhd, grid, ...block }) => ({
   ...block,
   text: block.type === 'text' ? text : undefined,
@@ -49,7 +64,11 @@ export const pageSchema = pageHeader.extend({
     return new Set(single.map(b => b.type)).size === single.length;
   });
 
-export const pagePreview = z.object({ draft: pageSchema, role: audience }).strict();
+// Age and ratio come from a sample member that the admin describes.
+export const pagePreview = z.object({
+  draft: pageSchema, role: audience,
+  member: z.object({ days: z.number().int().min(0).max(36500), ratio: z.number().min(0).max(1e6).nullable() }).strict().optional(),
+}).strict();
 export const pageChange = z.object({
   id: z.uuid().optional(),
   revision: z.number().int().nonnegative(),
@@ -60,6 +79,14 @@ export const pageChange = z.object({
   .refine(c => c.action !== 'publish' || !!c.draft?.blocks.length);
 
 export type PageRole = typeof PAGE_ROLES[number];
+export type BlockConditions = z.output<typeof blockConditions>;
+export type HiddenReason = 'role' | 'age' | 'ratio' | 'plugin' | 'schedule';
+export type ConditionViewer = {
+  role: PageRole;
+  // Missing when it could not be read: the condition then hides the block.
+  member?: { days: number; ratio: number | null };
+  plugins?: ReadonlySet<ConditionPlugin>;
+};
 export type PageLanguage = typeof APPEARANCE_LOCALES[number];
 export type PageBlock = Omit<z.output<typeof blockSchema>, 'text' | 'options'> & {
   text?: Partial<Record<PageLanguage, string>>;
@@ -79,6 +106,8 @@ export type PageView = {
   sponsor?: SponsorCard;
   failed: string[];
   disabled: string[];
+  // Admin preview only: why a block is left out for this audience.
+  hidden?: Record<string, HiddenReason[]>;
 };
 
 export function pageText(values: PageDraft['titles'] | undefined, fallback: PageLanguage, locale: string) {
@@ -93,4 +122,26 @@ export function pageRole(user: { isAdmin?: boolean; isModerator?: boolean }): Pa
 }
 export function pageLinkText(link: PageLink, locale: string) {
   return pageText(link.labels, link.fallback, locale) || pageText(link.titles, link.fallback, locale);
+}
+
+/** Upload to download ratio, or null for a member who downloaded nothing. */
+export function conditionRatio(uploaded: number, downloaded: number) {
+  return downloaded > 0 ? uploaded / downloaded : null;
+}
+/**
+ * The conditions that do not match, so an empty list means visible. Bounds:
+ * "from" includes its value and "under" excludes it, `from` is the first
+ * visible instant and `until` the first hidden one. Without any download there
+ * is no ratio to repair: never "under", always "from".
+ */
+export function hiddenBy(when: BlockConditions | undefined, viewer: ConditionViewer, now: number): HiddenReason[] {
+  if (!when) return [];
+  const reasons: HiddenReason[] = [];
+  const compare = (op: 'under' | 'from', value: number, bound: number) => op === 'under' ? value < bound : value >= bound;
+  if (when.role && !pageAllowed(when.role, viewer.role)) reasons.push('role');
+  if (when.age && !(viewer.member && compare(when.age.op, viewer.member.days, when.age.days))) reasons.push('age');
+  if (when.ratio && !(viewer.member && compare(when.ratio.op, viewer.member.ratio ?? Infinity, when.ratio.value))) reasons.push('ratio');
+  if (when.plugin && viewer.plugins?.has(when.plugin.id) !== when.plugin.on) reasons.push('plugin');
+  if ((when.from && now < Date.parse(when.from)) || (when.until && now >= Date.parse(when.until))) reasons.push('schedule');
+  return reasons;
 }

@@ -11,6 +11,7 @@
         <button :aria-label="t('common.remove') + ' ' + label(row.type)" @click="rows.splice(i,1)"><Icon name="ph:trash" /></button>
       </div>
       <p v-if="disabled.includes(row.id)" class="px-3 pb-3 text-xs text-text-secondary">{{ t('appearance.editor.nothing') }}</p>
+      <p v-if="hidden[row.id]" class="px-3 pb-3 text-xs text-text-secondary">{{ t('sitePages.when.hidden', { reasons: hidden[row.id]!.map(reason => t('sitePages.when.' + reason)).join(', ') }) }}</p>
       <div v-if="selected === row.id" class="settings">
         <div class="flex gap-2">
           <select v-model="row.half" class="input" :aria-label="t('sitePages.width')">
@@ -37,6 +38,7 @@
           <label><input v-model="row.grid" type="checkbox" /> {{ t('plugins.posters') }}</label>
           <AdminBlockOptions v-model="row.options" block="latest" :hidden="['heading','title','link','screens','space']" />
         </template>
+        <AdminPageConditions v-model="row.when" />
       </div>
     </div>
     <select :disabled="rows.length >= PAGE_LIMIT" class="input" :aria-label="t('appearance.editor.add')" @change="add($event.target as HTMLSelectElement)">
@@ -46,9 +48,9 @@
   </div>
 </template>
 <script setup lang="ts">
-import { PAGE_LIMIT, PAGE_TYPES, PAGE_ORDERS, type PageBlock, type PageLanguage } from '~~/shared/utils/sitePages';
+import { PAGE_LIMIT, PAGE_TYPES, PAGE_ORDERS, type HiddenReason, type PageBlock, type PageLanguage } from '~~/shared/utils/sitePages';
 import { newBlock } from '~/utils/pageTemplates';
-defineProps<{ language: PageLanguage; disabled: string[] }>();
+defineProps<{ language: PageLanguage; disabled: string[]; hidden: Record<string, HiddenReason[]> }>();
 const rows = defineModel<PageBlock[]>({ required: true });
 const selected = ref('');
 const { t } = useI18n();

@@ -9,5 +9,5 @@ export default defineEventHandler(async event => {
   const slug = pageSlug.safeParse(getRouterParam(event, 'slug'));
   if (!slug.success) throw createError({ statusCode: 404 });
   const viewer = sponsorViewer(event, user);
-  return pageView(await publishedPage(slug.data, viewer.role), viewer);
+  return pageView(await publishedPage(slug.data, viewer.role, user.id), viewer);
 });

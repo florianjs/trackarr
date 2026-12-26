@@ -8,7 +8,7 @@ export default defineEventHandler(async event => {
   const viewer = sponsorViewer(event, user);
   const slug = pageSlug.safeParse(getRouterParam(event, 'slug'));
   if (!slug.success) throw createError({ statusCode: 404 });
-  const page = await publishedPage(slug.data, viewer.role);
+  const page = await publishedPage(slug.data, viewer.role, user.id);
   if (!page.blocks.some(row => row.type === 'sponsor')) throw createError({ statusCode: 404 });
   return sponsorImage(event, viewer);
 });

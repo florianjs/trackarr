@@ -7,7 +7,7 @@ export default defineEventHandler(async event => {
   const { user } = await requireAuthSession(event);
   const slug = pageSlug.safeParse(getRouterParam(event, 'slug'));
   if (!slug.success) throw createError({ statusCode: 404 });
-  const page = await publishedPage(slug.data, pageRole(user));
+  const page = await publishedPage(slug.data, pageRole(user), user.id);
   if (!page.blocks.some(row => row.type === 'online')) throw createError({ statusCode: 404 });
   return visibleMembers(user.id, 20);
 });
