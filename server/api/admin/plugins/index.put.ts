@@ -1,14 +1,14 @@
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { validateBody } from '../../../utils/schemas';
-import { readLaunchUpload } from '../../../utils/launchMedia';
+import { readPluginUpload } from '../../../utils/launchMedia';
 import { saveSitePlugin } from '../../../utils/sitePlugins';
 import { pluginChange } from '../../../../shared/utils/sitePlugins';
 
 export default defineEventHandler(async event => {
   const { user } = await requireAdminSession(event);
   const multipart = getHeader(event, 'content-type')?.toLowerCase().startsWith('multipart/form-data');
-  const media = multipart ? await readLaunchUpload(event) : undefined;
+  const media = multipart ? await readPluginUpload(event) : undefined;
   const change = media?.change ?? await validateBody(event, pluginChange);
   const state = await saveSitePlugin(change, media?.upload);
   await logAdminAction(event, user, {

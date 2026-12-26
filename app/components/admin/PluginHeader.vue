@@ -6,7 +6,8 @@
       <p class="text-sm text-text-secondary leading-relaxed max-w-prose">{{ t(item.hint) }}</p>
       <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <slot name="info" />
-        <NuxtLink v-if="configured && item.blocks.length" class="text-free hover:underline" to="/admin/editor">
+        <NuxtLink v-if="id === 'sponsor'" class="text-free hover:underline" to="/admin/pages">{{ t('sitePages.nav.label') }} ↗</NuxtLink>
+        <NuxtLink v-else-if="configured && item.blocks.length" class="text-free hover:underline" to="/admin/editor">
           {{ t(placed ? 'plugins.placed' : 'plugins.place') }} ↗
         </NuxtLink>
       </div>

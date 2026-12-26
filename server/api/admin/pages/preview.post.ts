@@ -7,5 +7,5 @@ export default defineEventHandler(async event => {
   await requireAdminSession(event);
   const { draft, role } = await validateBody(event, pagePreview);
   if (!pageAllowed(draft.audience, role)) throw createError({ statusCode: 403 });
-  return pageView(draft);
+  return pageView(draft, { role }, true);
 });

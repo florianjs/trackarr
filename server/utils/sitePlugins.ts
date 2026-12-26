@@ -86,13 +86,16 @@ export async function saveSitePlugin(change: PluginChange, upload?: typeof uploa
     if ('endsAt' in next.config && next.enabled && Date.parse(next.config.endsAt) <= Date.now()) {
       throw createError({ statusCode: 400, message: 'Choose a future date' });
     }
-    if (next.config.id === 'launch') {
-      const previous = current?.config.id === 'launch' ? current.config.media : undefined;
+    if (next.config.id === 'launch' || next.config.id === 'sponsor') {
+      const previous = current?.config.id === next.config.id ? current.config.media : undefined;
+      if (next.config.id === 'sponsor' && !next.config.media) {
+        throw createError({ statusCode: 400, message: 'A sponsor image is required' });
+      }
       if (upload) {
         if (next.config.media !== upload.name) conflict();
         await tx.insert(uploads).values(upload);
       } else if (next.config.media && next.config.media !== previous) {
-        throw createError({ statusCode: 400, message: 'Upload a launch background first' });
+        throw createError({ statusCode: 400, message: 'Upload the image or video first' });
       }
       if (previous && previous !== next.config.media) await tx.delete(uploads).where(eq(uploads.name, previous));
     }

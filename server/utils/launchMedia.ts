@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { H3Event } from 'h3';
 import { LAUNCH_BYTES, pluginChange } from '../../shared/utils/sitePlugins';
+import { SPONSOR_BYTES } from '../../shared/utils/sponsor';
 import { optimizePoster } from './poster';
 
 export function videoContainer(data: Buffer) {
@@ -13,15 +14,25 @@ export function videoContainer(data: Buffer) {
     && ['V_VP8', 'V_VP9', 'V_AV1'].some(codec => data.includes(codec))) return 'webm';
 }
 
-export async function readLaunchUpload(event: H3Event) {
+export async function readPluginUpload(event: H3Event) {
   const form = await readMultipartFormData(event);
   const fields = form?.find(field => field.name === 'change')?.data;
   const file = form?.find(field => field.name === 'media')?.data;
   if (!fields?.length || !file?.length || form?.length !== 2) throw createError({ statusCode: 400 });
-  if (fields.length > 4096 || file.length > LAUNCH_BYTES) throw createError({ statusCode: 413 });
+  if (fields.length > 16384 || file.length > LAUNCH_BYTES) throw createError({ statusCode: 413 });
   const result = pluginChange.safeParse(parseFields(fields));
-  if (!result.success || result.data.action !== 'configure' || result.data.config.id !== 'launch') {
-    throw createError({ statusCode: 400, message: 'Expected launch settings' });
+  if (!result.success || result.data.action !== 'configure') throw createError({ statusCode: 400 });
+  if (result.data.config.id === 'sponsor') {
+    if (file.length > SPONSOR_BYTES) throw createError({ statusCode: 413 });
+    const data = await optimizePoster(file, 'banner').catch(() => {
+      throw createError({ statusCode: 400, message: 'Invalid sponsor image' });
+    });
+    const name = 'sponsor/' + randomBytes(16).toString('hex') + '.webp';
+    result.data.config.media = name;
+    return { change: result.data, upload: { name, data, contentType: 'image/webp' } };
+  }
+  if (result.data.config.id !== 'launch') {
+    throw createError({ statusCode: 400, message: 'Expected media settings' });
   }
   const format = videoContainer(file);
   const data = format ? file : await optimizePoster(file, 'banner').catch(() => {

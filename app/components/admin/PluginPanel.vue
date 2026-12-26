@@ -8,6 +8,8 @@
     </AdminPluginHeader>
     <LazyAdminGuideEditor v-if="open && id === 'guides'" :initial="state?.config.id === 'guides' ? state.config : undefined"
       :saving="saving" @submit-guide="save({ action: 'configure', revision: editingRevision, config: $event })" />
+    <LazyAdminSponsorEditor v-else-if="open && id === 'sponsor'" :initial="state?.config.id === 'sponsor' ? state.config : undefined"
+      :saving="saving" :revision="editingRevision" @submit-sponsor="saveSponsor" />
     <form v-else-if="open" class="border-t border-border p-5 grid gap-6 lg:grid-cols-2" @submit.prevent="configure">
       <fieldset class="space-y-4 min-w-0" :disabled="saving">
         <label class="grid gap-1 text-sm">{{ t(id === 'polls' ? 'plugins.question' : 'plugins.title') }}
@@ -60,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import type { Sponsor } from '~~/shared/utils/sponsor';
 import { LAUNCH_COLORS, pluginConfig, type Launch, type StoredPluginId, type PluginChange, type PluginState } from '~~/shared/utils/sitePlugins';
 
 const props = defineProps<{ id: StoredPluginId; state?: PluginState }>();
@@ -112,7 +115,7 @@ function edit() {
   const config = props.state?.config;
   editingRevision.value = props.state?.revision ?? 0;
   replacePoll.value = false;
-  if (props.id === 'guides' || config?.id === 'guides') return;
+  if (props.id === 'sponsor' || config?.id === 'sponsor' || props.id === 'guides' || config?.id === 'guides') return;
   title.value = config?.id === 'polls' ? config.question : config?.title ?? '';
   choices.value = config?.id === 'polls' ? [...config.choices] : ['', ''];
   const time = new Date(config && config.id !== 'polls' ? config.endsAt : Date.now() + 7 * 86400000);
@@ -131,6 +134,10 @@ function reload() {
   open.value = false;
   failed.value = '';
   emit('reload');
+}
+function saveSponsor(config: Sponsor, media?: File) {
+  file.value = media;
+  void save({ action: 'configure', revision: editingRevision.value, config });
 }
 function configure() {
   const config = draft.value;
@@ -156,7 +163,7 @@ async function save(body: PluginChange) {
   failed.value = '';
   try {
     let payload: PluginChange | FormData = body;
-    if (file.value && body.action === 'configure' && body.config.id === 'launch') {
+    if (file.value && body.action === 'configure' && (body.config.id === 'launch' || body.config.id === 'sponsor')) {
       payload = new FormData();
       payload.set('change', JSON.stringify(body));
       payload.set('media', file.value);
@@ -169,7 +176,7 @@ async function save(body: PluginChange) {
     saved.value = true;
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
-    failed.value = status === 409 ? 'plugins.conflict' : file.value && (status === 400 || status === 413) ? 'plugins.badMedia' : 'plugins.failed';
+    failed.value = status === 409 ? 'plugins.conflict' : file.value && (status === 400 || status === 413) ? (props.id === 'sponsor' ? 'plugins.badSponsor' : 'plugins.badMedia') : 'plugins.failed';
   } finally { saving.value = false; }
 }
 </script>
