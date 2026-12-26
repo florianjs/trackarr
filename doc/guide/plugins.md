@@ -166,3 +166,24 @@ Two features react when a torrent becomes visible to members: the shoutbox annou
 | After a pause | Starts from now | Starts from now |
 
 They share when to run and what counts as published, but not delivery: one is a database write that can be made exactly once, the other a call to an outside service that cannot. A third feature should show what else is common before this becomes an interface.
+
+## For developers: the plugin gallery
+
+The gallery shows every plugin members can see, in each of its states, with the real components and made-up data. It needs no database, Redis or account.
+
+```bash
+npx nuxt dev tools/gallery
+```
+
+Open `http://127.0.0.1:3400`. Pick a plugin and a state, then a language, the light or dark theme, or a phone width. Voting, posting, claiming a reward and reserving an account work, but only in the memory of that tab. Every request of the site is answered in the browser. Unknown ones are refused, and other hosts are blocked.
+
+Each example has its own address, so a review can link to it or capture it:
+
+```bash
+npx playwright screenshot --viewport-size=390,844 --wait-for-timeout=2000 \
+  "http://127.0.0.1:3400/stage?plugin=polls&state=long%20question&lang=ar&theme=dark" poll.png
+```
+
+Launch designs open at `/launch`, the reservation form at `/auth/register` and the watchlist at `/watchlist`, with the same options. **Open alone** gives the full address of the current example.
+
+The examples are in `tools/gallery/app/utils/examples.ts`. Add one with each new plugin: a test fails if it is missing, or if its settings are not ones an admin could save. The gallery is a separate app that only runs with `nuxt dev`. No file of the site imports it, so it is never in a build or an image. It does not replace the preview in the administration, which reads your real settings through the server.

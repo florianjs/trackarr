@@ -35,6 +35,7 @@ export default defineNuxtConfig({
       const own = (path: string) => path.startsWith(site + 'app/');
       app.middleware = app.middleware.filter((item) => !own(item.path));
       app.plugins = app.plugins.filter((item) => !own(item.src));
+      app.layouts = {};
     },
     // No route, job or database of the site
     'nitro:config'(config) {

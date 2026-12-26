@@ -1,5 +1,6 @@
 import { previewQuests } from '../../../../app/utils/previewQuests';
 import type { PluginBlocks, PluginConfig } from '../../../../shared/utils/sitePlugins';
+import type { Quote } from '../../../../shared/utils/replies';
 import type { PageBlock, PageRelease, PageView } from '../../../../shared/utils/sitePages';
 import type { SponsorCard } from '../../../../shared/utils/sponsor';
 
@@ -10,7 +11,6 @@ export interface Example {
   /** A page of the site, instead of one component */
   path?: string;
   page?: (now: number) => PageView;
-  sponsor?: (now: number) => SponsorCard;
   api?: (now: number, t: Translate) => Api;
 }
 
@@ -50,18 +50,19 @@ const countdown = (title: string, left: number) => (now: number): PluginBlocks =
 const guide = (body: string): PluginBlocks => ({
   guides: { revision: 1, config: { id: 'guides', home: { fallback: 'en', translations: {
     en: { title: 'Your first week', body },
-    fr: { title: 'Ta première semaine', body: '## Garder un bon ratio\n\nLaisse tes torrents **en partage**.\n\n- Choisis des torrents récents\n- Garde-les au moins trois jours' },
-    ar: { title: 'أسبوعك الأول', body: '## حافظ على نسبتك\n\nاترك ملفاتك **قيد المشاركة**.\n\n- اختر الإصدارات الحديثة\n- أبقها ثلاثة أيام على الأقل' },
+    fr: { title: 'Ta première semaine', body: '<p>Laisse tes torrents <strong>en partage</strong> après le téléchargement.</p><ul><li>Choisis des torrents récents</li><li>Garde-les au moins trois jours</li></ul>' },
+    ar: { title: 'أسبوعك الأول', body: '<p>اترك ملفاتك <strong>قيد المشاركة</strong> بعد التنزيل.</p><ul><li>اختر الإصدارات الحديثة</li><li>أبقها ثلاثة أيام على الأقل</li></ul>' },
   } } } },
 });
-const GUIDE = '## Keep a good ratio\n\nLeave your torrents **seeding** after the download.\n\n- Pick recent releases\n- Keep them for three days\n\nMore in the [rules](/rules).';
+// Sanitized HTML, as the server stores it
+const GUIDE = '<p>Leave your torrents <strong>seeding</strong> after the download.</p><h3>Good habits</h3><ul><li>Pick recent releases</li><li>Keep them for three days</li></ul><p>More in the <a href="/rules">rules</a>.</p>';
 
 // ---- Shoutbox: messages, reactions and replies kept in this tab
-interface Shout { id: string; body: string | null; author: { id: string }; reactions: { emoji: string; count: number; mine: boolean }[]; [key: string]: unknown }
+interface Shout { id: string; body: string | null; author: { id: string; username: string }; reactions: { emoji: string; count: number; mine: boolean }[]; quote?: Quote; [key: string]: unknown }
 function chat(state: 'populated' | 'empty' | 'read-only' | 'muted') {
   return (now: number): Api => {
     let version = 1;
-    const shout = (id: number, name: string, body: string | null, minutes: number, more = {}): Shout => ({
+    const shout = (id: number, name: string, body: string | null, minutes: number, more: Partial<Shout> = {}): Shout => ({
       id: 'shout-' + id, body, createdAt: iso(now - minutes * 60_000), deleted: body === null ? 'moderation' : null, reactions: [], canDelete: name === 'nova',
       author: { id: name === 'nova' ? 'me' : name, username: name, avatarUrl: null, color: null, isStaff: false, staffRole: null }, ...more,
     });
@@ -69,8 +70,9 @@ function chat(state: 'populated' | 'empty' | 'read-only' | 'muted') {
     let messages = state === 'empty' ? [] : [
       shout(1, 'iris', 'Welcome! Film night starts at nine.', 95, { author: staff, reactions: [{ emoji: '🎉', count: 4, mine: false }] }),
       shout(2, 'moss', 'Does anyone still seed the 1931 newsreels?', 60),
-      shout(3, 'nova', 'I do, all twelve reels.', 58, { quote: { id: 'shout-2', userId: 'moss', username: 'moss', text: 'Does anyone still seed the 1931 newsreels?' } }),
+      shout(3, 'nova', 'I do, all twelve reels.', 58, { quote: { id: 'shout-2', author: { id: 'moss', username: 'moss' }, excerpt: 'Does anyone still seed the 1931 newsreels?' } }),
       shout(4, 'kelp', null, 40),
+      shout(6, 'iris', 'New: Harbour Lights 1931 Restored', 25, { release: { name: 'Harbour Lights 1931 Restored', infoHash: '1'.repeat(40), uploader: { id: 'moss', username: 'moss' } } }),
       shout(5, 'a-member-with-a-long-name', 'https://example.org/' + 'a-very-long-address-'.repeat(6) + ' <b>stays text</b>', 12),
     ];
     const canWrite = state !== 'read-only';
@@ -84,9 +86,9 @@ function chat(state: 'populated' | 'empty' | 'read-only' | 'muted') {
       if (path === '/api/shoutbox/channels/general/messages') {
         if (method === 'POST') {
           const sent = body as { body: string; replyTo?: string };
-          const original = messages.find((m) => m.id === sent.replyTo) as (Shout & { author: { id: string; username: string } }) | undefined;
+          const original = messages.find((m) => m.id === sent.replyTo);
           messages.push(shout(++version + 100, 'nova', sent.body, (now - Date.now()) / 60_000, original
-            ? { quote: { id: original.id, userId: original.author.id, username: original.author.username, text: original.body } } : {}));
+            ? { quote: { id: original.id, author: original.author, excerpt: original.body } } : {}));
           return { ok: true };
         }
         return { version: String(version), messages, hasMore: false, canWrite, canReact: true, canModerate: false };
@@ -176,8 +178,13 @@ const page = (now: number): PageView => {
     lists: { [rows[0]!.id]: releases(now), [rows[4]!.id]: [] }, disabled: [rows[1]!.id], failed: [rows[3]!.id],
   };
 };
-const sponsor = (image: string) => (now: number): SponsorCard =>
-  ({ title: 'Harbour Film Club', alt: 'A lighthouse at night', host: 'example.org', destination: 'https://example.org/', image, endsAt: iso(now + 9 * DAY) });
+const sponsor = (image: string) => (now: number): PageView => {
+  const card: SponsorCard = { title: 'Harbour Film Club', alt: 'A lighthouse at night', host: 'example.org', destination: 'https://example.org/', image, endsAt: iso(now + 9 * DAY) };
+  return {
+    page: { slug: 'club', titles: { en: 'Film club' }, labels: {}, fallback: 'en', menu: true, audience: 'member', blocks: [row(1, 'sponsor'), row(2, 'text', { text: { en: 'The text after the sponsor.' } })] },
+    lists: {}, disabled: [], failed: [], sponsor: card,
+  };
+};
 const off = 'Switched off: the block takes no space.';
 
 /** Every example, by plugin then state. Each has its own address: /?plugin=polls&state=voted */
@@ -201,10 +208,10 @@ export const EXAMPLES: Record<string, Record<string, Example>> = {
     disabled: { api: blocks(() => ({})), note: off }, failed: { api: blocks(() => ({ failed: ['countdown'] })) },
   },
   guides: {
-    short: { api: blocks(() => guide(GUIDE)) }, long: { api: blocks(() => guide(Array(8).fill(GUIDE).join('\n\n'))) },
+    short: { api: blocks(() => guide(GUIDE)) }, long: { api: blocks(() => guide(GUIDE.repeat(8))) },
     disabled: { api: blocks(() => ({})), note: off }, failed: { api: blocks(() => ({ failed: ['guides'] })) },
   },
-  sponsor: { shown: { sponsor: sponsor('/scenes/beacon.webp') }, 'missing image': { sponsor: sponsor('/missing.webp'), note: 'Without its image, the block takes no space.' } },
+  sponsor: { shown: { page: sponsor('/scenes/beacon.webp') }, 'missing image': { page: sponsor('/api/missing.webp'), note: 'Without its image, the block takes no space.' } },
   launch: {
     ...Object.fromEntries(['abyss', 'atlas', 'aurora', 'beacon', 'citadel', 'eclipse', 'ember', 'neon'].map((design) => [design, { path: '/launch', api: launch(design) }])),
     solid: { path: '/launch', api: launch('solid', { color: '#f4e9d8' }) }, gradient: { path: '/launch', api: launch('gradient') },
@@ -214,7 +221,7 @@ export const EXAMPLES: Record<string, Record<string, Example>> = {
   },
   watchlist: {
     populated: { path: '/watchlist', api: watchlist(true) }, empty: { path: '/watchlist', api: watchlist(false) },
-    loading: { path: '/watchlist', api: () => wait }, failed: { path: '/watchlist', api: () => fail() },
+    failed: { path: '/watchlist', api: () => fail() },
   },
   page: { mixed: { page, api: blocks(film) } },
 };

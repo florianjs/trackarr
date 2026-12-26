@@ -4,7 +4,6 @@
       <SitePage v-if="example?.page" :view="example.page(Date.now())" />
       <Shoutbox v-else-if="plugin === 'shoutbox'" />
       <MemberQuestCard v-else-if="plugin === 'quests'" class="member-page" />
-      <PluginSponsor v-else-if="example?.sponsor" :creative="example.sponsor(Date.now())" />
       <SitePluginBlock v-else-if="isStoredPlugin(plugin)" :id="plugin" />
       <p v-else>Unknown example.</p>
       <template #fallback><p data-waiting>Waiting for data: the site keeps the previous page meanwhile.</p></template>
