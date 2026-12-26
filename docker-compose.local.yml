@@ -50,6 +50,7 @@ services:
       # Registration proof of work, in bits (empty: built-in default)
       POW_DIFFICULTY: ${POW_DIFFICULTY:-}
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       # Port 3000 is published directly, without a proxy: never trust
       # X-Forwarded-For / X-Real-IP from LAN or Docker addresses
       TRUSTED_PROXIES: none

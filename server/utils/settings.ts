@@ -1,6 +1,6 @@
 import { isDemoMode } from './demo';
 import { resolveSiteLogo } from '../../shared/utils/brand';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
 import { clampArtworkBatchLimit, DEFAULT_ARTWORK_CREDITS_VISIBLE } from '../../shared/utils/artworkEnrichment';
@@ -111,6 +111,9 @@ export const SETTINGS_KEYS = {
   WARRANT_CANARY: CANARY_SETTING,
   // Panic watchdog: JSON (shared/utils/panicWatchdog.ts). Absent: off
   PANIC_WATCHDOG: 'panic_watchdog',
+  // Telegram bot (shared/utils/telegram.ts): choices, and the last torrent posted
+  TELEGRAM: 'telegram',
+  TELEGRAM_STATE: 'telegram_state',
   // Optional background artwork enrichment. Both remain disabled until an
   // administrator explicitly enables them.
   ARTWORK_ENRICHMENT_POSTERS: 'artwork_enrichment_posters',
@@ -233,6 +236,20 @@ export async function setSetting(
   // Invalidate cache
   forgetSetting(key);
   invalidateTracker('settings');
+}
+
+/**
+ * Write a setting only if it still holds `previous`. False when someone else
+ * changed it meanwhile: nothing is written.
+ */
+export async function replaceSetting(key: string, previous: string, value: string): Promise<boolean> {
+  const written = await db
+    .update(settings)
+    .set({ value, updatedAt: new Date() })
+    .where(and(eq(settings.key, key), eq(settings.value, previous)))
+    .returning({ key: settings.key });
+  forgetSetting(key);
+  return written.length > 0;
 }
 
 /**

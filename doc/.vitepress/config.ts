@@ -64,6 +64,7 @@ export default defineConfig({
         'upload-assistant': 'Upload assistant',
         'cross-seed': 'Cross-seed & recovery',
         posters: 'Posters',
+        telegram: 'Telegram channel',
       }),
       section('Privacy & security', {
         security: 'Security overview',

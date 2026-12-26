@@ -1,0 +1,22 @@
+{
+  "telegram": {
+    "title": "Telegram",
+    "on": "Attivo",
+    "off": "Disattivato",
+    "hint": "Pubblica ogni nuovo torrent nel tuo canale Telegram, circa un minuto dopo la pubblicazione.",
+    "noToken": "Aggiungi il token del bot come {name} nel file di configurazione del server, poi riavvia Trackarr.",
+    "channel": "Canale",
+    "channelHint": "Nome di un canale pubblico o ID numerico di uno privato (inizia con -100). Il bot deve essere amministratore del canale.",
+    "badChannel": "Non è un nome o ID di canale valido.",
+    "description": "Aggiungi l'inizio della descrizione",
+    "enable": "Pubblica i nuovi torrent",
+    "privacy": "Inviato a Telegram: nome, categoria, dimensione e, se lo scegli, l'inizio della descrizione. Mai l'uploader, un link di download o l'indirizzo del tuo sito.",
+    "lastError": "Ultimo tentativo non riuscito: {error}",
+    "lastSent": "Ultimo messaggio: {date}",
+    "test": "Invia un messaggio di prova",
+    "testSent": "Messaggio di prova inviato",
+    "testFailed": "Il messaggio di prova non è stato inviato",
+    "saved": "Impostazioni di Telegram salvate",
+    "failed": "Impossibile salvare o caricare le impostazioni di Telegram"
+  }
+}
