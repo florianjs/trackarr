@@ -30,8 +30,10 @@
     </div>
 
     <div v-if="!isPreview" class="space-y-0">
-      <!-- Toolbar -->
-      <div class="flex flex-wrap items-center gap-1 p-1 bg-bg-tertiary border border-border rounded-t-sm border-b-0">
+      <!-- Toolbar. The emoji panel is placed against it, not against its button:
+           on a wrapped row the button sits at the start and the panel would open
+           under the sidebar -->
+      <div class="relative flex flex-wrap items-center gap-1 p-1 bg-bg-tertiary border border-border rounded-t-sm border-b-0">
         <template v-for="(group, index) in groups" :key="index">
           <div v-if="index > 0" class="w-px h-3 bg-border mx-1"></div>
           <button
@@ -67,7 +69,7 @@
           @change="applyColor"
         />
 
-        <div ref="emojiRef" class="relative">
+        <div ref="emojiRef">
           <button
             type="button"
             class="toolbar-btn"
@@ -80,7 +82,7 @@
           </button>
           <div
             v-if="emojiOpen"
-            class="absolute z-20 mt-1 end-0 w-64 p-2 grid grid-cols-8 gap-0.5 bg-bg-secondary border border-border rounded shadow-lg"
+            class="absolute z-20 top-full mt-1 end-0 w-64 p-2 grid grid-cols-8 gap-0.5 bg-bg-secondary border border-border rounded shadow-lg"
             data-testid="description-emojis"
           >
             <button
