@@ -104,7 +104,7 @@ To restore from Panic Mode:
 2. Enter the original Panic Password
 3. Click **Restore**
 
-Restore with the same application version that started panic mode or a compatible newer version. Older builds cannot decrypt the custody labels added in this release.
+Restore with the same application version that started panic mode or a compatible newer version. Older builds cannot decrypt the custody labels added in this release. Since 2.5.4, a restore stops and changes nothing if plugin settings, custom pages or poll votes were encrypted by a newer version. Update the server, then restore again. Versions before 2.5.4 do not have this check: keep them offline until the recovery is complete.
 
 Active [federation links](/guide/federation) remain in quarantine. Check the incident and the partner identities before publishing a new canary. Both operators must manually resume a suspended relationship after verification. A revoked link stays closed. Re-enable source monitoring separately to start collecting new measurements.
 
