@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { databaseTime } from './databaseTime';
 
 /** New torrents posted in a Telegram channel. Off by default. */
 export const telegramSchema = z.object({
@@ -36,8 +37,6 @@ function parse<T>(schema: z.ZodType<T>, raw: string | null): T | null {
 }
 export const parseTelegram = (raw: string | null): TelegramConfig => parse(telegramSchema, raw) ?? DEFAULT_TELEGRAM;
 export const parseTelegramState = (raw: string | null): TelegramState | null => parse(stateSchema, raw);
-
-const databaseTime = (date: Date) => date.toISOString().replace('T', ' ').replace('Z', '');
 
 /** Start after everything already on the site: turning the bot on posts no backlog */
 export function freshState(now = new Date()): TelegramState {

@@ -34,9 +34,9 @@ export async function checkCommentReply(torrentId: string, replyTo?: string | nu
 export async function checkShoutReply(channelId: string, replyTo?: string | null) {
   if (!replyTo) return;
   const row = await db.query.shoutMessages.findFirst({
-    where: and(eq(shoutMessages.id, replyTo), eq(shoutMessages.channelId, channelId)), columns: { deletedAt: true },
+    where: and(eq(shoutMessages.id, replyTo), eq(shoutMessages.channelId, channelId)), columns: { deletedAt: true, torrentId: true },
   });
-  requireOriginal(row?.deletedAt ? undefined : row);
+  requireOriginal(row?.deletedAt || row?.torrentId ? undefined : row);
 }
 
 // ---- What a page of replies shows of their originals, read at display time:

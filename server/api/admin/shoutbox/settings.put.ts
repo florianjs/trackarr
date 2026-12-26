@@ -5,6 +5,7 @@ import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { validateBody } from '../../../utils/schemas';
 import { SETTINGS_KEYS, getSettingFresh, setSetting, forgetSetting, shoutboxAllowed } from '../../../utils/settings';
+import { getShoutReleases, setShoutReleases } from '../../../utils/shoutReleases';
 
 const settingsSchema = SITE_PLUGINS.shoutbox.schema.extend({
   previous: SITE_PLUGINS.shoutbox.schema,
@@ -25,6 +26,9 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, message: 'Shoutbox settings changed. Refresh and try again.' });
     }
     await setSetting(SETTINGS_KEYS.SHOUTBOX_ENABLED, String(enabled), tx);
+    // Torrents published during the pause are not announced afterwards
+    const releases = enabled && !current ? await getShoutReleases(tx) : null;
+    if (releases) await setShoutReleases(releases.channelId, tx);
   });
   forgetSetting(SETTINGS_KEYS.SHOUTBOX_ENABLED);
   await logAdminAction(event, session.user, {

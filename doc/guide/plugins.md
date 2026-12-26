@@ -19,6 +19,14 @@ A pause stops new quest activity when each tracker receives the settings update.
 
 New requests check the database. An open chat clears at its next visible poll. A quiet homepage may wait up to 24 seconds between polls. A background tab waits until it is visible again. Public menu hints can lag a remote change by two seconds. Reload to see changes to a menu already on screen.
 
+### Announce new torrents
+
+In **Administration → Shoutbox**, choose a channel under **Announce new torrents in**. It is off by default. Each torrent gets one message, within a minute of its approval, with a link and the uploader's name. Anyone who can read the channel sees it.
+
+- The name, link and uploader are read each time the chat loads. If a torrent is withdrawn, its message disappears. The uploader's name is left out for members when their profile or uploads are private.
+- Torrents published while the shoutbox is off, or before you choose the channel, are never announced. After an outage, only the last 24 hours are. A large bulk approval arrives ten messages a minute.
+- Staff can delete an announcement, and it does not come back. Members can react to it but not reply.
+
 ## Watchlists, Telegram and artwork
 
 These tools have no homepage block. Use the switches on the Plugins page.
@@ -116,6 +124,8 @@ The registry uses the existing `shoutbox_enabled` and `streaks_mode` settings. I
 
 Back up the database and uploads. Apply the guarded database migration `0061_site_plugins.sql` before starting **any** updated web, worker or tracker process. Drain old web processes, trackers and background workers before activating the launch page, even when reservations are off. Older servers ignore the launch policy and may admit members immediately. Never mix versions for panic activation or recovery.
 
+Apply `0063_shout_releases.sql` before updating the web replicas. After a rollback, announcements already posted stay in the chat as plain messages from the site's oldest admin account, with the torrent name.
+
 ### Before rolling back
 
 1. Block all new registrations including invitations at the ingress and drain in-flight signups. Freeze launch changes and wait for existing reservations to open. Disable Launch on the current release. Keep admissions closed until rollback is complete.
@@ -125,3 +135,17 @@ Back up the database and uploads. Apply the guarded database migration `0061_sit
 5. Repeat the final reservation and payment checks after writers stop. If interrupted, restart from step 1. Only then switch all services together. On re-upgrade, verify the original layout and media against the backup before reopening the editors. If an older version edited the quest rules, explicitly select the intended reward mode in the detailed settings before resuming quests. The switch rejects an outdated resume preference.
 
 For staff sign-in protection, see [staff VPN access](./staff-vpn.md).
+
+## For developers: reacting to a new torrent
+
+Two features react when a torrent becomes visible to members: the shoutbox announcement (`server/utils/shoutReleases.ts`) and Telegram (`server/utils/telegram.ts`). Neither is called by the approval code. Both read the catalogue once a minute, so every way of approving a torrent is covered and a failure never undoes an approval.
+
+| | Shoutbox | Telegram |
+| --- | --- | --- |
+| Input | Torrent ID. Name, link and uploader are read when shown | Name, category, size and excerpt. Never the uploader, hash or site address |
+| Checked before each delivery | Panic mode, shoutbox on, channel still there, torrent approved and active | Panic mode, posting on, same channel, torrent approved and active |
+| No duplicates | Unique index on `shout_messages.torrent_id` | List of recent posts saved after each message. A crash between the two can repeat one |
+| Retry | Next run, up to 24 hours | Next run, up to 24 hours, after the delay Telegram asks for |
+| After a pause | Starts from now | Starts from now |
+
+They share when to run and what counts as published, but not delivery: one is a database write that can be made exactly once, the other a call to an outside service that cannot. A third feature should show what else is common before this becomes an interface.

@@ -8,7 +8,7 @@ import { memberStyles } from './trophies';
 import { canViewProfileSection } from './profilePrivacy';
 import type { H3Event } from 'h3';
 import { randomUUID } from 'crypto';
-import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { SETTINGS_KEYS, getSetting, isShoutboxEnabled, setSetting } from './settings';
@@ -55,7 +55,7 @@ const announcementsQuery = (() => {
     .from(c)
     .innerJoin(m, eq(m.channelId, c.id))
     .innerJoin(users, eq(users.id, m.userId))
-    .where(and(eq(c.slug, 'announcements'), eq(users.isAdmin, true), isNull(m.deletedAt)))
+    .where(and(eq(c.slug, 'announcements'), eq(users.isAdmin, true), isNull(m.deletedAt), isNull(m.torrentId)))
     .orderBy(desc(m.createdAt))
     .limit(3)
     .prepare('home_announcements');
@@ -165,6 +165,23 @@ export async function getMutedUntil(userId: string): Promise<Date | null> {
 // Messages
 // ----------------------------------------------------------------------------
 
+/** The torrents behind these announcements, as this member may see them */
+async function shoutReleases(ids: string[], viewer: ShoutViewer) {
+  if (!ids.length) return new Map<string, ShoutRelease>();
+  const { torrents: t, users: u, memberPreferences: p } = schema;
+  const rows = await db.select({
+    id: t.id, name: t.name, infoHash: t.infoHash, uploaderId: u.id, username: u.username,
+    privateProfile: p.privateProfile, profilePrivacy: p.profilePrivacy,
+  }).from(t).leftJoin(u, eq(u.id, t.uploaderId)).leftJoin(p, eq(p.userId, u.id)).where(inArray(t.id, ids));
+  return new Map<string, ShoutRelease>(rows.map((row) => [row.id, {
+    name: row.name,
+    infoHash: row.infoHash,
+    uploader: row.uploaderId && row.username && canViewProfileSection(row, 'uploads', row.uploaderId === viewer.id, isStaff(viewer))
+      ? { id: row.uploaderId, username: row.username } : null,
+  }]));
+}
+interface ShoutRelease { name: string; infoHash: string; uploader: { id: string; username: string } | null }
+
 /**
  * A page of messages, oldest first. Without `before`, the latest page.
  * Deleted messages keep their place but never carry their text.
@@ -175,7 +192,13 @@ export async function loadShouts(
   before?: Date
 ) {
   const m = schema.shoutMessages;
-  const conditions = [eq(m.channelId, channel.id)];
+  const t = schema.torrents;
+  const conditions = [
+    eq(m.channelId, channel.id),
+    // An announcement goes away with its torrent, or while it is withdrawn
+    or(isNull(m.torrentId), exists(db.select({ one: sql`1` }).from(t)
+      .where(and(eq(t.id, m.torrentId), eq(t.isActive, true), eq(t.isApproved, true))))),
+  ];
   if (before) conditions.push(lt(m.createdAt, before));
 
   const rows = await db
@@ -184,6 +207,7 @@ export async function loadShouts(
       userId: m.userId,
       body: m.body,
       replyTo: m.replyTo,
+      torrentId: m.torrentId,
       createdAt: m.createdAt,
       deletedAt: m.deletedAt,
       deletedBy: m.deletedBy,
@@ -218,7 +242,10 @@ export async function loadShouts(
   const reactions = summarizeReactions(reactionRows, viewer.id);
 
   const authors = [...new Set(page.map(row => row.userId))];
-  const [outfits, styles, quotes] = await Promise.all([equippedStyles(authors), memberStyles(authors), shoutQuotes(page)]);
+  const [outfits, styles, quotes, releases] = await Promise.all([
+    equippedStyles(authors), memberStyles(authors), shoutQuotes(page),
+    shoutReleases(page.flatMap(row => row.deletedAt ? [] : row.torrentId ?? []), viewer),
+  ]);
   const messages = page.map((row) => {
     const deleted = row.deletedAt !== null;
     const style = styles.get(row.userId);
@@ -231,6 +258,7 @@ export async function loadShouts(
     return {
       id: row.id,
       body: deleted ? null : row.body,
+      release: row.torrentId ? releases.get(row.torrentId) : undefined,
       quote: !deleted && row.replyTo ? quotes.get(row.replyTo) : undefined,
       createdAt: row.createdAt,
       // Who removed it: the author, or the moderation
