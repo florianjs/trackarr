@@ -112,6 +112,12 @@
     "cinema": "Cinema",
     "community": "Comunità",
     "draft": "Bozza",
+    "file": {
+      "opened": "Pagina aperta come nuova bozza. Controllala, poi salva o pubblica.",
+      "invalid": "Questo file non è una pagina. Scegline uno esportato da questa schermata, dalla stessa versione di Trackarr o da una precedente.",
+      "skipped": "Blocchi esclusi perché questa versione non può mostrarli: {count}",
+      "categories": "Liste di release a cui assegnare categorie di questo sito: {count}"
+    },
     "duplicate": "Duplica",
     "save": "Salva bozza",
     "slug": "Indirizzo",

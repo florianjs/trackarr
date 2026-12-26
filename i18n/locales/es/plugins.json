@@ -112,6 +112,12 @@
     "cinema": "Cine",
     "community": "Comunidad",
     "draft": "Borrador",
+    "file": {
+      "opened": "Página abierta como borrador nuevo. Revísela y luego guárdela o publíquela.",
+      "invalid": "Este archivo no es una página. Elija uno exportado desde esta pantalla, por la misma versión de Trackarr o una anterior.",
+      "skipped": "Bloques omitidos porque esta versión no puede mostrarlos: {count}",
+      "categories": "Listas de releases que necesitan categorías de este sitio: {count}"
+    },
     "duplicate": "Duplicar",
     "save": "Guardar borrador",
     "slug": "Dirección",

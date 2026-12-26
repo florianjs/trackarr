@@ -112,6 +112,12 @@
     "cinema": "Cinéma",
     "community": "Communauté",
     "draft": "Brouillon",
+    "file": {
+      "opened": "Page ouverte comme nouveau brouillon. Vérifiez-la, puis enregistrez ou publiez.",
+      "invalid": "Ce fichier n’est pas une page. Choisissez un fichier exporté depuis cet écran, par la même version de Trackarr ou une plus ancienne.",
+      "skipped": "Blocs laissés de côté, car cette version ne peut pas les afficher : {count}",
+      "categories": "Listes de releases à associer aux catégories de ce site : {count}"
+    },
     "duplicate": "Dupliquer",
     "save": "Enregistrer le brouillon",
     "slug": "Adresse",

@@ -112,6 +112,12 @@
     "cinema": "Kino",
     "community": "Community",
     "draft": "Entwurf",
+    "file": {
+      "opened": "Seite als neuer Entwurf geöffnet. Prüfen, dann speichern oder veröffentlichen.",
+      "invalid": "Diese Datei ist keine Seite. Wählen Sie eine hier exportierte Datei aus derselben oder einer älteren Trackarr-Version.",
+      "skipped": "Ausgelassene Blöcke, die diese Version nicht anzeigen kann: {count}",
+      "categories": "Release-Listen, die Kategorien dieser Website brauchen: {count}"
+    },
     "duplicate": "Duplizieren",
     "save": "Entwurf speichern",
     "slug": "Adresse",

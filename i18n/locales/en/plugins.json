@@ -112,6 +112,12 @@
     "cinema": "Cinema",
     "community": "Community",
     "draft": "Draft",
+    "file": {
+      "opened": "Page opened as a new draft. Check it, then save or publish.",
+      "invalid": "This file is not a page. Choose one exported from this screen, by the same version of Trackarr or an older one.",
+      "skipped": "Blocks left out because this version cannot show them: {count}",
+      "categories": "Release lists to give categories of this site: {count}"
+    },
     "duplicate": "Duplicate",
     "save": "Save draft",
     "slug": "Address",
