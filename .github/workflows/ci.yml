@@ -43,6 +43,17 @@ jobs:
       - name: Test
         run: npx vitest run
 
+      - name: Check the artwork budget against Redis
+        run: |
+          redis=$(docker run --detach --rm --publish 127.0.0.1::6379 redis:7-alpine)
+          trap 'docker stop "$redis" >/dev/null' EXIT
+          for attempt in {1..20}; do
+            if docker exec "$redis" redis-cli ping 2>/dev/null | grep -qx PONG; then break; fi
+            sleep 1
+          done
+          docker exec "$redis" redis-cli ping | grep -qx PONG
+          ARTWORK_TEST_REDIS_URL="redis://$(docker port "$redis" 6379/tcp)" npx vitest run tests/artwork-budget-redis.test.ts
+
       - name: Test the load tooling
         run: python3 -m unittest discover -s tests/load -p 'test_*.py'
 
