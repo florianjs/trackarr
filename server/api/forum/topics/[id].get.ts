@@ -4,10 +4,49 @@ import { postQuotes } from '../../../utils/replies';
 import { sharingRatio } from '../../../../shared/utils/trophies';
 import { db } from '~~/server/db';
 import { forumTopics, forumPosts } from '~~/server/db/schema';
-import { eq, asc, count, inArray } from 'drizzle-orm';
+import { eq, asc, count, inArray, sql } from 'drizzle-orm';
 import { validateQuery } from '~~/server/utils/schemas';
 import { forumPageSchema, paginationOf } from '~~/shared/utils/forum';
 import { canViewProfileSection } from '~~/server/utils/profilePrivacy';
+
+// Compiled once, never their rows
+const topicQuery = db.query.forumTopics.findFirst({
+  where: eq(forumTopics.id, sql.placeholder('id')),
+  with: {
+    category: true,
+    author: {
+      columns: {
+        id: true,
+        username: true,
+        avatarUrl: true,
+        isAdmin: true,
+        isModerator: true,
+      },
+    },
+  },
+}).prepare('forum_topic');
+const postsQuery = db.query.forumPosts.findMany({
+  where: eq(forumPosts.topicId, sql.placeholder('id')),
+  // Same order as "first post of the topic" in the delete handler; the id
+  // keeps pages stable when two posts share a timestamp
+  orderBy: [asc(forumPosts.createdAt), asc(forumPosts.id)],
+  limit: sql.placeholder('limit'),
+  offset: sql.placeholder('offset'),
+  with: {
+    author: {
+      columns: {
+        id: true,
+        username: true,
+        avatarUrl: true,
+        createdAt: true,
+        uploaded: true,
+        downloaded: true,
+        isAdmin: true,
+        isModerator: true,
+      },
+    },
+  },
+}).prepare('forum_posts');
 
 /**
  * GET /api/forum/topics/:id?page=&limit=
@@ -26,21 +65,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const topic = await db.query.forumTopics.findFirst({
-    where: eq(forumTopics.id, id),
-    with: {
-      category: true,
-      author: {
-        columns: {
-          id: true,
-          username: true,
-          avatarUrl: true,
-          isAdmin: true,
-          isModerator: true,
-        },
-      },
-    },
-  });
+  const topic = await topicQuery.execute({ id });
 
   if (!topic) {
     throw createError({
@@ -51,28 +76,7 @@ export default defineEventHandler(async (event) => {
 
   // A post holds up to 50,000 characters: never the whole topic in one answer
   const [posts, [total]] = await Promise.all([
-    db.query.forumPosts.findMany({
-      where: eq(forumPosts.topicId, id),
-      // Same order as "first post of the topic" in the delete handler; the id
-      // keeps pages stable when two posts share a timestamp
-      orderBy: [asc(forumPosts.createdAt), asc(forumPosts.id)],
-      limit,
-      offset: (page - 1) * limit,
-      with: {
-        author: {
-          columns: {
-            id: true,
-            username: true,
-            avatarUrl: true,
-            createdAt: true,
-            uploaded: true,
-            downloaded: true,
-            isAdmin: true,
-            isModerator: true,
-          },
-        },
-      },
-    }),
+    postsQuery.execute({ id, limit, offset: (page - 1) * limit }),
     db.select({ value: count() }).from(forumPosts).where(eq(forumPosts.topicId, id)),
   ]);
 

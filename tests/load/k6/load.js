@@ -253,9 +253,9 @@ function page(name, requests, start = Date.now()) {
   }
 }
 
-// What the browser keeps for a minute instead of asking again: the auth status
-// (and the session refreshed with it), and the data shared by the components
-// (categories, description policy)
+// What the browser keeps instead of asking again: the auth status for a minute
+// (the session is read again only when rights change), and the categories for
+// five minutes
 let statusAt = 0;
 let sharedAt = 0;
 function minuteCalls(h) {
@@ -263,11 +263,11 @@ function minuteCalls(h) {
   const now = Date.now();
   if (now - statusAt > 60000) {
     statusAt = now;
-    calls.push(get('/api/auth/status', h, 'api_auth_status'), get('/api/_auth/session', h, 'api_session'));
+    calls.push(get('/api/auth/status', h, 'api_auth_status'));
   }
-  if (now - sharedAt > 60000) {
+  if (now - sharedAt > 300000) {
     sharedAt = now;
-    calls.push(get('/api/categories', h, 'api_categories'), get('/api/description-policy', h, 'api_description_policy'));
+    calls.push(get('/api/categories', h, 'api_categories'));
   }
   return calls;
 }
@@ -283,8 +283,8 @@ const journeys = {
     // The server read the auth status while rendering
     statusAt = Date.now();
     lastNotices = statusAt;
+    sharedAt = statusAt;
     page('home_full_load', [
-      get('/api/description-policy', h, 'api_description_policy'),
       get('/api/bonus/me?summary=1', h, 'api_bonus_me'),
     ], start);
     return false;

@@ -51,8 +51,8 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     };
     lastStatus.value = status;
 
-    // Refresh session state to get latest stats from server
-    if (loggedIn.value) {
+    // Read the session again only when it was revoked or its rights changed
+    if (loggedIn.value && sessionOutdated(user.value, fresh?.user)) {
       await fetchSession();
     }
   }
