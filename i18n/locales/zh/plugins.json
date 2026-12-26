@@ -1,5 +1,10 @@
 {
   "plugins": {
+    "aurora": "极光",
+    "citadel": "城堡",
+    "neon": "霓虹",
+    "abyss": "深海",
+    "ember": "余烬",
     "solid": "纯色",
     "gradient": "渐变",
     "glass": "磨砂玻璃",

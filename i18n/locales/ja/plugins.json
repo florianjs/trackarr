@@ -1,5 +1,10 @@
 {
   "plugins": {
+    "aurora": "オーロラ",
+    "citadel": "天空の城",
+    "neon": "ネオン",
+    "abyss": "深海",
+    "ember": "残り火",
     "solid": "単色",
     "gradient": "グラデーション",
     "glass": "すりガラス",

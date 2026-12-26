@@ -1,6 +1,6 @@
 <template>
   <section class="poster" :class="[launch.design, { plain, light, glass: launch.glass }]" :style="palette">
-    <img v-if="!colors" class="scene" :src="'/launch/' + launch.design + '.webp'" alt="" fetchpriority="high">
+    <img v-if="!colors" class="scene" :src="'/scenes/' + launch.design + '.webp'" alt="" fetchpriority="high">
     <img v-if="media && !video && !broken" class="scene custom" :src="media" alt="" :style="focus" @error="broken = true">
     <video v-if="media && video && requested && !broken" ref="player" :key="media"
       class="scene custom" :class="{ waiting: !started }" :style="focus" :src="media"
@@ -79,6 +79,11 @@ h1 { font:700 clamp(38px,5.25cqi,88px)/1.01 'Space Grotesk',sans-serif; letter-s
 .atlas { --cta:#ffe5ba; --on-cta:#271608; --clock-font:'Source Serif 4',serif }
 .atlas h1 { font-family:'Source Serif 4',serif; font-weight:500; font-style:italic; letter-spacing:-.035em }
 .eclipse { --cta:#ebd5ff; --on-cta:#21122a; --clock-font:'IBM Plex Mono',monospace }
+.citadel { --cta:#ffe1a0 }
+.aurora { --cta:#a5ffdc }
+.neon { --cta:#ffb5e3 }
+.abyss { --cta:#b4edff }
+.ember { --cta:#ffb58b }
 .eclipse h1 { font-weight:500; letter-spacing:-.025em }
 .actions { margin-top:clamp(24px,3cqi,48px); display:flex; flex-wrap:wrap; align-items:center; gap:1.5rem }
 .actions :deep(.reserve) { display:inline-block; background:var(--cta); color:var(--on-cta); padding:1rem 1.65rem; border-radius:30px; font-weight:600; text-shadow:none }

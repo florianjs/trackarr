@@ -5,7 +5,7 @@
         @click="design = item">
         <span v-if="item === 'solid' || item === 'gradient'" class="swatch"
           :style="{ background: item === 'solid' ? color : 'linear-gradient(125deg,' + color + ',' + colorEnd + ')' }" />
-        <img v-else :src="'/launch/' + item + '.webp'" alt="">
+        <img v-else :src="'/scenes/thumbs/' + item + '.webp'" alt="">
         <span>{{ t('plugins.' + item) }}</span>
       </button>
     </div>
@@ -71,7 +71,7 @@ watch(file, (value, _, cleanup) => {
 </script>
 
 <style scoped>
-.themes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem }
+.themes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(88px,30%),1fr)); gap:.65rem }
 .themes button { border-radius:10px; padding:3px; border:2px solid transparent; font-size:.875rem; font-weight:500; overflow-wrap:anywhere }
 .themes button[aria-pressed=true] { border-color:var(--site-tone); color:var(--site-tone) }
 .choice { display:flex; align-items:center; gap:6px; cursor:pointer }

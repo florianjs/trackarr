@@ -1,5 +1,10 @@
 {
   "plugins": {
+    "aurora": "Aurora",
+    "citadel": "Cittadella",
+    "neon": "Neon",
+    "abyss": "Abisso",
+    "ember": "Brace",
     "solid": "Tinta unita",
     "gradient": "Sfumatura",
     "glass": "Vetro satinato",

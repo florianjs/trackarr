@@ -40,7 +40,7 @@ Use **Open the visual editor** to add **Polls** or **Countdown**, move the block
 
 ## Before opening
 
-Configure **Launch page** and choose Beacon, Atlas, Eclipse, a solid colour or a two-colour gradient. Add frosted glass over any background. Set a future opening time. After activation, visitors to the homepage see `/launch`. Existing members can still sign in. This is a welcome page for visitors, not a maintenance mode.
+Configure **Launch page** and choose one of eight scenes, a solid colour or a two-colour gradient. Add frosted glass over any background. Set a future opening time. After activation, visitors to the homepage see `/launch`. Existing members can still sign in. This is a welcome page for visitors, not a maintenance mode.
 
 Choose **Image or video** to preview a local JPEG, PNG, WebP, MP4 or WebM up to 10 MB. Adjust the horizontal crop and save. Removing it brings back the theme. The file becomes public while the page is active. Images are converted to WebP. Videos are stored as supplied, including any audio or metadata, so strip private information and audio before uploading. Playback is muted and can be paused. Visitors who prefer reduced motion see the selected scene until they press play.
 

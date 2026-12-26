@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCENES } from './scenes';
 import { questRulesSchema } from './quests';
 
 // Stable identifiers for settings, migrations and corresponding homepage blocks.
@@ -21,7 +22,7 @@ const countdown = z.object({
   title: label,
   endsAt: z.iso.datetime(),
 }).strict();
-export const LAUNCH_DESIGNS = ['beacon', 'atlas', 'eclipse', 'solid', 'gradient'] as const;
+export const LAUNCH_DESIGNS = [...SCENES, 'solid', 'gradient'] as const;
 export const LAUNCH_COLORS = ['#162338', '#56476f'] as const;
 const launchColor = z.string().regex(/^#[0-9a-f]{6}$/i);
 export const LAUNCH_MEDIA = /^launch-[0-9a-f]{32}\.(webp|mp4|webm)$/;

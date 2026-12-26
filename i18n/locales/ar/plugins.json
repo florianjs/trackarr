@@ -1,5 +1,10 @@
 {
   "plugins": {
+    "aurora": "الشفق",
+    "citadel": "القلعة",
+    "neon": "نيون",
+    "abyss": "الأعماق",
+    "ember": "الجمر",
     "solid": "لون موحد",
     "gradient": "تدرج",
     "glass": "زجاج مصنفر",

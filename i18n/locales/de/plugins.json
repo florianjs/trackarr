@@ -1,5 +1,10 @@
 {
   "plugins": {
+    "aurora": "Polarlicht",
+    "citadel": "Zitadelle",
+    "neon": "Neon",
+    "abyss": "Tiefsee",
+    "ember": "Glut",
     "solid": "Einfarbig",
     "gradient": "Verlauf",
     "glass": "Milchglas",
