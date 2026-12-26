@@ -2,12 +2,13 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../../db';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { validateBody } from '../../utils/schemas';
-import { isHidden, visibleTo } from '../../utils/watchlist';
+import { requireWatchlistEnabled, isHidden, visibleTo } from '../../utils/watchlist';
 import { WATCHLIST_LIMIT, watchTargetSchema } from '../../../shared/utils/watchlist';
 
 /** POST /api/watchlist: save a torrent or follow an uploader. Safe to repeat. */
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
+  await requireWatchlistEnabled();
   await rateLimit(event, RATE_LIMITS.watchlist);
   const { targetType, targetId } = await validateBody(event, watchTargetSchema);
   const { watchlist: w, torrents: t, users: u, memberPreferences: p } = schema;

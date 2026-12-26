@@ -7,6 +7,8 @@ import type { WatchType, WatchedIds } from '~~/shared/utils/watchlist';
  */
 export const useWatchlist = defineStore('watchlist', () => {
   const { user } = useUserSession();
+  const { data: site } = useNuxtData<{ watchlistEnabled?: boolean }>('shared:/api/branding');
+  const enabled = computed(() => site.value?.watchlistEnabled !== false);
   const ids = ref<WatchedIds>({ torrent: {}, uploader: {} });
   const busy = ref(new Set<string>());
   let loading: Promise<boolean> | undefined;
@@ -14,7 +16,7 @@ export const useWatchlist = defineStore('watchlist', () => {
   // Signing out and in again keeps this store alive: never show one member's
   // list to the next, nor let a late answer to the first one in.
   let session = 0;
-  watch(() => user.value?.id, () => {
+  watch([() => user.value?.id, enabled], () => {
     session++;
     loading = undefined;
     ids.value = { torrent: {}, uploader: {} };
@@ -23,6 +25,7 @@ export const useWatchlist = defineStore('watchlist', () => {
 
   /** False when the list could not be read: an empty list is not the same thing */
   function load(): Promise<boolean> {
+    if (!enabled.value) return Promise.resolve(false);
     const current = session;
     loading ??= $fetch<WatchedIds>('/api/watchlist/ids').then((value) => {
       if (current !== session) return false;
@@ -79,5 +82,5 @@ export const useWatchlist = defineStore('watchlist', () => {
     }
   }
 
-  return { ids, load, has, toggle };
+  return { enabled, ids, load, has, toggle };
 });

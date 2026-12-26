@@ -48,6 +48,15 @@ vi.mock('../server/db', async () => {
   };
   return { schema, db: { select: chain, insert: chain, update: chain, delete: chain } };
 });
+vi.mock('../server/utils/settings', () => ({
+  SETTINGS_KEYS: { WATCHLIST_ENABLED: 'watchlist_enabled' },
+  getSettingFresh: vi.fn(async () => null as string | null),
+}));
+vi.mock('../server/redis/cache', () => ({ getStatsMany: vi.fn() }));
+vi.mock('../server/utils/releaseVersions', () => ({ versionCounts: vi.fn() }));
+vi.mock('../server/utils/catalogPage', () => ({ catalogPage: vi.fn() }));
+vi.mock('../server/utils/rssFeed', () => ({}));
+vi.mock('../server/utils/feedAuth', () => ({ requireFeedAccess: async () => 'alice' }));
 vi.mock('../server/utils/rateLimit', () => ({ rateLimit: vi.fn(), RATE_LIMITS: {} }));
 
 const sqlOf = (index: number) => new PgDialect().sqlToQuery(db.where[index] as SQL);
@@ -69,6 +78,14 @@ describe('watchlist endpoints', () => {
     vi.stubGlobal('createError', (error: object) => Object.assign(new Error(), error));
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['watchlist/index.get', 'watchlist/ids.get', 'watchlist/index.post', 'watchlist/[id].delete',
+    'watchlist/seen.post', 'rss/watchlist.get'])('blocks %s before touching member data when paused', async path => {
+    const { getSettingFresh } = await import('../server/utils/settings');
+    vi.mocked(getSettingFresh).mockResolvedValueOnce('false');
+    await expect(call('../server/api/' + path)).rejects.toMatchObject({ statusCode: 404 });
+    expect(db.where).toEqual([]);
+  });
 
   it('saves a visible torrent once', async () => {
     body = { targetType: 'torrent', targetId: 'a'.repeat(40) };

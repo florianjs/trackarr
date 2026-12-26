@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  tx: { execute: vi.fn() },
   readSetting: vi.fn(),
   writeSetting: vi.fn(),
   readProgress: vi.fn(),
   audit: vi.fn(),
-  body: { paused: true },
+  body: { paused: true } as { paused: boolean; previous?: boolean },
 }));
 
-vi.mock('../server/db', () => ({ db: {}, schema: {} }));
+vi.mock('../server/db', () => ({ db: { transaction: (run: (tx: object) => unknown) => run(mocks.tx) }, schema: {} }));
 vi.mock('../server/redis/client', () => ({ redis: { mget: mocks.readProgress } }));
 vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: { ARTWORK_ENRICHMENT_PAUSED: 'artwork_enrichment_paused' },
@@ -42,10 +43,21 @@ describe('admin artwork scan control', () => {
     const handler = (await import('../server/api/admin/artwork-enrichment/scan.put')).default;
 
     await expect(handler({} as Parameters<typeof handler>[0])).resolves.toEqual({ paused });
-    expect(mocks.writeSetting).toHaveBeenCalledExactlyOnceWith('artwork_enrichment_paused', String(paused));
+    expect(mocks.writeSetting).toHaveBeenCalledExactlyOnceWith('artwork_enrichment_paused', String(paused), mocks.tx);
     expect(mocks.audit.mock.calls[0]?.[2].metadata).toEqual({ paused });
     expect(mocks.writeSetting).toHaveBeenCalledBefore(mocks.audit);
     expect(mocks.readProgress).not.toHaveBeenCalled();
+  });
+
+  it('rejects a stale change without writing or auditing it', async () => {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler);
+    vi.stubGlobal('createError', (input: object) => Object.assign(new Error(), input));
+    mocks.body = { paused: true, previous: false };
+    mocks.readSetting.mockResolvedValue('true');
+    const handler = (await import('../server/api/admin/artwork-enrichment/scan.put')).default;
+    await expect(handler({} as Parameters<typeof handler>[0])).rejects.toMatchObject({ statusCode: 409 });
+    expect(mocks.writeSetting).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
 
   it('returns the saved pause state when progress is unavailable', async () => {

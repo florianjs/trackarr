@@ -13,7 +13,7 @@ import {
 } from '../../shared/utils/telegram';
 import { isDemoMode } from './demo';
 import { readSecret } from './secrets';
-import { getSettingFresh, replaceSetting, setSetting, SETTINGS_KEYS } from './settings';
+import { getSettingFresh, getSettingRow, type SettingsExecutor, replaceSetting, setSetting, SETTINGS_KEYS } from './settings';
 
 const TIMEOUT_MS = 8000;
 // Telegram accepts about 20 messages a minute in one channel
@@ -32,14 +32,31 @@ export const getTelegram = async (): Promise<TelegramConfig> =>
 export const getTelegramState = async (): Promise<TelegramState | null> =>
   parseTelegramState(await getSettingFresh(SETTINGS_KEYS.TELEGRAM_STATE));
 
-export async function setTelegram(config: TelegramConfig): Promise<void> {
-  await db.transaction(async (tx) => {
-    const before = parseTelegram(await getSettingFresh(SETTINGS_KEYS.TELEGRAM, tx));
+export async function telegramSnapshot(executor: SettingsExecutor = db) {
+  const row = await getSettingRow(SETTINGS_KEYS.TELEGRAM, executor);
+  return { config: parseTelegram(row?.value ?? null), version: row?.updatedAt.toISOString() ?? '' };
+}
+
+type TelegramChange = (TelegramConfig & { expectedVersion?: string }) | { enabled: boolean; expectedVersion: string };
+
+export async function setTelegram(change: TelegramChange) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(7202669)`);
+    const { config: before, version } = await telegramSnapshot(tx);
+    if (change.expectedVersion !== undefined && change.expectedVersion !== version) {
+      throw createError({ statusCode: 409, message: 'Telegram settings changed. Refresh and try again.' });
+    }
+    const { channel, description } = 'channel' in change ? change : before;
+    const config = { enabled: change.enabled, channel, description };
+    if (config.enabled && (!channel || !telegramToken() || isDemoMode())) {
+      throw createError({ statusCode: 409, message: 'Telegram posting is unavailable' });
+    }
     // Turned on, or another channel: start from now
     if (config.enabled && (!before.enabled || before.channel !== config.channel)) {
       await setSetting(SETTINGS_KEYS.TELEGRAM_STATE, JSON.stringify(freshState()), tx);
     }
     await setSetting(SETTINGS_KEYS.TELEGRAM, JSON.stringify(config), tx);
+    return config;
   });
 }
 
@@ -142,13 +159,13 @@ export async function postNewTorrents(
   let sent = 0;
   let progress = state;
   while (sent < PER_RUN) {
+    if (!(await keepOwnership()) || await telegramBlocked()) break;
+    const torrent = await nextTorrent(progress);
+    if (!torrent) break;
     const config = await getTelegram();
     if (!config.enabled || config.channel !== channel) break;
     // Turned off and on again: that starts from now, in another run
     if (await getSettingFresh(SETTINGS_KEYS.TELEGRAM_STATE) !== saved) break;
-    if (!(await keepOwnership()) || await telegramBlocked()) break;
-    const torrent = await nextTorrent(progress);
-    if (!torrent) break;
     const result = await sendTelegram(channel, telegramText({
       ...torrent, excerpt: config.description ? releaseExcerpt(torrent.description) : '',
     }));

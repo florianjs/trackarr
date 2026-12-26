@@ -14,6 +14,7 @@ export interface HomeBranding {
   siteNameBold?: boolean;
   trophiesEnabled?: boolean;
   questsEnabled?: boolean;
+  watchlistEnabled?: boolean;
   shoutboxEnabled?: boolean;
 }
 

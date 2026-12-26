@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="watch" :aria-pressed="on" :title="label" :aria-label="name ? `${label} · ${name}` : label" @click="toggle">
+  <button v-if="watchlist.enabled" type="button" class="watch" :aria-pressed="on" :title="label" :aria-label="name ? `${label} · ${name}` : label" @click="toggle">
     <Icon :name="on ? 'ph:bookmark-simple-fill' : 'ph:bookmark-simple'" aria-hidden="true" />
     <span v-if="text">{{ text }}</span>
   </button>
@@ -19,7 +19,11 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [on: boolean] }>();
 const { t } = useI18n();
 const watchlist = useWatchlist();
-onMounted(() => { void watchlist.load(); });
+onMounted(() => {
+  watch(() => watchlist.enabled, enabled => {
+    if (enabled) void watchlist.load();
+  }, { immediate: true });
+});
 
 const on = computed(() => watchlist.has(props.type, props.target));
 // One name for both states: aria-pressed carries the state

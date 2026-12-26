@@ -8,15 +8,17 @@ vi.mock('../server/db', () => {
   chain.from = (table: unknown) => (table === panicTable
     ? { limit: async () => [{ isEncrypted: mocks.panic }] } : chain);
   chain.limit = async (count: number) => mocks.rows.filter(({ id }) => !mocks.posted.includes(id)).slice(0, count);
+  chain.execute = vi.fn();
   chain.transaction = async (run: (tx: unknown) => Promise<void>) => {
     const before = new Map(mocks.settings);
-    try { await run(chain); } catch (error) { mocks.settings = before; throw error; }
+    try { return await run(chain); } catch (error) { mocks.settings = before; throw error; }
   };
   return { db: chain, schema: { torrents: {}, categories: {}, panicState: panicTable } };
 });
 vi.mock('drizzle-orm', () => ({ and: vi.fn(), asc: vi.fn(), eq: vi.fn(), notInArray: (_column: unknown, ids: string[]) => { mocks.posted = ids; }, sql: vi.fn(() => ({})) }));
 vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: { TELEGRAM: 'telegram', TELEGRAM_STATE: 'telegram_state' },
+  getSettingRow: async (key: string) => mocks.settings.has(key) ? { value: mocks.settings.get(key), updatedAt: new Date(0) } : undefined,
   getSettingFresh: async (key: string) => mocks.settings.get(key) ?? null,
   setSetting: async (key: string, value: string) => {
     if (mocks.failWrite === key) throw new Error('write failed');
@@ -51,6 +53,7 @@ beforeEach(() => {
   mocks.failWrite = '';
   send.mockReset().mockImplementation(async () => answer(200, { ok: true }));
   vi.stubGlobal('fetch', send);
+  vi.stubGlobal('createError', (input: object) => Object.assign(new Error(), input));
   vi.stubEnv('TELEGRAM_BOT_TOKEN', TOKEN);
 });
 afterEach(() => {
@@ -66,6 +69,20 @@ describe('settings', () => {
     }
     expect(parseTelegram('broken').enabled).toBe(false);
   });
+});
+
+it('requires a current channel and token, preserving the channel and description across a pause', async () => {
+  await expect(setTelegram({ enabled: true, expectedVersion: '' })).rejects.toMatchObject({ statusCode: 409 });
+  await setTelegram({ ...on, description: false });
+  await expect(setTelegram({ enabled: false, expectedVersion: '' })).rejects.toMatchObject({ statusCode: 409 });
+  const expectedVersion = new Date(0).toISOString();
+  vi.stubEnv('TELEGRAM_BOT_TOKEN', '');
+  await setTelegram({ enabled: false, expectedVersion });
+  await expect(setTelegram({ enabled: true, expectedVersion })).rejects.toMatchObject({ statusCode: 409 });
+  vi.stubEnv('TELEGRAM_BOT_TOKEN', TOKEN);
+  await setTelegram({ enabled: true, expectedVersion });
+  expect(await getTelegram()).toEqual({ ...on, description: false });
+  expect(send).not.toHaveBeenCalled();
 });
 
 it('sends nothing that identifies the site or the uploader', async () => {

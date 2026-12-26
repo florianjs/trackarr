@@ -1,6 +1,13 @@
 import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db, schema } from '../db';
+import { getSettingFresh, SETTINGS_KEYS } from './settings';
+
+export async function requireWatchlistEnabled() {
+  if (await getSettingFresh(SETTINGS_KEYS.WATCHLIST_ENABLED) === 'false') {
+    throw createError({ statusCode: 404, message: 'Watchlist unavailable' });
+  }
+}
 
 const { watchlist: w, torrents: t, users: u, memberPreferences: p } = schema;
 const published = and(eq(t.isActive, true), eq(t.isApproved, true));

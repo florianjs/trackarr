@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "watchlist": "Listas de seguimiento",
+    "watchlistHint": "Cada miembro puede guardar torrents, seguir a quienes los suben y suscribirse a un canal RSS privado.",
+    "pauseWatchlist": "¿Pausar las listas y los canales RSS? Se conservarán los favoritos y las suscripciones.",
+    "artwork": "Carteles y portadas",
+    "posters": "Carteles",
+    "banners": "Portadas horizontales",
+    "needsFormats": "Elige primero los formatos que quieres completar.",
+    "needsChannel": "Guarda primero un canal.",
+    "pauseTelegram": "¿Pausar Telegram? Se omitirán las publicaciones de este periodo.",
+    "startTelegram": "¿Publicar los nuevos torrents en {channel} a partir de ahora?",
+    "demo": "No disponible en modo demo.",
     "pauseChat": "¿Desactivar el chat? Los miembros perderán el acceso. Los mensajes se conservarán.",
     "pauseQuests": "¿Pausar las misiones y recompensas? Se conservarán el progreso y las recompensas obtenidas. Los períodos terminarán según lo previsto.",
     "needsTrophies": "Activa los trofeos para usar las misiones.",

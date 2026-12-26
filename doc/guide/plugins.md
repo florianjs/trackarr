@@ -1,6 +1,6 @@
 # Built-in plugins
 
-Open **Administration → Plugins**. Choose **Set up**, preview the result, save, and enable the switch. Saving a new configuration leaves the plugin disabled. Existing sites keep their homepage. No external code is downloaded.
+Open **Administration → Plugins**. For polls, countdowns and launch pages, choose **Set up**, preview the result, save, then enable the switch. Other tools use their existing settings. Existing sites keep their homepage. No external code is downloaded.
 
 ## Shoutbox and quests
 
@@ -16,6 +16,16 @@ Quests require trophies. If bonus points are disabled, only trophy rewards are a
 A pause stops new quest activity when each tracker receives the settings update. If that notification is missed, a healthy tracker refreshes settings every 30 seconds. Activity already accepted by the tracker still counts, even when it reaches the database after the pause.
 
 New requests check the database. An open chat clears at its next visible poll. A quiet homepage may wait up to 24 seconds between polls. A background tab waits until it is visible again. Public menu hints can lag a remote change by two seconds. Reload to see changes to a menu already on screen.
+
+## Watchlists, Telegram and artwork
+
+These tools have no homepage block. Use the switches on the Plugins page.
+
+- **Private watchlists** start enabled. Pausing hides the menu entry and bookmark buttons and stops access to the page, API and private RSS feeds. Members keep saved torrents, followed uploaders and read timestamps. The link opens your own list.
+- **Telegram** starts off. Set `TELEGRAM_BOT_TOKEN` on the server and save a channel in **Settings → Telegram**. Give the bot permission to post there. The test button sends a real message even when automatic posting is off. Check the destination before confirming activation. Resuming or changing channels skips older releases, including any published during a pause.
+- **Artwork enrichment** starts with both formats off. Open **Integrations** to configure TMDb and select posters, landscape covers or both. Saving a selection allows scans immediately unless scans are paused. The plugin switch pauses manual and automatic scans between releases. Resuming keeps the selected formats, local images, progress, hourly limit and credit settings. TMDb receives the requested IDs and the server's IP address.
+
+If a credential is removed while a switch is on, a warning shows what is missing. Turn off the switch to prevent work from resuming when the credential returns. Opening the plugin list never sends a test post or contacts TMDb.
 
 ## Editing safely
 
@@ -39,6 +49,8 @@ With reservations off, new registrations stay closed until launch. With reservat
 Moving the opening time reschedules pending accounts. Disabling the launch page opens them immediately. A later launch never locks previously active members. The normal registration policy resumes at the deadline.
 
 ## Upgrade notes
+
+Watchlists use the optional `watchlist_enabled` setting. Upgrade all web replicas before pausing watchlists. Older versions ignore it and allow access again. Telegram and artwork keep their existing settings and require no data migration.
 
 The registry uses the existing `shoutbox_enabled` and `streaks_mode` settings. It writes no duplicate entries in `site_plugins`. The optional `streaks_resume_mode` key records the previous mode on pause. Older versions ignore that key. For rollback, note the current mode, follow the reservation precautions below, then restore the previous web and tracker versions together. Keep the existing settings, messages, activity and claims. Recheck both switches after restarting the replicas.
 

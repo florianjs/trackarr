@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { readSecret } from './secrets';
-import { getSetting, SETTINGS_KEYS } from './settings';
+import { getSettingFresh, type SettingsExecutor, SETTINGS_KEYS } from './settings';
 
 const VERSION = 'v1';
 
@@ -31,7 +31,7 @@ export type TmdbKeySource = 'admin' | 'runtime' | 'none';
 export type TmdbAdminOverride = 'none' | 'readable' | 'unreadable' | 'unavailable';
 
 /** The admin key wins when configured. Runtime secrets retain installer compatibility. */
-export async function tmdbCredential(): Promise<{
+export async function tmdbCredential(executor?: SettingsExecutor): Promise<{
   value: string;
   source: TmdbKeySource;
   adminOverride: TmdbAdminOverride;
@@ -42,7 +42,7 @@ export async function tmdbCredential(): Promise<{
   let stored: string | null = null;
   let unavailable = false;
   try {
-    stored = await getSetting(SETTINGS_KEYS.TMDB_ADMIN_CREDENTIAL);
+    stored = await getSettingFresh(SETTINGS_KEYS.TMDB_ADMIN_CREDENTIAL, executor);
   } catch {
     unavailable = true;
   }

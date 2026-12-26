@@ -34,7 +34,7 @@ const integrated = computed(() => rows.value?.filter((row): row is IntegratedPlu
 const stored = computed(() => new Map(rows.value?.filter(row => 'revision' in row).map(row => [row.config.id, row])));
 const matches = computed(() => PLUGIN_IDS.filter(id => {
   const row = rows.value?.find(row => row.config.id === id);
-  const active = row?.enabled && (!('available' in row) || row.available);
+  const active = row?.enabled && (!('available' in row) || row.available || id === 'telegram' || id === 'artwork');
   const { title, hint } = SITE_PLUGINS[id];
   return (filter.value === 'all' || filter.value === (active ? 'enabled' : 'disabled'))
     && [t(title), t(hint)].join(' ').toLowerCase().includes(query.value.trim().toLowerCase());
