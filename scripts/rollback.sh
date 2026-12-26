@@ -43,6 +43,9 @@ COMPOSE=(docker compose -f "$COMPOSE_FILE")
 MIN_VERSION="v1.5.0"
 # Versions whose images are kept (about 1 GB each, less what they share)
 KEEP_VERSIONS=2
+# From this release on, the database only gains tables and columns that older
+# versions ignore: they can run on it as it is
+IGNORES_NEWER_SCHEMA="v2.5.5"
 # What the app applies to the database when it starts
 SCHEMA_PATHS=(server/db/schema.ts server/db/migrations)
 
@@ -275,6 +278,16 @@ check_tracker_image() {
     [[ $status -eq 1 ]]
 }
 
+# At each start, the app brings the database to its own schema. After a newer
+# version, that means dropping what it does not know, and it refuses when there
+# is data in it. This image starts the same app without that step.
+runs_on_newer_schema() { ! version_lt "$1" "$IGNORES_NEWER_SCHEMA"; }
+skip_schema_step() {
+    printf 'FROM trackarr:latest\nENTRYPOINT ["node", ".output/server/index.mjs"]\n' \
+        | docker build --pull=false -t trackarr:latest - > "$LOG_FILE" 2>&1 \
+        || die "$TARGET could not be prepared for the current database. Full log: $LOG_FILE"
+}
+
 prepare_images() {
     if [[ $REBUILD != true ]] && is_kept "$TARGET"; then
         docker tag "trackarr:$TARGET" trackarr:latest
@@ -288,6 +301,7 @@ prepare_images() {
         }
         log_success "$TARGET built"
     fi
+    if [[ $KEEP_DATABASE == true ]] && runs_on_newer_schema "$TARGET"; then skip_schema_step; fi
     check_tracker_image || die "The tracker image of $TARGET does not work: choose another version"
 }
 
@@ -316,8 +330,12 @@ rollback() {
             log_error "The database changed between $TARGET and $current. Choose one:"
             log_error "  --backup FILE     restore a backup made while $TARGET was running;"
             log_error "                    everything written since then is lost"
-            log_error "  --keep-database   keep the data; $TARGET removes the tables and columns it"
-            log_error "                    does not know, or refuses to start"
+            if runs_on_newer_schema "$TARGET"; then
+                log_error "  --keep-database   keep all the data, and what only $current uses, unused"
+            else
+                log_error "  --keep-database   keep the data; $TARGET removes the tables and columns it"
+                log_error "                    does not know, or refuses to start"
+            fi
             echo "    Newest backups:" >&2
             list_backups >&2
             exit 1
@@ -332,7 +350,11 @@ rollback() {
         log_warn "The database is REPLACED with $BACKUP."
         log_warn "Everything written since that backup was made is lost (the current one is dumped first)."
     elif [[ $KEEP_DATABASE == true ]]; then
-        log_warn "$TARGET will remove the tables and columns it does not know (a dump is made first)."
+        if runs_on_newer_schema "$TARGET"; then
+            log_info "The database is kept whole, with what only $current uses (a dump is made first)"
+        else
+            log_warn "$TARGET will remove the tables and columns it does not know (a dump is made first)."
+        fi
     else
         log_info "The database is kept as it is"
     fi
@@ -387,13 +409,16 @@ rollback() {
         "${COMPOSE[@]}" ps -a app tracker >&2 || true
         "${COMPOSE[@]}" logs --tail 30 app tracker >&2 || true
         log_error "$TARGET is installed but not healthy after 3 minutes: see the logs above"
-        [[ $KEEP_DATABASE != true ]] \
+        [[ $KEEP_DATABASE != true ]] || runs_on_newer_schema "$TARGET" \
             || log_error "\"data loss\" in them: $TARGET refuses to delete data it does not know, use --backup"
         log_error "To return to $current: git checkout $ORIGINAL_REF && sudo ./scripts/install.sh"
         exit 1
     fi
     log_success "Trackarr runs $TARGET"
     echo ""
+    if [[ $KEEP_DATABASE == true ]] && runs_on_newer_schema "$TARGET"; then
+        log_warn "Until then, do not run install.sh or rebuild $TARGET: it would refuse to start on this database"
+    fi
     log_info "The code stays on $TARGET. Once a fixed release is out:"
     echo -e "      ${CYAN}cd $PROJECT_DIR && git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)\" && sudo ./scripts/install.sh${NC}"
     echo ""

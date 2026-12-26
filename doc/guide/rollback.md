@@ -47,13 +47,17 @@ sudo ./scripts/rollback.sh v1.6.2 --backup /var/backups/trackarr/trackarr-db-202
 
 The backup is loaded into a scratch database first, to prove that it restores, and the current database is dumped before it is replaced. For an encrypted backup, add `--identity FILE` with your [age private key](./backup-restore.md#encrypting-backups).
 
-**Keep the current data.** Nothing written since the update is lost, except what only the newer version knows: the older one removes the tables and columns it does not recognise when it starts. If they hold data it refuses to start instead.
+**Keep the current data.** Going back to 2.5.5 or later, nothing is lost: what only the newer version uses, such as custom pages, stays in the database, unused, and is there again after the next update.
 
 ```bash
-sudo ./scripts/rollback.sh v1.6.2 --keep-database
+sudo ./scripts/rollback.sh v2.5.5 --keep-database
 ```
 
 A dump is made first here too, so you can still change your mind and restore it.
+
+Until you update again, do not run `install.sh` and do not rebuild the older version yourself: it would try to remove what it does not know, and refuse to start. Never accept that removal if you are asked.
+
+Before 2.5.5, the older version removes the tables and columns it does not recognise when it starts. If they hold data, it refuses to start instead.
 
 ::: warning Read the release notes
 The script compares the database structure of the two versions. It cannot know about a step done by hand, such as a variable renamed in `.env`: if the release you are leaving had **Upgrade notes**, undo them too.
