@@ -1,4 +1,4 @@
-import { useEventListener } from '@vueuse/core';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
 import type { Ref } from 'vue';
 
 /** Leave room below a panel even when the sticky bar wraps onto more rows. */
@@ -16,6 +16,7 @@ export function useViewportPanelHeight(panel: Ref<HTMLElement | null>) {
   }
 
   watch(panel, fit, { flush: 'post' });
+  useResizeObserver(() => panel.value?.closest('.app-bar'), fit, { box: 'border-box' });
   useEventListener(['resize', 'scroll'], fit, { passive: true });
   if (import.meta.client && window.visualViewport) {
     useEventListener(window.visualViewport, ['resize', 'scroll'], fit, { passive: true });
