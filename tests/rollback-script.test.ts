@@ -181,3 +181,15 @@ describe('rollback --backup', () => {
     expect(out).not.toContain('waited');
   });
 });
+
+describe('runs_on_newer_schema', () => {
+  it.each([
+    ['v1.6.2', false],
+    ['v2.5.4', false],
+    ['v2.5.5', true],
+    ['v3.0.0', true],
+    ['v10.0.0', true],
+  ])('%s keeps a newer database whole: %s', (version, expected) => {
+    expect(bash(`runs_on_newer_schema ${version}`).status === 0).toBe(expected);
+  });
+});
