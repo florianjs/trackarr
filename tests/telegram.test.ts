@@ -1,20 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ settings: new Map<string, string>(), rows: [] as unknown[], panic: false, failWrite: '' }));
+const mocks = vi.hoisted(() => ({ settings: new Map<string, string>(), rows: [] as { id: string }[], posted: [] as string[], panic: false, failWrite: '' }));
 vi.mock('../server/db', () => {
   const chain: Record<string, unknown> = {};
   for (const key of ['select', 'from', 'leftJoin', 'where', 'orderBy']) chain[key] = () => chain;
   const panicTable = { panic: true };
   chain.from = (table: unknown) => (table === panicTable
     ? { limit: async () => [{ isEncrypted: mocks.panic }] } : chain);
-  chain.limit = async () => mocks.rows;
+  chain.limit = async (count: number) => mocks.rows.filter(({ id }) => !mocks.posted.includes(id)).slice(0, count);
   chain.transaction = async (run: (tx: unknown) => Promise<void>) => {
     const before = new Map(mocks.settings);
     try { await run(chain); } catch (error) { mocks.settings = before; throw error; }
   };
   return { db: chain, schema: { torrents: {}, categories: {}, panicState: panicTable } };
 });
-vi.mock('drizzle-orm', () => ({ and: vi.fn(), asc: vi.fn(), eq: vi.fn(), notInArray: vi.fn(), sql: vi.fn(() => ({})) }));
+vi.mock('drizzle-orm', () => ({ and: vi.fn(), asc: vi.fn(), eq: vi.fn(), notInArray: (_column: unknown, ids: string[]) => { mocks.posted = ids; }, sql: vi.fn(() => ({})) }));
 vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: { TELEGRAM: 'telegram', TELEGRAM_STATE: 'telegram_state' },
   getSettingFresh: async (key: string) => mocks.settings.get(key) ?? null,
@@ -174,6 +174,19 @@ describe('while a run is posting', () => {
     during(() => setTelegram({ ...on, enabled: false }));
     await postNewTorrents();
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops when the bot is turned off and on again', async () => {
+    during(async () => { await setTelegram({ ...on, enabled: false }); await setTelegram(on); });
+    await postNewTorrents();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await postedIds()).toEqual([]);
+  });
+
+  it('never announces a torrent removed meanwhile', async () => {
+    during(() => { mocks.rows = [torrent('1'), torrent('3')]; });
+    expect(await postNewTorrents()).toBe(2);
+    expect(send.mock.calls.map(([, { body }]) => JSON.parse(body).text.split('\n')[0])).toEqual(['Name 1', 'Name 3']);
   });
 
   it('leaves the start of a new channel alone', async () => {

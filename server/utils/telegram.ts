@@ -85,11 +85,11 @@ export async function sendTelegram(channel: string, text: string): Promise<SendR
   };
 }
 
-/** Torrents visible to members and not posted yet, oldest first */
-function newTorrents(state: TelegramState) {
+/** The oldest torrent visible to members and not posted yet */
+async function nextTorrent(state: TelegramState) {
   const { torrents: t, categories } = schema;
   const published = sql`date_trunc('milliseconds', coalesce(${t.approvedAt}, ${t.createdAt}))`;
-  return db
+  const [torrent] = await db
     .select({
       id: t.id, at: sql<string>`${published}::text`, name: t.name, size: t.size,
       description: t.description, category: categories.name,
@@ -104,7 +104,8 @@ function newTorrents(state: TelegramState) {
       sql`${published} <= now()::timestamp - ${SETTLE}::interval`
     ))
     .orderBy(asc(published), asc(t.id))
-    .limit(PER_RUN);
+    .limit(1);
+  return torrent;
 }
 
 /**
@@ -113,7 +114,8 @@ function newTorrents(state: TelegramState) {
  *
  * A run can last more than a minute, so the right to post is checked again
  * before each message: the settings, panic mode, and `keepOwnership`, which
- * tells whether this node is still the one that posts.
+ * tells whether this node is still the one that posts. Each torrent is read just
+ * before it is posted, so one removed meanwhile is never announced.
  */
 export async function postNewTorrents(
   keepOwnership: () => Promise<boolean> = async () => true,
@@ -139,10 +141,14 @@ export async function postNewTorrents(
 
   let sent = 0;
   let progress = state;
-  for (const torrent of await newTorrents(state)) {
+  while (sent < PER_RUN) {
     const config = await getTelegram();
     if (!config.enabled || config.channel !== channel) break;
+    // Turned off and on again: that starts from now, in another run
+    if (await getSettingFresh(SETTINGS_KEYS.TELEGRAM_STATE) !== saved) break;
     if (!(await keepOwnership()) || await telegramBlocked()) break;
+    const torrent = await nextTorrent(progress);
+    if (!torrent) break;
     const result = await sendTelegram(channel, telegramText({
       ...torrent, excerpt: config.description ? releaseExcerpt(torrent.description) : '',
     }));
