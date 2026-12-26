@@ -233,6 +233,9 @@ export function stageOptions(search: string) {
   };
 }
 
+/** Full pages of the site open at their own address */
+export const stagePath = (plugin: string, state: string) => exampleOf(plugin, state)?.path ?? '/stage';
+
 /** What every page asks for, whatever the example */
 const COMMON: Record<string, unknown> = {
   '/api/_auth/session': { user: { id: 'me', username: 'nova', isAdmin: false, isModerator: false }, id: 'gallery' },
@@ -242,9 +245,11 @@ const COMMON: Record<string, unknown> = {
 
 /** The server of one example. An unknown request is an error, never a network call */
 export function createMemoryApi(plugin: string, state: string, t: Translate): Api {
-  const api = exampleOf(plugin, state)?.api?.(Date.now(), t);
+  let api: Api | undefined;
   return async (method, path, body) => {
     if (method === 'GET' && Object.hasOwn(COMMON, path)) return COMMON[path];
+    // Made on the first request: translations are not ready before
+    api ??= exampleOf(plugin, state)?.api?.(Date.now(), t);
     const result = await api?.(method, path, body);
     if (result === undefined) throw failure(404, `Not in the gallery: ${method} ${path}`);
     return result;

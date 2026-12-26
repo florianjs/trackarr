@@ -33,14 +33,14 @@
 </template>
 
 <script setup lang="ts">
-import { EXAMPLES, stageOptions } from '../utils/examples';
+import { EXAMPLES, stageOptions, stagePath } from '../utils/examples';
 
 const { locales } = useI18n();
 const chosen = ref(stageOptions(window.location.search));
 const phone = ref(false);
 const round = ref(0);
 const query = computed(() => '?' + new URLSearchParams({ ...chosen.value }));
-const stage = computed(() => '/stage' + query.value);
+const stage = computed(() => stagePath(chosen.value.plugin, chosen.value.state) + query.value);
 function show(change: Partial<typeof chosen.value>) {
   chosen.value = { ...chosen.value, ...change };
   window.history.replaceState(window.history.state, '', query.value);

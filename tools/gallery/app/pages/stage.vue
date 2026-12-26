@@ -19,8 +19,6 @@ import { exampleOf, stageOptions } from '../utils/examples';
 
 const { plugin, state } = stageOptions(window.location.search);
 const example = exampleOf(plugin, state);
-// Full pages of the site open at their own address
-if (example?.path) await navigateTo(example.path, { replace: true });
 </script>
 
 <style scoped>
