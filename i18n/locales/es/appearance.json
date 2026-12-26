@@ -68,6 +68,7 @@
       "theme": "Tema",
       "typography": "Tipografía",
       "images": "Imágenes",
+      "profiles": "Cosméticos de perfil",
       "login": "Página de acceso",
       "texts": "Textos",
       "layout": "Menús y barra superior"
@@ -174,6 +175,9 @@
       "remove": "Quitar",
       "formats": "PNG, JPEG o WebP, 8 MB máx. Se guarda al instante.",
       "failed": "No se pudo actualizar la imagen"
+    },
+    "profiles": {
+      "title": "Cosméticos de perfil", "hint": "Elige qué elementos cosméticos aparecen en los perfiles.", "saved": "Cosméticos de perfil guardados", "failed": "No se han podido actualizar los cosméticos de perfil"
     },
     "login": {
       "layout": "Diseño",

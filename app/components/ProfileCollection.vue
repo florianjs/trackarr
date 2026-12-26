@@ -1,14 +1,14 @@
 <template>
-  <div class="wardrobe">
+  <div v-if="hasControls" class="wardrobe">
     <div class="flex flex-wrap gap-2 items-center">
       <strong class="me-auto">{{ t('bonus.shop.inventory') }}</strong>
       <NuxtLink to="/shop" class="member-chip">{{ t('bonus.shop.title') }} ↗</NuxtLink>
     </div>
     <div class="flex flex-wrap gap-2 my-3">
-      <button v-for="type in cosmeticTypes" :key="type" class="slot" :aria-pressed="!showScenes && slot===type" @click="showScenes=false; slot=type">
+      <button v-for="type in slots" :key="type" class="slot" :aria-pressed="!showScenes && slot===type" @click="showScenes=false; slot=type">
         {{ t('bonus.admin.types.'+type) }} <small>{{ owned(type).length }}</small>
       </button>
-      <button class="slot" :aria-pressed="showScenes" @click="showScenes=true">
+      <button v-if="visibility.profile_scenes" class="slot" :aria-pressed="showScenes" @click="showScenes=true">
         <Icon name="ph:sparkle" /> {{ t('bonus.shop.ambience') }} <small>{{ profileScenes.length }}</small>
       </button>
     </div>
@@ -42,15 +42,24 @@
 </template>
 <script setup lang="ts">
 import { cosmeticTypes, variants, type CosmeticType, type Outfit } from '~~/shared/utils/cosmetics';
+import { defaultCosmeticVisibility, visibleCosmeticTypes, type CosmeticVisibility } from '~~/shared/utils/cosmeticVisibility';
 import { profileScenes, sceneChoices, type SceneChoice } from '~~/shared/utils/profileScenes';
-const props = defineProps<{ profileScene:SceneChoice;  inventory:{type:CosmeticType;variant:number}[]; outfit:Outfit; name:string; url:string|null }>();
+const props = withDefaults(defineProps<{ profileScene:SceneChoice; inventory:{type:CosmeticType;variant:number}[]; outfit:Outfit; name:string; url:string|null; visibility?:CosmeticVisibility }>(), {
+  visibility: () => ({ ...defaultCosmeticVisibility }),
+});
 const emit = defineEmits<{changed:[outfit:Outfit]; scene:[choice:SceneChoice]}>();
 const { t } = useI18n();
 const owned = (type:CosmeticType) => props.inventory.filter(item => item.type===type);
-const slot = ref<CosmeticType>(cosmeticTypes.find(type => owned(type).length) ?? 'avatar_frame');
+const slots = computed(() => visibleCosmeticTypes(props.visibility));
+const slot = ref<CosmeticType>(slots.value.find(type => owned(type).length) ?? slots.value[0] ?? 'avatar_frame');
+const hasControls = computed(() => slots.value.length > 0 || props.visibility.profile_scenes);
 const busy = ref(false);
 const failed = ref(false);
-const showScenes = ref(false);
+const showScenes = ref(slots.value.length === 0 && props.visibility.profile_scenes);
+watch(slots, active => {
+  if (!active.includes(slot.value)) slot.value = active.find(type => owned(type).length) ?? active[0] ?? 'avatar_frame';
+});
+watch(() => props.visibility.profile_scenes, active => { if (!active) showScenes.value = false; });
 async function setScene(profileScene:SceneChoice) {
   const previous = props.profileScene;
   if (busy.value || previous===profileScene) return;

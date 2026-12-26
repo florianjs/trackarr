@@ -1,4 +1,4 @@
-import { equippedStyles } from '../../utils/cosmetics';
+import { equippedStyles, profileCosmetics } from '../../utils/cosmetics';
 import { trophiesEnabled, ownedTrophies } from '../../utils/trophies';
 import { sharingRatio } from '../../../shared/utils/trophies';
 import { db, schema } from '../../db';
@@ -6,6 +6,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { canViewProfileSection } from '../../utils/profilePrivacy';
 import { normalizeProfilePrivacy } from '../../../shared/utils/profilePrivacy';
+import { defaultCosmeticVisibility } from '../../../shared/utils/cosmeticVisibility';
 
 const paramsSchema = z.object({
   id: z.string().min(1),
@@ -60,6 +61,13 @@ export default defineEventHandler(async (event) => {
     .where(and(eq(schema.torrents.uploaderId, params.id),
       own || staff ? undefined : eq(schema.torrents.isApproved, true))) : [];
 
+  const [outfit, cosmetics] = canSeeShowcase
+    ? await Promise.all([
+      equippedStyles([user.id]).then(styles => styles.get(user.id) ?? {}),
+      profileCosmetics(),
+    ])
+    : [{}, defaultCosmeticVisibility] as const;
+
   return {
     id: user.id,
     username: user.username,
@@ -80,8 +88,9 @@ export default defineEventHandler(async (event) => {
       ...(own ? { profilePrivacy: normalizeProfilePrivacy(prefs?.profilePrivacy) } : {}),
       inventory: own ? await db.select({type:schema.memberCosmetics.type, variant:schema.memberCosmetics.variant})
         .from(schema.memberCosmetics).where(eq(schema.memberCosmetics.userId,user.id)) : undefined,
-      outfit: (await equippedStyles([user.id])).get(user.id) ?? {},
-      profileScene: prefs?.profileScene ?? 'auto',
+      outfit,
+      profileScene: cosmetics.profile_scenes ? (prefs?.profileScene ?? 'auto') : 'none',
+      profileCosmetics: cosmetics,
       trophiesEnabled: enabled,
       collected,
       title: collected.find(item => item.id === prefs?.titleId) ?? null,

@@ -56,7 +56,8 @@
           </div>
         </div>
         <ProfileCollection v-if="me?.id === user.id" :inventory="user.inventory ?? []"
-          :name="user.username" :url="user.avatarUrl" :outfit="user.outfit ?? {}" :profile-scene="user.profileScene ?? 'auto'" @scene="updateScene" @changed="updateOutfit" />
+          :name="user.username" :url="user.avatarUrl" :outfit="user.outfit ?? {}" :visibility="user.profileCosmetics"
+          :profile-scene="user.profileScene ?? 'auto'" @scene="updateScene" @changed="updateOutfit" />
         <div v-if="user.trophiesEnabled && ((user.collected?.length ?? 0) || me?.id === user.id)" class="card-header border-t border-border flex gap-3">
           <NuxtLink to="/trophies" class="flex items-center gap-2"><Icon name="ph:trophy-duotone" />{{ t('rewards.title') }} · {{ user.collected?.length ?? 0 }} ↗</NuxtLink>
           <div class="flex flex-wrap gap-2">
@@ -196,6 +197,7 @@
 <script setup lang="ts">
 import { resolveScene, type SceneChoice } from '~~/shared/utils/profileScenes';
 import { animatedCosmetic, type CosmeticType, type Outfit } from '~~/shared/utils/cosmetics';
+import type { CosmeticVisibility } from '~~/shared/utils/cosmeticVisibility';
 import { formatSize, formatDate, formatAge } from '~/utils/format';
 import { moderationRights } from '~~/shared/utils/userModeration';
 import type { ProfilePrivacy } from '~~/shared/utils/profilePrivacy';
@@ -211,6 +213,7 @@ interface UserProfile {
   outfit?: Outfit;
   profileScene?: SceneChoice;
   inventory?: {type:CosmeticType;variant:number}[];
+  profileCosmetics?: CosmeticVisibility;
   trophiesEnabled?: boolean;
   collected?: Reward[];
   title?: Reward | null;

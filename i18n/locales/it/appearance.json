@@ -68,6 +68,7 @@
       "theme": "Tema",
       "typography": "Tipografia",
       "images": "Immagini",
+      "profiles": "Cosmetici del profilo",
       "login": "Pagina di accesso",
       "texts": "Testi",
       "layout": "Menu e barra superiore"
@@ -174,6 +175,9 @@
       "remove": "Rimuovi",
       "formats": "PNG, JPEG o WebP, max 8 MB. Salvata subito.",
       "failed": "Impossibile aggiornare l'immagine"
+    },
+    "profiles": {
+      "title": "Cosmetici del profilo", "hint": "Scegli quali elementi estetici mostrare nei profili.", "saved": "Cosmetici del profilo salvati", "failed": "Impossibile aggiornare i cosmetici del profilo"
     },
     "login": {
       "layout": "Design",

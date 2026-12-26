@@ -142,6 +142,9 @@
       }
     },
     "admin": {
+      "profileCosmetics": "Profil-Kosmetik",
+      "profileCosmeticsHint": "Blendet einen Kosmetiktyp in Mitgliederprofilen aus, ohne vorhandene Gegenstände oder Shop-Angebote zu entfernen.",
+      "profileCosmeticsOpen": "In Erscheinungsbild verwalten",
       "title": "Bonus & Shop",
       "settings": "Verdienstregeln",
       "enabled": "Bonussystem aktivieren",
