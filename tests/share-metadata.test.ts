@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { publicShareImage, publicShareUrl } from '../app/utils/shareMetadata';
+import { publicShareImage, publicShareUrl, shouldLoadShareBranding } from '../app/utils/shareMetadata';
 
 describe('shared URL metadata', () => {
   const request = new URL('https://tracker.example/auth/login?redirect=%2Fforum');
+
+  it('skips the branding read on the emergency page and its routing variants', () => {
+    expect(shouldLoadShareBranding('/emergency')).toBe(false);
+    expect(shouldLoadShareBranding('/Emergency/')).toBe(false);
+    expect(shouldLoadShareBranding('/auth/login')).toBe(true);
+  });
 
   it('uses the site URL for an authentication redirect', () => {
     expect(publicShareUrl(request)).toBe('https://tracker.example/');

@@ -1,3 +1,10 @@
+import { EMERGENCY_PATH } from '../../shared/utils/remotePanic';
+
+/** The emergency page must stay available without loading site branding. */
+export function shouldLoadShareBranding(path: string): boolean {
+  return path.replace(/\/+$/, '').toLowerCase() !== EMERGENCY_PATH;
+}
+
 /** Login redirects and URL parameters are not part of the shared site identity. */
 export function publicShareUrl(request: URL): string {
   const url = new URL(request.origin);

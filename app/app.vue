@@ -6,7 +6,7 @@
 
 <script setup lang="ts">
 import { authDocumentDescription, authDocumentTitle, plainBrandingText, type AuthBranding } from '~/utils/authBranding';
-import { publicShareImage, publicShareUrl } from '~/utils/shareMetadata';
+import { publicShareImage, publicShareUrl, shouldLoadShareBranding } from '~/utils/shareMetadata';
 
 // Light/dark/system theme on <html>, for every layout (auth pages included)
 useThemeAttribute();
@@ -20,7 +20,8 @@ useHead({
   },
 });
 
-if (import.meta.server) {
+const route = useRoute();
+if (import.meta.server && shouldLoadShareBranding(route.path)) {
   const request = useRequestURL({ xForwardedHost: true, xForwardedProto: true });
   const { data: branding } = await useSharedFetch<AuthBranding & { siteSubtitle: string | null }>('/api/branding');
   const title = authDocumentTitle(branding.value);
