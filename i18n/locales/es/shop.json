@@ -142,6 +142,9 @@
       }
     },
     "admin": {
+      "profileCosmetics": "Personalización de perfiles",
+      "profileCosmeticsHint": "Oculta un tipo de cosmético en los perfiles sin quitar los artículos que ya poseen los miembros ni los de la tienda.",
+      "profileCosmeticsOpen": "Gestionar en Apariencia",
       "title": "Bonus y tienda",
       "settings": "Reglas de ganancia",
       "enabled": "Activar el sistema de bonus",

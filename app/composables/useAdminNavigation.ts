@@ -66,6 +66,7 @@ export function useAdminNavigation() {
       section('layout', 'appearance.tabs.layout', 'layout', ['appearance.layout.menu', 'appearance.layout.bar', 'appearance.layout.account']),
       section('typography', 'appearance.tabs.typography', 'text-aa'),
       section('images', 'appearance.tabs.images', 'image'),
+      section('profiles', 'appearance.tabs.profiles', 'user-circle', ['bonus.admin.profileCosmetics']),
       section('login', 'appearance.tabs.login', 'sign-in'),
       section('texts', 'appearance.tabs.texts', 'translate'),
     ],

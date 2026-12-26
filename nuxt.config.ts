@@ -87,9 +87,6 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: 'Trackarr',
-      meta: [
-        { name: 'description', content: 'High-performance BitTorrent tracker' },
-      ],
     },
   },
 

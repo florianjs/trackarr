@@ -68,6 +68,7 @@
       "theme": "Thème",
       "typography": "Typographie",
       "images": "Images",
+      "profiles": "Cosmétiques des profils",
       "login": "Page de connexion",
       "texts": "Textes",
       "layout": "Menus et barre supérieure"
@@ -174,6 +175,12 @@
       "remove": "Supprimer",
       "formats": "PNG, JPEG ou WebP, 8 Mo max. Enregistrée immédiatement.",
       "failed": "Impossible de mettre à jour l'image"
+    },
+    "profiles": {
+      "title": "Cosmétiques des profils",
+      "hint": "Choisissez les cosmétiques affichés sur les profils.",
+      "saved": "Cosmétiques des profils enregistrés",
+      "failed": "Impossible de mettre à jour les cosmétiques des profils"
     },
     "login": {
       "layout": "Design",

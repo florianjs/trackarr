@@ -4,13 +4,54 @@
       <NuxtLink class="btn btn-secondary" to="/admin/users"><Icon name="ph:users" />{{ t('admin.nav.users.label') }}</NuxtLink>
       <button class="btn btn-primary" :disabled="busy" @click="edit()"><Icon name="ph:plus" />{{ t('admin.roles.createTitle') }}</button>
     </div>
-    <p v-if="error" role="alert">{{ t('common.error') }}</p>
-    <form v-if="draft" class="card" @submit.prevent="save">
+    <p v-if="error || noRoleError" role="alert">{{ t('common.error') }}</p>
+    <div v-if="noRole || roles?.length" class="card divide-y divide-border">
+      <div v-if="noRole" id="no-role-permissions" class="flex gap-4 flex-wrap p-5 items-center">
+        <div class="flex-1 min-w-40">
+          <strong id="no-role-label" class="flex items-center gap-2 break-all"><Icon name="ph:users-three" />{{ t('admin.roles.noRoleTitle') }}</strong>
+        </div>
+        <div class="text-sm text-text-secondary">{{ t('admin.layout.permissions') }} · {{ noRoleEnabled }}/{{ noRolePermissionKeys.length }}</div>
+        <button ref="noRoleTrigger" class="btn btn-secondary" :disabled="busy" :aria-expanded="editingNoRole"
+          :aria-controls="editingNoRole ? 'role-editor' : undefined" aria-labelledby="no-role-edit-label no-role-label"
+          @click="editNoRole"><span id="no-role-edit-label">{{ t('common.edit') }}</span></button>
+      </div>
+      <div v-for="role in roles" :key="role.id" class="flex gap-4 flex-wrap p-5 items-center">
+        <div class="flex-1 min-w-40">
+          <strong class="flex items-center gap-2 break-all"><i :style="{background:role.color}" />{{ role.name }}</strong>
+          <NuxtLink :to="{path:'/admin/users',query:{role:role.id}}" class="text-sm text-free hover:underline">{{ t('admin.nav.users.label') }} · {{ role.members }} ↗</NuxtLink>
+        </div>
+        <div class="text-sm text-text-secondary">
+          {{ t('admin.layout.permissions') }} · {{ keys.filter(key=>role[key]).length }}/{{ keys.length }}
+          <p v-if="role.minUploads">{{ t('rewards.uploads') }} ≥ {{ role.minUploads }} · {{ t('admin.layout.priority') }} {{ role.priority }}
+            <span v-if="role.minGib"> · {{ t('admin.layout.volume') }} ≥ {{ role.minGib }}</span>
+          </p>
+        </div>
+        <button class="btn btn-secondary" :disabled="busy" @click="edit(role)">{{ t('common.edit') }}</button>
+        <button class="btn text-error" :disabled="busy" :aria-label="t('admin.roles.delete') + ' ' + role.name" @click="remove(role)"><Icon name="ph:trash" /></button>
+      </div>
+    </div>
+    <form v-if="draft || editingNoRole" id="role-editor" class="card" aria-labelledby="role-editor-title"
+      @submit.prevent="editingNoRole ? saveNoRole() : save()">
       <div class="card-header">
-        <h2>{{ draft.id ? t('common.edit') : t('admin.roles.createTitle') }}</h2>
-        <span class="flex items-center gap-2 font-semibold break-all"><i :style="{background:draft.color}" />{{ draft.name }}</span>
+        <h2 id="role-editor-title" ref="editorHeading" tabindex="-1">{{ editingNoRole ? t('admin.roles.noRoleTitle') : draft?.id ? t('common.edit') : t('admin.roles.createTitle') }}</h2>
+        <span v-if="draft" class="flex items-center gap-2 font-semibold break-all"><i :style="{background:draft.color}" />{{ draft.name }}</span>
       </div>
       <fieldset class="card-body space-y-5" :disabled="busy">
+        <template v-if="editingNoRole">
+          <p class="text-sm text-text-secondary">{{ t('admin.roles.noRoleHint') }}</p>
+          <h3>{{ t('admin.layout.permissions') }}</h3>
+          <div class="grid md:grid-cols-2 gap-2">
+            <label v-for="key in noRolePermissionKeys" :key="key" class="policy" :class="{ 'opacity-60': !noRoleDraft[key] }">
+              {{ t(rights[key]) }}
+              <ToggleSwitch v-model="noRoleDraft[key]" :aria-label="t(rights[key])" />
+            </label>
+          </div>
+          <div class="flex justify-end gap-3">
+            <button type="button" class="btn btn-ghost" @click="closeEditor">{{ t('common.cancel') }}</button>
+            <button type="submit" class="btn btn-primary">{{ t('common.save') }}</button>
+          </div>
+        </template>
+        <template v-else-if="draft">
         <div class="flex items-center flex-wrap gap-3">
           <input ref="field" v-model.trim="draft.name" class="input flex-1 min-w-32" required maxlength="50" :aria-label="t('common.name')" :placeholder="t('admin.roles.namePlaceholder')" />
           <div class="flex items-center gap-2">
@@ -41,33 +82,18 @@
           </template>
         </div>
         <div class="flex justify-end gap-3">
-          <button type="button" class="btn btn-ghost" @click="draft=null">{{ t('common.cancel') }}</button>
+          <button type="button" class="btn btn-ghost" @click="closeEditor">{{ t('common.cancel') }}</button>
           <button type="submit" class="btn btn-primary" :disabled="!draft.name">{{ t(draft.id?'common.save':'common.create') }}</button>
         </div>
+        </template>
       </fieldset>
     </form>
-    <div v-if="roles?.length" class="card divide-y divide-border">
-      <div v-for="role in roles" :key="role.id" class="flex gap-4 flex-wrap p-5 items-center">
-        <div class="flex-1 min-w-40">
-          <strong class="flex items-center gap-2 break-all"><i :style="{background:role.color}" />{{ role.name }}</strong>
-          <NuxtLink :to="{path:'/admin/users',query:{role:role.id}}" class="text-sm text-free hover:underline">{{ t('admin.nav.users.label') }} · {{ role.members }} ↗</NuxtLink>
-        </div>
-        <div class="text-sm text-text-secondary">
-          {{ t('admin.layout.permissions') }} · {{ keys.filter(key=>role[key]).length }}/{{ keys.length }}
-          <p v-if="role.minUploads">{{ t('rewards.uploads') }} ≥ {{ role.minUploads }} · {{ t('admin.layout.priority') }} {{ role.priority }}
-            <span v-if="role.minGib"> · {{ t('admin.layout.volume') }} ≥ {{ role.minGib }}</span>
-          </p>
-        </div>
-        <button class="btn btn-secondary" :disabled="busy" @click="edit(role)">{{ t('common.edit') }}</button>
-        <button class="btn text-error" :disabled="busy" :aria-label="t('admin.roles.delete') + ' ' + role.name" @click="remove(role)"><Icon name="ph:trash" /></button>
-      </div>
-    </div>
-    <p v-else-if="!draft">{{ t('admin.roles.empty') }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useNotificationStore } from '~/stores/notifications';
+import { defaultNoRolePermissions, noRolePermissionKeys, type NoRolePermissions } from '~~/shared/utils/noRolePermissions';
 
 const rights = {
   canUpload: 'dashboard.upload', canUploadWithoutModeration: 'admin.roles.canBypass',
@@ -82,11 +108,20 @@ const palette = ['#7addc8','#7fb7ff','#c2aaff','#ff93ac','#f7bc75','#d2ee72'];
 const { t } = useI18n();
 const notices = useNotificationStore();
 const {data: roles, refresh, error} = await useFetch<Role[]>('/api/admin/roles?counts=1');
+const { data: noRole, error: noRoleError } = await useFetch<NoRolePermissions>('/api/admin/roles/no-role-permissions');
+const noRoleDraft = reactive<NoRolePermissions>({ ...defaultNoRolePermissions });
+watch(noRole, (value) => {
+  if (value) Object.assign(noRoleDraft, value);
+}, { immediate: true });
 const draft = ref<Role | null>(null);
+const editingNoRole = ref(false);
 const field = ref<HTMLInputElement>();
+const noRoleTrigger = ref<HTMLButtonElement>();
+const editorHeading = ref<HTMLElement>();
 const automatic = ref(false);
 const busy = ref(false);
 function edit(role?: Role) {
+  editingNoRole.value = false;
   automatic.value = !!role?.minUploads;
   draft.value = role ? {...role, minUploads: role.minUploads || 1} : {
     id:'', name:'', color:palette[0]!, members:0, minUploads:1, minGib:0, priority:0,
@@ -94,7 +129,21 @@ function edit(role?: Role) {
   };
   nextTick(() => { field.value?.focus(); field.value?.scrollIntoView({block:'center'}); });
 }
-if (!roles.value?.length && !error.value) edit();
+function editNoRole() {
+  if (!noRole.value || busy.value) return;
+  Object.assign(noRoleDraft, noRole.value);
+  draft.value = null;
+  editingNoRole.value = true;
+  nextTick(() => { editorHeading.value?.focus(); editorHeading.value?.scrollIntoView({block:'center'}); });
+}
+function closeEditor() {
+  const restoreFocus = editingNoRole.value;
+  draft.value = null;
+  editingNoRole.value = false;
+  if (noRole.value) Object.assign(noRoleDraft, noRole.value);
+  if (restoreFocus) nextTick(() => noRoleTrigger.value?.focus());
+}
+const noRoleEnabled = computed(() => noRolePermissionKeys.filter(key => noRole.value?.[key]).length);
 watch(() => draft.value?.canUpload, allowed => {
   if (!allowed && draft.value) draft.value.canUploadWithoutModeration = false;
 });
@@ -109,6 +158,16 @@ async function save() {
     await refresh();
     notices.success(t('common.saved'));
   } catch { notices.error(t(id?'admin.roles.updateFailed':'admin.roles.createFailed')); }
+  finally { busy.value = false; }
+}
+async function saveNoRole() {
+  if (!noRole.value || busy.value) return;
+  busy.value = true;
+  try {
+    noRole.value = await $fetch<NoRolePermissions>('/api/admin/roles/no-role-permissions', { method: 'PUT', body: { ...noRoleDraft } });
+    closeEditor();
+    notices.success(t('common.saved'));
+  } catch { notices.error(t('admin.roles.noRoleFailed')); }
   finally { busy.value = false; }
 }
 async function remove(role: Role) {

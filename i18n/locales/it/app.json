@@ -1201,7 +1201,10 @@
       "createFailed": "Creazione del ruolo non riuscita",
       "updateFailed": "Aggiornamento del ruolo non riuscito",
       "confirmDelete": "Vuoi davvero eliminare il ruolo \"{name}\"?",
-      "deleteFailed": "Eliminazione del ruolo non riuscita"
+      "deleteFailed": "Eliminazione del ruolo non riuscita",
+      "noRoleTitle": "Membri senza ruolo",
+      "noRoleHint": "Questi permessi si applicano a tutti i membri attuali e futuri senza ruolo. I ruoli e lo staff mantengono i propri permessi.",
+      "noRoleFailed": "Impossibile aggiornare i permessi predefiniti"
     },
     "users": {
       "title": "Gestione utenti",

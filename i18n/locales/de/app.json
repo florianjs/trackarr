@@ -1201,7 +1201,10 @@
       "createFailed": "Rolle konnte nicht erstellt werden",
       "updateFailed": "Rolle konnte nicht aktualisiert werden",
       "confirmDelete": "Möchtest du die Rolle „{name}“ wirklich löschen?",
-      "deleteFailed": "Rolle konnte nicht gelöscht werden"
+      "deleteFailed": "Rolle konnte nicht gelöscht werden",
+      "noRoleTitle": "Mitglieder ohne Rolle",
+      "noRoleHint": "Diese Berechtigungen gelten für alle aktuellen und künftigen Mitglieder ohne Rolle. Rollen und Team behalten ihre eigenen Berechtigungen.",
+      "noRoleFailed": "Standardberechtigungen konnten nicht aktualisiert werden"
     },
     "users": {
       "title": "Benutzerverwaltung",

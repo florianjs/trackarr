@@ -1,5 +1,5 @@
 import { isDemoMode } from './demo';
-import { resolveSiteLogo } from '../../shared/utils/brand';
+import { DEFAULT_AUTH_SUBTITLE, resolveSiteLogo } from '../../shared/utils/brand';
 import { and, eq, sql } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
@@ -9,6 +9,7 @@ import { db } from '../db';
 import { settings } from '../db/schema';
 import { invalidateTracker } from '../tracker/client';
 import pkg from '../../package.json';
+import { parseNoRolePermissions, type NoRolePermissions } from '../../shared/utils/noRolePermissions';
 import {
   isFreeleechActive,
   type FreeleechState,
@@ -82,6 +83,9 @@ export const SETTINGS_KEYS = {
   BONUS_MAX_SEEDING_TORRENTS: 'bonus_max_seeding_torrents',
   BONUS_POINTS_PER_UPLOAD: 'bonus_points_per_upload',
   BOUNTY_MIN_POINTS: 'bounty_min_points',
+  // JSON object of per-kind profile cosmetic visibility flags. Missing means
+  // every cosmetic remains visible, which preserves existing installations.
+  PROFILE_COSMETICS: 'profile_cosmetics',
   // Seed streaks & quests (issue #265)
   STREAKS_MODE: 'streaks_mode',
   QUESTS_AUTO_CLAIM: 'quests_auto_claim',
@@ -103,6 +107,8 @@ export const SETTINGS_KEYS = {
   DESCRIPTION_POLICY: 'description_policy',
   // Staff tools closed to moderators and admins without two-factor (off by default)
   STAFF_TWO_FACTOR_REQUIRED: 'staff_two_factor_required',
+  // Baseline permissions for members without a custom role. Absent preserves the historic permissive defaults.
+  NO_ROLE_PERMISSIONS: 'no_role_permissions',
   // Theme, fonts, login design, images, text overrides (shared/utils/appearance.ts)
   APPEARANCE: 'appearance',
   // Paid sign-up: JSON (shared/utils/paidRegistration.ts)
@@ -353,6 +359,14 @@ export async function setStaffTwoFactorRequired(required: boolean): Promise<void
   await setSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED, required ? 'true' : 'false');
 }
 
+export async function getNoRolePermissions(): Promise<NoRolePermissions> {
+  return parseNoRolePermissions(await getSettingFresh(SETTINGS_KEYS.NO_ROLE_PERMISSIONS));
+}
+
+export async function setNoRolePermissions(permissions: NoRolePermissions): Promise<void> {
+  await setSetting(SETTINGS_KEYS.NO_ROLE_PERMISSIONS, JSON.stringify(permissions));
+}
+
 /**
  * Check if the shoutbox is enabled (on by default)
  */
@@ -470,7 +484,7 @@ export async function getAuthTitle(): Promise<string> {
  */
 export async function getAuthSubtitle(): Promise<string> {
   const value = await getSetting(SETTINGS_KEYS.AUTH_SUBTITLE);
-  return isEmptyHtml(value) ? 'Private BitTorrent Tracker' : value!;
+  return isEmptyHtml(value) ? DEFAULT_AUTH_SUBTITLE : value!;
 }
 
 /**

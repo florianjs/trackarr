@@ -1,6 +1,7 @@
 <template>
   <div class="space-y-6">
-    <div class="card">
+    <AdminAppearanceProfiles v-if="current === 'profiles'" />
+    <div v-else class="card">
       <div class="card-header">
         <p class="text-sm text-text-secondary">{{ t('appearance.previewHint') }}</p>
         <div class="flex items-center gap-2">

@@ -1201,7 +1201,10 @@
       "createFailed": "ロールの作成に失敗しました",
       "updateFailed": "ロールの更新に失敗しました",
       "confirmDelete": "ロール「{name}」を削除してもよろしいですか？",
-      "deleteFailed": "ロールの削除に失敗しました"
+      "deleteFailed": "ロールの削除に失敗しました",
+      "noRoleTitle": "ロールなしのメンバー",
+      "noRoleHint": "これらの権限は、ロールのない現在および今後のすべてのメンバーに適用されます。ロールとスタッフはそれぞれの権限を維持します。",
+      "noRoleFailed": "既定の権限を更新できませんでした"
     },
     "users": {
       "title": "ユーザー管理",

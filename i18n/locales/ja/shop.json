@@ -142,6 +142,9 @@
       }
     },
     "admin": {
+      "profileCosmetics": "プロフィール装飾",
+      "profileCosmeticsHint": "所有済みアイテムやショップの掲載を削除せず、プロフィール上で装飾の種類を非表示にします。",
+      "profileCosmeticsOpen": "外観で管理",
       "title": "ボーナスとショップ",
       "settings": "獲得ルール",
       "enabled": "ボーナスシステムを有効にする",

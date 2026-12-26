@@ -24,6 +24,18 @@
       </div>
     </div>
 
+    <div v-if="settings" class="card">
+      <div class="card-header">
+        <h3 class="text-sm font-medium text-text-primary">{{ t('bonus.admin.profileCosmetics') }}</h3>
+      </div>
+      <div class="card-body flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-text-secondary">{{ t('bonus.admin.profileCosmeticsHint') }}</p>
+        <NuxtLink to="/admin/appearance?section=profiles" class="btn btn-secondary !py-2 text-xs">
+          <Icon name="ph:palette" />{{ t('bonus.admin.profileCosmeticsOpen') }}
+        </NuxtLink>
+      </div>
+    </div>
+
     <!-- Shop items -->
     <div class="card">
       <div class="card-header flex flex-wrap gap-2 items-center justify-between">
