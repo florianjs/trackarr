@@ -24,6 +24,10 @@
             <ShoutboxPreview v-if="preview" />
             <LazyShoutbox v-else embedded />
           </template>
+          <template v-else-if="row.type === 'sponsor'">
+            <PluginSponsor v-if="view.sponsor" :key="view.sponsor.image" :creative="view.sponsor"
+              :preview="preview" @unavailable="missing = true" />
+          </template>
           <LazySitePluginBlock v-else :id="row.type" :preview="preview" />
           <template #error="{ clearBoundaryError }">
             <p class="card p-5" role="alert">
@@ -43,7 +47,10 @@ const props = defineProps<{ view: PageView; preview?: boolean; language?: string
 const emit = defineEmits<{ retry: [] }>();
 const { t, locale } = useI18n();
 const page = computed(() => props.view.page);
-const visible = computed(() => page.value.blocks.filter(row => !props.view.disabled.includes(row.id)));
+const missing = ref(false);
+watch(() => props.view.sponsor, () => { missing.value = false; });
+const visible = computed(() => page.value.blocks.filter(row => !props.view.disabled.includes(row.id)
+  && (row.type !== 'sponsor' || (props.view.sponsor && !missing.value))));
 const title = (row: PageBlock) => pageText(row.titles, page.value.fallback, props.language ?? locale.value);
 </script>
 <style scoped>

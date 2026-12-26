@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { sponsorSchema } from './sponsor';
 import { guidesSchema } from './guides';
 import { SCENES } from './scenes';
 import { questRulesSchema } from './quests';
 
 // Stable identifiers for settings, migrations and corresponding homepage blocks.
 // Only these plugins own a site_plugins row. Existing tools keep their settings.
-export const STORED_PLUGIN_IDS = ['polls', 'countdown', 'launch', 'guides'] as const;
+export const STORED_PLUGIN_IDS = ['polls', 'countdown', 'launch', 'guides', 'sponsor'] as const;
 export type StoredPluginId = typeof STORED_PLUGIN_IDS[number];
 export const INTEGRATED_PLUGIN_IDS = ['shoutbox', 'quests', 'watchlist', 'telegram', 'artwork'] as const;
 export type IntegratedPluginId = typeof INTEGRATED_PLUGIN_IDS[number];
@@ -106,6 +107,11 @@ export const SITE_PLUGINS = {
     storage: 'site_plugins', schema: guidesSchema, requires: [], blocks: ['guides'], jobs: [],
     permissions: { configure: 'admin', view: 'member', actions: {} },
   },
+  sponsor: {
+    version: 1, icon: 'handshake-duotone', title: 'plugins.sponsor', hint: 'plugins.sponsorHint',
+    storage: 'site_plugins', schema: sponsorSchema, requires: [], blocks: ['sponsor'], jobs: [],
+    permissions: { configure: 'admin', view: 'member', actions: {} },
+  },
   launch: {
     version: 1, icon: 'rocket-launch', title: 'plugins.launch', hint: 'plugins.launchHint',
     storage: 'site_plugins', schema: launch, requires: [], blocks: [], jobs: [],
@@ -159,7 +165,7 @@ export function activeLaunch(state: PluginState | undefined, now: number): Launc
     ? state.config : null;
 }
 
-export const pluginConfig = z.discriminatedUnion('id', [SITE_PLUGINS.polls.schema, SITE_PLUGINS.countdown.schema, SITE_PLUGINS.launch.schema, SITE_PLUGINS.guides.schema]);
+export const pluginConfig = z.discriminatedUnion('id', [SITE_PLUGINS.polls.schema, SITE_PLUGINS.countdown.schema, SITE_PLUGINS.launch.schema, SITE_PLUGINS.guides.schema, SITE_PLUGINS.sponsor.schema]);
 export type PluginConfig = z.infer<typeof pluginConfig>;
 const revision = z.number().int().min(0);
 export const pluginChange = z.discriminatedUnion('action', [
@@ -205,6 +211,8 @@ export interface PluginPreview {
 export function previewPluginBlocks(states: PluginState[], audience: PreviewAudience, now: number): PluginPreview {
   const blocks: PluginBlocks = {};
   for (const { enabled, config, revision } of states) {
+    // Sponsors only appear on an authorized custom page, never in the homepage projection.
+    if (config.id === 'sponsor') continue;
     if (!enabled || SITE_PLUGINS[config.id].permissions.view !== audience) continue;
     if ('endsAt' in config && Date.parse(config.endsAt) <= now) continue;
     if (config.id === 'guides') {

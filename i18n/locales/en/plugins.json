@@ -86,7 +86,20 @@
     "seconds": "Seconds",
     "beacon": "Beacon",
     "atlas": "Atlas",
-    "eclipse": "Eclipse"
+    "eclipse": "Eclipse",
+    "sponsor": "Sponsor",
+    "sponsorHint": "Thank a partner on your pages with a local image and a direct link, without tracking.",
+    "sponsored": "Sponsored",
+    "sponsorName": "Sponsor name",
+    "destination": "Sponsor link",
+    "invalidLink": "Use an HTTPS link without credentials.",
+    "sponsorImage": "Image (JPEG, PNG or WebP, up to 2 MB)",
+    "badSponsor": "Choose a valid image up to 2 MB.",
+    "alt": "Alternative text",
+    "starts": "Start (local time)",
+    "ends": "End (local time)",
+    "exempt": "Hide for these roles",
+    "sponsorIncomplete": "Check the image, name, link and alternative text. The end must be in the future and after the start."
   },
   "sitePages": {
     "blank": "Blank page",

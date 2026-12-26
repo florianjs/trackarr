@@ -86,7 +86,20 @@
     "seconds": "秒",
     "beacon": "灯塔",
     "atlas": "地图",
-    "eclipse": "日食"
+    "eclipse": "日食",
+    "sponsor": "赞助商",
+    "sponsorHint": "使用本地图片和无跟踪的直达链接，在页面上鸣谢赞助商。",
+    "sponsored": "赞助内容",
+    "sponsorName": "赞助商名称",
+    "destination": "赞助商链接",
+    "invalidLink": "请使用不含登录凭据的 HTTPS 链接。",
+    "sponsorImage": "图片（JPEG、PNG 或 WebP，最大 2 MB）",
+    "badSponsor": "请选择不超过 2 MB 的有效图片。",
+    "alt": "替代文本",
+    "starts": "开始（本地时间）",
+    "ends": "结束（本地时间）",
+    "exempt": "对以下角色隐藏",
+    "sponsorIncomplete": "请检查图片、名称、链接和替代文本。结束时间必须晚于开始时间和当前时间。"
   },
   "sitePages": {
     "blank": "空白页",

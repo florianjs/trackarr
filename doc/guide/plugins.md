@@ -82,6 +82,14 @@ With reservations off, new registrations stay closed until launch. With reservat
 
 Moving the opening time reschedules pending accounts. Disabling the launch page opens them immediately. A later launch never locks previously active members. The normal registration policy resumes at the deadline.
 
+## Sponsors
+
+Open **Administration → Plugins → Sponsor**. Upload one JPEG, PNG or WebP up to 2 MB, describe the image, name the sponsor and enter a direct HTTPS link. Use a clean destination without tracking parameters. Trackarr stores a local WebP. Saving for the first time leaves the plugin disabled.
+
+Set the start and end in your browser’s time zone. Select any roles to exclude. Members, moderators and administrators are separate choices here. A matching custom role also hides the placement. Preview the image in the form, then enable the plugin and publish a **Sponsor** block in the page editor. Each page can include it once. The page preview respects the selected audience and schedule and has no live sponsor link.
+
+The server checks access on both the page and the image request. The placement appears from the start up to, but excluding, the end. Pause it to hide it on subsequent requests without losing the image or placement. The plugin adds no analytics requests, tracking cookies, redirects or counters. Clicking the link opens the sponsor’s site directly without a referrer. The destination can see the visitor's connection when they open it.
+
 ## Upgrade notes
 
 Watchlists use the optional `watchlist_enabled` setting. Upgrade all web replicas before pausing watchlists. Older versions ignore it and allow access again. Telegram and artwork keep their existing settings and require no data migration.

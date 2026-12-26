@@ -54,8 +54,8 @@ const selected = ref('');
 const { t } = useI18n();
 const { blockLabel, blockIcon } = useHomeBlocks();
 const available = computed(() => PAGE_TYPES.filter(type => type === 'releases' || type === 'text' || !rows.value.some(row => row.type === type)));
-const label = (type: PageBlock['type']) => type === 'text' || type === 'releases' ? t('sitePages.' + type) : blockLabel(type);
-const icon = (type: PageBlock['type']) => type === 'text' ? 'ph:text-t' : type === 'releases' ? 'ph:film-strip' : blockIcon(type);
+const label = (type: PageBlock['type']) => type === 'sponsor' ? t('plugins.sponsor') : type === 'text' || type === 'releases' ? t('sitePages.' + type) : blockLabel(type);
+const icon = (type: PageBlock['type']) => type === 'sponsor' ? 'ph:handshake-duotone' : type === 'text' ? 'ph:text-t' : type === 'releases' ? 'ph:film-strip' : blockIcon(type);
 function add(input: HTMLSelectElement) {
   const type = available.value.find(type => type === input.value);
   if (!type) return;

@@ -1,10 +1,11 @@
+import type { SponsorCard } from './sponsor';
 import { z } from 'zod';
 import { APPEARANCE_LOCALES } from './appearance';
 import { cleanOptions, type StoredOptions } from './homeOptions';
 import { SCENES } from './scenes';
 
 export const PAGE_ROLES = ['member', 'staff', 'admin'] as const;
-export const PAGE_TYPES = ['releases', 'text', 'polls', 'countdown', 'guides', 'quests', 'shoutbox', 'online'] as const;
+export const PAGE_TYPES = ['releases', 'text', 'polls', 'countdown', 'guides', 'quests', 'shoutbox', 'online', 'sponsor'] as const;
 export const PAGE_ORDERS = ['recent', 'popular', 'rare'] as const;
 export const PAGE_LIMIT = 12;
 const language = z.enum(APPEARANCE_LOCALES);
@@ -75,6 +76,7 @@ export type PageRelease = {
 export type PageView = {
   page: PageDraft;
   lists: Record<string, PageRelease[]>;
+  sponsor?: SponsorCard;
   failed: string[];
   disabled: string[];
 };

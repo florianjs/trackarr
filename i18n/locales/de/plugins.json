@@ -86,7 +86,20 @@
     "seconds": "Sekunden",
     "beacon": "Leuchtturm",
     "atlas": "Atlas",
-    "eclipse": "Finsternis"
+    "eclipse": "Finsternis",
+    "sponsor": "Sponsor",
+    "sponsorHint": "Bedanke dich auf deinen Seiten mit einem lokalen Bild und einem direkten Link ohne Tracking.",
+    "sponsored": "Gesponsert",
+    "sponsorName": "Name des Sponsors",
+    "destination": "Link zum Sponsor",
+    "invalidLink": "Verwende einen HTTPS-Link ohne Zugangsdaten.",
+    "sponsorImage": "Bild (JPEG, PNG oder WebP, max. 2 MB)",
+    "badSponsor": "Wähle ein gültiges Bild bis 2 MB.",
+    "alt": "Alternativtext",
+    "starts": "Beginn (Ortszeit)",
+    "ends": "Ende (Ortszeit)",
+    "exempt": "Für diese Rollen ausblenden",
+    "sponsorIncomplete": "Prüfe Bild, Name, Link und Alternativtext. Das Ende muss in der Zukunft und nach dem Beginn liegen."
   },
   "sitePages": {
     "blank": "Leere Seite",

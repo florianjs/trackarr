@@ -4,6 +4,8 @@ import { categories, torrents as t } from '../db/schema';
 import { getStatsMany } from '../redis/cache';
 import { getIntegratedPluginSettings } from './integratedPlugins';
 import { listSitePlugins } from './sitePlugins';
+import { pageSponsor } from './sponsor';
+import type { SponsorAudience } from '../../shared/utils/sponsor';
 import { pageLists, type ListFilter } from './pageLists';
 import { previewPluginBlocks } from '../../shared/utils/sitePlugins';
 import type { PageDraft, PageView } from '../../shared/utils/sitePages';
@@ -25,9 +27,11 @@ async function candidates(filter: ListFilter) {
   return rows.map(row => ({ ...row, created: row.created.toISOString() }));
 }
 
-export async function pageView(page: PageDraft): Promise<PageView> {
+export async function pageView(page: PageDraft, viewer: SponsorAudience, preview = false): Promise<PageView> {
   const has = (types: string[]) => page.blocks.some(row => types.includes(row.type));
-  const [results, integrated, stored] = await Promise.all([
+  const [sponsor, results, integrated, stored] = await Promise.all([
+    // A missing creative must not interfere with the rest of the page.
+    has(['sponsor']) ? pageSponsor(page.slug, viewer, preview).catch(() => undefined) : undefined,
     pageLists(page.blocks, candidates, getStatsMany),
     has(['quests','shoutbox']) ? getIntegratedPluginSettings().catch(() => null) : null,
     has(['polls','guides','countdown']) ? listSitePlugins()
@@ -35,6 +39,7 @@ export async function pageView(page: PageDraft): Promise<PageView> {
   ]);
   const disabled: string[] = [];
   for (const { id, type } of page.blocks) {
+    if (type === 'sponsor' && !sponsor) disabled.push(id);
     if (type === 'quests' || type === 'shoutbox') {
       if (!integrated) results.failed.push(id);
       else if (!(type === 'quests' ? integrated.rewards : integrated.shoutboxEnabled)) disabled.push(id);
@@ -44,5 +49,5 @@ export async function pageView(page: PageDraft): Promise<PageView> {
       else if (!stored[type]) disabled.push(id);
     }
   }
-  return { page, ...results, disabled };
+  return { page, ...results, disabled, sponsor };
 }

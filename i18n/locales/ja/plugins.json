@@ -86,7 +86,20 @@
     "seconds": "秒",
     "beacon": "灯台",
     "atlas": "地図",
-    "eclipse": "日食"
+    "eclipse": "日食",
+    "sponsor": "スポンサー",
+    "sponsorHint": "ローカル画像と追跡なしの直接リンクで、ページにスポンサーを紹介します。",
+    "sponsored": "広告",
+    "sponsorName": "スポンサー名",
+    "destination": "スポンサーのリンク",
+    "invalidLink": "認証情報を含まない HTTPS リンクを使ってください。",
+    "sponsorImage": "画像（JPEG、PNG、WebP、最大 2 MB）",
+    "badSponsor": "2 MB 以下の有効な画像を選んでください。",
+    "alt": "代替テキスト",
+    "starts": "開始（現地時間）",
+    "ends": "終了（現地時間）",
+    "exempt": "次の役割には非表示",
+    "sponsorIncomplete": "画像、名前、リンク、代替テキストを確認してください。終了日時は現在と開始日時より後に設定してください。"
   },
   "sitePages": {
     "blank": "空白のページ",
