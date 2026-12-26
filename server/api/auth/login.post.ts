@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { REGISTRATION_LOCK } from '../../utils/sitePlugins';
 import { db } from '../../db';
 import { users, bannedIps } from '../../db/schema';
 import { validateBody, loginSchema } from '../../utils/schemas';
@@ -139,8 +140,17 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  if (user.reservedUntil && user.reservedUntil > Date.now()) {
-    throw createError({ statusCode: 423, message: 'Account reserved until launch', data: { code: 'PRE_LAUNCH' } });
+  if (user.reservedUntil != null) {
+    // The opening may have moved during password verification. Once the
+    // deadline passes under this lock, launch edits cannot move it again.
+    await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK})`);
+      const [current] = await tx.select({ until: users.reservedUntil }).from(users).where(eq(users.id, user.id));
+      if (!current) throw createError({ statusCode: 401 });
+      if (current.until && current.until > Date.now()) {
+        throw createError({ statusCode: 423, message: 'Account reserved until launch', data: { code: 'PRE_LAUNCH' } });
+      }
+    });
   }
 
   requireStaffNetwork(user, ip);
