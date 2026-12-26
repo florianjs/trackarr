@@ -66,7 +66,7 @@ describe('appearance writers', () => {
     const row = (id: string) => ({ id, visible: true });
     const home = {
       ...DEFAULT_APPEARANCE.home, title: 'Our site', fromTheFuture: true,
-      sections: [row('hero'), row('polls'), { ...row('latest'), options: { newer: 1 } }, row('countdown')],
+      sections: [row('hero'), row('future-block'), { ...row('latest'), options: { newer: 1 } }, row('another-future-block')],
     };
     store.value = JSON.stringify({ ...DEFAULT_APPEARANCE, home });
     const shown = (await getAppearance()).home;
@@ -82,7 +82,7 @@ describe('appearance writers', () => {
   });
 
   it('keeps an unreadable home page while showing the default one', async () => {
-    const home = { design: 'unknown', sections: [{ id: 'polls', visible: true }] };
+    const home = { design: 'unknown', sections: [{ id: 'future-block', visible: true }] };
     store.value = JSON.stringify({ ...DEFAULT_APPEARANCE, home });
     expect((await getAppearance()).home).toEqual(DEFAULT_APPEARANCE.home);
     await updateAppearance((a) => ({ ...a, radius: 'none' }));
