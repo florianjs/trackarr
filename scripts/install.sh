@@ -835,7 +835,7 @@ create_env_file() {
     # existing .env says is kept, read before the file is rewritten below
     local name value
     OPTIONAL_ENV=""
-    for name in MONITORING_ALLOWED_IPS TMDB_API_KEY BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
+    for name in MONITORING_ALLOWED_IPS TMDB_API_KEY TELEGRAM_BOT_TOKEN BACKUP_DIR BACKUP_AGE_RECIPIENT BACKUP_RETENTION_DAYS BACKUP_UPLOADS \
         DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL SECURITY_WEBHOOK_URL HONEYPOT_BAN STORE_LAST_LOGIN_IP \
         PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS \
         TRACKER_INTERVAL TRACKER_SEED_INTERVAL TRACKER_MEMORY_LIMIT CADDY_MEMORY_LIMIT \
@@ -929,6 +929,7 @@ ${BESZEL_ENV}
 # Optional. MONITORING_ALLOWED_IPS: addresses or CIDR ranges allowed on the
 # monitoring site, space separated (unset: everyone). TMDB_API_KEY: TMDB API
 # key or read access token, to fetch torrent posters (unset: upload only).
+# TELEGRAM_BOT_TOKEN: bot that posts new torrents in a Telegram channel.
 # BACKUP_*: settings of
 # scripts/backup.sh (see the Backup & Restore guide).
 # DISCORD_WEBHOOK_URL, SLACK_WEBHOOK_URL, SECURITY_WEBHOOK_URL: where security

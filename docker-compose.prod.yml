@@ -110,6 +110,7 @@ services:
       PAYMENT_CHECK_INTERVAL: ${PAYMENT_CHECK_INTERVAL:-60000}
       # Posters from TMDB, fetched by the server (empty: upload only)
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       # Security alerts: also sent to these webhooks (empty: admin panel only)
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}

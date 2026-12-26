@@ -90,6 +90,7 @@ described a 1-10 scale, which the server never applied).
 | Variable       | Description                                                                                          | Default |
 | -------------- | ---------------------------------------------------------------------------------------------------- | ------- |
 | `TMDB_API_KEY` | TMDB API key (v3) or read access token (v4), to fetch torrent posters. Unset: posters are upload only | unset   |
+| `TELEGRAM_BOT_TOKEN` | Token of the bot that posts new torrents in a Telegram channel. Then choose the channel in Administration > Settings > Telegram | unset   |
 
 See [Posters](/guide/posters).
 

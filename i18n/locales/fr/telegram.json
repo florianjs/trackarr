@@ -1,0 +1,22 @@
+{
+  "telegram": {
+    "title": "Telegram",
+    "on": "Activé",
+    "off": "Désactivé",
+    "hint": "Publie chaque nouveau torrent dans votre canal Telegram, environ une minute après sa mise en ligne.",
+    "noToken": "Ajoutez le jeton de votre bot sous le nom {name} dans le fichier de configuration du serveur, puis redémarrez Trackarr.",
+    "channel": "Canal",
+    "channelHint": "Nom d'un canal public, ou identifiant numérique d'un canal privé (il commence par -100). Le bot doit être administrateur du canal.",
+    "badChannel": "Ce n'est pas un nom ou un identifiant de canal valide.",
+    "description": "Ajouter le début de la description",
+    "enable": "Publier les nouveaux torrents",
+    "privacy": "Envoyé à Telegram : le nom du torrent, sa catégorie, sa taille et, si vous le choisissez, le début de la description. Jamais l'uploader, un lien de téléchargement ni l'adresse de votre site.",
+    "lastError": "Dernière tentative échouée : {error}",
+    "lastSent": "Dernière publication : {date}",
+    "test": "Envoyer un message de test",
+    "testSent": "Message de test envoyé",
+    "testFailed": "Le message de test n'a pas été envoyé",
+    "saved": "Réglages Telegram enregistrés",
+    "failed": "Impossible d'enregistrer ou de charger les réglages Telegram"
+  }
+}

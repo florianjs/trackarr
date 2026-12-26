@@ -1,0 +1,22 @@
+{
+  "telegram": {
+    "title": "Telegram",
+    "on": "An",
+    "off": "Aus",
+    "hint": "Veröffentlicht jeden neuen Torrent etwa eine Minute nach seiner Freigabe in Ihrem Telegram-Kanal.",
+    "noToken": "Tragen Sie das Token Ihres Bots als {name} in die Konfigurationsdatei des Servers ein und starten Sie Trackarr neu.",
+    "channel": "Kanal",
+    "channelHint": "Name eines öffentlichen Kanals oder numerische ID eines privaten (beginnt mit -100). Der Bot muss Administrator des Kanals sein.",
+    "badChannel": "Das ist kein gültiger Kanalname und keine gültige ID.",
+    "description": "Anfang der Beschreibung hinzufügen",
+    "enable": "Neue Torrents veröffentlichen",
+    "privacy": "An Telegram gesendet: Name, Kategorie, Größe und auf Wunsch der Anfang der Beschreibung. Niemals der Uploader, ein Download-Link oder die Adresse Ihrer Seite.",
+    "lastError": "Letzter Versuch fehlgeschlagen: {error}",
+    "lastSent": "Letzter Beitrag: {date}",
+    "test": "Testnachricht senden",
+    "testSent": "Testnachricht gesendet",
+    "testFailed": "Die Testnachricht wurde nicht gesendet",
+    "saved": "Telegram-Einstellungen gespeichert",
+    "failed": "Telegram-Einstellungen konnten nicht gespeichert oder geladen werden"
+  }
+}

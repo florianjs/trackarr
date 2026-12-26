@@ -1,0 +1,22 @@
+{
+  "telegram": {
+    "title": "Telegram",
+    "on": "On",
+    "off": "Off",
+    "hint": "Posts each new torrent in your Telegram channel, within about a minute of its publication.",
+    "noToken": "Add your bot's token as {name} in the server settings file, then restart Trackarr.",
+    "channel": "Channel",
+    "channelHint": "Name of a public channel, or numeric ID of a private one (it starts with -100). The bot must be an administrator of the channel.",
+    "badChannel": "This is not a valid channel name or ID.",
+    "description": "Add the start of the description",
+    "enable": "Post new torrents",
+    "privacy": "Sent to Telegram: torrent name, category, size and, if you choose it, the start of the description. Never the uploader, a download link or the address of your site.",
+    "lastError": "Last attempt failed: {error}",
+    "lastSent": "Last post: {date}",
+    "test": "Send a test message",
+    "testSent": "Test message sent",
+    "testFailed": "The test message was not sent",
+    "saved": "Telegram settings saved",
+    "failed": "Could not save or load the Telegram settings"
+  }
+}
