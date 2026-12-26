@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, notExists, or, sql } from 'drizzle-orm';
+import { customPresenceEnabled } from './pagePresence';
 import { parseAppearance } from '../../shared/utils/appearance';
 import { blockOptions } from '../../shared/utils/homeOptions';
 import { db, schema } from '../db';
@@ -14,7 +15,7 @@ const CANDIDATES = 150;
 // Store one short-lived entry per account, never an IP or a browsing history.
 export async function recordPresence(userId: string) {
   const { home } = await getAppearance();
-  if (!home.sections?.some(row => row.id === 'online' && row.visible)) return;
+  if (!home.sections?.some(row => row.id === 'online' && row.visible) && !(await customPresenceEnabled())) return;
   const now = Date.now();
   await redis.multi()
     .zremrangebyscore(KEY, 0, now - WINDOW_SECONDS * 1000)
@@ -29,6 +30,10 @@ export async function onlineMembers(viewerId: string) {
   const row = home.sections?.find(item => item.id === 'online' && item.visible);
   if (!row) return [];
   const { count } = blockOptions('online', row.options);
+  return visibleMembers(viewerId, count);
+}
+
+export async function visibleMembers(viewerId: string, count: number) {
   const cutoff = Date.now() - WINDOW_SECONDS * 1000;
   const recent = await redis.zrange(KEY, -CANDIDATES, -1, 'WITHSCORES');
   const ids = recent.filter((_, i) => i % 2 === 0 && Number(recent[i + 1]) > cutoff);

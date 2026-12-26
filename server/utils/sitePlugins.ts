@@ -1,7 +1,7 @@
 import { cleanGuides } from './guideText';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { panicState, pollVotes, sitePlugins, uploads, users } from '../db/schema';
+import { panicState, pollVotes, sitePages, sitePlugins, uploads, users } from '../db/schema';
 import { PANIC_LOCK_ID, decryptJsonOrKeep, decryptOrKeep, encrypt, encryptJson } from './panic';
 import type { PanicTx } from './panicRun';
 import {
@@ -27,7 +27,7 @@ function stateOf(row: typeof sitePlugins.$inferSelect): PluginState | undefined 
   return { enabled: row.enabled, revision: row.revision, config: data };
 }
 
-async function checkPanic(tx: PanicTx) {
+export async function checkPanic(tx: PanicTx) {
   await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
   const [state] = await tx.select({ locked: panicState.isEncrypted }).from(panicState).limit(1);
   if (state?.locked) throw createError({ statusCode: 503, message: 'Site locked' });
@@ -175,6 +175,12 @@ export async function memberPluginBlocks(userId: string, vote?: { choice: number
 }
 
 export async function protectSitePlugins(tx: PanicTx, key: Buffer, phase: 'encrypt' | 'restore') {
+  for (const row of await tx.select().from(sitePages)) {
+    const protect = (value: unknown) => phase === 'encrypt' ? encryptJson(value, key) : decryptJsonOrKeep(value, key);
+    await tx.update(sitePages).set({
+      draft: protect(row.draft), published: row.published === null ? null : protect(row.published),
+    }).where(eq(sitePages.id, row.id));
+  }
   for (const row of await tx.select().from(sitePlugins)) {
     const config = phase === 'encrypt' ? encryptJson(row.config, key) : decryptJsonOrKeep(row.config, key);
     await tx.update(sitePlugins).set({ config }).where(eq(sitePlugins.id, row.id));

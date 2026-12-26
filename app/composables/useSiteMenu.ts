@@ -1,3 +1,4 @@
+import { pageLinkText, type PageLink } from '~~/shared/utils/sitePages';
 import type { HomeBranding } from '~/utils/home';
 import {
   NAV_GROUPS, NAV_ITEMS, isExternalUrl, isMenuLink, menuGroups,
@@ -26,7 +27,7 @@ export function linkItem(link: MenuLink): MenuItem {
 
 /** Member menu as arranged by the admin, limited to what this member can open */
 export function useSiteMenu(branding: () => HomeBranding | null | undefined, preview = false) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useUserSession();
   const appearance = useAppearance();
 
@@ -54,13 +55,25 @@ export function useSiteMenu(branding: () => HomeBranding | null | undefined, pre
     };
   }
 
-  const groups = computed<MenuGroup[]>(() => menuGroups(appearance.value.layout)
+  const { data: pages } = useFetch<PageLink[]>('/api/pages', {
+    key: computed(() => 'site-pages:' + (user.value?.id ?? 'guest')),
+    immediate: !!user.value, watch: [() => user.value?.isAdmin, () => user.value?.isModerator],
+  });
+  const groups = computed<MenuGroup[]>(() => {
+    const rows: MenuGroup[] = menuGroups(appearance.value.layout)
     .map((group) => ({
       id: group.id,
       text: group.label ?? (group.id in NAV_GROUPS ? t(NAV_GROUPS[group.id as NavGroupId]) : ''),
       items: group.items.filter((entry) => !entry.hidden && allowed(entry.id)).map(toItem),
     }))
-    .filter((group) => group.items.length));
+    .filter((group) => group.items.length);
+    if (user.value && pages.value?.length) {
+      rows.push({ id: 'custom-pages', text: t('sitePages.nav.label'), items: pages.value.map(link => ({
+        id: 'page-' + link.id, to: '/p/' + link.slug, text: pageLinkText(link, locale.value), icon: 'ph:article',
+      })) });
+    }
+    return rows;
+  });
 
   return { groups };
 }

@@ -87,5 +87,43 @@
     "beacon": "Beacon",
     "atlas": "Atlas",
     "eclipse": "Eclipse"
+  },
+  "sitePages": {
+    "blank": "Blank page",
+    "cinema": "Cinema",
+    "community": "Community",
+    "draft": "Draft",
+    "duplicate": "Duplicate",
+    "save": "Save draft",
+    "slug": "Address",
+    "access": "Access",
+    "member": "Members",
+    "staff": "Staff",
+    "admin": "Admins",
+    "scene": "Scene",
+    "menu": "Show in menu",
+    "label": "Menu label",
+    "unpublish": "Unpublish",
+    "archive": "Archive",
+    "width": "Width",
+    "full": "Full width",
+    "half": "Half width",
+    "text": "Text",
+    "releases": "Release list",
+    "order": "Order",
+    "recent": "Newest",
+    "popular": "Most seeded",
+    "rare": "Least seeded",
+    "week": "Last 7 days",
+    "empty": "No releases match these filters.",
+    "instructions": "Use a lowercase address with letters a to z, digits and hyphens. Enter the title and text in the default language. Add a block to publish.",
+    "denied": "This role cannot view this page.",
+    "confirm": "{action} /p/{slug}?",
+    "taken": "This address is already in use. Choose another.",
+    "conflict": "Another admin changed the page. Copy your edits before reloading.",
+    "nav": {
+      "label": "Pages",
+      "description": "Create and publish custom pages."
+    }
   }
 }

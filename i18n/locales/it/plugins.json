@@ -87,5 +87,43 @@
     "beacon": "Faro",
     "atlas": "Atlante",
     "eclipse": "Eclissi"
+  },
+  "sitePages": {
+    "blank": "Pagina vuota",
+    "cinema": "Cinema",
+    "community": "Comunità",
+    "draft": "Bozza",
+    "duplicate": "Duplica",
+    "save": "Salva bozza",
+    "slug": "Indirizzo",
+    "access": "Accesso",
+    "member": "Membri",
+    "staff": "Staff",
+    "admin": "Admin",
+    "scene": "Sfondo",
+    "menu": "Mostra nel menu",
+    "label": "Voce del menu",
+    "unpublish": "Ritira",
+    "archive": "Archivia",
+    "width": "Larghezza",
+    "full": "Intera",
+    "half": "Metà",
+    "text": "Testo",
+    "releases": "Elenco torrent",
+    "order": "Ordine",
+    "recent": "Più recenti",
+    "popular": "Più condivisi",
+    "rare": "Meno condivisi",
+    "week": "Ultimi 7 giorni",
+    "empty": "Nessun risultato per questi filtri.",
+    "instructions": "Usa un indirizzo in minuscolo senza accenti o spazi. Inserisci titolo e testi nella lingua predefinita. Aggiungi un blocco per pubblicare.",
+    "denied": "Questo ruolo non può vedere la pagina.",
+    "confirm": "{action} /p/{slug}?",
+    "taken": "Indirizzo già in uso. Scegline un altro.",
+    "conflict": "Un altro admin ha modificato la pagina. Copia le modifiche prima di ricaricare.",
+    "nav": {
+      "label": "Pagine",
+      "description": "Crea e pubblica pagine personalizzate."
+    }
   }
 }

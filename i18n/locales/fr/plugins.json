@@ -87,5 +87,43 @@
     "beacon": "Phare",
     "atlas": "Atlas",
     "eclipse": "Éclipse"
+  },
+  "sitePages": {
+    "blank": "Page vierge",
+    "cinema": "Cinéma",
+    "community": "Communauté",
+    "draft": "Brouillon",
+    "duplicate": "Dupliquer",
+    "save": "Enregistrer le brouillon",
+    "slug": "Adresse",
+    "access": "Accès",
+    "member": "Membres",
+    "staff": "Équipe",
+    "admin": "Admins",
+    "scene": "Décor",
+    "menu": "Afficher dans le menu",
+    "label": "Nom dans le menu",
+    "unpublish": "Dépublier",
+    "archive": "Archiver",
+    "width": "Largeur",
+    "full": "Pleine largeur",
+    "half": "Demi-largeur",
+    "text": "Texte",
+    "releases": "Liste de torrents",
+    "order": "Tri",
+    "recent": "Plus récents",
+    "popular": "Plus partagés",
+    "rare": "Moins partagés",
+    "week": "7 derniers jours",
+    "empty": "Aucun torrent pour ces filtres.",
+    "instructions": "Choisissez une adresse en minuscules sans accents ni espaces. Renseignez le titre et les textes dans la langue par défaut. Ajoutez un bloc pour publier.",
+    "denied": "Ce rôle ne peut pas voir cette page.",
+    "confirm": "{action} la page /p/{slug} ?",
+    "taken": "Cette adresse est déjà utilisée. Choisissez-en une autre.",
+    "conflict": "Un autre admin a modifié cette page. Copiez vos changements avant de recharger.",
+    "nav": {
+      "label": "Pages",
+      "description": "Créer et publier des pages personnalisées."
+    }
   }
 }

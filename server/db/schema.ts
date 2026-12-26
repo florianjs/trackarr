@@ -1405,6 +1405,14 @@ export const watchlist = pgTable('watchlist', {
   index('watchlist_uploader_ref_idx').on(table.uploaderId),
 ]);
 
+export const sitePages = pgTable('site_pages', {
+  id: text('id').primaryKey(),
+  revision: integer('revision').notNull(),
+  archived: boolean('archived').default(false).notNull(),
+  draft: jsonb('draft').notNull(),
+  published: jsonb('published'),
+});
+
 export const sitePlugins = pgTable('site_plugins', {
   id: text('id').primaryKey(),
   enabled: boolean('enabled').notNull().default(false),
