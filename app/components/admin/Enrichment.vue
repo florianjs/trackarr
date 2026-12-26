@@ -92,7 +92,7 @@
       </div>
       <div class="card-body space-y-5">
         <div class="space-y-2">
-          <p class="text-sm font-medium text-text-primary">{{ scanModeLabel }}</p>
+          <p v-if="scanModeLabel" class="text-sm font-medium text-text-primary">{{ scanModeLabel }}</p>
           <p class="text-sm text-text-secondary">{{ scanDescription }}</p>
         </div>
 
@@ -121,7 +121,7 @@
             <Icon :name="changingPause ? 'ph:circle-notch' : scanStatus?.paused ? 'ph:play' : 'ph:pause'" :class="{ 'animate-spin': changingPause }" />
             {{ scanStatus?.paused ? t('enrichment.scanStatus.resume') : t('enrichment.scanStatus.pause') }}
           </button>
-          <button type="button" class="btn btn-secondary !py-2 text-xs" :disabled="busy || !canScan" @click="scan">
+          <button type="button" class="btn btn-secondary !py-2 text-xs" :disabled="busy || changingPause || !canScan" @click="scan">
             <Icon :name="busy ? 'ph:circle-notch' : 'ph:magnifying-glass'" :class="{ 'animate-spin': busy }" />
             {{ t('enrichment.scan') }}
           </button>
@@ -166,6 +166,7 @@ interface Scan {
 interface ScanStatus {
   paused: boolean;
   scan: Scan | null;
+  progressUnavailable?: true;
 }
 
 const { t } = useI18n();
@@ -211,7 +212,8 @@ const unchanged = computed(() => !settings.value || (
 ));
 const canScan = computed(() => Boolean(
   settings.value?.tmdbConfigured && unchanged.value && (draft.posters || draft.banners)
-  && scanStatus.value && !scanStatus.value.paused && scanStatus.value.scan?.state !== 'running',
+  && scanStatus.value && !scanStatus.value.paused && !scanStatus.value.progressUnavailable
+  && scanStatus.value.scan?.state !== 'running',
 ));
 const providerStatus = computed(() => {
   const source = settings.value?.tmdbSource;
@@ -225,16 +227,18 @@ const scanStateLabel = computed(() => {
   const state = activeScan.value?.state;
   if (scanStatus.value?.paused && state === 'running') return t('enrichment.scanStatus.suspending');
   if (scanStatus.value?.paused || state === 'paused') return t('enrichment.scanStatus.states.paused');
+  if (scanStatus.value.progressUnavailable) return t('enrichment.scanStatus.unavailable');
   if (!state) return t('enrichment.scanStatus.idle');
   return t(`enrichment.scanStatus.states.${state}`);
 });
 const scanModeLabel = computed(() => {
-  if (!scanStatus.value) return '';
+  if (!scanStatus.value || scanStatus.value.progressUnavailable) return '';
   if (!activeScan.value) return t('enrichment.scanStatus.modeNone');
   return t(`enrichment.scanStatus.modes.${activeScan.value.mode}`);
 });
 const scanDescription = computed(() => {
   if (!scanStatus.value) return '';
+  if (scanStatus.value.progressUnavailable) return t('enrichment.scanStatus.unavailableDescription');
   if (scanStatus.value?.paused && activeScan.value?.state === 'running') return t('enrichment.scanStatus.suspendingDescription');
   if (scanStatus.value?.paused) return t('enrichment.scanStatus.pausedDescription');
   if (!activeScan.value) return t('enrichment.scanStatus.idleDescription');
@@ -347,9 +351,11 @@ async function setPaused(paused: boolean) {
   changingPause.value = true;
   scanMessage.value = null;
   try {
-    scanStatus.value = await $fetch<ScanStatus>('/api/admin/artwork-enrichment/scan', { method: 'PUT', body: { paused } });
+    const result = await $fetch<Pick<ScanStatus, 'paused'>>('/api/admin/artwork-enrichment/scan', { method: 'PUT', body: { paused } });
+    scanStatus.value = { scan: null, ...scanStatus.value, paused: result.paused };
   } catch {
     scanMessage.value = { ok: false, text: t('enrichment.scanStatus.pauseFailed') };
   } finally { changingPause.value = false; }
+  await refreshScan();
 }
 </script>

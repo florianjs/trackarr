@@ -117,8 +117,18 @@ export async function replacePoster(
   });
 }
 
-/** Resume automatic enrichment only after an explicit action by an editor. */
-export async function resumeArtworkEnrichment(torrentId: string, kind: 'poster' | 'banner'): Promise<void> {
+/**
+ * Resume automatic enrichment only for the hold inspected by the editor.
+ *
+ * A retry may arrive after somebody has made a newer decision to keep the
+ * slot empty. Comparing the hold revision while the torrent row is locked
+ * keeps that newer decision intact.
+ */
+export async function resumeArtworkEnrichment(
+  torrentId: string,
+  kind: 'poster' | 'banner',
+  expectedHeldAt: string | null,
+): Promise<void> {
   await db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     const [state] = await tx.select().from(schema.panicState).limit(1);
@@ -130,6 +140,16 @@ export async function resumeArtworkEnrichment(torrentId: string, kind: 'poster' 
       .where(eq(schema.torrents.id, torrentId))
       .for('update');
     if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
+    const [hold] = await tx.select({ createdAt: schema.torrentArtworkHolds.createdAt })
+      .from(schema.torrentArtworkHolds)
+      .where(and(
+        eq(schema.torrentArtworkHolds.torrentId, torrentId),
+        eq(schema.torrentArtworkHolds.kind, kind),
+      ));
+    if (!hold) return;
+    if (hold.createdAt.toISOString() !== expectedHeldAt) {
+      throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
+    }
     await tx.delete(schema.torrentArtworkHolds).where(and(
       eq(schema.torrentArtworkHolds.torrentId, torrentId),
       eq(schema.torrentArtworkHolds.kind, kind),

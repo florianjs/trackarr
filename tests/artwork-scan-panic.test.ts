@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   evaluate: vi.fn().mockResolvedValue(1),
   artworkWrite: vi.fn(),
   transactionGate: vi.fn().mockResolvedValue(undefined),
+  reserveBudget: vi.fn().mockResolvedValue('reserved'),
   slots: { posterEligible: true, bannerEligible: false },
   coversEnabled: false,
   downloadPoster: vi.fn().mockResolvedValue(Buffer.from('fixture')),
@@ -54,6 +55,11 @@ vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: {},
 }));
 vi.mock('../server/utils/panic', () => ({ PANIC_LOCK_ID: 1 }));
+vi.mock('../server/utils/artworkBudget', () => ({
+  artworkBudgetWindow: () => 1,
+  getArtworkBudgetUsed: async () => 0,
+  reserveArtworkBudget: mocks.reserveBudget,
+}));
 vi.mock('../server/utils/artworkHold', () => ({ artworkHoldAbsent: () => undefined }));
 vi.mock('../server/utils/poster', () => ({ optimizePoster: async () => Buffer.from('fixture') }));
 vi.mock('../server/utils/tmdb', () => ({
@@ -68,6 +74,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   mocks.transactionGate.mockResolvedValue(undefined);
+  mocks.reserveBudget.mockResolvedValue('reserved');
   mocks.slots = { posterEligible: true, bannerEligible: false };
   mocks.coversEnabled = false;
 });
@@ -85,6 +92,17 @@ it('skips a held poster before making the provider request for an eligible cover
 });
 
 describe('artwork scan emergency protection', () => {
+  it('does not contact the provider when the durable reservation fails', async () => {
+    vi.stubGlobal('createError', (fields: object) => Object.assign(new Error(), fields));
+    mocks.reserveBudget.mockRejectedValueOnce(new Error('Budget storage unavailable'));
+    const { runArtworkEnrichment } = await import('../server/utils/artworkEnrichment');
+
+    await expect(runArtworkEnrichment(1, 10, 'manual', { token: 'worker' }))
+      .rejects.toThrow('Budget storage unavailable');
+    expect(mocks.downloadPoster).not.toHaveBeenCalled();
+    expect(mocks.downloadBackdrop).not.toHaveBeenCalled();
+  });
+
   it('reports the refusal when protection activates before the last release is stored', async () => {
     vi.stubGlobal('createError', (fields: object) => Object.assign(new Error(), fields));
     const { runArtworkEnrichment } = await import('../server/utils/artworkEnrichment');

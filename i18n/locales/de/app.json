@@ -1501,6 +1501,8 @@
       "resume": "Scans fortsetzen",
       "pauseHint": "Die Pause gilt für manuelle und automatische Scans. Ein laufender Scan hält zwischen zwei Releases an.",
       "manualPaused": "Scans wurden durch die Administration pausiert.",
+      "unavailable": "Fortschritt nicht verfügbar",
+      "unavailableDescription": "Der Fortschritt des Scans ist vorübergehend nicht verfügbar.",
       "pauseFailed": "Die Scan-Pause konnte nicht aktualisiert werden.",
       "busy": "Ein Scan läuft bereits.",
       "incompleteManual": "Dieser Durchlauf erreichte nach {count} Bildaktualisierung(en) eine Grenze. Er wird automatisch fortgesetzt."

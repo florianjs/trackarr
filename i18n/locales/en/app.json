@@ -1511,6 +1511,8 @@
       "resume": "Resume scans",
       "pauseHint": "Pausing applies to manual and automatic scans. A scan already running stops between releases.",
       "manualPaused": "Scans are paused by the administration.",
+      "unavailable": "Progress unavailable",
+      "unavailableDescription": "Scan progress is temporarily unavailable.",
       "pauseFailed": "Could not update the scan pause.",
       "busy": "A scan is already running.",
       "incompleteManual": "This pass reached a limit after {count} artwork update(s). It will resume automatically."

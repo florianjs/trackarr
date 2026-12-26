@@ -1501,6 +1501,8 @@
       "resume": "Riprendi scansioni",
       "pauseHint": "La sospensione vale per le scansioni manuali e automatiche. Una scansione in corso si ferma tra due release.",
       "manualPaused": "Le scansioni sono state sospese dall’amministrazione.",
+      "unavailable": "Avanzamento non disponibile",
+      "unavailableDescription": "L’avanzamento della scansione è temporaneamente non disponibile.",
       "pauseFailed": "Impossibile aggiornare la sospensione delle scansioni.",
       "busy": "Una scansione è già in corso.",
       "incompleteManual": "Questo passaggio ha raggiunto un limite dopo {count} aggiornamento/i di immagini. Riprenderà automaticamente."

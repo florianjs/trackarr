@@ -3,8 +3,9 @@ import { and, asc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { claimOwned, releaseClaim, renewClaim } from '../redis/claim';
-import { getArtworkEnrichmentSettings, getSetting, getSettingFresh, setSetting, SETTINGS_KEYS } from './settings';
+import { getArtworkEnrichmentSettings, getSetting, getSettingFresh, SETTINGS_KEYS } from './settings';
 import { PANIC_LOCK_ID } from './panic';
+import { artworkBudgetWindow, getArtworkBudgetUsed, reserveArtworkBudget } from './artworkBudget';
 import { artworkHoldAbsent } from './artworkHold';
 import { optimizePoster } from './poster';
 import { downloadTmdbBackdrop, downloadTmdbPoster, findTmdbTitle, tmdbEnabled, type TmdbKind } from './tmdb';
@@ -74,10 +75,8 @@ interface StoredArtworkScan extends ArtworkScan {
 export interface ArtworkScanStatus {
   paused: boolean;
   scan: ArtworkScan | null;
+  progressUnavailable?: true;
 }
-
-const HOUR_MS = 3_600_000;
-const budgetKey = (now = Date.now()) => `artwork:enrichment:hour:${Math.floor(now / HOUR_MS)}`;
 
 export interface ArtworkEnrichmentLease {
   token: string;
@@ -133,8 +132,9 @@ export async function isArtworkEnrichmentPaused(): Promise<boolean> {
 export async function getArtworkScanStatus(): Promise<ArtworkScanStatus> {
   const [paused, state] = await Promise.all([
     isArtworkEnrichmentPaused(),
-    redis.mget(ARTWORK_ENRICHMENT_SCAN_KEY, ARTWORK_ENRICHMENT_JOB_KEY),
+    redis.mget(ARTWORK_ENRICHMENT_SCAN_KEY, ARTWORK_ENRICHMENT_JOB_KEY).catch(() => null),
   ]);
+  if (!state) return { paused, scan: null, progressUnavailable: true };
   const [rawScan, jobOwner] = state;
   const scan = parseScan(rawScan);
   if (!scan) return { paused, scan: null };
@@ -147,11 +147,6 @@ export async function getArtworkScanStatus(): Promise<ArtworkScanStatus> {
   };
 }
 
-export async function setArtworkEnrichmentPaused(paused: boolean): Promise<ArtworkScanStatus> {
-  await setSetting(SETTINGS_KEYS.ARTWORK_ENRICHMENT_PAUSED, String(paused));
-  return getArtworkScanStatus();
-}
-
 /** Honor an hourly batch already started by the previous scheduler during an upgrade. */
 export async function artworkEnrichmentBusySeconds(): Promise<number | null> {
   const [current, previous] = await Promise.all([
@@ -161,47 +156,6 @@ export async function artworkEnrichmentBusySeconds(): Promise<number | null> {
   const remaining = Math.max(current, previous);
   if (remaining === -2) return null;
   return remaining > 0 ? Math.ceil(remaining / 1000) : 1;
-}
-
-/**
- * Atomically consume one release only once we have selected it. Redis trouble
- * fails closed, avoiding a surprise bulk run while coordination is down.
- */
-export type ArtworkBudgetReservation = 'reserved' | 'already_reserved' | 'exhausted' | 'lease_lost';
-
-export async function consumeArtworkBudget(
-  hourlyLimit: number,
-  releaseId: string,
-  lease: ArtworkEnrichmentLease,
-): Promise<ArtworkBudgetReservation> {
-  const script = `local owner = ARGV[1]
-local limit = tonumber(ARGV[2])
-local expiry = tonumber(ARGV[3])
-if redis.call('get', KEYS[1]) ~= owner then return 3 end
-local current=tonumber(redis.call('GET', KEYS[2]) or '0')
-if redis.call('EXISTS', KEYS[3]) == 1 then return 2 end
-if current >= limit then return 0 end
-current=redis.call('INCR', KEYS[2])
-if current == 1 then redis.call('PEXPIRE', KEYS[2], expiry) end
-redis.call('PSETEX', KEYS[3], expiry, '1')
-return 1`;
-  const now = Date.now();
-  const key = budgetKey(now);
-  try {
-    const result = await redis.eval(
-      script,
-      3,
-      ARTWORK_ENRICHMENT_JOB_KEY,
-      key,
-      `${key}:release:${releaseId}`,
-      lease.token,
-      String(clampArtworkBatchLimit(hourlyLimit)),
-      String(HOUR_MS - (now % HOUR_MS) + 60_000),
-    );
-    return result === 1 ? 'reserved' : result === 2 ? 'already_reserved' : result === 3 ? 'lease_lost' : 'exhausted';
-  } catch {
-    return 'exhausted';
-  }
 }
 
 type ArtworkPaths = { poster?: string; banner?: string };
@@ -556,12 +510,12 @@ export async function runArtworkEnrichment(
     const settings = await getArtworkEnrichmentSettings();
     const providers = await activeArtworkProviders();
     const kinds = selectedArtworkKinds(settings);
-    const budget = hourlyLimit ?? settings.rateLimit;
+    const budget = clampArtworkBatchLimit(hourlyLimit ?? settings.rateLimit);
     if (kinds.length === 0 || providers.length === 0) {
       await updateScan('completed', true);
       return stats;
     }
-    const exhausted = Number(await redis.get(budgetKey())) >= budget;
+    const exhausted = await getArtworkBudgetUsed(artworkBudgetWindow()) >= budget;
     if (exhausted) {
       stats.quotaReached = true;
       await updateScan('incomplete', true, 'quota');
@@ -600,10 +554,8 @@ export async function runArtworkEnrichment(
       const candidate = await nextCandidate(kinds, providers, lease, cursor);
       if (!candidate || seen.has(candidate.id)) break;
       seen.add(candidate.id);
-      const reservation = await consumeArtworkBudget(budget, candidate.id, lease);
-      if (reservation === 'lease_lost') {
-        throw createError({ statusCode: 409, message: 'Artwork enrichment lease was lost' });
-      }
+      const reservation = await reserveArtworkBudget(artworkBudgetWindow(), budget, candidate.id);
+      await assertLease();
       if (reservation === 'exhausted') {
         stats.quotaReached = true;
         stats.incomplete = true;

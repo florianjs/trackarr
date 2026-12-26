@@ -1511,6 +1511,8 @@
       "resume": "Reprendre les scans",
       "pauseHint": "La suspension s’applique aux scans manuels et automatiques. Un scan en cours s’arrête entre deux fiches.",
       "manualPaused": "Les scans sont suspendus par l’administration.",
+      "unavailable": "Progression indisponible",
+      "unavailableDescription": "La progression du scan est temporairement indisponible.",
       "pauseFailed": "Impossible de mettre à jour la suspension des scans.",
       "busy": "Un scan est déjà en cours.",
       "incompleteManual": "Ce passage a atteint une limite après {count} mise(s) à jour de visuel. Il reprendra automatiquement."

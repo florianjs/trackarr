@@ -1501,6 +1501,8 @@
       "resume": "恢复扫描",
       "pauseHint": "暂停同时适用于手动和自动扫描。正在运行的扫描会在两个发布之间停止。",
       "manualPaused": "管理后台已暂停扫描。",
+      "unavailable": "无法获取进度",
+      "unavailableDescription": "暂时无法获取扫描进度。",
       "pauseFailed": "无法更新扫描暂停状态。",
       "busy": "已有扫描正在运行。",
       "incompleteManual": "更新 {count} 个图片后，本次扫描已达到限制，将自动继续。"

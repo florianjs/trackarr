@@ -403,6 +403,25 @@ export const torrentArtworkHolds = pgTable(
   ],
 );
 
+/**
+ * Durable hourly artwork budget. Redis coordinates the short worker lease,
+ * while this ledger keeps the administrator's quota intact when cache entries
+ * are evicted or a process restarts.
+ */
+export const artworkEnrichmentBudgetReservations = pgTable(
+  'artwork_enrichment_budget_reservations',
+  {
+    windowStart: bigint('window_start', { mode: 'number' }).notNull(),
+    torrentId: text('torrent_id').notNull(),
+    position: bigint('position', { mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex('artwork_enrichment_budget_reservations_pk').on(table.windowStart, table.torrentId),
+    uniqueIndex('artwork_enrichment_budget_reservations_position').on(table.windowStart, table.position),
+  ],
+);
+
 // ============================================================================
 // Torrent Stats (Aggregated, updated periodically from Redis)
 // ============================================================================

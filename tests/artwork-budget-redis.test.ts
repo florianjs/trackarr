@@ -43,31 +43,6 @@ async function withRedis(run: (redis: Redis, keys: string[]) => Promise<void>) {
 }
 
 describe.skipIf(!redisUrl)('artwork coordination against Redis', () => {
-  it('charges only distinct releases while the current worker owns the lease', () => withRedis(async (redis, keys) => {
-    const now = Date.UTC(2026, 0, 1, 0, 20);
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-    const budget = `artwork:enrichment:hour:${Math.floor(now / 3_600_000)}`;
-    keys.push(budget, ...['first', 'second', 'third'].map(id => `${budget}:release:${id}`));
-    try {
-      const { ARTWORK_ENRICHMENT_JOB_KEY, consumeArtworkBudget } = await import('../server/utils/artworkEnrichment');
-      keys.push(ARTWORK_ENRICHMENT_JOB_KEY);
-      const lease = { token: 'current-worker' };
-      await redis.set(ARTWORK_ENRICHMENT_JOB_KEY, lease.token, 'PX', 55_000);
-
-      expect(await consumeArtworkBudget(2, 'first', { token: 'previous-worker' })).toBe('lease_lost');
-      expect(await redis.get(budget)).toBeNull();
-      expect(await consumeArtworkBudget(2, 'first', lease)).toBe('reserved');
-      expect(await consumeArtworkBudget(2, 'first', lease)).toBe('already_reserved');
-      expect(await redis.get(budget)).toBe('1');
-      expect(await consumeArtworkBudget(2, 'second', lease)).toBe('reserved');
-      expect(await consumeArtworkBudget(2, 'third', lease)).toBe('exhausted');
-      expect(await redis.get(budget)).toBe('2');
-      expect(await redis.pttl(`${budget}:release:first`)).toBeGreaterThan(0);
-    } finally {
-      clock.mockRestore();
-    }
-  }));
-
   it('retains the longer cooldown when overlapping requests receive different Retry-After values', () => withRedis(async (redis, keys) => {
     const { requestArtworkFromProvider } = await import('../server/utils/artworkEnrichment');
     const provider = 'test-provider';
