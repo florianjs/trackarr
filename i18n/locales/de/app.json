@@ -1461,6 +1461,7 @@
     },
     "posters": "Fehlende Poster ergänzen",
     "banners": "Fehlende Querformat-Cover ergänzen",
+    "scanDisclosure": "Beim Scan übermittelt Trackarr TMDb die TMDb-IDs berechtigter Film- oder Serien-Releases, denen ein aktiviertes Bild fehlt. Die Anfragen verwenden den konfigurierten TMDb-Schlüssel und stammen von der IP-Adresse dieses Servers.",
     "rateLimit": "Releases pro Stunde",
     "rateLimitDescription": "Zahl unterschiedlicher Releases, die pro Stunde geprüft werden sollen. Die Taktung des Anbieters kann diesen Wert verringern.",
     "credits": "Öffentliche Quellenangaben anzeigen",

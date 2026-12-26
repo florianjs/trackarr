@@ -1461,6 +1461,7 @@
     },
     "posters": "补全缺失海报",
     "banners": "补全缺失横向封面",
+    "scanDisclosure": "扫描期间，Trackarr 会将缺少已启用视觉素材的符合条件电影或剧集发布项的 TMDb 标识符发送给 TMDb。请求使用已配置的 TMDb 密钥，并从此服务器的 IP 地址发出。",
     "rateLimit": "每小时发布数",
     "rateLimitDescription": "每小时要检查的不同发布数。提供方的节奏限制可能会降低该速度。",
     "credits": "显示公开署名",

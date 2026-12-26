@@ -1461,6 +1461,7 @@
     },
     "posters": "Completa le locandine mancanti",
     "banners": "Completa le copertine orizzontali mancanti",
+    "scanDisclosure": "Durante una scansione, Trackarr invia a TMDb gli identificativi TMDb delle release idonee di film o serie a cui manca un elemento visivo attivato. Le richieste usano la chiave TMDb configurata e provengono dall'indirizzo IP di questo server.",
     "rateLimit": "Release all’ora",
     "rateLimitDescription": "Numero di release distinte da esaminare ogni ora. Il ritmo del fornitore può ridurre questo valore.",
     "credits": "Mostra i crediti pubblici",

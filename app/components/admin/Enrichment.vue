@@ -53,6 +53,7 @@
               <span class="text-xs text-text-muted">{{ t(draft.banners ? 'common.enabled' : 'common.disabled') }}</span>
             </div>
           </SettingsGroup>
+          <p class="text-xs text-text-muted">{{ t('enrichment.scanDisclosure') }}</p>
           <SettingsGroup :label="t('enrichment.rateLimit')" :description="t('enrichment.rateLimitDescription')">
             <input v-model.number="draft.rateLimit" type="number" min="1" step="1" class="input w-36" :disabled="saving" :aria-label="t('enrichment.rateLimit')" />
           </SettingsGroup>

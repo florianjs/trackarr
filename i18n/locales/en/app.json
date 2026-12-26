@@ -1461,6 +1461,7 @@
     },
     "posters": "Fill missing posters",
     "banners": "Fill missing landscape covers",
+    "scanDisclosure": "During a scan, Trackarr sends TMDb the TMDb identifiers of eligible movie or TV releases missing an enabled artwork. Requests use the configured TMDb key and originate from this server’s IP address.",
     "rateLimit": "Releases per hour",
     "rateLimitDescription": "Target number of distinct releases to examine each hour. Provider pacing can slow this rate.",
     "credits": "Show public credits",

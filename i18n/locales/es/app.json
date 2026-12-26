@@ -1461,6 +1461,7 @@
     },
     "posters": "Completar carteles faltantes",
     "banners": "Completar portadas panorámicas faltantes",
+    "scanDisclosure": "Durante un análisis, Trackarr envía a TMDb los identificadores de TMDb de las publicaciones elegibles de películas o series a las que les falta un elemento visual activado. Las solicitudes usan la clave de TMDb configurada y proceden de la dirección IP de este servidor.",
     "rateLimit": "Publicaciones por hora",
     "rateLimitDescription": "Número de publicaciones distintas que se deben revisar por hora. El ritmo del proveedor puede reducir esta cifra.",
     "credits": "Mostrar créditos públicos",

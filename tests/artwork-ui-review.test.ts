@@ -14,6 +14,11 @@ describe('artwork UI review guards', () => {
     expect(enrichment).toContain('const creditsChanged =');
   });
 
+  it('discloses the data sent by automatic artwork scans next to their settings', async () => {
+    const enrichment = await source('app/components/admin/Enrichment.vue');
+    expect(enrichment).toContain("t('enrichment.scanDisclosure')");
+  });
+
   it('waits for the proposed image and keeps an apply control mounted', async () => {
     const [refresh, modal] = await Promise.all([
       source('app/components/ArtworkRefreshButton.vue'),
