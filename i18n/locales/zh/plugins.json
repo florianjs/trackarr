@@ -135,6 +135,23 @@
     "confirm": "确认{action} /p/{slug}？",
     "taken": "该网址已被使用，请另选一个。",
     "conflict": "其他管理员已修改此页。请在刷新前复制你的更改。",
+    "when": {
+      "title": "显示条件",
+      "hint": "只有满足所有条件时才显示该区块。未设置条件时，所有能打开页面的人都可见。",
+      "any": "不限",
+      "role": "最低角色",
+      "age": "账号天数",
+      "ratio": "分享率",
+      "under": "低于",
+      "atLeast": "至少",
+      "plugin": "插件状态",
+      "from": "开始显示",
+      "until": "开始隐藏",
+      "schedule": "时间安排",
+      "sample": "预览用示例成员",
+      "noDownload": "无下载",
+      "hidden": "对此受众隐藏：{reasons}"
+    },
     "nav": {
       "label": "页面",
       "description": "创建并发布自定义页面。"

@@ -24,12 +24,13 @@ it.skipIf(!url)('publishes the menu and page atomically, reserving live and draf
     vi.stubGlobal('createError', (error: unknown) => error);
     close = (await import('../server/db')).closeDatabase;
     const { savePage, pageMenu, publishedPage } = await import('../server/utils/sitePages');
+    const reader = 'no-conditions-need-a-member';
     const draft = pageTemplate('cinema', 'fr', key => key);
     const create = () => savePage(pageChange.parse({ revision: 0, action: 'save', draft }));
     const saved = await create();
     const id = saved.id;
     expect(await pageMenu('admin')).toEqual([]);
-    await expect(publishedPage('cinema', 'admin')).rejects.toMatchObject({ statusCode: 404 });
+    await expect(publishedPage('cinema', 'admin', reader)).rejects.toMatchObject({ statusCode: 404 });
     const publish = () => savePage(pageChange.parse({ id, revision: 1, action: 'publish', draft }));
     const race = await Promise.allSettled([publish(), publish()]);
     expect(race.filter(r => r.status === 'fulfilled')).toHaveLength(1);
@@ -43,9 +44,9 @@ it.skipIf(!url)('publishes the menu and page atomically, reserving live and draf
     await savePage(pageChange.parse({ id, revision: 3, action: 'publish', draft: renamed }));
     expect(await pageMenu('member')).toEqual([]);
     expect(await pageMenu('staff')).toMatchObject([{ id, slug: 'films' }]);
-    await expect(publishedPage('films', 'member')).rejects.toMatchObject({ statusCode: 404 });
-    await expect(publishedPage('cinema', 'staff')).rejects.toMatchObject({ statusCode: 404 });
-    expect((await publishedPage('films', 'staff')).slug).toBe('films');
+    await expect(publishedPage('films', 'member', reader)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(publishedPage('cinema', 'staff', reader)).rejects.toMatchObject({ statusCode: 404 });
+    expect((await publishedPage('films', 'staff', reader)).slug).toBe('films');
     await savePage(pageChange.parse({ id, revision: 4, action: 'unpublish' }));
     expect(await pageMenu('staff')).toEqual([]);
     await savePage(pageChange.parse({ id, revision: 5, action: 'archive' }));

@@ -135,6 +135,23 @@
     "confirm": "¿{action} /p/{slug}?",
     "taken": "La dirección ya está en uso. Elige otra.",
     "conflict": "Otro administrador ha modificado la página. Copia tus cambios antes de recargar.",
+    "when": {
+      "title": "Condiciones de visibilidad",
+      "hint": "El bloque aparece solo si se cumplen todas las condiciones. Sin condiciones, lo ve cualquiera que pueda abrir la página.",
+      "any": "Indiferente",
+      "role": "Rol mínimo",
+      "age": "Antigüedad de la cuenta (días)",
+      "ratio": "Ratio",
+      "under": "Inferior a",
+      "atLeast": "Al menos",
+      "plugin": "Estado del plugin",
+      "from": "Visible desde",
+      "until": "Oculto desde",
+      "schedule": "Calendario",
+      "sample": "Miembro de ejemplo para la vista previa",
+      "noDownload": "Sin descargas",
+      "hidden": "Oculto para este público: {reasons}"
+    },
     "nav": {
       "label": "Páginas",
       "description": "Crea y publica páginas personalizadas."

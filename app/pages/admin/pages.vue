@@ -55,7 +55,16 @@
         <label v-if="draft.menu">{{ t('sitePages.label') }} · {{ language }}
           <input v-model="draft.labels[language]" class="input" dir="auto" maxlength="36" :placeholder="pageText(draft.titles,draft.fallback,language)" />
         </label>
-        <AdminPageBlocks v-model="draft.blocks" :language="language" :disabled="view?.disabled ?? []" />
+        <AdminPageBlocks v-model="draft.blocks" :language="language" :disabled="view?.disabled ?? []" :hidden="view?.hidden ?? {}" />
+        <fieldset v-if="sampled" class="pair">
+          <legend class="text-sm">{{ t('sitePages.when.sample') }}</legend>
+          <label>{{ t('sitePages.when.age') }}
+            <input v-model.number="sample.days" class="input" type="number" min="0" max="36500" />
+          </label>
+          <label>{{ t('sitePages.when.ratio') }}
+            <input v-model.number="sample.ratio" class="input" type="number" min="0" step="0.05" :placeholder="t('sitePages.when.noDownload')" />
+          </label>
+        </fieldset>
         <div v-if="current" class="actions">
           <button v-if="current.liveSlug" class="btn btn-ghost" @click="save('unpublish')">{{ t('sitePages.unpublish') }}</button>
           <button class="btn btn-ghost" @click="save('archive')">{{ t('sitePages.archive') }}</button>
@@ -99,6 +108,9 @@ const dirty = computed(() => original.value !== JSON.stringify(draft.value));
 const language = ref(initial);
 const role = ref<PageRole>('member');
 const view = ref<PageView>();
+// Stands in for a real member in the preview. No ratio means no download yet.
+const sample = ref<{ days: number | ''; ratio: number | '' }>({ days: 1, ratio: 1 });
+const sampled = computed(() => draft.value.blocks.some(block => block.when?.age || block.when?.ratio));
 const mobile = ref(false);
 const loading = ref(false);
 const busy = ref(false);
@@ -143,7 +155,7 @@ async function reload() {
 // editor and its read-only preview must agree on the first render.
 const mounted = ref(false);
 onMounted(() => { mounted.value = true; });
-watch([draft,role,mounted], ([doc, audience], _, cleanup) => {
+watch([draft,role,sample,mounted], ([doc, audience, person], _, cleanup) => {
   const valid = pageSchema.safeParse(doc);
   let cancelled = false;
   loading.value = true;
@@ -155,7 +167,8 @@ watch([draft,role,mounted], ([doc, audience], _, cleanup) => {
   const timer = setTimeout(async () => {
     try {
       const result = await $fetch<PageView>('/api/admin/pages/preview', {
-        method: 'POST', body: { draft: valid.data, role: audience },
+        method: 'POST', body: { draft: valid.data, role: audience,
+          member: { days: Math.floor(person.days || 0), ratio: person.ratio === '' ? null : person.ratio } },
       });
       if (cancelled) return;
       view.value = result;

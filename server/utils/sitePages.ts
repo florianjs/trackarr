@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { sitePages as pages } from '../db/schema';
 import { checkPanic } from './sitePlugins';
+import { visibleBlocks } from './pageConditions';
 import { pageAllowed, pageHeader, pageSchema, type PageChange, type PageEdit, type PageLink, type PageRole } from '../../shared/utils/sitePages';
 
 const active = eq(pages.archived, false);
@@ -29,12 +30,14 @@ export async function pageMenu(role: PageRole): Promise<PageLink[]> {
   });
 }
 
-export async function publishedPage(slug: string, role: PageRole) {
+// Every member read goes through here, so a block hidden by a condition is
+// also unavailable to the image and presence routes of its page.
+export async function publishedPage(slug: string, role: PageRole, userId: string) {
   const [row] = await db.select({ live: pages.published }).from(pages)
     .where(and(active, sql`${pages.published}->>'slug' = ${slug}`)).limit(1);
   const page = pageSchema.safeParse(row?.live);
   if (!page.success || !pageAllowed(page.data.audience, role)) throw createError({ statusCode: 404 });
-  return page.data;
+  return (await visibleBlocks(page.data, { role, userId })).page;
 }
 
 export async function savePage(change: PageChange) {

@@ -135,6 +135,23 @@
     "confirm": "/p/{slug} · {action}?",
     "taken": "Die Adresse ist bereits vergeben.",
     "conflict": "Ein anderer Admin hat die Seite geändert. Kopiere deine Änderungen vor dem Neuladen.",
+    "when": {
+      "title": "Sichtbarkeitsbedingungen",
+      "hint": "Der Block erscheint nur, wenn alle Bedingungen erfüllt sind. Ohne Bedingungen sehen ihn alle, die die Seite öffnen können.",
+      "any": "Beliebig",
+      "role": "Mindestrolle",
+      "age": "Kontoalter (Tage)",
+      "ratio": "Ratio",
+      "under": "Unter",
+      "atLeast": "Mindestens",
+      "plugin": "Plugin-Status",
+      "from": "Sichtbar ab",
+      "until": "Ausgeblendet ab",
+      "schedule": "Zeitplan",
+      "sample": "Beispielmitglied für die Vorschau",
+      "noDownload": "Keine Downloads",
+      "hidden": "Für diese Zielgruppe ausgeblendet: {reasons}"
+    },
     "nav": {
       "label": "Seiten",
       "description": "Eigene Seiten erstellen und veröffentlichen."

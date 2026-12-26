@@ -135,6 +135,23 @@
     "confirm": "{action} /p/{slug}?",
     "taken": "This address is already in use. Choose another.",
     "conflict": "Another admin changed the page. Copy your edits before reloading.",
+    "when": {
+      "title": "Visibility conditions",
+      "hint": "The block appears only when every condition matches. Without conditions, everyone who can open the page sees it.",
+      "any": "Any",
+      "role": "Minimum role",
+      "age": "Account age (days)",
+      "ratio": "Ratio",
+      "under": "Below",
+      "atLeast": "At least",
+      "plugin": "Plugin state",
+      "from": "Visible from",
+      "until": "Hidden from",
+      "schedule": "Schedule",
+      "sample": "Sample member for the preview",
+      "noDownload": "No downloads",
+      "hidden": "Hidden from this audience: {reasons}"
+    },
     "nav": {
       "label": "Pages",
       "description": "Create and publish custom pages."
