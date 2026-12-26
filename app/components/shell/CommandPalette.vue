@@ -23,7 +23,7 @@
               ref="input"
               v-model="query"
               type="text"
-              class="flex-1 bg-transparent py-3.5 text-[15px] text-text-primary placeholder-text-muted focus:outline-none focus-visible:ring-0"
+              class="palette-input flex-1 min-w-0 bg-transparent py-3.5 text-[15px] text-text-primary placeholder-text-muted focus:outline-none focus-visible:ring-0"
               :placeholder="t(admin ? 'admin.layout.search' : 'shell.search.placeholder')"
               role="combobox"
               aria-autocomplete="list"
@@ -230,3 +230,9 @@ function onKeydown(event: KeyboardEvent) {
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onUnmounted(() => document.removeEventListener('keydown', onKeydown));
 </script>
+
+<style scoped>
+@media (pointer: coarse) {
+  .palette-input { font-size: max(16px, 1rem) }
+}
+</style>
