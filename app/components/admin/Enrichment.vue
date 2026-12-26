@@ -71,7 +71,7 @@
         <div v-else-if="settingsError" role="alert" class="space-y-3 text-sm text-error">
           <p>{{ t('enrichment.settingsUnavailable') }}</p>
           <button type="button" class="btn btn-secondary !py-2 text-xs" @click="refreshSettings()">
-            {{ t('list.retry') }}
+            {{ t('torrents.list.retry') }}
           </button>
         </div>
         <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
@@ -285,11 +285,13 @@ async function put(body: Record<string, unknown>) {
 
 async function save() {
   if (!validRate.value) return;
+  const creditsChanged = draft.creditsVisible !== settings.value?.creditsVisible;
   saving.value = true;
   message.value = null;
   try {
     const next = await put({ ...draft });
     syncDraft(next);
+    if (creditsChanged) await refreshNuxtData('shared:/api/branding');
     message.value = { ok: true, text: t('enrichment.saved') };
   } catch {
     message.value = { ok: false, text: t('enrichment.failed') };

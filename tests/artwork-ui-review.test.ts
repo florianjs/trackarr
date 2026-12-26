@@ -1,0 +1,30 @@
+import { readFile } from 'node:fs/promises';
+import { describe, expect, it } from 'vitest';
+
+const root = new URL('../', import.meta.url);
+
+async function source(path: string) {
+  return readFile(new URL(path, root), 'utf8');
+}
+
+describe('artwork UI review guards', () => {
+  it('refreshes shared branding when public credits change', async () => {
+    const enrichment = await source('app/components/admin/Enrichment.vue');
+    expect(enrichment).toContain("refreshNuxtData('shared:/api/branding')");
+    expect(enrichment).toContain('const creditsChanged =');
+  });
+
+  it('waits for the proposed image and keeps an apply control mounted', async () => {
+    const [refresh, modal] = await Promise.all([
+      source('app/components/ArtworkRefreshButton.vue'),
+      source('app/components/EditTorrentModal.vue'),
+    ]);
+    expect(refresh).toContain(':key="previewUrl"');
+    expect(refresh).toContain('@load="markPreviewImage($event, true)"');
+    expect(refresh).toContain('!previewImageLoaded');
+    expect(refresh).toContain('@error="markPreviewImage($event, false)"');
+    expect(refresh).toContain('onBeforeUnmount(() => setApplying(false))');
+    expect(modal).toContain('v-show="artworkRefreshAvailable || artworkApplying > 0"');
+    expect(modal).toContain(':locked="isSaving || artworkApplying > 0"');
+  });
+});

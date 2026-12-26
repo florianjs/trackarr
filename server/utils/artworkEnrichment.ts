@@ -37,6 +37,7 @@ interface Candidate {
   kind: TmdbKind;
   poster: string | null;
   banner: string | null;
+  eligibleSlots: Record<ArtworkKind, boolean>;
 }
 export type ArtworkResult = 'added' | 'skipped' | 'retry' | 'rate_limited' | 'panic';
 export interface ArtworkPass {
@@ -298,6 +299,8 @@ async function findCandidate(kinds: ArtworkKind[], providers: ArtworkProvider[],
     newznabId: schema.categories.newznabId,
     poster: schema.torrents.poster,
     banner: schema.torrents.banner,
+    posterEligible: sql<boolean>`(${isNull(schema.torrents.poster)} and ${artworkHoldAbsent(schema.torrents.id, 'poster')})`,
+    bannerEligible: sql<boolean>`(${isNull(schema.torrents.banner)} and ${artworkHoldAbsent(schema.torrents.id, 'banner')})`,
   }).from(schema.torrents)
     .innerJoin(schema.categories, eq(schema.categories.id, schema.torrents.categoryId))
     .where(and(
@@ -306,8 +309,13 @@ async function findCandidate(kinds: ArtworkKind[], providers: ArtworkProvider[],
     )).orderBy(asc(schema.torrents.id)).limit(1))[0];
   if (!row) return null;
   const kind = nativeTmdbKind(row.newznabId);
-  return kind && mayAutofillArtwork({ active: true, approved: true, current: null, newznabId: row.newznabId })
-    ? { ...row, kind } : null;
+  if (!kind || !mayAutofillArtwork({ active: true, approved: true, current: null, newznabId: row.newznabId })) return null;
+  const { posterEligible, bannerEligible, ...candidate } = row;
+  return {
+    ...candidate,
+    kind,
+    eligibleSlots: { poster: Boolean(posterEligible), banner: Boolean(bannerEligible) },
+  };
 }
 
 async function waitForProviderSlot(providerKey = 'tmdb'): Promise<void> {
@@ -340,10 +348,23 @@ const metadataKey = ({ provider, id }: ProviderMatch, candidate: Candidate) => `
 const imageKey = ({ provider, id }: ProviderMatch, kind: ArtworkKind, candidate: Candidate) => `artwork:${provider.key}:image:${kind}:${candidate.kind}:${id}`;
 const negativeKey = ({ provider, id }: ProviderMatch, kind: ArtworkKind, candidate: Candidate) => `artwork:${provider.key}:negative:${kind}:${candidate.kind}:${id}`;
 const providerBackoffKey = (providerKey = 'tmdb') => `artwork:provider:${providerKey}:retry-after`;
+const setLongestProviderBackoff = async (providerKey: string, seconds: number) => {
+  const milliseconds = Math.max(1, Math.ceil(seconds * 1_000));
+  await redis.eval(
+    `local requested = tonumber(ARGV[1])
+local existing = redis.call('pttl', KEYS[1])
+if existing > requested then return existing end
+redis.call('psetex', KEYS[1], requested, '1')
+return requested`,
+    1,
+    providerBackoffKey(providerKey),
+    String(milliseconds),
+  ).catch(() => {});
+};
 
 async function providerBackoffActive(providerKey = 'tmdb'): Promise<boolean> {
-  const seconds = await redis.ttl(providerBackoffKey(providerKey)).catch(() => -1);
-  return seconds > 0;
+  const milliseconds = await redis.pttl(providerBackoffKey(providerKey)).catch(() => -1);
+  return milliseconds > 0;
 }
 
 /** Share pacing and the provider's cooldown between scheduled and manual requests. */
@@ -362,7 +383,7 @@ export async function requestArtworkFromProvider<T>(request: () => Promise<T>, p
     const response = error as { statusCode?: number; data?: { retryAfterSeconds?: number } };
     if (response.statusCode === 429) {
       const retry = response.data?.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS;
-      await redis.set(providerBackoffKey(providerKey), '1', 'EX', retry).catch(() => {});
+      await setLongestProviderBackoff(providerKey, retry);
     }
     throw error;
   }
@@ -462,7 +483,7 @@ async function enrichKind(
   stats: ArtworkPass,
   lease: ArtworkEnrichmentLease,
 ): Promise<ArtworkResult> {
-  if (candidate[kind]) return 'skipped';
+  if (candidate[kind] || !candidate.eligibleSlots[kind]) return 'skipped';
   let rateLimited = false;
   let retry = false;
   for (const provider of providers) {

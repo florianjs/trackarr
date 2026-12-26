@@ -4,11 +4,23 @@ const mocks = vi.hoisted(() => ({
   evaluate: vi.fn().mockResolvedValue(1),
   artworkWrite: vi.fn(),
   transactionGate: vi.fn().mockResolvedValue(undefined),
+  slots: { posterEligible: true, bannerEligible: false },
+  coversEnabled: false,
+  downloadPoster: vi.fn().mockResolvedValue(Buffer.from('fixture')),
+  downloadBackdrop: vi.fn().mockResolvedValue(Buffer.from('fixture')),
 }));
 vi.mock('../server/db', async () => {
   const schema = await import('../server/db/schema');
-  const row = { id: 'release', tmdbId: 42, categoryId: 'film', newznabId: 2000, poster: null, banner: null };
-  const query = { innerJoin: () => query, where: () => query, orderBy: () => query, limit: async () => [row] };
+  const row = {
+    id: 'release', tmdbId: 42, categoryId: 'film', newznabId: 2000,
+    poster: null, banner: null,
+  };
+  const query = {
+    innerJoin: () => query,
+    where: () => query,
+    orderBy: () => query,
+    limit: async () => [{ ...row, ...mocks.slots }],
+  };
   return {
     schema,
     db: {
@@ -32,11 +44,11 @@ vi.mock('../server/redis/client', () => ({
     get: vi.fn().mockResolvedValue(null),
     getBuffer: vi.fn().mockResolvedValue(null),
     set: vi.fn().mockResolvedValue('OK'),
-    ttl: vi.fn().mockResolvedValue(-2),
+    pttl: vi.fn().mockResolvedValue(-2),
   },
 }));
 vi.mock('../server/utils/settings', () => ({
-  getArtworkEnrichmentSettings: async () => ({ posters: true, banners: false, rateLimit: 10 }),
+  getArtworkEnrichmentSettings: async () => ({ posters: true, banners: mocks.coversEnabled, rateLimit: 10 }),
   getSetting: async () => null,
   getSettingFresh: async () => null,
   SETTINGS_KEYS: {},
@@ -46,9 +58,9 @@ vi.mock('../server/utils/artworkHold', () => ({ artworkHoldAbsent: () => undefin
 vi.mock('../server/utils/poster', () => ({ optimizePoster: async () => Buffer.from('fixture') }));
 vi.mock('../server/utils/tmdb', () => ({
   tmdbEnabled: async () => true,
-  findTmdbTitle: async () => ({ posterPath: '/fixture.jpg' }),
-  downloadTmdbPoster: async () => Buffer.from('fixture'),
-  downloadTmdbBackdrop: async () => Buffer.from('fixture'),
+  findTmdbTitle: async () => ({ posterPath: '/fixture.jpg', backdropPath: '/fixture-cover.jpg' }),
+  downloadTmdbPoster: mocks.downloadPoster,
+  downloadTmdbBackdrop: mocks.downloadBackdrop,
 }));
 
 afterEach(() => {
@@ -56,6 +68,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   mocks.transactionGate.mockResolvedValue(undefined);
+  mocks.slots = { posterEligible: true, bannerEligible: false };
+  mocks.coversEnabled = false;
+});
+
+it('skips a held poster before making the provider request for an eligible cover', async () => {
+  vi.stubGlobal('createError', (fields: object) => Object.assign(new Error(), fields));
+  mocks.slots = { posterEligible: false, bannerEligible: true };
+  mocks.coversEnabled = true;
+  const { runArtworkEnrichment } = await import('../server/utils/artworkEnrichment');
+
+  await runArtworkEnrichment(1, 10, 'manual', { token: 'worker' });
+
+  expect(mocks.downloadPoster).not.toHaveBeenCalled();
+  expect(mocks.downloadBackdrop).toHaveBeenCalledOnce();
 });
 
 describe('artwork scan emergency protection', () => {

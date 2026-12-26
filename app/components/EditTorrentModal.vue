@@ -55,13 +55,13 @@
             @pick-tmdb="(id) => { if (!mediaIds.tmdbId.trim()) mediaIds.tmdbId = String(id) }"
           />
           <ArtworkRefreshButton
-            v-if="artworkRefreshAvailable"
+            v-show="artworkRefreshAvailable || artworkApplying > 0"
             :info-hash="torrent.infoHash" kind="poster" :current="currentPoster"
             :locked="isSaving || artworkApplying > 0" @refreshed="onPosterRefreshed" @applying="setArtworkApplying"
           />
           <PosterField banner v-model="banner" :current="currentBanner" />
           <ArtworkRefreshButton
-            v-if="artworkRefreshAvailable"
+            v-show="artworkRefreshAvailable || artworkApplying > 0"
             :info-hash="torrent.infoHash" kind="banner" :current="currentBanner"
             :locked="isSaving || artworkApplying > 0" @refreshed="onBannerRefreshed" @applying="setArtworkApplying"
           />

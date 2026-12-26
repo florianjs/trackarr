@@ -20,18 +20,29 @@
         </div>
         <div class="space-y-1">
           <p class="text-text-muted">{{ t('poster.refreshProposed') }}</p>
-          <img :src="previewUrl" alt="" :class="previewClass" class="rounded object-cover border border-border" />
+          <img
+            :key="previewUrl"
+            :src="previewUrl"
+            alt=""
+            :class="previewClass"
+            class="rounded object-cover border border-border"
+            @load="markPreviewImage($event, true)"
+            @error="markPreviewImage($event, false)"
+          />
         </div>
       </div>
       <p class="text-text-muted">{{ current ? t('poster.refreshReplace') : t('poster.refreshFill') }}</p>
       <p v-if="preview.enrichmentHeld" class="text-text-muted">{{ t('poster.refreshResume') }}</p>
       <div class="flex flex-wrap gap-2 pt-1">
-        <button type="button" class="btn btn-primary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="confirm">
+        <button type="button" class="btn btn-primary !py-1.5 !px-3 text-xs" :disabled="loading || locked || !previewImageLoaded" @click="confirm">
           <Icon :name="loading ? 'ph:circle-notch' : 'ph:check-bold'" :class="{ 'animate-spin': loading }" />
           {{ t('poster.refreshConfirm') }}
         </button>
         <button type="button" class="btn btn-secondary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="preview = null">
           {{ t('common.cancel') }}
+        </button>
+        <button v-if="previewImageFailed" type="button" class="btn btn-secondary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="retryPreview">
+          {{ t('torrents.list.retry') }}
         </button>
       </div>
     </div>
@@ -61,7 +72,10 @@ const emit = defineEmits<{ refreshed: [name: string]; applying: [active: boolean
 const { t } = useI18n();
 const preview = ref<Preview | null>(null);
 const loading = ref(false);
+const applying = ref(false);
 const error = ref<string | null>(null);
+const previewImageLoaded = ref(false);
+const previewImageFailed = ref(false);
 const previewUrl = computed(() => {
   if (!preview.value) return '';
   return `/api/torrents/${props.infoHash}/${props.kind}/preview-image?token=${encodeURIComponent(preview.value.token)}`;
@@ -75,6 +89,8 @@ async function inspect() {
   error.value = null;
   try {
     preview.value = await $fetch<Preview>(`/api/torrents/${props.infoHash}/${props.kind}/preview`);
+    previewImageLoaded.value = false;
+    previewImageFailed.value = false;
   } catch {
     error.value = t('poster.refreshUnavailable');
   } finally {
@@ -83,9 +99,9 @@ async function inspect() {
 }
 
 async function confirm() {
-  if (!preview.value || loading.value || props.locked) return;
+  if (!preview.value || loading.value || props.locked || !previewImageLoaded.value) return;
   loading.value = true;
-  emit('applying', true);
+  setApplying(true);
   error.value = null;
   try {
     const result = await $fetch<Record<ArtworkKind, string>>(`/api/torrents/${props.infoHash}/${props.kind}/refresh`, {
@@ -97,8 +113,30 @@ async function confirm() {
   } catch {
     error.value = t('poster.refreshUnavailable');
   } finally {
-    emit('applying', false);
+    setApplying(false);
     loading.value = false;
   }
 }
+
+async function retryPreview() {
+  if (loading.value || props.locked) return;
+  preview.value = null;
+  await inspect();
+}
+
+function markPreviewImage(event: Event, loaded: boolean) {
+  const image = event.currentTarget as HTMLImageElement;
+  if (image.getAttribute('src') !== previewUrl.value) return;
+  previewImageLoaded.value = loaded;
+  previewImageFailed.value = !loaded;
+  if (!loaded) error.value = t('poster.refreshUnavailable');
+}
+
+function setApplying(active: boolean) {
+  if (applying.value === active) return;
+  applying.value = active;
+  emit('applying', active);
+}
+
+onBeforeUnmount(() => setApplying(false));
 </script>

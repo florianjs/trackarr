@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  applyAfterPushHooks,
   guardedMigrations,
   MIGRATIONS_DIR,
 } from '../scripts/apply-sql-migrations.mjs';
@@ -17,6 +18,15 @@ describe('guardedMigrations', () => {
         'notes.md',
       ])
     ).toEqual(['0013_a.sql', '0019_b.sql']);
+  });
+});
+
+describe('after-push hooks', () => {
+  it('installs the poster and banner removal triggers after a fresh schema push', async () => {
+    const statements: string[] = [];
+    await applyAfterPushHooks({ unsafe: async (sql: string) => { statements.push(sql); } });
+    expect(statements.some(sql => sql.includes('federation_torrent_change'))).toBe(true);
+    expect(statements.some(sql => sql.includes('torrent_poster_removal_hold') && sql.includes('torrent_banner_removal_hold'))).toBe(true);
   });
 });
 
