@@ -15,6 +15,14 @@
           {{ t('shoutbox.admin.enabled') }}
         </label>
         <p class="text-xs text-text-muted">{{ t('shoutbox.admin.enabledHint') }}</p>
+        <label v-if="releases" class="block space-y-1 pt-2">
+          <span class="block text-sm">{{ t('shoutbox.admin.releases') }}</span>
+          <select v-model="releases.channelId" class="input w-full sm:max-w-xs !py-2 text-sm" :disabled="saving" @change="saveReleases">
+            <option :value="null">{{ t('shoutbox.admin.releasesOff') }}</option>
+            <option v-for="c in channels" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+          <span class="block text-xs text-text-muted">{{ t('shoutbox.admin.releasesHint') }}</span>
+        </label>
       </div>
     </div>
 
@@ -151,6 +159,7 @@ const { t } = useI18n();
 
 const { data: settings, refresh: refreshSettings } = await useFetch<{ enabled: boolean }>('/api/admin/shoutbox/settings');
 const { data: channels, refresh } = await useFetch<Channel[]>('/api/admin/shoutbox/channels', { default: () => [] });
+const { data: releases, refresh: refreshReleases } = await useFetch<{ channelId: string | null }>('/api/admin/shoutbox/releases');
 const { data: roles } = await useFetch<Array<{ id: string; name: string; color: string }>>('/api/admin/roles', {
   default: () => [],
 });
@@ -193,6 +202,18 @@ function saveSettings() {
   });
 }
 
+function saveReleases() {
+  const channelId = releases.value?.channelId ?? null;
+  return run(async () => {
+    try {
+      await $fetch('/api/admin/shoutbox/releases', { method: 'PUT', body: { channelId } });
+    } catch (err) {
+      await refreshReleases();
+      throw err;
+    }
+  });
+}
+
 function edit(channel?: Channel) {
   confirmDelete.value = null;
   draft.value = channel
@@ -226,7 +247,7 @@ function removeChannel(id: string) {
   return run(async () => {
     await $fetch(`/api/admin/shoutbox/channels/${id}`, { method: 'DELETE' });
     confirmDelete.value = null;
-    await refresh();
+    await Promise.all([refresh(), refreshReleases()]);
   });
 }
 

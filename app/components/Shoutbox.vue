@@ -47,13 +47,25 @@
             :key="m.id"
             class="group relative flex gap-3 rounded px-2 py-2.5 hover:bg-bg-hover/50"
           >
-            <MemberPortrait v-if="m.author.outfit?.avatar_frame || m.author.icon" compact
+            <span v-if="m.release" class="release-mark"><Icon name="ph:sparkle" /></span>
+            <MemberPortrait v-else-if="m.author.outfit?.avatar_frame || m.author.icon" compact
               :ring="m.author.outfit?.avatar_frame" :name="m.author.username" :url="m.author.avatarUrl"
               :icon="m.author.icon" :image="m.author.image" />
             <UserAvatar v-else :name="m.author.username" :url="m.author.avatarUrl" size="md"
               :style="m.author.avatarUrl ? undefined : avatarStyle(m.author.username)" />
             <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2" :class="m.author.staffRole">
+              <p v-if="m.release" class="text-sm text-text-primary leading-relaxed [overflow-wrap:anywhere]">
+                <i18n-t :keypath="m.release.uploader ? 'shoutbox.release.by' : 'shoutbox.release.new'" scope="global">
+                  <template #torrent>
+                    <NuxtLink :to="`/torrents/${m.release.infoHash}`" class="font-medium hover:underline underline-offset-2"><bdi>{{ m.release.name }}</bdi></NuxtLink>
+                  </template>
+                  <template v-if="m.release.uploader" #uploader>
+                    <NuxtLink :to="`/users/${m.release.uploader.id}`" class="font-medium hover:underline underline-offset-2"><bdi>{{ m.release.uploader.username }}</bdi></NuxtLink>
+                  </template>
+                </i18n-t>
+                <time class="num text-2xs text-text-muted ms-2" :datetime="m.createdAt" :title="formatFull(m.createdAt)">{{ formatTime(m.createdAt) }}</time>
+              </p>
+              <div v-else class="flex flex-wrap items-center gap-2" :class="m.author.staffRole">
                 <NuxtLink
                   :to="`/users/${m.author.id}`"
                   class="text-sm font-medium hover:underline underline-offset-2 truncate"
@@ -68,8 +80,8 @@
               </div>
               <ReplyQuote v-if="m.quote" :quote="m.quote" class="mt-1" @click="showOriginal(m.quote.id)" />
               <!-- Plain text: interpolated, never rendered as HTML -->
-              <p v-if="m.body !== null" class="text-sm text-text-primary whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed mt-0.5"><MentionText :text="m.body" :everyone="m.author.isStaff" /></p>
-              <p v-else class="text-sm italic text-text-muted">
+              <p v-if="m.body !== null && !m.release" class="text-sm text-text-primary whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed mt-0.5"><MentionText :text="m.body" :everyone="m.author.isStaff" /></p>
+              <p v-else-if="m.body === null" class="text-sm italic text-text-muted">
                 {{ m.deleted === 'moderation' ? t('shoutbox.deletedByModeration') : t('shoutbox.deleted') }}
               </p>
 
@@ -221,6 +233,8 @@ interface Shout {
   author: { id: string; username: string; avatarUrl: string | null; color: string | null; isStaff: boolean;
     staffRole: 'admin'|'moderator'|null; outfit?: import('~~/shared/utils/cosmetics').Outfit; icon?:number; image?:string|null };
   reactions: Reaction[];
+  /** Announcement of a new torrent, instead of a text */
+  release?: { name: string; infoHash: string; uploader: { id: string; username: string } | null };
   quote?: import('~~/shared/utils/replies').Quote;
   canDelete: boolean;
 }
@@ -231,7 +245,7 @@ interface Feed {
   canReact: boolean;
   canModerate: boolean;
 }
-type FeedResponse = { version: string | null } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
+type FeedResponse = { version: string | null; releases?: Record<string, NonNullable<Shout['release']>>; releasesFrom?: string } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
 
 const MAX_LENGTH = 500;
 // On the home page every open dashboard polls: ask half as often there
@@ -284,7 +298,7 @@ function apiError(err: unknown): string {
 }
 
 function canMute(m: Shout): boolean {
-  return Boolean(feed.value?.canModerate && !m.author.isStaff && m.author.id !== user.value?.id);
+  return Boolean(feed.value?.canModerate && !m.release && !m.author.isStaff && m.author.id !== user.value?.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -336,10 +350,14 @@ async function loadFeed(initial: boolean) {
   const channelId = activeId.value;
   if (!channelId) return;
   const request = feedPoll.start();
+  const from = initial ? undefined : oldestRelease(feed.value?.messages);
   let data: FeedResponse;
   try {
     data = await $fetch<FeedResponse>(`/api/shoutbox/channels/${channelId}/messages`, {
-      query: initial || !version.value || Date.now()-lastFullFeed>60000 ? {} : { v: version.value },
+      query: {
+        v: initial || !version.value || Date.now()-lastFullFeed>60000 ? undefined : version.value,
+        from,
+      },
     });
   } catch (err) {
     if (!feedPoll.finish(request) || channelId !== activeId.value) return;
@@ -352,19 +370,12 @@ async function loadFeed(initial: boolean) {
   const unchanged = Boolean(data.version && data.version === version.value);
   if (!feedPoll.finish(request, unchanged) || channelId !== activeId.value || data.unchanged) return;
   lastFullFeed = Date.now();
-  const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages) : [];
+  const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages, from, data) : [];
   feed.value = { ...data, messages: [...keepOlder, ...data.messages] };
   version.value = data.version;
   loadError.value = '';
   if (initial || stickToBottom.value) scrollToBottom();
   if (initial) void showTarget();
-}
-
-/** Messages loaded with "earlier" that a refresh of the latest page would drop */
-function olderThanPage(current: Shout[], page: Shout[]): Shout[] {
-  const first = page[0];
-  if (!first) return [];
-  return current.filter((m) => m.createdAt < first.createdAt);
 }
 
 async function loadOlder() {
@@ -455,7 +466,7 @@ async function send() {
   }
 }
 
-const canReply = (m: Shout) => Boolean(m.body !== null && feed.value?.canWrite && !mutedUntil.value);
+const canReply = (m: Shout) => Boolean(m.body !== null && !m.release && feed.value?.canWrite && !mutedUntil.value);
 
 function startReply(m: Shout) {
   replyingTo.value = { id: m.id, name: m.author.username };
@@ -595,6 +606,7 @@ function stopPolling() {
 </script>
 
 <style scoped>
+.release-mark { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:999px; background:rgb(var(--free)/.12); color:rgb(var(--free)) }
 .admin { --staff: light-dark(#ae2445,#ff8c83) }
 .moderator { --staff: light-dark(#006a62,#4de5c3) }
 .staff-name,.staff-mark { color:var(--staff); font-weight:700 }
