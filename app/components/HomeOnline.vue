@@ -25,7 +25,7 @@
 import { useElementVisibility } from '@vueuse/core';
 import type { BlockOptions } from '~~/shared/utils/homeOptions';
 
-const props = defineProps<{ options: BlockOptions<'online'>; preview?: boolean }>();
+const props = defineProps<{ options: BlockOptions<'online'>; preview?: boolean; pageSlug?: string }>();
 const { t } = useI18n();
 const root = ref<HTMLElement | null>(null);
 const onScreen = useElementVisibility(root);
@@ -43,7 +43,7 @@ async function refresh() {
   clearTimeout(timer);
   pending = true;
   try {
-    members.value = await $fetch('/api/online');
+    members.value = await $fetch<{ id: string; username: string }[]>(props.pageSlug ? `/api/pages/${props.pageSlug}/online` : '/api/online');
     failed.value = false;
   } catch {
     members.value = undefined;

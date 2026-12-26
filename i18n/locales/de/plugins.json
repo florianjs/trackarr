@@ -87,5 +87,43 @@
     "beacon": "Leuchtturm",
     "atlas": "Atlas",
     "eclipse": "Finsternis"
+  },
+  "sitePages": {
+    "blank": "Leere Seite",
+    "cinema": "Kino",
+    "community": "Community",
+    "draft": "Entwurf",
+    "duplicate": "Duplizieren",
+    "save": "Entwurf speichern",
+    "slug": "Adresse",
+    "access": "Zugriff",
+    "member": "Mitglieder",
+    "staff": "Team",
+    "admin": "Admins",
+    "scene": "Hintergrund",
+    "menu": "Im Menü zeigen",
+    "label": "Menüeintrag",
+    "unpublish": "Veröffentlichung aufheben",
+    "archive": "Archivieren",
+    "width": "Breite",
+    "full": "Volle Breite",
+    "half": "Halbe Breite",
+    "text": "Text",
+    "releases": "Torrentliste",
+    "order": "Reihenfolge",
+    "recent": "Neueste",
+    "popular": "Meiste Seeder",
+    "rare": "Wenigste Seeder",
+    "week": "Letzte 7 Tage",
+    "empty": "Keine passenden Torrents.",
+    "instructions": "Nutze a bis z, Ziffern und Bindestriche für die Adresse. Gib Titel und Text in der Standardsprache ein. Füge zum Veröffentlichen einen Block hinzu.",
+    "denied": "Diese Rolle hat keinen Zugriff auf die Seite.",
+    "confirm": "/p/{slug} · {action}?",
+    "taken": "Die Adresse ist bereits vergeben.",
+    "conflict": "Ein anderer Admin hat die Seite geändert. Kopiere deine Änderungen vor dem Neuladen.",
+    "nav": {
+      "label": "Seiten",
+      "description": "Eigene Seiten erstellen und veröffentlichen."
+    }
   }
 }

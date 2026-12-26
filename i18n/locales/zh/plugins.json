@@ -87,5 +87,43 @@
     "beacon": "灯塔",
     "atlas": "地图",
     "eclipse": "日食"
+  },
+  "sitePages": {
+    "blank": "空白页",
+    "cinema": "电影",
+    "community": "社区",
+    "draft": "草稿",
+    "duplicate": "创建副本",
+    "save": "保存草稿",
+    "slug": "网址",
+    "access": "访问权限",
+    "member": "会员",
+    "staff": "管理团队",
+    "admin": "管理员",
+    "scene": "背景",
+    "menu": "在菜单中显示",
+    "label": "菜单名称",
+    "unpublish": "取消发布",
+    "archive": "归档",
+    "width": "宽度",
+    "full": "全宽",
+    "half": "半宽",
+    "text": "文本",
+    "releases": "种子列表",
+    "order": "排序",
+    "recent": "最新",
+    "popular": "做种人数最多",
+    "rare": "做种人数最少",
+    "week": "最近七天",
+    "empty": "没有符合条件的种子。",
+    "instructions": "网址只能用小写英文字母、数字和短横线。请用默认语言填写标题和正文，并添加区块以发布。",
+    "denied": "此角色无权查看该页面。",
+    "confirm": "确认{action} /p/{slug}？",
+    "taken": "该网址已被使用，请另选一个。",
+    "conflict": "其他管理员已修改此页。请在刷新前复制你的更改。",
+    "nav": {
+      "label": "页面",
+      "description": "创建并发布自定义页面。"
+    }
   }
 }

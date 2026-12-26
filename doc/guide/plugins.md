@@ -35,6 +35,30 @@ Choose the default language for each section, then add translations as needed. S
 
 Pausing the plugin hides both articles and preserves their contents. The underlying rescue list remains available to signed-in members. It shows up to 20 active staff calls with the member's own uploads first. Link to `/rescue` from the site menu if you want a permanent shortcut.
 
+## Custom pages
+
+Use **Pages** in the visual editor or under **Administration**. Choose **Create** to start with a blank page, Cinema or Community. The presets are editable starting points. Cinema shows two lists and a poll. Pick the film categories that match your catalogue. Community shows quests, chat and online members. If a plugin is off, the editor keeps its position and the published page closes the gap.
+
+1. Choose a default language. Fill in the title and use a short address like `cinema`. Only lowercase ASCII letters, numbers and single hyphens between words are accepted. The member URL is `/p/cinema`.
+2. Choose who can open the page. Members includes all signed-in members, Staff includes moderators and admins, and Admins restricts it to administrators. Everyone needs a valid session. Hiding a link or choosing a screen size changes presentation only.
+3. Choose a scene and turn on **Show in menu** if desired. Set a short menu label or leave it blank to use the title. Change the language to translate the labels, titles and text blocks. Missing translations fall back to the default language.
+4. Add blocks. Use the up and down buttons with a mouse or keyboard. Two half-width blocks can sit together. At narrow widths they stack in reading order. An unpaired half-width block fills its row.
+5. Check the preview role and phone layout. Chat, quests and presence use sample data. Release lists use approved, active catalogue entries. A preview cannot vote, post or earn rewards.
+6. **Save draft** keeps changes private. **Publish** updates the page and its menu entry together. Existing URL links remain literal. The generated menu link follows a rename, but bookmarks at the old address stop working. A draft and the live version reserve both addresses until publication.
+7. **Duplicate** starts a separate draft with new IDs. Save the copy to keep it. **Unpublish** removes public access and keeps the draft. **Archive** removes the page from the editor and releases its addresses. There is no restore button in this version.
+
+A site can have 50 unarchived pages and each can have 12 blocks. Text and release lists can repeat. Other blocks use their existing site-wide settings and can appear once per page. Publishing an online members block enables the existing two-minute site presence window, even if the homepage has no online block. The recording switch refreshes within 15 seconds. Names respect profile privacy and member blocks. Removing access takes effect on the next request.
+
+### Release lists
+
+Choose categories and optionally limit results to the last seven days or names containing 4K or 2160p. A category includes its children. Each selection reads up to 60 recent eligible releases. The most and least seeded options rank that selection using current swarm counts. Choose 5 to 20 results, list or poster view, and which details to display. Lists with identical filters share a read within the current request.
+
+If another admin saved first, copy your edits before reloading. A failed block can be retried without publishing a new version. Existing homepage shelves and templates keep their settings.
+
+### Upgrading pages
+
+Apply `0062_site_pages.sql` before updating the web replicas. Finish upgrading all replicas before publishing. To roll back, unpublish pages first, retain the table and return every replica to the previous version. Use the same version for a panic lock and its restore so the page documents are included in both operations.
+
 ## Editing safely
 
 The visual editor loads published polls and countdowns through an admin-only preview. It never requests ballots or vote totals. A visitor preview can only show a public launch page. The preview has no write operations. If a block fails to load, use its refresh button to retry.

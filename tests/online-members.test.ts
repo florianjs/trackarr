@@ -14,6 +14,7 @@ const { settings, range, transaction, rows } = vi.hoisted(() => ({
   },
   rows: vi.fn(),
 }));
+vi.mock('../server/utils/pagePresence', () => ({ customPresenceEnabled: vi.fn(async () => false) }));
 vi.mock('../server/utils/settings', () => ({
   getAppearance: settings,
   getSettingFresh: async () => JSON.stringify(await settings()),
@@ -49,6 +50,15 @@ describe('online members', () => {
     }
     expect(transaction.exec).not.toHaveBeenCalled();
     expect(range).not.toHaveBeenCalled();
+  });
+
+  it('records site presence for a published custom block without opening the home endpoint', async () => {
+    const { customPresenceEnabled } = await import('../server/utils/pagePresence');
+    vi.mocked(customPresenceEnabled).mockResolvedValueOnce(true);
+    settings.mockResolvedValue({ home: DEFAULT_APPEARANCE.home });
+    await recordPresence('a');
+    expect(transaction.exec).toHaveBeenCalledOnce();
+    expect(await onlineMembers('a')).toEqual([]);
   });
 
   it('refreshes one entry per account and expires the set after two minutes', async () => {

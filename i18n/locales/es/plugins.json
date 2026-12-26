@@ -87,5 +87,43 @@
     "beacon": "Faro",
     "atlas": "Atlas",
     "eclipse": "Eclipse"
+  },
+  "sitePages": {
+    "blank": "Página en blanco",
+    "cinema": "Cine",
+    "community": "Comunidad",
+    "draft": "Borrador",
+    "duplicate": "Duplicar",
+    "save": "Guardar borrador",
+    "slug": "Dirección",
+    "access": "Acceso",
+    "member": "Miembros",
+    "staff": "Equipo",
+    "admin": "Admins",
+    "scene": "Fondo",
+    "menu": "Mostrar en el menú",
+    "label": "Nombre en el menú",
+    "unpublish": "Retirar",
+    "archive": "Archivar",
+    "width": "Ancho",
+    "full": "Ancho completo",
+    "half": "Medio ancho",
+    "text": "Texto",
+    "releases": "Lista de torrents",
+    "order": "Orden",
+    "recent": "Más recientes",
+    "popular": "Más compartidos",
+    "rare": "Menos compartidos",
+    "week": "Últimos 7 días",
+    "empty": "No hay resultados para estos filtros.",
+    "instructions": "Usa una dirección en minúsculas sin tildes ni espacios. Escribe el título y los textos en el idioma predeterminado. Añade un bloque para publicar.",
+    "denied": "Este rol no puede ver la página.",
+    "confirm": "¿{action} /p/{slug}?",
+    "taken": "La dirección ya está en uso. Elige otra.",
+    "conflict": "Otro administrador ha modificado la página. Copia tus cambios antes de recargar.",
+    "nav": {
+      "label": "Páginas",
+      "description": "Crea y publica páginas personalizadas."
+    }
   }
 }

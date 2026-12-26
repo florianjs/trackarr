@@ -4,6 +4,7 @@
     <header>
       <NuxtLink to="/admin/branding" class="btn btn-ghost" :aria-label="t('common.close')"><Icon name="ph:x" /></NuxtLink>
       <h1>{{ t('appearance.editor.title') }}</h1>
+      <NuxtLink to="/admin/pages" class="btn btn-secondary"><Icon name="ph:article" />{{ t('sitePages.nav.label') }}</NuxtLink>
       <div class="group">
         <button type="button" class="btn btn-ghost" :disabled="!canUndo || saving" :aria-label="t('appearance.editor.undo')" :title="t('appearance.editor.undo')" @click="travel(-1)"><Icon name="ph:arrow-u-up-left" /></button>
         <button type="button" class="btn btn-ghost" :disabled="!canRedo || saving" :aria-label="t('appearance.editor.redo')" :title="t('appearance.editor.redo')" @click="travel(1)"><Icon name="ph:arrow-u-up-right" /></button>

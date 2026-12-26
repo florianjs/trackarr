@@ -293,7 +293,7 @@ const { data: status } = await useFetch('/api/auth/status');
 const { data: paidInfo } = await useFetch('/api/payment/info');
 const priceList = computed(() =>
   (paidInfo.value?.options ?? [])
-    .map((o) => `${o.price} ${o.currency.toUpperCase()}`)
+    .map((o: { price: string; currency: string }) => `${o.price} ${o.currency.toUpperCase()}`)
     .join(' / ')
 );
 const { data: branding } = await useSharedFetch<{
