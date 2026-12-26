@@ -9,12 +9,19 @@ describe('messages kept above the latest page', () => {
   const held = [row('old', 1), row('gone', 2, release('gone')), row('kept', 3, release('kept')), row('text', 4)];
 
   it('drops an announcement the server no longer shows, even next to the page', () => {
-    expect(olderThanPage(held, [row('text', 4)], { kept: release('kept', null) })).toEqual([
+    expect(olderThanPage(held, [row('text', 4)], held[1]!.createdAt, { releases: { kept: release('kept', null) } })).toEqual([
       row('old', 1), row('kept', 3, release('kept', null)),
     ]);
   });
   it('drops every announcement when none is confirmed, and keeps texts', () => {
-    expect(olderThanPage(held, [row('text', 4)]).map((m) => m.id)).toEqual(['old']);
+    expect(olderThanPage(held, [row('text', 4)], held[1]!.createdAt).map((m) => m.id)).toEqual(['old']);
+  });
+  it('keeps announcements loaded while the refresh was running', () => {
+    expect(olderThanPage(held, [row('text', 4)], held[2]!.createdAt, { releases: { kept: release('kept') } })).toEqual(held.slice(0, 3));
+    expect(olderThanPage(held, [row('text', 4)])).toEqual(held.slice(0, 3));
+  });
+  it('drops all that was too far to check, so that it loads again', () => {
+    expect(olderThanPage(held, [row('text', 4)], held[1]!.createdAt, { releases: { kept: release('kept') }, releasesFrom: held[2]!.createdAt }).map((m) => m.id)).toEqual(['kept']);
   });
   it('keeps nothing above an empty page', () => {
     expect(olderThanPage(held, [])).toEqual([]);

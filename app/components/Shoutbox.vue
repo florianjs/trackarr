@@ -245,7 +245,7 @@ interface Feed {
   canReact: boolean;
   canModerate: boolean;
 }
-type FeedResponse = { version: string | null; releases?: Record<string, NonNullable<Shout['release']>> } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
+type FeedResponse = { version: string | null; releases?: Record<string, NonNullable<Shout['release']>>; releasesFrom?: string } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
 
 const MAX_LENGTH = 500;
 // On the home page every open dashboard polls: ask half as often there
@@ -350,12 +350,13 @@ async function loadFeed(initial: boolean) {
   const channelId = activeId.value;
   if (!channelId) return;
   const request = feedPoll.start();
+  const from = initial ? undefined : oldestRelease(feed.value?.messages);
   let data: FeedResponse;
   try {
     data = await $fetch<FeedResponse>(`/api/shoutbox/channels/${channelId}/messages`, {
       query: {
         v: initial || !version.value || Date.now()-lastFullFeed>60000 ? undefined : version.value,
-        from: initial ? undefined : oldestRelease(feed.value?.messages),
+        from,
       },
     });
   } catch (err) {
@@ -369,7 +370,7 @@ async function loadFeed(initial: boolean) {
   const unchanged = Boolean(data.version && data.version === version.value);
   if (!feedPoll.finish(request, unchanged) || channelId !== activeId.value || data.unchanged) return;
   lastFullFeed = Date.now();
-  const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages, data.releases) : [];
+  const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages, from, data) : [];
   feed.value = { ...data, messages: [...keepOlder, ...data.messages] };
   version.value = data.version;
   loadError.value = '';

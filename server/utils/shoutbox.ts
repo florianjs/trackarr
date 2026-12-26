@@ -180,19 +180,26 @@ async function shoutReleases(ids: string[], viewer: ShoutViewer) {
       ? { id: row.uploaderId, username: row.username } : null,
   }]));
 }
+const OLDER_RELEASES = 500;
+
 /**
  * Announcements still shown between two dates, by message. An open chat keeps
  * older messages than the latest page, so it asks which of these are current.
- * Beyond the newest 500, an announcement leaves the open chat until reloaded.
+ * With more than 500, releasesFrom is the date of the oldest one checked.
  */
 export async function olderReleases(channelId: string, from: Date, before: Date, viewer: ShoutViewer) {
   const { shoutMessages: m, torrents: t } = schema;
-  const rows = await db.select({ id: m.id, torrentId: t.id }).from(m).innerJoin(t, eq(t.id, m.torrentId))
+  const rows = await db.select({ id: m.id, torrentId: t.id, createdAt: m.createdAt }).from(m).innerJoin(t, eq(t.id, m.torrentId))
     .where(and(eq(m.channelId, channelId), gte(m.createdAt, from), lt(m.createdAt, before),
       isNull(m.deletedAt), eq(t.isActive, true), eq(t.isApproved, true)))
-    .orderBy(desc(m.createdAt)).limit(500);
+    .orderBy(desc(m.createdAt)).limit(OLDER_RELEASES + 1);
+  const more = rows.length > OLDER_RELEASES;
+  if (more) rows.pop();
   const releases = await shoutReleases(rows.map(row => row.torrentId), viewer);
-  return Object.fromEntries(rows.map(row => [row.id, releases.get(row.torrentId)]));
+  return {
+    releases: Object.fromEntries(rows.map(row => [row.id, releases.get(row.torrentId)])),
+    releasesFrom: more ? rows.at(-1)?.createdAt : undefined,
+  };
 }
 interface ShoutRelease { name: string; infoHash: string; uploader: { id: string; username: string } | null }
 

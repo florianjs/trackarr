@@ -38,6 +38,6 @@ export default defineEventHandler(async (event) => {
   const first = feed.messages[0]?.createdAt;
   return {
     version, ...feed,
-    releases: query.from && first ? await olderReleases(channel.id, new Date(query.from), first, viewer) : undefined,
+    ...(query.from && first ? await olderReleases(channel.id, new Date(query.from), first, viewer) : {}),
   };
 });
