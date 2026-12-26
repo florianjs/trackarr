@@ -75,7 +75,7 @@
         </p>
       </div>
 
-      <div v-if="error" class="text-red-400 text-sm">
+      <div v-if="error" class="text-danger text-sm">
         {{ error }}
       </div>
 
