@@ -27,4 +27,13 @@ describe('artwork UI review guards', () => {
     expect(modal).toContain('v-show="artworkRefreshAvailable || artworkApplying > 0"');
     expect(modal).toContain(':locked="isSaving || artworkApplying > 0"');
   });
+
+  it('discards a rejected preview and hides a failed scan’s potentially partial artwork count', async () => {
+    const [refresh, enrichment] = await Promise.all([
+      source('app/components/ArtworkRefreshButton.vue'),
+      source('app/components/admin/Enrichment.vue'),
+    ]);
+    expect(refresh).toMatch(/statusCode\s*===\s*409\)\s*resetPreview\(\)/);
+    expect(enrichment).toContain(`v-if="activeScan.state !== 'failed'">{{ t('enrichment.scanStatus.added'`);
+  });
 });

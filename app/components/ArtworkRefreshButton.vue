@@ -38,7 +38,7 @@
           <Icon :name="loading ? 'ph:circle-notch' : 'ph:check-bold'" :class="{ 'animate-spin': loading }" />
           {{ t('poster.refreshConfirm') }}
         </button>
-        <button type="button" class="btn btn-secondary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="preview = null">
+        <button type="button" class="btn btn-secondary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="resetPreview">
           {{ t('common.cancel') }}
         </button>
         <button v-if="previewImageFailed" type="button" class="btn btn-secondary !py-1.5 !px-3 text-xs" :disabled="loading || locked" @click="retryPreview">
@@ -109,8 +109,9 @@ async function confirm() {
       body: { token: preview.value.token },
     });
     emit('refreshed', result[props.kind]);
-    preview.value = null;
-  } catch {
+    resetPreview();
+  } catch (failure) {
+    if ((failure as { statusCode?: number }).statusCode === 409) resetPreview();
     error.value = t('poster.refreshUnavailable');
   } finally {
     setApplying(false);
@@ -120,8 +121,14 @@ async function confirm() {
 
 async function retryPreview() {
   if (loading.value || props.locked) return;
-  preview.value = null;
+  resetPreview();
   await inspect();
+}
+
+function resetPreview() {
+  preview.value = null;
+  previewImageLoaded.value = false;
+  previewImageFailed.value = false;
 }
 
 function markPreviewImage(event: Event, loaded: boolean) {

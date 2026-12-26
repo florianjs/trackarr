@@ -60,6 +60,7 @@ export interface ArtworkScan {
   state: ArtworkScanState;
   processed: number;
   total: number;
+  /** Recorded additions. A failed scan can have committed artwork before its last status write. */
   added: number;
   startedAt: string;
   finishedAt?: string;
