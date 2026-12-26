@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "guides": "Noticias y guías",
+    "guidesHint": "Publica noticias en el inicio y una guía para volver a compartir.",
+    "news": "Noticias",
+    "guide": "Guía",
+    "rescue": "Ayuda para compartir",
+    "rescueHint": "¿Conservas los archivos? Vuelve a compartirlos para que otros terminen su descarga.",
+    "mine": "Tu publicación",
+    "noCalls": "No hay solicitudes activas.",
+    "denied": "No tienes acceso a estas solicitudes.",
+    "fallback": "Idioma predeterminado",
+    "guideHelp": "Escribe la versión predeterminada de cada sección en uso. Se mostrará si falta una traducción. Se guardan ambas secciones.",
     "aurora": "Aurora",
     "citadel": "Ciudadela",
     "neon": "Neón",

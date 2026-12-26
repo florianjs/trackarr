@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { guidesSchema } from './guides';
 import { SCENES } from './scenes';
 import { questRulesSchema } from './quests';
 
 // Stable identifiers for settings, migrations and corresponding homepage blocks.
 // Only these plugins own a site_plugins row. Existing tools keep their settings.
-export const STORED_PLUGIN_IDS = ['polls', 'countdown', 'launch'] as const;
+export const STORED_PLUGIN_IDS = ['polls', 'countdown', 'launch', 'guides'] as const;
 export type StoredPluginId = typeof STORED_PLUGIN_IDS[number];
 export const INTEGRATED_PLUGIN_IDS = ['shoutbox', 'quests', 'watchlist', 'telegram', 'artwork'] as const;
 export type IntegratedPluginId = typeof INTEGRATED_PLUGIN_IDS[number];
@@ -100,6 +101,11 @@ export const SITE_PLUGINS = {
     storage: 'site_plugins', schema: countdown, requires: [], blocks: ['countdown'], jobs: [],
     permissions: { configure: 'admin', view: 'member', actions: {} },
   },
+  guides: {
+    version: 1, icon: 'book-open-text-duotone', title: 'plugins.guides', hint: 'plugins.guidesHint',
+    storage: 'site_plugins', schema: guidesSchema, requires: [], blocks: ['guides'], jobs: [],
+    permissions: { configure: 'admin', view: 'member', actions: {} },
+  },
   launch: {
     version: 1, icon: 'rocket-launch', title: 'plugins.launch', hint: 'plugins.launchHint',
     storage: 'site_plugins', schema: launch, requires: [], blocks: [], jobs: [],
@@ -153,7 +159,7 @@ export function activeLaunch(state: PluginState | undefined, now: number): Launc
     ? state.config : null;
 }
 
-export const pluginConfig = z.discriminatedUnion('id', [SITE_PLUGINS.polls.schema, SITE_PLUGINS.countdown.schema, SITE_PLUGINS.launch.schema]);
+export const pluginConfig = z.discriminatedUnion('id', [SITE_PLUGINS.polls.schema, SITE_PLUGINS.countdown.schema, SITE_PLUGINS.launch.schema, SITE_PLUGINS.guides.schema]);
 export type PluginConfig = z.infer<typeof pluginConfig>;
 const revision = z.number().int().min(0);
 export const pluginChange = z.discriminatedUnion('action', [
@@ -200,7 +206,11 @@ export function previewPluginBlocks(states: PluginState[], audience: PreviewAudi
   const blocks: PluginBlocks = {};
   for (const { enabled, config, revision } of states) {
     if (!enabled || SITE_PLUGINS[config.id].permissions.view !== audience) continue;
-    if (config.id !== 'polls' && Date.parse(config.endsAt) <= now) continue;
+    if ('endsAt' in config && Date.parse(config.endsAt) <= now) continue;
+    if (config.id === 'guides') {
+      if (config.home) blocks.guides = { config: { id: 'guides', home: config.home }, revision };
+      continue;
+    }
     blocks[config.id] = { config, revision };
   }
   return { audience, readOnly: true, blocks };

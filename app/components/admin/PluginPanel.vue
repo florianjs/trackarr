@@ -1,11 +1,14 @@
 <template>
   <section class="card" :data-plugin="id">
     <AdminPluginHeader :id="id" :enabled="!!state?.enabled" :configured="!!state" :busy="saving || open" @toggle="toggle">
+      <NuxtLink v-if="id === 'guides'" class="text-sm text-free hover:underline" to="/rescue">{{ t('plugins.rescue') }} ↗</NuxtLink>
       <button type="button" class="btn btn-secondary" :disabled="saving" :aria-expanded="open" @click="edit">
         {{ t(open ? 'common.cancel' : state ? 'common.edit' : 'plugins.setup') }}
       </button>
     </AdminPluginHeader>
-    <form v-if="open" class="border-t border-border p-5 grid gap-6 lg:grid-cols-2" @submit.prevent="configure">
+    <LazyAdminGuideEditor v-if="open && id === 'guides'" :initial="state?.config.id === 'guides' ? state.config : undefined"
+      :saving="saving" @submit-guide="save({ action: 'configure', revision: editingRevision, config: $event })" />
+    <form v-else-if="open" class="border-t border-border p-5 grid gap-6 lg:grid-cols-2" @submit.prevent="configure">
       <fieldset class="space-y-4 min-w-0" :disabled="saving">
         <label class="grid gap-1 text-sm">{{ t(id === 'polls' ? 'plugins.question' : 'plugins.title') }}
           <input v-model="title" required maxlength="160" class="input block w-full mt-2" />
@@ -109,6 +112,7 @@ function edit() {
   const config = props.state?.config;
   editingRevision.value = props.state?.revision ?? 0;
   replacePoll.value = false;
+  if (props.id === 'guides' || config?.id === 'guides') return;
   title.value = config?.id === 'polls' ? config.question : config?.title ?? '';
   choices.value = config?.id === 'polls' ? [...config.choices] : ['', ''];
   const time = new Date(config && config.id !== 'polls' ? config.endsAt : Date.now() + 7 * 86400000);
@@ -130,7 +134,7 @@ function reload() {
 }
 function configure() {
   const config = draft.value;
-  if (!config || (config.id !== 'polls' && Date.parse(config.endsAt) <= Date.now())) {
+  if (!config || ('endsAt' in config && Date.parse(config.endsAt) <= Date.now())) {
     failed.value = 'plugins.complete';
     return;
   }
@@ -139,7 +143,7 @@ function configure() {
 function toggle(enabled: boolean) {
   if (!props.state || open.value) return;
   if (!enabled && !window.confirm(t(props.id === 'launch' ? 'plugins.openNow' : 'plugins.hide'))) return;
-  if (enabled && props.state.config.id !== 'polls' && Date.parse(props.state.config.endsAt) <= Date.now()) {
+  if (enabled && 'endsAt' in props.state.config && Date.parse(props.state.config.endsAt) <= Date.now()) {
     failed.value = 'plugins.complete';
     return;
   }

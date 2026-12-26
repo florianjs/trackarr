@@ -27,6 +27,14 @@ These tools have no homepage block. Use the switches on the Plugins page.
 
 If a credential is removed while a switch is on, a warning shows what is missing. Turn off the switch to prevent work from resuming when the credential returns. Opening the plugin list never sends a test post or contacts TMDb.
 
+## News and guides
+
+In **News & guides**, edit the two sections independently. **News** is a member homepage block. Use the visual editor to place it. **Seeding & rescue** displays its own guide at `/rescue`, above the list on small screens. You can use either section alone.
+
+Choose the default language for each section, then add translations as needed. Select text and use the link button to add a site path or an HTTPS link. Remove a translation to fall back to the default. Save both sections together. Review before saving because changes to an enabled plugin take effect immediately. The preview uses fictional releases and cannot follow links or initiate a request.
+
+Pausing the plugin hides both articles and preserves their contents. The underlying rescue list remains available to signed-in members. It shows up to 20 active staff calls with the member's own uploads first. Link to `/rescue` from the site menu if you want a permanent shortcut.
+
 ## Editing safely
 
 The visual editor loads published polls and countdowns through an admin-only preview. It never requests ballots or vote totals. A visitor preview can only show a public launch page. The preview has no write operations. If a block fails to load, use its refresh button to retry.
