@@ -17,6 +17,7 @@ import {
 import { changeBonusPoints, type Tx } from './bonus';
 import {
   SETTINGS_KEYS,
+  questResumePreference,
   getSettingsFresh,
   getSettingFresh,
   setSetting,
@@ -180,21 +181,22 @@ export async function saveQuestSettings(
   if (stale) {
     throw createError({ statusCode: 409, message: 'Quest settings changed. Refresh and try again.' });
   }
+  const updatedAt = new Date();
   if (current !== 'off' && ('enabled' in input ? !input.enabled : input.mode === 'off')) {
-    await setSetting(SETTINGS_KEYS.STREAKS_RESUME_MODE, current, tx);
+    await setSetting(SETTINGS_KEYS.STREAKS_RESUME_MODE, current, tx, updatedAt);
   }
   if ('enabled' in input) {
     if (input.enabled !== (current !== 'off')) {
       const mode = input.enabled
-        ? resumeStreaksMode(await getSettingFresh(SETTINGS_KEYS.STREAKS_RESUME_MODE, tx))
+        ? resumeStreaksMode(await questResumePreference(tx))
         : 'off';
-      await setSetting(SETTINGS_KEYS.STREAKS_MODE, mode, tx);
+      await setSetting(SETTINGS_KEYS.STREAKS_MODE, mode, tx, updatedAt);
     }
     return getQuestSettings(tx);
   }
   const ladder = normalizeMilestoneLadder(input.ladder);
   await validateRewardAssignments(tx, { ladder });
-  await setSetting(SETTINGS_KEYS.STREAKS_MODE, input.mode, tx);
+  if (input.mode !== current) await setSetting(SETTINGS_KEYS.STREAKS_MODE, input.mode, tx, updatedAt);
   await setSetting(SETTINGS_KEYS.QUESTS_AUTO_CLAIM, String(input.autoClaim), tx);
   await setSetting(SETTINGS_KEYS.STREAK_THRESHOLD_SECONDS, String(input.thresholdSeconds), tx);
   await setSetting(SETTINGS_KEYS.STREAK_MILESTONE_LADDER, serializeMilestoneLadder(ladder), tx);
