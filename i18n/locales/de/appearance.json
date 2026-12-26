@@ -68,6 +68,7 @@
       "theme": "Design",
       "typography": "Typografie",
       "images": "Bilder",
+      "profiles": "Profilkosmetik",
       "login": "Anmeldeseite",
       "texts": "Texte",
       "layout": "Menüs und obere Leiste"
@@ -174,6 +175,9 @@
       "remove": "Entfernen",
       "formats": "PNG, JPEG oder WebP, max. 8 MB. Wird sofort gespeichert.",
       "failed": "Bild konnte nicht aktualisiert werden"
+    },
+    "profiles": {
+      "title": "Profilkosmetik", "hint": "Wähle aus, welche kosmetischen Elemente in Profilen erscheinen.", "saved": "Profilkosmetik gespeichert", "failed": "Profilkosmetik konnte nicht aktualisiert werden"
     },
     "login": {
       "layout": "Design",

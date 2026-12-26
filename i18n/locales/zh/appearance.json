@@ -68,6 +68,7 @@
       "theme": "主题",
       "typography": "字体排版",
       "images": "图片",
+      "profiles": "资料装饰",
       "login": "登录页",
       "texts": "文本",
       "layout": "菜单与顶部栏"
@@ -174,6 +175,9 @@
       "remove": "移除",
       "formats": "PNG、JPEG 或 WebP，最大 8 MB。立即保存。",
       "failed": "无法更新图片"
+    },
+    "profiles": {
+      "title": "资料装饰", "hint": "选择个人资料中显示的装饰。", "saved": "资料装饰已保存", "failed": "无法更新资料装饰"
     },
     "login": {
       "layout": "设计",

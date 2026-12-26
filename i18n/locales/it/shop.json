@@ -142,6 +142,9 @@
       }
     },
     "admin": {
+      "profileCosmetics": "Personalizzazione dei profili",
+      "profileCosmeticsHint": "Nasconde un tipo di elemento cosmetico dai profili senza rimuovere gli oggetti posseduti o le offerte del negozio.",
+      "profileCosmeticsOpen": "Gestisci in Aspetto",
       "title": "Bonus e negozio",
       "settings": "Regole di guadagno",
       "enabled": "Attiva il sistema bonus",

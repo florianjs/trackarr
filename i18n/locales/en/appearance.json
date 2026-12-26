@@ -68,6 +68,7 @@
       "theme": "Theme",
       "typography": "Typography",
       "images": "Images",
+      "profiles": "Profile cosmetics",
       "login": "Login page",
       "texts": "Texts",
       "layout": "Menus and top bar"
@@ -174,6 +175,12 @@
       "remove": "Remove",
       "formats": "PNG, JPEG or WebP, 8 MB max. Saved right away.",
       "failed": "Could not update the picture"
+    },
+    "profiles": {
+      "title": "Profile cosmetics",
+      "hint": "Choose which cosmetics appear on profiles.",
+      "saved": "Profile cosmetics saved",
+      "failed": "Could not update profile cosmetics"
     },
     "login": {
       "layout": "Design",

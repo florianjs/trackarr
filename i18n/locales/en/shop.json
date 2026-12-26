@@ -142,6 +142,9 @@
       }
     },
     "admin": {
+      "profileCosmetics": "Profile cosmetics",
+      "profileCosmeticsHint": "Hide a cosmetic type from member profiles without removing owned items or shop listings.",
+      "profileCosmeticsOpen": "Manage in Appearance",
       "title": "Bonus & shop",
       "settings": "Earning rules",
       "enabled": "Enable bonus system",

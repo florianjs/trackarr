@@ -82,6 +82,9 @@ export const SETTINGS_KEYS = {
   BONUS_MAX_SEEDING_TORRENTS: 'bonus_max_seeding_torrents',
   BONUS_POINTS_PER_UPLOAD: 'bonus_points_per_upload',
   BOUNTY_MIN_POINTS: 'bounty_min_points',
+  // JSON object of per-kind profile cosmetic visibility flags. Missing means
+  // every cosmetic remains visible, which preserves existing installations.
+  PROFILE_COSMETICS: 'profile_cosmetics',
   // Seed streaks & quests (issue #265)
   STREAKS_MODE: 'streaks_mode',
   QUESTS_AUTO_CLAIM: 'quests_auto_claim',

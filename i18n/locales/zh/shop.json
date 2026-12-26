@@ -142,6 +142,9 @@
       }
     },
     "admin": {
+      "profileCosmetics": "个人资料装饰",
+      "profileCosmeticsHint": "在成员资料中隐藏某类装饰，不会移除已拥有的物品或商店商品。",
+      "profileCosmeticsOpen": "在外观中管理",
       "title": "魔力值与商城",
       "settings": "获取规则",
       "enabled": "启用魔力值系统",
