@@ -34,3 +34,10 @@ export async function claimOwned(
 export async function releaseClaim(store: OwnedClaimStore, key: string, token: string): Promise<boolean> {
   return (await store.eval(RELEASE_SCRIPT, 1, key, token)) === 1;
 }
+
+const RENEW_SCRIPT = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end return 0`;
+
+/** Keeps a claim for ttlMs more. False when it expired or is someone else's: the caller must stop. */
+export async function renewClaim(store: OwnedClaimStore, key: string, token: string, ttlMs: number): Promise<boolean> {
+  return (await store.eval(RENEW_SCRIPT, 1, key, token, String(ttlMs))) === 1;
+}

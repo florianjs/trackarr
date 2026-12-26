@@ -26,7 +26,7 @@ The name, the category, the size and, if you choose it, the start of the descrip
 - A torrent waiting for approval is posted once a moderator approves it.
 - Torrents that were already on the site are not posted when you turn the bot on.
 - If Telegram refuses or cannot be reached, the panel shows why and the bot tries again. After more than 24 hours, a torrent is no longer posted.
-- Nothing is posted in panic mode or on a demo site.
+- Nothing is posted in panic mode or on a demo site, not even a test message. A message already on its way to Telegram when you turn panic mode on, turn the bot off or change the channel can still arrive.
 
 ## Privacy
 

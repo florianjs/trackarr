@@ -1,20 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ settings: new Map<string, string>(), rows: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ settings: new Map<string, string>(), rows: [] as unknown[], panic: false, failWrite: '' }));
 vi.mock('../server/db', () => {
   const chain: Record<string, unknown> = {};
   for (const key of ['select', 'from', 'leftJoin', 'where', 'orderBy']) chain[key] = () => chain;
+  const panicTable = { panic: true };
+  chain.from = (table: unknown) => (table === panicTable
+    ? { limit: async () => [{ isEncrypted: mocks.panic }] } : chain);
   chain.limit = async () => mocks.rows;
-  return { db: chain, schema: { torrents: {}, categories: {} } };
+  chain.transaction = async (run: (tx: unknown) => Promise<void>) => {
+    const before = new Map(mocks.settings);
+    try { await run(chain); } catch (error) { mocks.settings = before; throw error; }
+  };
+  return { db: chain, schema: { torrents: {}, categories: {}, panicState: panicTable } };
 });
 vi.mock('drizzle-orm', () => ({ and: vi.fn(), asc: vi.fn(), eq: vi.fn(), sql: vi.fn(() => ({})) }));
 vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: { TELEGRAM: 'telegram', TELEGRAM_STATE: 'telegram_state' },
   getSettingFresh: async (key: string) => mocks.settings.get(key) ?? null,
-  setSetting: async (key: string, value: string) => { mocks.settings.set(key, value); },
+  setSetting: async (key: string, value: string) => {
+    if (mocks.failWrite === key) throw new Error('write failed');
+    mocks.settings.set(key, value);
+  },
+  replaceSetting: async (key: string, previous: string, value: string) => {
+    if (mocks.settings.get(key) !== previous) return false;
+    mocks.settings.set(key, value);
+    return true;
+  },
 }));
 
-import { getTelegramState, postNewTorrents, sendTelegram, setTelegram } from '../server/utils/telegram';
+import { claimOwned, renewClaim, type OwnedClaimStore } from '../server/redis/claim';
+import { getTelegram, getTelegramState, postNewTorrents, sendTelegram, setTelegram, telegramBlocked } from '../server/utils/telegram';
 import { parseTelegram, telegramSchema, telegramText } from '../shared/utils/telegram';
 
 const TOKEN = '123456:secret-token';
@@ -29,6 +45,8 @@ const send = vi.fn();
 beforeEach(() => {
   mocks.settings.clear();
   mocks.rows = [];
+  mocks.panic = false;
+  mocks.failWrite = '';
   send.mockReset().mockImplementation(async () => answer(200, { ok: true }));
   vi.stubGlobal('fetch', send);
   vi.stubEnv('TELEGRAM_BOT_TOKEN', TOKEN);
@@ -63,13 +81,16 @@ it('continues at the torrent that failed, and waits when asked to', async () => 
   mocks.rows = [torrent('1'), torrent('2'), torrent('3')];
   send.mockImplementationOnce(async () => answer(200, {}))
     .mockImplementationOnce(async () => answer(429, { description: 'Too Many Requests', parameters: { retry_after: 30 } }));
-  const now = Date.now();
-  expect(await postNewTorrents(now)).toBe(1);
+  let now = Date.now();
+  const run = () => postNewTorrents(undefined, () => now);
+  expect(await run()).toBe(1);
   expect(await getTelegramState()).toMatchObject({ id: '1', error: 'Telegram answered 429: Too Many Requests', pauseUntil: now + 30_000 });
-  expect(await postNewTorrents(now + 10_000)).toBe(0);
+  now += 10_000;
+  expect(await run()).toBe(0);
   expect(send).toHaveBeenCalledTimes(2);
   mocks.rows = [torrent('2'), torrent('3')];
-  expect(await postNewTorrents(now + 31_000)).toBe(2);
+  now += 21_000;
+  expect(await run()).toBe(2);
   expect(await getTelegramState()).toMatchObject({ id: '3', error: null });
 });
 
@@ -95,4 +116,93 @@ it('stays silent when off or without a token, and never shows the token', async 
   expect(JSON.stringify(await sendTelegram('@my_channel', 'x'))).not.toContain(TOKEN);
   send.mockImplementationOnce(async () => answer(404, { description: `no bot${TOKEN}` }));
   expect(JSON.stringify(await sendTelegram('@my_channel', 'x'))).not.toContain(TOKEN);
+});
+
+describe('while a run is posting', () => {
+  // What happens elsewhere while Telegram answers the first message
+  const during = (change: () => unknown) => send.mockImplementationOnce(async () => {
+    vi.advanceTimersByTime(1000);
+    await change();
+    return answer(200, {});
+  });
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await setTelegram(on);
+    mocks.rows = [torrent('1'), torrent('2'), torrent('3')];
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('stops when panic mode is turned on', async () => {
+    during(() => { mocks.panic = true; });
+    expect(await postNewTorrents()).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await telegramBlocked()).toMatch(/panic/);
+  });
+
+  it('stops when the bot is turned off', async () => {
+    during(() => setTelegram({ ...on, enabled: false }));
+    await postNewTorrents();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the start of a new channel alone', async () => {
+    during(() => setTelegram({ ...on, channel: '@other_channel' }));
+    await postNewTorrents();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await getTelegramState()).toMatchObject({ id: '', sentAt: null });
+    // The same when that message is refused
+    await setTelegram(on);
+    send.mockImplementationOnce(async () => {
+      vi.advanceTimersByTime(1000);
+      await setTelegram({ ...on, channel: '@third_channel' });
+      return answer(429, { parameters: { retry_after: 30 } });
+    });
+    await postNewTorrents();
+    expect(await getTelegramState()).toMatchObject({ id: '', error: null, pauseUntil: 0 });
+  });
+
+  it('stops when another node took over', async () => {
+    const keep = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+    expect(await postNewTorrents(keep)).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the wait from the refusal, not from the start of the run', async () => {
+    let now = Date.now();
+    const started = now;
+    send.mockImplementationOnce(async () => {
+      now += 50_000;
+      return answer(429, { parameters: { retry_after: 30 } });
+    });
+    await postNewTorrents(undefined, () => now);
+    expect((await getTelegramState())?.pauseUntil).toBe(started + 80_000);
+  });
+});
+
+it('changes the channel and its start together, or not at all', async () => {
+  await setTelegram(on);
+  mocks.rows = [torrent('1')];
+  await postNewTorrents();
+  mocks.failWrite = 'telegram';
+  await expect(setTelegram({ ...on, channel: '@other_channel' })).rejects.toThrow();
+  expect((await getTelegram()).channel).toBe('@my_channel');
+  expect((await getTelegramState())?.id).toBe('1');
+});
+
+it('posts nothing on a demo site', async () => {
+  expect(await telegramBlocked()).toBeNull();
+  vi.stubEnv('TRACKARR_DEMO', 'true');
+  expect(await telegramBlocked()).toMatch(/demo/);
+});
+
+it('renews a claim only for its owner', async () => {
+  const held = new Map<string, string>();
+  const store: OwnedClaimStore = {
+    set: async (key, value) => (held.has(key) ? null : (held.set(key, value), 'OK')),
+    eval: async (_script, _keys, key, token) => (held.get(key!) === token ? 1 : 0),
+  };
+  expect(await claimOwned(store, 'k', 1000, 'a')).toBe('a');
+  expect(await renewClaim(store, 'k', 'a', 1000)).toBe(true);
+  held.set('k', 'b');
+  expect(await renewClaim(store, 'k', 'a', 1000)).toBe(false);
 });
