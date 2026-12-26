@@ -50,6 +50,7 @@ const pauseMessage = {
   shoutbox: 'plugins.pauseChat', quests: 'plugins.pauseQuests', watchlist: 'plugins.pauseWatchlist',
   telegram: 'plugins.pauseTelegram', artwork: 'enrichment.scanStatus.pauseHint',
 };
+const { describe } = usePluginImpact();
 const saving = ref(false);
 const failed = ref('');
 
@@ -60,10 +61,15 @@ function reload() {
 
 async function toggle(enabled: boolean) {
   if (saving.value || props.pending || (!props.state.available && (enabled || !canPause.value))) return;
-  if (!enabled && !window.confirm(t(pauseMessage[id.value]))) return;
+  const { state } = props;
   saving.value = true;
   try {
-    const { state } = props;
+    if (!enabled) {
+      const question = t(pauseMessage[id.value]);
+      // Telegram and artwork only run in the background: no page shows them.
+      const shown = id.value !== 'telegram' && id.value !== 'artwork';
+      if (!window.confirm(shown ? await describe(id.value, question) : question)) return;
+    }
     if (id.value === 'telegram') {
       if (enabled) {
         const { config, version } = await $fetch('/api/admin/telegram');

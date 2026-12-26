@@ -67,7 +67,8 @@ import { LAUNCH_COLORS, pluginConfig, type Launch, type StoredPluginId, type Plu
 
 const props = defineProps<{ id: StoredPluginId; state?: PluginState }>();
 const emit = defineEmits<{ changed: [state: PluginState]; reload: [] }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { read, describe } = usePluginImpact();
 const { data: site } = await useSharedFetch<{ siteName: string }>('/api/branding');
 const { data: registration } = props.id === 'launch'
   ? await useFetch('/api/auth/status') : { data: ref(null) };
@@ -90,19 +91,24 @@ const glass = ref(false);
 const local = ref<{ url: string; video: boolean }>();
 const replacePoll = ref(false);
 const editingRevision = ref(0);
+// The date field stops at the minute. Until it is edited, keep the stored time.
+const loaded = ref({ field: '', endsAt: '' });
+const endsAt = computed(() => {
+  if (loaded.value.endsAt && date.value === loaded.value.field) return loaded.value.endsAt;
+  const time = new Date(date.value);
+  return Number.isFinite(time.getTime()) ? time.toISOString() : '';
+});
 const launchPreview = computed<Launch>(() => ({
   id: 'launch', title: title.value.trim() || t('plugins.launch'), design: design.value, reservations: reservations.value,
   media: media.value, focus: file.value || media.value ? focus.value : undefined,
   color: ['solid', 'gradient'].includes(design.value) ? color.value : undefined,
   colorEnd: design.value === 'gradient' ? colorEnd.value : undefined, glass: glass.value || undefined,
-  endsAt: date.value && Number.isFinite(Date.parse(date.value)) ? new Date(date.value).toISOString() : new Date(0).toISOString(),
+  endsAt: endsAt.value || new Date(0).toISOString(),
 }));
 const draft = computed(() => {
-  const time = new Date(date.value);
-  const endsAt = Number.isFinite(time.getTime()) ? time.toISOString() : '';
   const config = props.id === 'polls' ? { id: props.id, question: title.value, choices: choices.value }
-    : props.id === 'launch' ? { ...launchPreview.value, title: title.value, endsAt }
-      : { id: props.id, title: title.value, endsAt };
+    : props.id === 'launch' ? { ...launchPreview.value, title: title.value, endsAt: endsAt.value }
+      : { id: props.id, title: title.value, endsAt: endsAt.value };
   return pluginConfig.safeParse(config).data;
 });
 function edit() {
@@ -120,6 +126,7 @@ function edit() {
   choices.value = config?.id === 'polls' ? [...config.choices] : ['', ''];
   const time = new Date(config && config.id !== 'polls' ? config.endsAt : Date.now() + 7 * 86400000);
   date.value = new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  loaded.value = { field: date.value, endsAt: config && config.id !== 'polls' ? config.endsAt : '' };
   if (config?.id === 'launch') {
     color.value = config.color ?? LAUNCH_COLORS[0];
     colorEnd.value = config.colorEnd ?? LAUNCH_COLORS[1];
@@ -139,22 +146,39 @@ function saveSponsor(config: Sponsor, media?: File) {
   file.value = media;
   void save({ action: 'configure', revision: editingRevision.value, config });
 }
-function configure() {
+async function configure() {
   const config = draft.value;
   if (!config || ('endsAt' in config && Date.parse(config.endsAt) <= Date.now())) {
     failed.value = 'plugins.complete';
     return;
   }
+  const current = props.state?.config;
+  if (config.id === 'launch' && props.state?.enabled && current?.id === 'launch'
+    && Date.parse(current.endsAt) !== Date.parse(config.endsAt)) {
+    saving.value = true;
+    const impact = await read('launch');
+    saving.value = false;
+    const known = impact ? t('plugins.pending', { count: impact.pending ?? 0 }) : t('plugins.impactUnknown');
+    const opens = new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(config.endsAt));
+    // Asked even at zero: an account can still be reserved before the save.
+    if (!window.confirm(t('plugins.moveDate', { date: opens }) + '\n\n' + known)) return;
+  }
   void save({ action: 'configure', revision: editingRevision.value, config, replacePoll: replacePoll.value });
 }
-function toggle(enabled: boolean) {
-  if (!props.state || open.value) return;
-  if (!enabled && !window.confirm(t(props.id === 'launch' ? 'plugins.openNow' : 'plugins.hide'))) return;
+async function toggle(enabled: boolean) {
+  if (!props.state || open.value || saving.value) return;
+  const { revision } = props.state;
+  if (!enabled) {
+    saving.value = true;
+    const question = await describe(props.id, t(props.id === 'launch' ? 'plugins.openNow' : 'plugins.hide'));
+    saving.value = false;
+    if (!window.confirm(question)) return;
+  }
   if (enabled && 'endsAt' in props.state.config && Date.parse(props.state.config.endsAt) <= Date.now()) {
     failed.value = 'plugins.complete';
     return;
   }
-  void save({ action: 'toggle', id: props.id, revision: props.state.revision, enabled });
+  void save({ action: 'toggle', id: props.id, revision, enabled });
 }
 async function save(body: PluginChange) {
   if (saving.value) return;

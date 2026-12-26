@@ -62,7 +62,7 @@
             class="[&>p]:inline [&>p]:m-0"
             v-html="branding?.footerText || `© ${new Date().getFullYear()} ${branding?.siteName || 'Trackarr'}`"
           />
-          <span v-if="footerTagline" class="text-text-muted/80">{{ footerTagline }}</span>
+          <span v-if="footerTagline" class="text-text-muted">{{ footerTagline }}</span>
         </div>
         <div class="flex flex-wrap items-center gap-4" :style="{ fontSize: `${footerIconSize}px` }">
           <NuxtLink v-if="branding?.artworkCreditsVisible" to="/credits" class="text-xs underline underline-offset-2 hover:text-text-primary">{{ t('creditsPage.title') }}</NuxtLink>

@@ -190,6 +190,14 @@ export interface IntegratedPluginState {
   rewards?: 'full' | 'trophies_only' | null;
 }
 
+/** What turning a plugin off changes for members */
+export interface PluginImpact {
+  home: boolean;
+  pages: Pick<import('./sitePages').PageDraft, 'slug' | 'titles' | 'fallback'>[];
+  /** Launch only: accounts reserved and not opened yet */
+  pending?: number;
+}
+
 export interface PollResults {
   counts: number[];
   mine: number | null;

@@ -13,6 +13,8 @@ Use **Edit** beside either switch for its detailed settings. Both admin screens 
 
 Quests require trophies. If bonus points are disabled, only trophy rewards are available. Turning quests back on restores the last active mode. An older installation already set to off resumes in full mode if it has no saved preference.
 
+Before turning a feature off, the confirmation lists where members see it: the homepage, published pages and the menu. Pages with a visibility condition on that feature are listed too. For the launch page, it shows how many reservations are pending. Changing the opening date asks for the same confirmation.
+
 A pause stops new quest activity when each tracker receives the settings update. If that notification is missed, a healthy tracker refreshes settings every 30 seconds. Activity already accepted by the tracker still counts, even when it reaches the database after the pause.
 
 New requests check the database. An open chat clears at its next visible poll. A quiet homepage may wait up to 24 seconds between polls. A background tab waits until it is visible again. Public menu hints can lag a remote change by two seconds. Reload to see changes to a menu already on screen.

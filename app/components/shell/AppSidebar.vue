@@ -171,7 +171,7 @@ function isActive(item: MenuItem): boolean {
 
 .admin-sidebar .brand { height:66px; padding-inline:13px }
 .admin-mark { color:var(--site-tone); font-size:26px; display:flex }
-.admin-label { color:var(--site-tone); background:rgb(var(--free)/.14); padding:3px 7px; border-radius:6px; font-size:12px; line-height:1.4; font-weight:600 }
+.admin-label { color:var(--site-tone); background:rgb(var(--free)/.1); padding:3px 7px; border-radius:6px; font-size:12px; line-height:1.4; font-weight:600 }
 @media(min-width:1024px) { .compact .admin-label { display:none } }
 
 .brand .brand-name.trackarr-name { font-size:21px }
@@ -183,7 +183,7 @@ function isActive(item: MenuItem): boolean {
 .admin-sidebar nav li a { padding:8px 12px; gap:12px; border-radius:9px; color:rgb(var(--ink-2)); line-height:20px; font-weight:500 }
 .admin-sidebar nav li a:hover { color:rgb(var(--ink)) }
 .admin-sidebar nav li a .iconify { font-size:19px; color:inherit }
-.admin-sidebar nav li a[aria-current=page] { background:rgb(var(--free)/.16); color:var(--site-tone); font-weight:600 }
+.admin-sidebar nav li a[aria-current=page] { background:rgb(var(--free)/.11); color:var(--site-tone); font-weight:600 }
 .admin-sidebar .version { padding-block:8px }
 @media(min-width:1024px) and (max-height:920px) {
   .admin-sidebar nav > div+div { margin-top:12px }
