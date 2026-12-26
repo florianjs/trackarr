@@ -51,6 +51,14 @@ Use **Pages** in the visual editor or under **Administration**. Choose **Create*
 
 A site can have 50 unarchived pages and each can have 12 blocks. Text and release lists can repeat. Other blocks use their existing site-wide settings and can appear once per page. Publishing an online members block enables the existing two-minute site presence window, even if the homepage has no online block. The recording switch refreshes within 15 seconds. Names respect profile privacy and member blocks. Removing access takes effect on the next request.
 
+### Move a page to another site
+
+**Export** downloads the page open in the editor as a JSON file, unsaved changes included. On another site, or on the same one, **Import** opens it as a new draft. Nothing is saved until you choose **Save draft** or **Publish**, and no existing page is replaced. If the address is taken, a number is added.
+
+The file holds the address, titles, menu label, texts in every language, access, scene, blocks and their conditions. Read it before sharing it: texts written for staff are in it. It never holds what the blocks display, such as guides, polls, chat or the sponsor, which stay on each site. Categories differ between sites, so release lists arrive without them and the editor tells you how many to set.
+
+Each block is checked like in the editor. Blocks this version cannot show are left out and counted. A block whose tool is off stays in place and is marked as disabled. Importing never turns a tool on.
+
 ### Release lists
 
 Choose categories and optionally limit results to the last seven days or names containing 4K or 2160p. A category includes its children. Each selection reads up to 60 recent eligible releases. The most and least seeded options rank that selection using current swarm counts. Choose 5 to 20 results, list or poster view, and which details to display. Lists with identical filters share a read within the current request.

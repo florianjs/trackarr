@@ -112,6 +112,12 @@
     "cinema": "电影",
     "community": "社区",
     "draft": "草稿",
+    "file": {
+      "opened": "页面已作为新草稿打开。请检查后保存或发布。",
+      "invalid": "此文件不是页面。请选择由相同或更早版本的 Trackarr 从此处导出的文件。",
+      "skipped": "此版本无法显示而略过的区块：{count}",
+      "categories": "需要选择本站分类的资源列表：{count}"
+    },
     "duplicate": "创建副本",
     "save": "保存草稿",
     "slug": "网址",
