@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "solid": "Einfarbig",
+    "gradient": "Verlauf",
+    "glass": "Milchglas",
+    "color": "Farbe",
+    "colorEnd": "Zweite Farbe",
+    "media": "Bild oder Video",
+    "mediaHint": "JPEG, PNG, WebP, MP4 oder WebM, bis 10 MB. Die Datei wird bei Aktivierung öffentlich. Videos laufen stumm. Als Ersatz dient das gewählte Motiv.",
+    "badMedia": "Prüfe Format und Größe oder wähle eine andere Datei.",
+    "focus": "Horizontale Position",
+    "playVideo": "Video abspielen",
+    "pauseVideo": "Video pausieren",
     "watchlist": "Private Merklisten",
     "watchlistHint": "Mitglieder können Torrents speichern, Uploadern folgen und einen privaten RSS-Feed abonnieren.",
     "pauseWatchlist": "Merklisten und RSS-Feeds pausieren? Einträge und Abos bleiben erhalten.",

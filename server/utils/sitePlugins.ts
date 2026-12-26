@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { panicState, pollVotes, sitePlugins, users } from '../db/schema';
+import { panicState, pollVotes, sitePlugins, uploads, users } from '../db/schema';
 import { PANIC_LOCK_ID, decryptJsonOrKeep, decryptOrKeep, encrypt, encryptJson } from './panic';
 import type { PanicTx } from './panicRun';
 import {
@@ -52,7 +52,7 @@ function conflict(): never {
   throw createError({ statusCode: 409, message: 'Plugin changed. Reload and try again.' });
 }
 
-export async function saveSitePlugin(change: PluginChange) {
+export async function saveSitePlugin(change: PluginChange, upload?: typeof uploads.$inferInsert) {
   checkRegistry();
   const id = change.action === 'toggle' ? change.id : change.config.id;
   return db.transaction(async tx => {
@@ -66,7 +66,18 @@ export async function saveSitePlugin(change: PluginChange) {
     if (next.config.id !== 'polls' && next.enabled && Date.parse(next.config.endsAt) <= Date.now()) {
       throw createError({ statusCode: 400, message: 'Choose a future date' });
     }
-    if (id === 'launch' && current?.enabled) {
+    if (next.config.id === 'launch') {
+      const previous = current?.config.id === 'launch' ? current.config.media : undefined;
+      if (upload) {
+        if (next.config.media !== upload.name) conflict();
+        await tx.insert(uploads).values(upload);
+      } else if (next.config.media && next.config.media !== previous) {
+        throw createError({ statusCode: 400, message: 'Upload a launch background first' });
+      }
+      if (previous && previous !== next.config.media) await tx.delete(uploads).where(eq(uploads.name, previous));
+    }
+    if (next.config.id === 'launch' && current?.enabled && current.config.id === 'launch'
+      && (!next.enabled || current.config.endsAt !== next.config.endsAt)) {
       // Moving a launch only affects accounts that have never opened.
       const now = Date.now();
       const scheduled = activeLaunch(next, now);

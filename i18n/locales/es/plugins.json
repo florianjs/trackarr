@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "solid": "Liso",
+    "gradient": "Degradado",
+    "glass": "Vidrio esmerilado",
+    "color": "Color",
+    "colorEnd": "Segundo color",
+    "media": "Imagen o vídeo",
+    "mediaHint": "JPEG, PNG, WebP, MP4 o WebM, hasta 10 MB. El archivo será público al activar la página. Los vídeos se reproducen sin sonido. Se usará el tema como alternativa.",
+    "badMedia": "Comprueba el formato y tamaño o elige otro archivo.",
+    "focus": "Posición horizontal",
+    "playVideo": "Reproducir vídeo",
+    "pauseVideo": "Pausar vídeo",
     "watchlist": "Listas de seguimiento",
     "watchlistHint": "Cada miembro puede guardar torrents, seguir a quienes los suben y suscribirse a un canal RSS privado.",
     "pauseWatchlist": "¿Pausar las listas y los canales RSS? Se conservarán los favoritos y las suscripciones.",

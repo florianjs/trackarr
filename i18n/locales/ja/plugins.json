@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "solid": "単色",
+    "gradient": "グラデーション",
+    "glass": "すりガラス",
+    "color": "色",
+    "colorEnd": "2 色目",
+    "media": "画像または動画",
+    "mediaHint": "JPEG、PNG、WebP、MP4、WebM（最大10 MB）。有効化するとファイルが公開されます。動画は無音で再生され、再生できない場合は選択した背景が表示されます。",
+    "badMedia": "ファイル形式とサイズを確認するか、別のファイルを選択してください。",
+    "focus": "水平位置",
+    "playVideo": "動画を再生",
+    "pauseVideo": "動画を一時停止",
     "watchlist": "ウォッチリスト",
     "watchlistHint": "メンバーはトレントの保存、投稿者のフォロー、非公開 RSS フィードの購読ができます。",
     "pauseWatchlist": "ウォッチリストと RSS を一時停止しますか？保存した項目とフォローは保持されます。",
