@@ -1,0 +1,79 @@
+{
+  "home": {
+    "cpu": 10.9,
+    "queries": 15,
+    "html": 97.4,
+    "gzip": 21.2,
+    "calls": 1
+  },
+  "torrents": {
+    "cpu": 14.6,
+    "queries": 13,
+    "html": 149.5,
+    "gzip": 27.5,
+    "calls": 3
+  },
+  "torrent": {
+    "cpu": 12.5,
+    "queries": 13,
+    "html": 114.5,
+    "gzip": 23.8,
+    "calls": 4
+  },
+  "page: text": {
+    "cpu": 7.9,
+    "queries": 10,
+    "html": 63,
+    "gzip": 15.2,
+    "calls": 1
+  },
+  "page: releases": {
+    "cpu": 9.2,
+    "queries": 11,
+    "html": 74.7,
+    "gzip": 16.7,
+    "calls": 1
+  },
+  "page: polls": {
+    "cpu": 9.1,
+    "queries": 18,
+    "html": 67.7,
+    "gzip": 16.2,
+    "calls": 1
+  },
+  "page: countdown": {
+    "cpu": 9.4,
+    "queries": 18,
+    "html": 67.6,
+    "gzip": 16.2,
+    "calls": 1
+  },
+  "page: guides": {
+    "cpu": 9.1,
+    "queries": 18,
+    "html": 67.4,
+    "gzip": 16.3,
+    "calls": 1
+  },
+  "page: quests": {
+    "cpu": 11.7,
+    "queries": 24,
+    "html": 92.9,
+    "gzip": 20.5,
+    "calls": 1
+  },
+  "page: shoutbox": {
+    "cpu": 8.8,
+    "queries": 11,
+    "html": 69.3,
+    "gzip": 16.4,
+    "calls": 3
+  },
+  "page: online": {
+    "cpu": 8,
+    "queries": 10,
+    "html": 63.9,
+    "gzip": 15.5,
+    "calls": 2
+  }
+}

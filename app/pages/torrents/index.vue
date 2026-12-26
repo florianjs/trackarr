@@ -207,6 +207,7 @@ const categories = computed(() => sharedCategories.value ?? []);
 const { data, refresh, pending, error } = await useFetch<{ data: TorrentRow[]; pagination: Pagination }>(
   '/api/torrents',
   {
+    $fetch: usePageFetch(),
     query: computed(() => {
       const [sortBy, order] = sort.value.split(':');
       return {

@@ -1,10 +1,13 @@
+import type { H3Event } from 'h3';
 import { and, desc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { categories, torrents as t } from '../db/schema';
 import { getStatsMany } from '../redis/cache';
 import { getIntegratedPluginSettings } from './integratedPlugins';
 import { listSitePlugins } from './sitePlugins';
-import { pageSponsor } from './sponsor';
+import { requireAuthSession } from './adminAuth';
+import { publishedPage } from './sitePages';
+import { pageSponsor, sponsorViewer } from './sponsor';
 import type { SponsorAudience } from '../../shared/utils/sponsor';
 import { pageLists, type ListFilter } from './pageLists';
 import { previewPluginBlocks } from '../../shared/utils/sitePlugins';
@@ -50,4 +53,11 @@ export async function pageView(page: PageDraft, viewer: SponsorAudience, preview
     }
   }
   return { page, ...results, disabled, sponsor };
+}
+
+/** A published page for the member of this request, from its route or while it renders */
+export async function readPage(event: H3Event, slug: string) {
+  const { user } = await requireAuthSession(event);
+  const viewer = sponsorViewer(event, user);
+  return pageView(await publishedPage(slug, viewer.role, user.id), viewer);
 }

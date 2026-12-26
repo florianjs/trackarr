@@ -1,3 +1,5 @@
+import type { H3Event } from 'h3';
+import type { z } from 'zod';
 import { catalogPage, newestForMember } from '../../utils/catalogPage';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { versionCounts } from '../../utils/releaseVersions';
@@ -10,12 +12,15 @@ import { validateQuery, torrentQuerySchema } from '../../utils/schemas';
 import { escapeLike } from '../../utils/validation';
 import { listCountKey, listCounts } from '../../utils/torrentListCount';
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler((event) => listTorrents(event, () => validateQuery(event, torrentQuerySchema)));
+
+/** The list for the member of this request, from its route or while the page renders */
+export async function listTorrents(event: H3Event, readQuery: () => z.output<typeof torrentQuerySchema>) {
   // Require authentication
   const { user } = await requireAuthSession(event);
 
   // Validate query parameters with Zod
-  const query = validateQuery(event, torrentQuerySchema);
+  const query = readQuery();
 
   const offset = (query.page - 1) * query.limit;
 
@@ -171,4 +176,4 @@ export default defineEventHandler(async (event) => {
       pages: Math.ceil(total / query.limit),
     },
   };
-});
+}

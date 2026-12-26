@@ -51,3 +51,20 @@ Every parameter and the load model are described in `tests/load/README.md`.
 | Containers | none killed for memory |
 
 A run only counts if the load generator had CPU to spare: its own usage is printed next to the results.
+
+## Cost of a page
+
+For contributors: a second command measures what one page costs, on your computer, with Docker. It starts its own database, cache and server, fills them with the same content every time, and removes them at the end.
+
+```bash
+npm run build
+npm run test:pages
+```
+
+It covers the home page, the torrent list, a torrent page, and one custom page per block, plugins included. For each one it prints the CPU time of the server, the size of the HTML, the SQL queries, and the API calls the browser makes once the page is open (Chrome is needed for those, `CHROME_PATH` tells where it is).
+
+The reference is in `tests/page-cost/budget.json`. Every pull request is compared to it: one more SQL query or API call, or a page more than 5 % heavier, fails the check. The CPU time depends on the machine, so it is only shown.
+
+- `npm run test:pages -- --queries torrents` lists the SQL of one page.
+- `npm run test:pages -- --write` replaces the reference. Commit it with the change that explains it.
+- `npm run test:pages -- --app ../other-folder` measures the build of another folder, to compare two versions on the same machine.
