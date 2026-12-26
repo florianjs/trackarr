@@ -60,7 +60,7 @@ export const SITE_PLUGINS = {
   shoutbox: {
     version: 1, icon: 'chats-circle-duotone', title: 'shoutbox.title', hint: 'shoutbox.admin.enabledHint',
     path: '/admin/shoutbox', storage: 'settings', schema: z.object({ enabled: z.boolean() }).strict(),
-    requires: [], blocks: ['shoutbox'], jobs: [],
+    requires: [], blocks: ['shoutbox'], jobs: ['shout-releases'],
     permissions: { configure: 'admin', view: 'member', actions: { post: 'member', moderate: 'moderator' } },
   },
   quests: {

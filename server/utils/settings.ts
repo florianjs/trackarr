@@ -101,6 +101,8 @@ export const SETTINGS_KEYS = {
   WATCHLIST_ENABLED: 'watchlist_enabled',
   SHOUTBOX_ENABLED: 'shoutbox_enabled',
   SHOUTBOX_SEEDED: 'shoutbox_seeded',
+  // JSON: the channel where new torrents are announced, and since when
+  SHOUTBOX_RELEASES: 'shoutbox_releases',
   // Moderation safeguards (on by default)
   SLUR_FILTER_ENABLED: 'slur_filter_enabled',
   SLUR_FILTER_WORDS: 'slur_filter_words', // extra words, one per line

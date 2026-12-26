@@ -1215,12 +1215,14 @@ export const shoutMessages = pgTable(
     body: text('body').notNull(),
     // The message this one answers, in the same channel
     replyTo: text('reply_to').references((): AnyPgColumn => shoutMessages.id, { onDelete: 'set null' }),
+    // Announcement of a new torrent: its name and uploader are read when shown
+    torrentId: text('torrent_id').references(() => torrents.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     // Soft delete: the line stays, the text is never sent again
     deletedAt: timestamp('deleted_at'),
     deletedBy: text('deleted_by'),
   },
-  (table) => [index('shout_messages_reply_idx').on(table.replyTo).where(sql`${table.replyTo} is not null`), index('shout_messages_channel_idx').on(table.channelId, table.createdAt)]
+  (table) => [uniqueIndex('shout_messages_torrent_idx').on(table.torrentId).where(sql`${table.torrentId} is not null`), index('shout_messages_reply_idx').on(table.replyTo).where(sql`${table.replyTo} is not null`), index('shout_messages_channel_idx').on(table.channelId, table.createdAt)]
 );
 
 export const shoutReactions = pgTable(

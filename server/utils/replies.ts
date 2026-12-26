@@ -34,9 +34,9 @@ export async function checkCommentReply(torrentId: string, replyTo?: string | nu
 export async function checkShoutReply(channelId: string, replyTo?: string | null) {
   if (!replyTo) return;
   const row = await db.query.shoutMessages.findFirst({
-    where: and(eq(shoutMessages.id, replyTo), eq(shoutMessages.channelId, channelId)), columns: { deletedAt: true },
+    where: and(eq(shoutMessages.id, replyTo), eq(shoutMessages.channelId, channelId)), columns: { deletedAt: true, torrentId: true },
   });
-  requireOriginal(row?.deletedAt ? undefined : row);
+  requireOriginal(row?.deletedAt || row?.torrentId ? undefined : row);
 }
 
 // ---- What a page of replies shows of their originals, read at display time:
@@ -74,6 +74,8 @@ export async function shoutQuotes(rows: { replyTo: string | null }[]) {
   if (!ids.length) return new Map<string, Quote>();
   return byId(await db.select({
     id: shoutMessages.id, userId: users.id, username: users.username,
-    text: sql<string | null>`case when ${shoutMessages.deletedAt} is null then ${shoutMessages.body} end`,
+    // Announcements take no reply. One accepted by an older version shows no
+    // torrent name, since the torrent may have been withdrawn.
+    text: sql<string | null>`case when ${shoutMessages.deletedAt} is null and ${shoutMessages.torrentId} is null then ${shoutMessages.body} end`,
   }).from(shoutMessages).innerJoin(users, eq(users.id, shoutMessages.userId)).where(inArray(shoutMessages.id, ids)));
 }

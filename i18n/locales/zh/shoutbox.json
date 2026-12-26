@@ -37,10 +37,17 @@
       "label": "群聊区",
       "description": "在群聊区被禁言的会员"
     },
+    "release": {
+      "by": "新种子：{torrent}，由 {uploader} 上传",
+      "new": "新种子：{torrent}"
+    },
     "admin": {
       "settings": "群聊区",
       "enabled": "启用群聊区",
       "enabledHint": "关闭后，群聊区将对会员隐藏（菜单、首页），其消息会被保留。",
+      "releases": "在此频道公布新种子",
+      "releasesOff": "不公布",
+      "releasesHint": "每个种子一条消息，在审核通过后一分钟内发布，批量审核时可能需要几分钟。如果会员的上传记录为私密，则不显示其名称。暂停期间发布的种子不会补发。",
       "channels": "频道",
       "addChannel": "新建频道",
       "editChannel": "编辑频道",

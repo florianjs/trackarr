@@ -37,10 +37,17 @@
       "label": "Shoutbox",
       "description": "Members muted in the shoutbox"
     },
+    "release": {
+      "by": "New: {torrent}, uploaded by {uploader}",
+      "new": "New: {torrent}"
+    },
     "admin": {
       "settings": "Shoutbox",
       "enabled": "Shoutbox enabled",
       "enabledHint": "When off, the shoutbox disappears for members (menu, home page) and its messages are kept.",
+      "releases": "Announce new torrents in",
+      "releasesOff": "Do not announce",
+      "releasesHint": "One message per torrent, within a minute of its approval, or a few minutes after a large batch. The uploader's name is left out when their uploads are private. Torrents published during a pause are not announced.",
       "channels": "Channels",
       "addChannel": "New channel",
       "editChannel": "Edit channel",
