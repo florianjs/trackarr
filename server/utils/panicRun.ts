@@ -25,6 +25,7 @@ import {
 import { encryptField, encryptJson, encryptList, encrypt, PANIC_LOCK_ID } from './panic';
 import { generateDataKey, sealDataKey } from './panicEnvelope';
 import { purgePanicRedisData } from './panicPurge';
+import { advanceArtworkCacheEpoch } from './artworkCache';
 import { protectFederation } from './panicFederation';
 import { invalidateBannedIps } from './bannedIps';
 import { SETTINGS_KEYS, deleteSetting, forgetSetting } from './settings';
@@ -372,6 +373,10 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
     // encryptionIv stays null: each value carries its own IV (iv:ct:tag).
     // A non-null IV marks data encrypted by the legacy shared-IV scheme.
     // =====================================================================
+    // Make in-flight artwork requests stale even if the site is restored
+    // before their remote provider call returns.
+    await advanceArtworkCacheEpoch(tx);
+
     await tx
       .insert(panicState)
       .values({

@@ -4,7 +4,7 @@ import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { claimOwned, releaseClaim, renewClaim } from '../redis/claim';
 import { getArtworkEnrichmentSettings, getSetting, getSettingFresh, SETTINGS_KEYS } from './settings';
-import { PANIC_LOCK_ID } from './panic';
+import { artworkCacheEpoch, withArtworkCache } from './artworkCache';
 import { artworkBudgetWindow, getArtworkBudgetUsed, reserveArtworkBudget } from './artworkBudget';
 import { artworkHoldAbsent } from './artworkHold';
 import { optimizePoster } from './poster';
@@ -19,7 +19,8 @@ const ARTWORK_ENRICHMENT_SCAN_KEY = 'artwork:enrichment:scan';
 const ARTWORK_ENRICHMENT_CURSOR_KEY = 'artwork:enrichment:cursor';
 const PREVIOUS_ARTWORK_LEASE_KEY = 'job:artwork-enrichment';
 const METADATA_TTL_SECONDS = 24 * 60 * 60;
-const IMAGE_TTL_SECONDS = 24 * 60 * 60;
+// Optimized images are shared, but are kept for no longer than one hour.
+const IMAGE_TTL_SECONDS = 60 * 60;
 const NEGATIVE_CACHE_SECONDS = 24 * 60 * 60;
 const TRANSIENT_CACHE_SECONDS = 10 * 60;
 const MAX_REDIS_IMAGE_BYTES = 256 * 1024;
@@ -299,9 +300,9 @@ async function nextCandidate(
 }
 
 type ProviderMatch = { provider: ArtworkProvider; id: string | number };
-const metadataKey = ({ provider, id }: ProviderMatch, candidate: Candidate) => `artwork:${provider.key}:metadata:${candidate.kind}:${id}`;
-const imageKey = ({ provider, id }: ProviderMatch, kind: ArtworkKind, candidate: Candidate) => `artwork:${provider.key}:image:${kind}:${candidate.kind}:${id}`;
-const negativeKey = ({ provider, id }: ProviderMatch, kind: ArtworkKind, candidate: Candidate) => `artwork:${provider.key}:negative:${kind}:${candidate.kind}:${id}`;
+const metadataKey = (epoch: number, { provider, id }: ProviderMatch, candidate: Candidate) => `artwork:${epoch}:${provider.key}:metadata:${candidate.kind}:${id}`;
+const imageKey = (epoch: number, { provider, id }: ProviderMatch, kind: ArtworkKind, candidate: Candidate) => `artwork:${epoch}:${provider.key}:image:${kind}:${candidate.kind}:${id}`;
+const negativeKey = (epoch: number, { provider, id }: ProviderMatch, kind: ArtworkKind, candidate: Candidate) => `artwork:${epoch}:${provider.key}:negative:${kind}:${candidate.kind}:${id}`;
 const providerBackoffKey = (providerKey = 'tmdb') => `artwork:provider:${providerKey}:retry-after`;
 const setLongestProviderBackoff = async (providerKey: string, seconds: number) => {
   const milliseconds = Math.max(1, Math.ceil(seconds * 1_000));
@@ -344,9 +345,9 @@ export async function requestArtworkFromProvider<T>(request: () => Promise<T>, p
   }
 }
 
-async function metadata(match: ProviderMatch, candidate: Candidate, stats: ArtworkPass): Promise<ArtworkPaths | null> {
-  const key = metadataKey(match, candidate);
-  const cached = await redis.get(key).catch(() => null);
+async function metadata(epoch: number, match: ProviderMatch, candidate: Candidate, stats: ArtworkPass): Promise<ArtworkPaths | null> {
+  const key = metadataKey(epoch, match, candidate);
+  const cached = await withArtworkCache(epoch, () => redis.get(key).catch(() => null));
   if (cached) {
     try {
       const paths = JSON.parse(cached) as ArtworkPaths | null;
@@ -355,13 +356,13 @@ async function metadata(match: ProviderMatch, candidate: Candidate, stats: Artwo
     } catch { /* refetch malformed cache */ }
   }
   const found = await requestArtworkFromProvider(() => match.provider.paths(candidate, match.id), match.provider.key);
-  await redis.set(key, JSON.stringify(found), 'EX', METADATA_TTL_SECONDS).catch(() => {});
+  await withArtworkCache(epoch, () => redis.set(key, JSON.stringify(found), 'EX', METADATA_TTL_SECONDS).catch(() => {}));
   return found;
 }
 
-async function optimizedImage(match: ProviderMatch, kind: ArtworkKind, candidate: Candidate, paths: ArtworkPaths, stats: ArtworkPass): Promise<Buffer | null> {
-  const key = imageKey(match, kind, candidate);
-  const cached = await redis.getBuffer(key).catch(() => null);
+async function optimizedImage(epoch: number, match: ProviderMatch, kind: ArtworkKind, candidate: Candidate, paths: ArtworkPaths, stats: ArtworkPass): Promise<Buffer | null> {
+  const key = imageKey(epoch, match, kind, candidate);
+  const cached = await withArtworkCache(epoch, () => redis.getBuffer(key).catch(() => null));
   if (cached) {
     stats.imageCacheHits++;
     return cached;
@@ -370,16 +371,14 @@ async function optimizedImage(match: ProviderMatch, kind: ArtworkKind, candidate
   if (!path) return null;
   const input = await requestArtworkFromProvider(() => match.provider.download[kind](path), match.provider.key);
   const data = await optimizePoster(input, kind);
-  if (data.length <= MAX_REDIS_IMAGE_BYTES) await redis.set(key, data, 'EX', IMAGE_TTL_SECONDS).catch(() => {});
+  if (data.length <= MAX_REDIS_IMAGE_BYTES) await withArtworkCache(epoch, () => redis.set(key, data, 'EX', IMAGE_TTL_SECONDS).catch(() => {}));
   return data;
 }
 
-async function storeIfStillEmpty(candidate: Candidate, kind: ArtworkKind, data: Buffer, lease: ArtworkEnrichmentLease): Promise<boolean> {
+async function storeIfStillEmpty(epoch: number, candidate: Candidate, kind: ArtworkKind, data: Buffer, lease: ArtworkEnrichmentLease): Promise<boolean> {
   const name = `${kind}-${randomBytes(8).toString('hex')}.webp`;
   return db.transaction(async tx => {
-    await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
-    const [panic] = await tx.select().from(schema.panicState).limit(1);
-    if (panic?.isEncrypted) throw createError({ statusCode: 423, message: 'Artwork enrichment is unavailable while panic mode is active' });
+    if (await artworkCacheEpoch(tx) !== epoch) throw createError({ statusCode: 423, message: 'Artwork enrichment was interrupted by panic mode' });
     // Take the same row lock as manual deletion. The following update then
     // sees any hold inserted by the editor that previously owned the lock.
     const [torrent] = await tx.select({
@@ -405,33 +404,40 @@ async function storeIfStillEmpty(candidate: Candidate, kind: ArtworkKind, data: 
 }
 
 async function enrichFromProvider(
+  epoch: number,
   match: ProviderMatch,
   kind: ArtworkKind,
   candidate: Candidate,
   stats: ArtworkPass,
   lease: ArtworkEnrichmentLease,
 ): Promise<ArtworkResult> {
-  const key = negativeKey(match, kind, candidate);
-  if (await redis.get(key).catch(() => null)) return 'skipped';
+  const key = negativeKey(epoch, match, kind, candidate);
   try {
+    if (await withArtworkCache(epoch, () => redis.get(key).catch(() => null))) return 'skipped';
     if (await providerBackoffActive(match.provider.key)) return 'rate_limited';
-    const paths = await metadata(match, candidate, stats);
-    const data = paths ? await optimizedImage(match, kind, candidate, paths, stats) : null;
+    const paths = await metadata(epoch, match, candidate, stats);
+    const data = paths ? await optimizedImage(epoch, match, kind, candidate, paths, stats) : null;
     if (!data) {
-      await redis.set(key, '1', 'EX', NEGATIVE_CACHE_SECONDS).catch(() => {});
+      await withArtworkCache(epoch, () => redis.set(key, '1', 'EX', NEGATIVE_CACHE_SECONDS).catch(() => {}));
       return 'skipped';
     }
-    return await storeIfStillEmpty(candidate, kind, data, lease) ? 'added' : 'skipped';
+    return await storeIfStillEmpty(epoch, candidate, kind, data, lease) ? 'added' : 'skipped';
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 429) return 'rate_limited';
-    if (status === 423) return 'panic';
-    await redis.set(key, '1', 'EX', TRANSIENT_CACHE_SECONDS).catch(() => {});
+    if (status === 423 || status === 409) return 'panic';
+    try {
+      await withArtworkCache(epoch, () => redis.set(key, '1', 'EX', TRANSIENT_CACHE_SECONDS).catch(() => {}));
+    } catch (cacheError) {
+      const cacheStatus = (cacheError as { statusCode?: number }).statusCode;
+      if (cacheStatus === 423 || cacheStatus === 409) return 'panic';
+    }
     return 'retry';
   }
 }
 
 async function enrichKind(
+  epoch: number,
   providers: ArtworkProvider[],
   kind: ArtworkKind,
   candidate: Candidate,
@@ -444,7 +450,7 @@ async function enrichKind(
   for (const provider of providers) {
     const id = provider.exactId(candidate);
     if (!id) continue;
-    const result = await enrichFromProvider({ provider, id }, kind, candidate, stats, lease);
+    const result = await enrichFromProvider(epoch, { provider, id }, kind, candidate, stats, lease);
     if (result === 'added') return result;
     if (result === 'panic') return result;
     rateLimited ||= result === 'rate_limited';
@@ -511,6 +517,7 @@ export async function runArtworkEnrichment(
     const providers = await activeArtworkProviders();
     const kinds = selectedArtworkKinds(settings);
     const budget = clampArtworkBatchLimit(hourlyLimit ?? settings.rateLimit);
+    const cacheEpoch = await artworkCacheEpoch();
     if (kinds.length === 0 || providers.length === 0) {
       await updateScan('completed', true);
       return stats;
@@ -568,7 +575,7 @@ export async function runArtworkEnrichment(
         continue;
       }
       for (const kind of kinds) {
-        const result = await enrichKind(providers, kind, candidate, stats, lease);
+        const result = await enrichKind(cacheEpoch, providers, kind, candidate, stats, lease);
         if (result === 'added') stats.added++;
         if (result === 'panic') {
           stats.panic = true;

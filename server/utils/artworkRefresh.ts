@@ -9,6 +9,7 @@ import { downloadTmdbBackdrop, downloadTmdbPoster, findTmdbTitle, tmdbEnabled, t
 import { readSecret } from './secrets';
 import { nativeTmdbKind } from '../../shared/utils/artworkEnrichment';
 import { redis } from '../redis/client';
+import { artworkCacheEpoch, withArtworkCache } from './artworkCache';
 
 const PREVIEW_TTL_MS = 5 * 60_000;
 const PREVIEW_TTL_SECONDS = PREVIEW_TTL_MS / 1000;
@@ -23,7 +24,7 @@ type TorrentForPreview = {
 };
 
 type PreviewPayload = {
-  version: 2;
+  version: 3;
   torrentId: string;
   kind: ArtworkSlot;
   tmdbId: number;
@@ -31,6 +32,7 @@ type PreviewPayload = {
   media: TmdbKind;
   artwork: string | null;
   holdRevision: string | null;
+  cacheEpoch: number;
   expiresAt: number;
 };
 
@@ -68,7 +70,7 @@ export function parseArtworkPreviewToken(token: unknown): PreviewPayload {
   }
   const value = payload as Partial<PreviewPayload>;
   if (
-    value.version !== 2
+    value.version !== 3
     || typeof value.torrentId !== 'string'
     || (value.kind !== 'poster' && value.kind !== 'banner')
     || typeof value.tmdbId !== 'number' || !Number.isInteger(value.tmdbId) || value.tmdbId <= 0
@@ -76,6 +78,7 @@ export function parseArtworkPreviewToken(token: unknown): PreviewPayload {
     || (value.media !== 'movie' && value.media !== 'tv')
     || (value.artwork !== null && typeof value.artwork !== 'string')
     || (value.holdRevision !== null && typeof value.holdRevision !== 'string')
+    || typeof value.cacheEpoch !== 'number' || !Number.isSafeInteger(value.cacheEpoch) || value.cacheEpoch < 0
     || typeof value.expiresAt !== 'number' || !Number.isFinite(value.expiresAt) || value.expiresAt < Date.now()
   ) {
     throw createError({ statusCode: 409, message: 'Artwork preview has expired' });
@@ -103,6 +106,7 @@ async function previewBytes(kind: ArtworkSlot, path: string) {
 
 /** Inspect one external image without returning a remote image URL to the browser. */
 export async function previewExternalArtwork(torrent: TorrentForPreview, kind: ArtworkSlot) {
+  const cacheEpoch = await artworkCacheEpoch();
   if (!await tmdbEnabled()) throw createError({ statusCode: 409, message: 'TMDB is not configured' });
   if (!torrent.tmdbId) throw createError({ statusCode: 409, message: 'This release has no TMDB id' });
   const media = await mediaKind(torrent.categoryId);
@@ -114,7 +118,7 @@ export async function previewExternalArtwork(torrent: TorrentForPreview, kind: A
   const artwork = torrent[kind];
   const expiresAt = Date.now() + PREVIEW_TTL_MS;
   const token = signedToken({
-    version: 2,
+    version: 3,
     torrentId: torrent.id,
     kind,
     tmdbId: torrent.tmdbId,
@@ -122,9 +126,13 @@ export async function previewExternalArtwork(torrent: TorrentForPreview, kind: A
     media,
     artwork,
     holdRevision,
+    cacheEpoch,
     expiresAt,
   });
-  await redis.set(previewCacheKey(token), await previewBytes(kind, path), 'EX', PREVIEW_TTL_SECONDS);
+  const data = await previewBytes(kind, path);
+  await withArtworkCache(cacheEpoch, () => redis.set(
+    previewCacheKey(token), data, 'EX', PREVIEW_TTL_SECONDS,
+  ));
   return {
     source: 'tmdb' as const,
     title: title.title,
@@ -142,7 +150,7 @@ export async function previewArtworkImage(torrent: TorrentForPreview, kind: Artw
   if (preview.torrentId !== torrent.id || preview.kind !== kind) {
     throw createError({ statusCode: 403, message: 'Invalid artwork preview' });
   }
-  const data = await redis.getBuffer(previewCacheKey(token as string));
+  const data = await withArtworkCache(preview.cacheEpoch, () => redis.getBuffer(previewCacheKey(token as string)).catch(() => null));
   if (!data) throw createError({ statusCode: 409, message: 'Artwork preview has expired' });
   return data;
 }
@@ -162,7 +170,7 @@ export async function refreshExternalArtwork(torrent: TorrentForPreview, kind: A
   ) {
     throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
   }
-  const data = await redis.getBuffer(previewCacheKey(token as string));
+  const data = await withArtworkCache(preview.cacheEpoch, () => redis.getBuffer(previewCacheKey(token as string)).catch(() => null));
   if (!data) throw createError({ statusCode: 409, message: 'Artwork preview has expired' });
   const name = `${kind}-${randomBytes(8).toString('hex')}.webp`;
   await replacePoster(torrent.id, { name, data }, kind, {
@@ -173,6 +181,7 @@ export async function refreshExternalArtwork(torrent: TorrentForPreview, kind: A
       tmdbId: preview.tmdbId,
       media: preview.media,
       holdRevision: preview.holdRevision,
+      cacheEpoch: preview.cacheEpoch,
     },
   });
   return { [kind]: name, enrichmentHeld: false };

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   coversEnabled: false,
   downloadPoster: vi.fn().mockResolvedValue(Buffer.from('fixture')),
   downloadBackdrop: vi.fn().mockResolvedValue(Buffer.from('fixture')),
+  cacheEpoch: vi.fn(),
 }));
 vi.mock('../server/db', async () => {
   const schema = await import('../server/db/schema');
@@ -55,6 +56,10 @@ vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: {},
 }));
 vi.mock('../server/utils/panic', () => ({ PANIC_LOCK_ID: 1 }));
+vi.mock('../server/utils/artworkCache', () => ({
+  artworkCacheEpoch: mocks.cacheEpoch,
+  withArtworkCache: async (_epoch: number, operation: () => Promise<unknown>) => operation(),
+}));
 vi.mock('../server/utils/artworkBudget', () => ({
   artworkBudgetWindow: () => 1,
   getArtworkBudgetUsed: async () => 0,
@@ -75,6 +80,8 @@ afterEach(() => {
   vi.clearAllMocks();
   mocks.transactionGate.mockResolvedValue(undefined);
   mocks.reserveBudget.mockResolvedValue('reserved');
+  mocks.cacheEpoch.mockReset();
+  mocks.cacheEpoch.mockResolvedValue(0);
   mocks.slots = { posterEligible: true, bannerEligible: false };
   mocks.coversEnabled = false;
 });
@@ -105,6 +112,7 @@ describe('artwork scan emergency protection', () => {
 
   it('reports the refusal when protection activates before the last release is stored', async () => {
     vi.stubGlobal('createError', (fields: object) => Object.assign(new Error(), fields));
+    mocks.cacheEpoch.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
     const { runArtworkEnrichment } = await import('../server/utils/artworkEnrichment');
 
     await expect(runArtworkEnrichment(1, 10, 'manual', { token: 'worker' }))
@@ -119,6 +127,7 @@ describe('artwork scan emergency protection', () => {
   it('keeps renewing ownership while the write is waiting for its transaction', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('createError', (fields: object) => Object.assign(new Error(), fields));
+    mocks.cacheEpoch.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
     const { runArtworkEnrichment } = await import('../server/utils/artworkEnrichment');
     let resume!: () => void;
     mocks.transactionGate.mockImplementation(() => new Promise<void>(resolve => { resume = resolve; }));

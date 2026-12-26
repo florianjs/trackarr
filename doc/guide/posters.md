@@ -16,7 +16,7 @@ The TMDB options appear only when an administrator has configured a key, or when
 
 Administrators can enable missing posters and landscape covers in **Administration → Integrations → Metadata**. A manual or scheduled scan considers eligible approved movie and TV releases that lack an enabled artwork. When a lookup is needed, Trackarr sends the release's TMDB identifier and the configured TMDB key from the server's IP address.
 
-The server stores the downloaded image locally. A release, its torrent file, and its other metadata stay unchanged.
+The server stores the downloaded image locally.
 
 ## Privacy
 

@@ -58,7 +58,8 @@ jobs:
           docker exec "$postgres" pg_isready -h 127.0.0.1 -U artwork -d artwork >/dev/null
           ARTWORK_TEST_REDIS_URL="redis://$(docker port "$redis" 6379/tcp)" \
           ARTWORK_TEST_DATABASE_URL="postgres://artwork:artwork@$(docker port "$postgres" 5432/tcp)/artwork" \
-            npx vitest run tests/artwork-budget-redis.test.ts tests/artwork-budget-postgres.test.ts tests/artwork-hold-postgres.test.ts
+            npx vitest run tests/artwork-budget-redis.test.ts tests/artwork-budget-postgres.test.ts \
+              tests/artwork-hold-postgres.test.ts tests/artwork-cache-integration.test.ts
 
       - name: Test the load tooling
         run: python3 -m unittest discover -s tests/load -p 'test_*.py'

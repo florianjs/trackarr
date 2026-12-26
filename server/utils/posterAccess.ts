@@ -8,6 +8,7 @@ import { infoHashSchema, validateParam } from './schemas';
 import { PANIC_LOCK_ID } from './panic';
 import { BANNER_NAME_RE, POSTER_NAME_RE, POSTER_MAX_INPUT_BYTES } from './poster';
 import { getArtworkHoldRevision } from './artworkHold';
+import { artworkCacheEpoch } from './artworkCache';
 
 /**
  * Torrent whose poster the session may change: owner or staff, and not while
@@ -61,6 +62,7 @@ export async function replacePoster(
       tmdbId: number | null;
       media: 'movie' | 'tv';
       holdRevision: string | null;
+      cacheEpoch?: number;
     };
   } = {},
 ): Promise<void> {
@@ -81,6 +83,9 @@ export async function replacePoster(
       .for('update');
     if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
     if (options.expected) {
+      if (options.expected.cacheEpoch !== undefined && await artworkCacheEpoch(tx) !== options.expected.cacheEpoch) {
+        throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
+      }
       const [category] = row.categoryId ? await tx.select({ newznabId: schema.categories.newznabId })
         .from(schema.categories)
         .where(eq(schema.categories.id, row.categoryId))
@@ -125,12 +130,16 @@ export async function resumeArtworkEnrichment(
   torrentId: string,
   kind: 'poster' | 'banner',
   expectedHoldRevision: string | null,
+  expectedCacheEpoch?: number,
 ): Promise<void> {
   await db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     const [state] = await tx.select().from(schema.panicState).limit(1);
     if (state?.isEncrypted) {
       throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
+    }
+    if (expectedCacheEpoch !== undefined && await artworkCacheEpoch(tx) !== expectedCacheEpoch) {
+      throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
     }
     const [row] = await tx.select({ id: schema.torrents.id })
       .from(schema.torrents)

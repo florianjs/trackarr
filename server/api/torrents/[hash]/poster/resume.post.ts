@@ -12,6 +12,6 @@ export default defineEventHandler(async event => {
   if (preview.torrentId !== torrent.id || preview.kind !== 'poster') {
     throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
   }
-  await resumeArtworkEnrichment(torrent.id, 'poster', preview.holdRevision);
+  await resumeArtworkEnrichment(torrent.id, 'poster', preview.holdRevision, preview.cacheEpoch);
   return { poster: torrent.poster, enrichmentHeld: false };
 });
