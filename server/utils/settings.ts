@@ -1,5 +1,5 @@
 import { isDemoMode } from './demo';
-import { resolveSiteLogo } from '../../shared/utils/brand';
+import { DEFAULT_AUTH_SUBTITLE, resolveSiteLogo } from '../../shared/utils/brand';
 import { and, eq, sql } from 'drizzle-orm';
 import { type DescriptionPolicy, parseDescriptionPolicy } from '../../shared/utils/descriptionPolicy';
 import { parseAppearance, type Appearance } from '../../shared/utils/appearance';
@@ -471,7 +471,7 @@ export async function getAuthTitle(): Promise<string> {
  */
 export async function getAuthSubtitle(): Promise<string> {
   const value = await getSetting(SETTINGS_KEYS.AUTH_SUBTITLE);
-  return isEmptyHtml(value) ? 'Private BitTorrent Tracker' : value!;
+  return isEmptyHtml(value) ? DEFAULT_AUTH_SUBTITLE : value!;
 }
 
 /**

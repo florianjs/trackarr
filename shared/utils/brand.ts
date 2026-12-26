@@ -12,3 +12,6 @@ export function isTrackarrMark(logo?: string, image?: string | null) {
 export function isTrackarrName(name?: string, color?: string | null, bold = true) {
   return !color && bold && (name ?? 'trackarr').trim().toLowerCase() === 'trackarr';
 }
+
+/** Shown on the login page until an admin writes another one */
+export const DEFAULT_AUTH_SUBTITLE = 'Private BitTorrent Tracker';
