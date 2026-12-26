@@ -5,6 +5,7 @@ import {
   END_MARKER,
   README_PATH,
   START_MARKER,
+  countCommits,
   includeCredits,
   renderSection,
   replaceSection,
@@ -18,6 +19,23 @@ const user = (login: string, contributions: number, id = 1) => ({
   type: 'User',
   contributions,
   avatar_url: avatar(id),
+});
+
+describe('countCommits', () => {
+  const by = (id: number, login: string) => ({ author: { id, login, type: 'User', avatar_url: avatar(id) } });
+
+  it('counts per account, a renamed one once', () => {
+    const list = countCommits([by(2, 'new-name'), by(1, 'Dim145'), by(2, 'old-name'), { author: null }]);
+    expect(list).toEqual([
+      { ...by(2, 'new-name').author, contributions: 2 },
+      { ...by(1, 'Dim145').author, contributions: 1 },
+    ]);
+  });
+
+  it('never reads the cached list of contributors again', () => {
+    const script = readFileSync(join(README_PATH, '..', 'scripts', 'update-contributors.mjs'), 'utf8');
+    expect(script).not.toContain('/contributors?');
+  });
 });
 
 describe('selectContributors', () => {
@@ -127,7 +145,7 @@ describe('replaceSection', () => {
   });
 });
 
-it('preserves new credits while GitHub catches up after a merge', () => {
+it('keeps the credits of an account that left the list', () => {
   const original = selectContributors([user('old', 2, 1), user('new', 1, 2)], 'owner');
   const readme = renderSection(original);
   const current = [{ ...user('renamed', 3, 1), id: 1 }, { ...user('third', 2, 3), id: 3 }];

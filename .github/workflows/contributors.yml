@@ -11,7 +11,7 @@ name: Contributors
 on:
   push:
     branches: [main]
-  # Safety net: the API count can lag behind a merge by a few minutes
+  # Safety net, in case a run after a merge failed
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:

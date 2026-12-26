@@ -27,7 +27,8 @@ const AVATAR_HOST = 'avatars.githubusercontent.com';
 // What GitHub accepts as a login: nothing in it can break out of a table cell
 const LOGIN = /^[A-Za-z\d](?:[A-Za-z\d-]{0,38})$/;
 const PAGE_SIZE = 100;
-const MAX_PAGES = 10;
+// 20,000 commits: far away, and never an endless loop
+const MAX_PAGES = 200;
 
 function avatarUrl(value) {
   try {
@@ -41,7 +42,27 @@ function avatarUrl(value) {
 }
 
 /**
- * The accounts to show, from the answer of GET /repos/{repo}/contributors:
+ * One entry per account, from the commits of GET /repos/{repo}/commits. GitHub
+ * also has a ready-made list of contributors, but it is cached for hours: the
+ * table then missed the commits that had just been merged.
+ */
+export function countCommits(commits) {
+  const accounts = new Map();
+  for (const { author } of commits) {
+    // An email address linked to no account
+    if (!author?.id) continue;
+    const known = accounts.get(author.id);
+    if (known) known.contributions++;
+    else {
+      const { id, login, type, avatar_url } = author;
+      accounts.set(id, { id, login, type, avatar_url, contributions: 1 });
+    }
+  }
+  return [...accounts.values()];
+}
+
+/**
+ * The accounts to show, from the answer of countCommits():
  * people only, without the owner, most commits first.
  */
 export function selectContributors(entries, owner) {
@@ -106,8 +127,8 @@ export function replaceSection(readme, section) {
   );
 }
 
-// A cached list just after a merge can omit a newly credited author.
-// Keep those rows and still update everyone else. Match by ID as well as
+// An account can disappear from the list, when its email address is no longer
+// linked to it. Keep those rows and still update everyone else. Match by ID as well as
 // login so a renamed account never appears twice.
 export function includeCredits(readme, entries, owner) {
   const section = readme.slice(readme.indexOf(START_MARKER), readme.indexOf(END_MARKER));
@@ -120,11 +141,11 @@ export function includeCredits(readme, entries, owner) {
   return selectContributors(combined, owner);
 }
 
-async function fetchContributors(repository, token) {
-  const entries = [];
+async function fetchCommits(repository, token) {
+  const commits = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const response = await fetch(
-      `https://api.github.com/repos/${repository}/contributors?per_page=${PAGE_SIZE}&page=${page}`,
+      `https://api.github.com/repos/${repository}/commits?per_page=${PAGE_SIZE}&page=${page}`,
       {
         headers: {
           Accept: 'application/vnd.github+json',
@@ -135,16 +156,17 @@ async function fetchContributors(repository, token) {
       }
     );
     if (!response.ok) {
-      throw new Error(`GitHub answered ${response.status} for the contributors of ${repository}`);
+      throw new Error(`GitHub answered ${response.status} for the commits of ${repository}`);
     }
     const batch = await response.json();
     if (!Array.isArray(batch)) {
-      throw new Error('GitHub did not answer with a list of contributors');
+      throw new Error('GitHub did not answer with a list of commits');
     }
-    entries.push(...batch);
-    if (batch.length < PAGE_SIZE) break;
+    commits.push(...batch);
+    if (batch.length < PAGE_SIZE) return commits;
   }
-  return entries;
+  // A partial count would lower the numbers of everyone
+  throw new Error(`More than ${MAX_PAGES * PAGE_SIZE} commits: raise MAX_PAGES`);
 }
 
 async function main() {
@@ -152,8 +174,8 @@ async function main() {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
     throw new Error(`GITHUB_REPOSITORY is not owner/name: ${repository}`);
   }
-  const entries = await fetchContributors(repository, process.env.GITHUB_TOKEN);
-  // An empty answer is a failed or still-computing request, never a real list:
+  const entries = countCommits(await fetchCommits(repository, process.env.GITHUB_TOKEN));
+  // An empty answer is a failed request, never a real list:
   // the owner is always in it. Leave the README alone.
   if (entries.length === 0) {
     throw new Error('GitHub answered with no contributor at all: nothing changed');
