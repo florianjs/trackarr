@@ -18,6 +18,7 @@ vi.mock('../server/utils/shoutbox', () => ({ homeAnnouncements: mocks.messages }
 vi.mock('../server/utils/mentions', () => ({ listMentions: async () => [{}, {}] }));
 vi.mock('../server/utils/unreadCount', () => ({ unreadCount: mocks.unread }));
 vi.mock('../server/utils/settings', () => ({
+  isShoutboxEnabled: async () => true,
   getFreeleechState: mocks.freeleech,
   isAnnouncementEnabled: mocks.enabled,
   getAnnouncementMessage: () => 'Maintenance',
@@ -51,7 +52,7 @@ describe('member bar', () => {
     expect((await notices('bob')).unread).toBe(0);
     expect(mocks.presence.mock.calls).toEqual([['alice'], ['bob']]);
     expect(mocks.unread.mock.calls).toEqual([['alice'], ['bob']]);
-    expect(mocks.messages).toHaveBeenLastCalledWith({ id: 'bob', isModerator: false, roleId: 'member' });
+    expect(mocks.messages).toHaveBeenLastCalledWith({ id: 'bob', isModerator: false, roleId: 'member' }, expect.any(Promise));
     expect(mocks.preferences).not.toHaveBeenCalled();
   });
 

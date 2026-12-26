@@ -62,8 +62,8 @@ const announcementsQuery = (() => {
 })();
 
 /** Only the built-in announcements channel, even if an admin renamed it. */
-export async function homeAnnouncements(viewer: ShoutViewer) {
-  if (!(await isShoutboxEnabled())) return [];
+export async function homeAnnouncements(viewer: ShoutViewer, enabled = isShoutboxEnabled()) {
+  if (!(await enabled)) return [];
   const rows = await announcementsQuery.execute();
 
   return rows.flatMap(({ channel, ...message }) =>

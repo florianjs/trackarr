@@ -76,10 +76,10 @@ export interface MentionItem {
 }
 
 /** The latest mentions of a member, without those they can no longer read */
-export async function listMentions(viewer: ShoutViewer, unreadOnly = false): Promise<MentionItem[]> {
+export async function listMentions(viewer: ShoutViewer, unreadOnly = false, enabled = isShoutboxEnabled()): Promise<MentionItem[]> {
   const { memberMentions: m, memberPreferences, shoutMessages, shoutChannels, torrentComments, torrents, userBlocks, users } = schema;
   const staff = isStaff(viewer);
-  const [channels, shoutbox] = await Promise.all([db.select().from(shoutChannels), isShoutboxEnabled()]);
+  const [channels, shoutbox] = await Promise.all([db.select().from(shoutChannels), enabled]);
   const readable = shoutbox ? channels.filter((channel) => canReadChannel(channel, viewer)) : [];
   // Compared in the database: a Date would lose the digits after the millisecond
   const joined = sql`(select ${users.createdAt} from ${users} where ${users.id} = ${viewer.id})`;
