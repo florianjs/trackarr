@@ -8,6 +8,7 @@ import { db } from '../db';
 import { settings } from '../db/schema';
 import { invalidateTracker } from '../tracker/client';
 import pkg from '../../package.json';
+import { parseNoRolePermissions, type NoRolePermissions } from '../../shared/utils/noRolePermissions';
 import {
   isFreeleechActive,
   type FreeleechState,
@@ -102,6 +103,8 @@ export const SETTINGS_KEYS = {
   DESCRIPTION_POLICY: 'description_policy',
   // Staff tools closed to moderators and admins without two-factor (off by default)
   STAFF_TWO_FACTOR_REQUIRED: 'staff_two_factor_required',
+  // Baseline permissions for members without a custom role. Absent preserves the historic permissive defaults.
+  NO_ROLE_PERMISSIONS: 'no_role_permissions',
   // Theme, fonts, login design, images, text overrides (shared/utils/appearance.ts)
   APPEARANCE: 'appearance',
   // Paid sign-up: JSON (shared/utils/paidRegistration.ts)
@@ -321,6 +324,14 @@ export async function isStaffTwoFactorRequired(): Promise<boolean> {
 
 export async function setStaffTwoFactorRequired(required: boolean): Promise<void> {
   await setSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED, required ? 'true' : 'false');
+}
+
+export async function getNoRolePermissions(): Promise<NoRolePermissions> {
+  return parseNoRolePermissions(await getSettingFresh(SETTINGS_KEYS.NO_ROLE_PERMISSIONS));
+}
+
+export async function setNoRolePermissions(permissions: NoRolePermissions): Promise<void> {
+  await setSetting(SETTINGS_KEYS.NO_ROLE_PERMISSIONS, JSON.stringify(permissions));
 }
 
 /**

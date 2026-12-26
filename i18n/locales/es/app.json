@@ -1201,7 +1201,10 @@
       "createFailed": "No se pudo crear el rol",
       "updateFailed": "No se pudo actualizar el rol",
       "confirmDelete": "¿Seguro que quieres eliminar el rol \"{name}\"?",
-      "deleteFailed": "No se pudo eliminar el rol"
+      "deleteFailed": "No se pudo eliminar el rol",
+      "noRoleTitle": "Miembros sin rol",
+      "noRoleHint": "Estos permisos se aplican a todos los miembros actuales y futuros sin rol. Los roles y el equipo mantienen sus propios permisos.",
+      "noRoleFailed": "No se pudieron actualizar los permisos predeterminados"
     },
     "users": {
       "title": "Gestión de usuarios",

@@ -1201,7 +1201,10 @@
       "createFailed": "创建角色失败",
       "updateFailed": "更新角色失败",
       "confirmDelete": "确定要删除角色“{name}”吗？",
-      "deleteFailed": "删除角色失败"
+      "deleteFailed": "删除角色失败",
+      "noRoleTitle": "无角色成员",
+      "noRoleHint": "这些权限适用于所有当前和未来无角色成员。角色和工作人员保留各自的权限。",
+      "noRoleFailed": "无法更新默认权限"
     },
     "users": {
       "title": "用户管理",

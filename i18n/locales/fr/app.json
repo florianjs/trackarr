@@ -1201,7 +1201,10 @@
       "createFailed": "Impossible de créer le rôle",
       "updateFailed": "Impossible de mettre à jour le rôle",
       "confirmDelete": "Voulez-vous vraiment supprimer le rôle « {name} » ?",
-      "deleteFailed": "Impossible de supprimer le rôle"
+      "deleteFailed": "Impossible de supprimer le rôle",
+      "noRoleTitle": "Membres sans rôle",
+      "noRoleHint": "Ces permissions s’appliquent à tous les membres actuels et futurs sans rôle. Les rôles et le staff conservent leurs propres permissions.",
+      "noRoleFailed": "Impossible de mettre à jour les permissions par défaut"
     },
     "users": {
       "title": "Gestion des utilisateurs",
