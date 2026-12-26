@@ -2,14 +2,22 @@
   <div class="modern">
     <div class="modern-dashboard">
       <template v-for="block in blocks" :key="block.id">
-        <section :data-edit="mark(block.id)" v-if="block.id==='shoutbox'" :class="place(block)" :style="{'--chat-height':CHAT_HEIGHTS[look.shoutbox.height]}">
-          <ShoutboxPreview v-if="preview" />
-          <Shoutbox v-else embedded />
-        </section>
-        <LazySitePluginBlock v-else-if="isStoredPlugin(block.id)" :id="block.id" :preview="preview"
-          :data-edit="mark(block.id)" :class="place(block)" />
-        <LazyMemberQuestCard v-else-if="block.id==='quests'" :data-edit="mark(block.id)" class="member-page"
-          :class="place(block)" :options="look.quests" :preview="preview" @rewarded="refresh()" />
+        <NuxtErrorBoundary v-if="isPlugin(block.id)">
+          <section v-if="block.id==='shoutbox'" :data-edit="mark(block.id)" :class="place(block)" :style="{'--chat-height':CHAT_HEIGHTS[look.shoutbox.height]}">
+            <ShoutboxPreview v-if="preview" />
+            <Shoutbox v-else embedded />
+          </section>
+          <LazySitePluginBlock v-else-if="isStoredPlugin(block.id)" :id="block.id" :preview="preview"
+            :data-edit="mark(block.id)" :class="place(block)" />
+          <LazyMemberQuestCard v-else-if="block.id==='quests'" :data-edit="mark(block.id)" class="member-page"
+            :class="place(block)" :options="look.quests" :preview="preview" @rewarded="refresh()" />
+          <template #error="{ clearBoundaryError }">
+            <p class="card p-4" :class="place(block)" :data-edit="mark(block.id)" role="alert">
+              {{ t('plugins.blockFailed') }}
+              <button type="button" class="underline" @click="clearBoundaryError()">{{ t('common.refresh') }}</button>
+            </p>
+          </template>
+        </NuxtErrorBoundary>
         <HomeOnline v-else-if="block.id==='online'" :data-edit="mark(block.id)" :class="place(block)"
           :options="look.online" :preview="preview" />
         <HomeFeature :data-edit="mark(block.id)" v-else-if="block.id==='hero'" :class="['edge hero',place(block)]" :featured="data?.posters?.featured" :preview="preview" :home="home" :greeting="greeting" />
@@ -135,7 +143,7 @@
 
 <script setup lang="ts">
 import type { DashboardAccount, HomeBranding, HomePosters } from '~/utils/home';
-import { isStoredPlugin } from '~~/shared/utils/sitePlugins';
+import { isPlugin, isStoredPlugin } from '~~/shared/utils/sitePlugins';
 import { homeSections, type HomeSettings } from '~~/shared/utils/appearance';
 import { BLOCK_OPTIONS, blockOptions, isShelf, type BlockOptions } from '~~/shared/utils/homeOptions';
 

@@ -97,7 +97,7 @@ export const registerSchema = z.object({
     .optional(),
   // Honeypot (server/utils/honeypot.ts): hidden, must stay empty
   hpot_field: z.string().max(500).optional(),
-});
+}).strict();
 
 // ============================================================================
 // Torrent Schemas

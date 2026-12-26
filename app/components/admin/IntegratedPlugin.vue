@@ -16,7 +16,7 @@
       </NuxtLink>
     </AdminPluginHeader>
     <p v-if="failed" class="px-5 pb-4 text-danger" role="alert">
-      {{ t('plugins.failed') }} <button class="underline" @click="reload">{{ t('common.refresh') }}</button>
+      {{ t(failed) }} <button class="underline" @click="reload">{{ t('common.refresh') }}</button>
     </p>
   </section>
 </template>
@@ -28,10 +28,10 @@ const emit = defineEmits<{ reload: [] }>();
 const { t } = useI18n();
 const id = computed(() => props.state.config.id);
 const saving = ref(false);
-const failed = ref(false);
+const failed = ref('');
 
 function reload() {
-  failed.value = false;
+  failed.value = '';
   emit('reload');
 }
 
@@ -41,14 +41,14 @@ async function toggle(enabled: boolean) {
   saving.value = true;
   try {
     if (id.value === 'shoutbox') {
-      await $fetch('/api/admin/shoutbox/settings', { method: 'PUT', body: { enabled } });
+      await $fetch('/api/admin/shoutbox/settings', { method: 'PUT', body: { enabled, previous: { enabled: props.state.enabled } } });
     } else {
       await $fetch('/api/admin/quests/settings', { method: 'PUT', body: { enabled, expectedMode: props.state.mode } });
     }
     await refreshNuxtData('shared:/api/branding');
     reload();
-  } catch {
-    failed.value = true;
+  } catch (error) {
+    failed.value = (error as { statusCode?: number }).statusCode === 409 ? 'plugins.conflict' : 'plugins.failed';
   } finally {
     saving.value = false;
   }

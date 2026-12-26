@@ -120,6 +120,16 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'Shoutbox is disabled on the demo.' });
   }
 
+  // Only the admin preview endpoint can resolve an audience. Even reading
+  // the live quest board may grant rewards, so never treat it as a preview.
+  if (path.includes('?') && /^\/api\/(?:plugins|quests|shoutbox|auth\/register|admin\/(?:plugins|quests|shoutbox))(?:\/|$)/i.test(pathname)
+      && pathname !== '/api/admin/plugins/preview') {
+    const query = getQuery(event);
+    if (['preview', 'audience', 'role'].some(key => Object.hasOwn(query, key))) {
+      throw createError({ statusCode: 400, message: 'Use the read-only plugin preview' });
+    }
+  }
+
   // Get client info
   const ip = getClientIP(event);
   const userAgent = getHeader(event, 'user-agent') || '';

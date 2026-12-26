@@ -31,6 +31,8 @@
     "complete": "Inserisci titolo e data futura o una domanda con 2-8 risposte diverse.",
     "openNow": "Aprire ora? Gli account prenotati saranno subito disponibili.",
     "hide": "Nascondere il blocco? Posizione e dati saranno conservati.",
+    "conflict": "Le impostazioni sono cambiate. Verifica la versione più recente prima di salvare di nuovo.",
+    "blockFailed": "Impossibile caricare questo blocco.",
     "failed": "Aggiornamento non riuscito. Ricarica e riprova.",
     "unavailable": "Attiva il plugin in Amministrazione e controlla le date.",
     "reserve": "Prenota un account",

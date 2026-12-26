@@ -6,7 +6,7 @@ import { validateBody } from '../../../../utils/schemas';
 import { bumpChannelVersion, requireReadableMessage, requireShoutViewer } from '../../../../utils/shoutbox';
 import { canReactChannel, parseReactionEmoji, MAX_DISTINCT_REACTIONS } from '../../../../utils/shoutboxRules';
 
-const bodySchema = z.object({ emoji: z.string().max(32) });
+const bodySchema = z.object({ emoji: z.string().max(32) }).strict();
 
 /**
  * POST /api/shoutbox/messages/:id/reactions

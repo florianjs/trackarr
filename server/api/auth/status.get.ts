@@ -107,7 +107,9 @@ export default defineEventHandler(async (event) => {
   return {
     // If no users exist, show setup page
     needsSetup: !hasUsers,
-    launch: hasUsers && !publicUser ? await getLaunch() : null,
+    // A broken poster must not lock people out of login or recovery.
+    // Registration still checks the launch inside its own transaction.
+    launch: hasUsers && !publicUser ? await getLaunch().catch(() => null) : null,
     // Current user info (null if not logged in) - passkey excluded
     user: publicUser,
     // Whether new registrations are allowed

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APPEARANCE, homeSchema, homeSections } from '../shared/utils/appearance';
-import { activeLaunch, acceptsVote, nextPluginState, pluginChange, pluginConfig, pollVote, type PluginConfig } from '../shared/utils/sitePlugins';
+import {
+  activeLaunch, acceptsVote, nextPluginState, pluginChange, pluginConfig, pollVote, type PluginConfig,
+  pluginPreviewQuery, previewPluginBlocks, validatePluginRegistry, SITE_PLUGINS, type PluginManifest,
+} from '../shared/utils/sitePlugins';
 
 const poll: PluginConfig = { id: 'polls', question: 'Film?', choices: ['Moon', 'Sun'] };
 const current = { config: poll, enabled: true, revision: 3 };
@@ -51,5 +54,40 @@ describe('native plugins', () => {
       expect(activeLaunch(state, at)).toBeNull();
       expect(activeLaunch({ ...state, enabled: false }, at - 1)).toBeNull();
     }
+  });
+});
+
+describe('built-in plugin registry', () => {
+  it('checks the complete graph, unknown IDs, cycles and duplicate providers', () => {
+    expect(() => validatePluginRegistry(SITE_PLUGINS)).not.toThrow();
+    const registry: Record<string, PluginManifest> = { ...SITE_PLUGINS };
+    registry.polls = { ...SITE_PLUGINS.polls, requires: ['countdown'] };
+    registry.countdown = { ...SITE_PLUGINS.countdown, requires: ['polls'] };
+    expect(() => validatePluginRegistry(registry)).toThrow(/Circular/);
+    delete registry.countdown;
+    expect(() => validatePluginRegistry(registry)).toThrow(/Unknown plugin/);
+    expect(() => validatePluginRegistry({ ...SITE_PLUGINS, custom: SITE_PLUGINS.launch })).toThrow(/Unknown plugin/);
+    expect(() => validatePluginRegistry({ ...SITE_PLUGINS, launch: { ...SITE_PLUGINS.launch, blocks: ['polls'] } }))
+      .toThrow(/Duplicate/);
+  });
+
+  it('limits previews to explicit audiences and blocks role or action overrides', () => {
+    for (const payload of [{}, { audience: 'admin' }, { audience: 'member', role: 'admin' },
+      { audience: 'visitor', action: 'vote' }, { audience: 'member', userId: 'other' }]) {
+      expect(pluginPreviewQuery.safeParse(payload).success).toBe(false);
+    }
+    expect(pollVote.safeParse({ choice: 1, revision: 1, preview: true }).success).toBe(false);
+  });
+
+  it('keeps votes private and removes expired and disabled content from previews', () => {
+    const opening = { config: launch, enabled: true, revision: 1 };
+    const states = [{ ...current, results: { counts: [1, 0], mine: 0 } }, opening];
+    const end = Date.parse(launch.endsAt);
+    expect(previewPluginBlocks(states, 'member', end - 1)).toEqual({
+      audience: 'member', readOnly: true, blocks: { polls: { config: poll, revision: 3 } },
+    });
+    expect(previewPluginBlocks(states, 'visitor', end - 1).blocks).toEqual({ launch: { config: launch, revision: 1 } });
+    expect(previewPluginBlocks(states, 'visitor', end).blocks).toEqual({});
+    expect(previewPluginBlocks([{ ...current, enabled: false }], 'member', end).blocks).toEqual({});
   });
 });

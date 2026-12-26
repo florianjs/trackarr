@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isPlugin, isStoredPlugin, pluginChange } from '../shared/utils/sitePlugins';
 import { getIntegratedPluginSettings } from '../server/utils/integratedPlugins';
-import { questSettingsInputSchema, saveQuestSettings } from '../server/utils/quests';
+import { getQuestSettings, questSettingsInputSchema, saveQuestSettings } from '../server/utils/quests';
 import { SETTINGS_KEYS } from '../server/utils/settings';
 import { defaultMilestoneLadder } from '../shared/utils/quests';
 
@@ -66,9 +66,17 @@ describe('plugins with existing site settings', () => {
 
   it('remembers a pause from the original settings screen', async () => {
     values.set(STREAKS_MODE, 'trophies_only');
-    await saveQuestSettings(tx, { mode: 'off', autoClaim: true, thresholdSeconds: 1500, ladder: defaultMilestoneLadder() });
+    await saveQuestSettings(tx, { previous: await getQuestSettings(), mode: 'off', autoClaim: true, thresholdSeconds: 1500, ladder: defaultMilestoneLadder() });
     expect(await saveQuestSettings(tx, { enabled: true, expectedMode: 'off' }))
       .toMatchObject({ mode: 'trophies_only', autoClaim: true, thresholdSeconds: 1500 });
+  });
+
+  it('does not overwrite a newer set of quest rules with a stale editor draft', async () => {
+    const previous = await getQuestSettings();
+    values.set(SETTINGS_KEYS.QUESTS_AUTO_CLAIM, 'true');
+    await expect(saveQuestSettings(tx, { ...previous, previous, mode: 'off' })).rejects.toMatchObject({ statusCode: 409 });
+    expect(values.has(STREAKS_RESUME_MODE)).toBe(false);
+    expect((await getQuestSettings()).autoClaim).toBe(true);
   });
 
   it('resumes an old off setting only on explicit request and rejects a stale toggle', async () => {

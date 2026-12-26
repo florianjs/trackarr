@@ -15,7 +15,7 @@ import { recordMentions } from '../../../../utils/mentions';
 import { filterPublicText } from '../../../../utils/slurFilter';
 import { replyToSchema } from '../../../../../shared/utils/replies';
 
-const bodySchema = z.object({ body: z.string().max(MAX_SHOUT_LENGTH * 2), replyTo: replyToSchema });
+const bodySchema = z.object({ body: z.string().max(MAX_SHOUT_LENGTH * 2), replyTo: replyToSchema }).strict();
 
 /**
  * POST /api/shoutbox/channels/:id/messages

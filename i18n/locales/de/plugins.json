@@ -31,6 +31,8 @@
     "complete": "Titel und zukünftiges Datum oder eine Frage mit 2 bis 8 verschiedenen Antworten angeben.",
     "openNow": "Jetzt öffnen? Reservierte Konten sind sofort verfügbar.",
     "hide": "Block ausblenden? Position und Daten bleiben erhalten.",
+    "conflict": "Die Einstellungen wurden geändert. Prüfe vor dem Speichern die aktuelle Version.",
+    "blockFailed": "Dieser Block konnte nicht geladen werden.",
     "failed": "Aktualisierung fehlgeschlagen. Neu laden und erneut versuchen.",
     "unavailable": "Plugin in der Verwaltung aktivieren und Datum prüfen.",
     "reserve": "Konto reservieren",
