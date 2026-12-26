@@ -25,19 +25,19 @@ const values = computed(() => {
   const seconds = Math.max(0, Math.ceil((deadline.value - now.value) / 1000));
   return [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
 });
-let timer: ReturnType<typeof setInterval>;
+let timer: ReturnType<typeof setTimeout>;
 onMounted(() => {
   function tick() {
     now.value = Date.now();
-    if (now.value >= deadline.value) {
-      clearInterval(timer);
-      emit('expired');
-    }
+    // A fast device clock can reach zero while the server still reports
+    // the same deadline. Recheck until the parent removes or rekeys us.
+    const expired = now.value >= deadline.value;
+    timer = setTimeout(tick, expired ? 15000 : 1000);
+    if (expired) emit('expired');
   }
-  timer = setInterval(tick, 1000);
   tick();
 });
-onBeforeUnmount(() => clearInterval(timer));
+onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <style scoped>
