@@ -102,7 +102,7 @@
           </p>
         </div>
 
-        <div v-if="error" class="text-red-400 text-sm mt-4">{{ error }}</div>
+        <div v-if="error" class="text-danger text-sm mt-4">{{ error }}</div>
 
         <div class="mt-6 pt-6 border-t border-border space-y-3">
           <button

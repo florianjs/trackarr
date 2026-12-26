@@ -56,8 +56,8 @@
 
       <p v-if="status?.launch" class="mb-4 text-sm">{{ t('plugins.wait') }}</p>
       <!-- ZKE Warning -->
-      <div class="mb-6 p-3 bg-red-500/10 border border-red-500/20 rounded">
-        <p class="text-red-400 text-sm">
+      <div class="mb-6 p-3 bg-red-500/5 border border-red-500/20 rounded">
+        <p class="text-danger text-sm">
           <Icon name="ph:shield-warning" class="inline-block align-[-2px] me-1" />
           <strong>{{ t('auth.register.zkeTitle') }}</strong>
           {{ t('auth.register.zkeText') }}
@@ -124,7 +124,7 @@
             :aria-invalid="reserved"
             :aria-describedby="reserved ? 'reserved-name' : undefined"
           />
-          <p v-if="reserved" id="reserved-name" role="alert" class="mt-2 text-sm text-red-400">{{ t('auth.register.errors.reserved') }}</p>
+          <p v-if="reserved" id="reserved-name" role="alert" class="mt-2 text-sm text-danger">{{ t('auth.register.errors.reserved') }}</p>
         </div>
 
         <div>
@@ -169,9 +169,9 @@
           class="pt-4 mt-4 border-t border-border"
         >
           <div
-            class="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded"
+            class="mb-4 p-3 bg-red-500/5 border border-red-500/20 rounded"
           >
-            <p class="text-red-400 text-sm">
+            <p class="text-danger text-sm">
               <Icon name="ph:shield-warning" class="inline-block align-[-2px] me-1" />
               {{ t('auth.register.panicWarning') }}
             </p>
@@ -212,7 +212,7 @@
           </div>
         </div>
 
-        <div v-if="error" class="text-red-400 text-sm">
+        <div v-if="error" class="text-danger text-sm">
           {{ error }}
         </div>
 
