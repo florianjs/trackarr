@@ -1,8 +1,8 @@
 <template>
-  <div ref="root" class="relative">
+  <div ref="root" class="relative shrink-0">
     <button
       type="button"
-      class="flex items-center gap-2 ps-1 pe-2 py-1 rounded btn-ghost"
+      class="flex shrink-0 items-center gap-2 ps-1 pe-2 py-1 rounded btn-ghost"
       :aria-expanded="open"
       aria-haspopup="menu"
       :aria-label="t('shell.user.open')"
@@ -27,7 +27,9 @@
     >
       <div
         v-if="open"
-        class="absolute end-0 top-full mt-2 w-72 card shadow-lg shadow-scrim/10 overflow-hidden z-50"
+        ref="panel"
+        class="absolute end-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto card shadow-lg shadow-scrim/10"
+        :style="{ maxHeight: panelMaxHeight }"
         role="menu"
       >
         <div class="px-4 py-3 border-b border-border">
@@ -138,6 +140,8 @@ const entries = computed<MenuItem[]>(() => accountEntries(appearance.value.layou
   }));
 
 const root = ref<HTMLElement | null>(null);
+const panel = ref<HTMLElement | null>(null);
+const panelMaxHeight = useViewportPanelHeight(panel);
 const open = ref(false);
 const passkey = ref<string | null>(null);
 const points = computed(() => props.summary?.points ?? null);

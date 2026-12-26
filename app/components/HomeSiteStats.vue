@@ -15,7 +15,8 @@
       <Icon class="caret" name="ph:caret-down-bold" aria-hidden="true" />
     </button>
 
-    <section v-if="expanded" class="activity-panel" :aria-label="t('dashboard.site.title')">
+    <section v-if="expanded" ref="panel" class="activity-panel" :style="{ maxHeight: panelMaxHeight }"
+      :aria-label="t('dashboard.site.title')">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-base font-semibold">{{ t('dashboard.site.title') }}</h2>
         <button type="button" class="btn btn-ghost p-2" :aria-label="t('common.close')" @click="close">
@@ -71,6 +72,8 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const root = ref<HTMLElement>();
 const trigger = ref<HTMLButtonElement>();
+const panel = ref<HTMLElement | null>(null);
+const panelMaxHeight = useViewportPanelHeight(panel);
 const expanded = ref(false);
 const selected = ref<number | null>(null);
 const { data: site, error, pending, refresh } = useSharedFetch<PublicStats>('/api/stats/public', { lazy: true });
@@ -156,7 +159,7 @@ strong,dd { font-weight:650; color:rgb(var(--ink)); font-size:14px; font-variant
 .spark i,.histogram i { display:block; min-height:2px; background:rgb(var(--seed)); border-radius:3px }
 .compact-icon { display:none }
 .activity-panel {
-  position:absolute; top:calc(100% + 8px); inset-inline:0; margin-inline:auto; z-index:2;
+  position:absolute; top:calc(100% + 8px); inset-inline:0; margin-inline:auto; z-index:2; transition-property:none;
   width:min(390px,100% - 16px); max-height:calc(100dvh - 94px); overflow:auto;
   padding:14px 18px 18px; border-radius:18px; background:rgb(var(--surface));
   border:1px solid rgb(var(--ink)/.14); box-shadow:0 16px 48px rgb(0 0 0 / .24);

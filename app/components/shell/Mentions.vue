@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="relative">
+  <div ref="root" class="mentions-anchor relative">
     <button type="button" class="relative p-2 rounded btn-ghost" :aria-expanded="open" aria-haspopup="true"
       :aria-label="unread ? t('mentions.unread', { count: unread }, unread) : t('mentions.title')" :title="t('mentions.title')" @click="toggle">
       <Icon :name="unread ? 'ph:bell-ringing' : 'ph:bell'" class="block text-lg" aria-hidden="true" />
@@ -7,12 +7,13 @@
         {{ unread > 9 ? '9+' : unread }}
       </span>
     </button>
-    <section v-if="open" class="mentions absolute end-0 top-full mt-2 card shadow-lg shadow-scrim/10 overflow-hidden z-50" :aria-label="t('mentions.title')">
+    <section v-if="open" ref="panel" class="mentions absolute end-0 top-full mt-2 card shadow-lg shadow-scrim/10 overflow-x-hidden overflow-y-auto z-50"
+      :style="{ maxHeight: panelMaxHeight }" :aria-label="t('mentions.title')">
       <h2 class="px-4 py-3 border-b border-border text-sm font-medium">{{ t('mentions.title') }}</h2>
       <p v-if="failed" class="p-4 text-sm text-danger" role="alert">{{ t('mentions.failed') }}</p>
       <p v-else-if="!items" class="p-4 text-sm text-text-muted" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="!items.length" class="p-4 text-sm text-text-muted">{{ t('mentions.empty') }}</p>
-      <ul v-else class="max-h-96 overflow-y-auto divide-y divide-border">
+      <ul v-else class="divide-y divide-border">
         <li v-for="item in items" :key="item.id">
           <NuxtLink :to="item.to" :external="item.kind === 'comment'" class="block px-4 py-3 hover:bg-bg-hover/50" @click="open = false">
             <span class="flex items-center gap-2 text-sm">
@@ -40,6 +41,8 @@ type Items = Awaited<ReturnType<typeof $fetch<unknown, '/api/mentions'>>>;
 const { t } = useI18n();
 const unread = useUnreadMentions();
 const root = ref<HTMLElement>();
+const panel = ref<HTMLElement | null>(null);
+const panelMaxHeight = useViewportPanelHeight(panel);
 const open = ref(false);
 const failed = ref(false);
 const items = ref<Items>();
@@ -70,6 +73,9 @@ useEventListener('keydown', (event: KeyboardEvent) => { if (event.key === 'Escap
 </script>
 
 <style scoped>
-.mentions { width:min(22rem,calc(100vw - 24px)) }
-@media(max-width:639px) { .mentions { position:fixed; inset-inline:12px; top:60px; width:auto } }
+.mentions { width:min(22rem,calc(100vw - 24px)); transition-property:none }
+@media(max-width:639px) {
+  .mentions-anchor { position:static }
+  .mentions { inset-inline:12px; width:auto }
+}
 </style>
