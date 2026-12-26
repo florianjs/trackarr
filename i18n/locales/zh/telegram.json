@@ -1,0 +1,22 @@
+{
+  "telegram": {
+    "title": "Telegram",
+    "on": "已开启",
+    "off": "已关闭",
+    "hint": "在新种子发布约一分钟后，将其发布到你的 Telegram 频道。",
+    "noToken": "请在服务器配置文件中以 {name} 添加机器人令牌，然后重启 Trackarr。",
+    "channel": "频道",
+    "channelHint": "公开频道的名称，或私有频道的数字 ID（以 -100 开头）。机器人必须是该频道的管理员。",
+    "badChannel": "频道名称或 ID 无效。",
+    "description": "附上描述的开头",
+    "enable": "发布新种子",
+    "privacy": "发送到 Telegram 的内容：种子名称、分类、大小，以及你选择时描述的开头。绝不包含上传者、下载链接或你的网站地址。",
+    "lastError": "上次尝试失败：{error}",
+    "lastSent": "上次发布：{date}",
+    "test": "发送测试消息",
+    "testSent": "测试消息已发送",
+    "testFailed": "测试消息未发送",
+    "saved": "Telegram 设置已保存",
+    "failed": "无法保存或加载 Telegram 设置"
+  }
+}
