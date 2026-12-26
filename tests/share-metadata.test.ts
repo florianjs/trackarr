@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { publicShareImage, publicShareUrl } from '../app/utils/shareMetadata';
+
+describe('shared URL metadata', () => {
+  const request = new URL('https://tracker.example/auth/login?redirect=%2Fforum');
+
+  it('uses the site URL for an authentication redirect', () => {
+    expect(publicShareUrl(request)).toBe('https://tracker.example/');
+  });
+
+  it('keeps the path while removing query parameters and fragments', () => {
+    expect(publicShareUrl(new URL('https://tracker.example/forum?sort=recent#latest')))
+      .toBe('https://tracker.example/forum');
+  });
+
+  it('resolves a local branding image to a public absolute URL', () => {
+    expect(publicShareImage(request, '/uploads/banner.webp')).toBe('https://tracker.example/uploads/banner.webp');
+  });
+
+  it('uses the bundled icon when the branding URL cannot be used', () => {
+    expect(publicShareImage(request, 'data:image/png;base64,abc')).toBe('https://tracker.example/apple-touch-icon.png');
+  });
+});

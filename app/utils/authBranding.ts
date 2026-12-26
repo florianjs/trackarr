@@ -8,15 +8,22 @@ export interface AuthBranding {
   authSubtitle: string | null;
 }
 
-/** Branding is sanitized rich text on the page, but the tab needs plain text. */
-export function authDocumentTitle(branding?: Pick<AuthBranding, 'authTitle' | 'siteName'> | null): string {
-  const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' };
-  const plainText = (value?: string | null) => value
+const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' };
+
+/** Branding is sanitized rich text on the page, while metadata needs plain text. */
+export function plainBrandingText(value?: string | null) {
+  return value
     ?.replace(/<(?:br\s*\/?>|\/(?:p|div|h[1-6]|li)\s*>)/gi, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/&(amp|lt|gt|quot|apos|#39|nbsp);/g, (_match, entity: string) => entities[entity]!)
     .replace(/\s+/g, ' ')
     .trim();
+}
 
-  return plainText(branding?.authTitle) || plainText(branding?.siteName) || 'Trackarr';
+export function authDocumentTitle(branding?: Pick<AuthBranding, 'authTitle' | 'siteName'> | null): string {
+  return plainBrandingText(branding?.authTitle) || plainBrandingText(branding?.siteName) || 'Trackarr';
+}
+
+export function authDocumentDescription(branding?: Pick<AuthBranding, 'authSubtitle'> & { siteSubtitle?: string | null } | null): string | undefined {
+  return plainBrandingText(branding?.authSubtitle) || plainBrandingText(branding?.siteSubtitle);
 }
