@@ -11,7 +11,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { overBudget, table } from './budget.mjs';
+import { nextBudget, overBudget, table } from './budget.mjs';
 
 const option = (name) => process.argv.includes(name) && process.argv[process.argv.indexOf(name) + 1];
 const root = resolve(import.meta.dirname, '../..');
@@ -26,7 +26,7 @@ process.on('exit', clean);
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130));
 async function until(what, ready) {
   for (let i = 0; i < 120; i++) { if (await ready()) return; await sleep(250); }
-  throw new Error(what + ' did not start');
+  throw new Error(what + ' was not ready after 30 seconds');
 }
 const quiet = (action) => { try { return action(); } catch { return false; } };
 
@@ -133,32 +133,42 @@ await sleep(1500);
 
 // ---- API calls of a real browser once the page is open. The proxy signs it in
 const chrome = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((path) => path && existsSync(path));
-let calls = [];
-let scripts = 0;
-const proxy = http.createServer((request, response) => {
-  if (request.url.startsWith('/api/') && !request.url.startsWith('/api/_nuxt_icon/')) calls.push(request.url);
-  if (request.url.startsWith('/_nuxt/')) scripts++;
-  request.pipe(http.request(base + request.url, { method: request.method, headers: { ...request.headers, host: new URL(base).host, cookie: members[0].cookie } }, (answer) => {
-    response.writeHead(answer.statusCode, answer.headers);
-    answer.pipe(response);
-  }).on('error', () => response.destroy()));
-}).listen(0, '127.0.0.1');
-await new Promise((done) => proxy.once('listening', done));
 async function browserCalls(path) {
   if (!chrome) return null;
-  calls = [];
-  scripts = 0;
+  const calls = [];
+  let scripts = 0;
+  let loading = 0;
+  const proxy = http.createServer((request, response) => {
+    if (request.url.startsWith('/api/') && !request.url.startsWith('/api/_nuxt_icon/')) calls.push(request.url);
+    if (request.url.startsWith('/_nuxt/')) {
+      scripts++;
+      loading++;
+      response.once('close', () => loading--);
+    }
+    request.pipe(http.request(base + request.url, { method: request.method, headers: { ...request.headers, host: new URL(base).host, cookie: members[0].cookie } }, (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    }).on('error', () => response.destroy()));
+  }).listen(0, '127.0.0.1');
+  await new Promise((done) => proxy.once('listening', done));
   const profile = mkdtempSync(join(tmpdir(), 'page-cost-'));
   const tab = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', `--user-data-dir=${profile}`,
     '--remote-debugging-port=0', `http://127.0.0.1:${proxy.address().port}${path}`], { stdio: 'ignore' });
-  // Wait for the page's own scripts, then until it has asked for nothing during two seconds
-  await until('Chrome', () => scripts > 0);
-  for (let seen = -1; seen !== calls.length + scripts;) { seen = calls.length + scripts; await sleep(2000); }
+  cleanups.push(() => { tab.kill(); rmSync(profile, { recursive: true, force: true }); });
+  // The page has its scripts, then asks for nothing during two seconds
+  let seen = 0;
+  let quietSince = Date.now();
+  await until(`${path} in Chrome`, () => {
+    if (loading || !scripts || seen !== calls.length + scripts) quietSince = Date.now();
+    seen = calls.length + scripts;
+    return Date.now() - quietSince >= 2000;
+  });
   const count = calls.length;
   if (process.env.DEBUG) console.log(path, scripts, calls);
   tab.kill();
   await new Promise((done) => (tab.exitCode === null && tab.signalCode === null ? tab.once('exit', done) : done()));
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  proxy.close();
   return count;
 }
 
@@ -195,21 +205,21 @@ for (let round = 0; round < 3; round++) {
     const html = await visit(path, REQUESTS / 2);
     row.cpu.push((await cpu() - before) / (REQUESTS / 2));
     row.queries = Math.min(row.queries ?? Infinity, Math.round((queries() - count) / (REQUESTS / 2) * 10) / 10);
-    row.html = Math.round(html.length / 102.4) / 10;
+    row.html = Math.round(Buffer.byteLength(html) / 102.4) / 10;
     row.gzip = Math.round(gzipSync(html).length / 102.4) / 10;
   }
 }
-for (const [name, path] of Object.entries(PAGES)) {
-  results[name].cpu = Math.round(median(results[name].cpu) * 10) / 10;
-  results[name].calls = await browserCalls(path);
-}
-proxy.close();
+for (const row of Object.values(results)) row.cpu = Math.round(median(row.cpu) * 10) / 10;
+const waiting = Object.entries(PAGES);
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let next; (next = waiting.shift());) results[next[0]].calls = await browserCalls(next[1]);
+}));
 
 const budget = existsSync(budgetFile) ? JSON.parse(readFileSync(budgetFile, 'utf8')) : {};
 const report = table(results, budget);
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
-if (process.argv.includes('--write')) writeFileSync(budgetFile, JSON.stringify(results, null, 2) + '\n');
+if (process.argv.includes('--write')) writeFileSync(budgetFile, JSON.stringify(nextBudget(results, budget), null, 2) + '\n');
 const over = overBudget(results, budget);
 for (const line of over) console.log('Over budget: ' + line);
 clean();
