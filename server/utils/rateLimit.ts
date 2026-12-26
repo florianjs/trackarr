@@ -395,11 +395,15 @@ const DDOS_THRESHOLD = 100; // 100 requests in 10 seconds = attack
 /**
  * Check for DDoS patterns and auto-blacklist
  */
-export async function detectDDoS(event: any): Promise<void> {
+export async function detectDDoS(
+  event: any,
+  /** True when the caller has just checked the blacklist for this request */
+  blacklistChecked = false
+): Promise<void> {
   const ip = getClientIP(event);
   const normalizedIP = rateLimitSubject(ip);
 
-  if (await isBlacklisted(normalizedIP)) {
+  if (!blacklistChecked && (await isBlacklisted(normalizedIP))) {
     throw createError({
       statusCode: 403,
       message: 'Access temporarily blocked',

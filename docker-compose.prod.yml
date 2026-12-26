@@ -125,6 +125,7 @@ services:
       TRACKARR_PRESERVATION_REPORT: ${TRACKARR_PRESERVATION_REPORT:-}
       # false: do not store users.last_ip on register/login (disables multi-account guard and ban-last-IP)
       STORE_LAST_LOGIN_IP: ${STORE_LAST_LOGIN_IP:-}
+      BROWSER_CACHE_SECONDS: ${BROWSER_CACHE_SECONDS:-}
       # Panic watchdog: what the app probes to know it still has Internet and
       # its usual public address (empty: built-in defaults)
       PANIC_WATCHDOG_PROBES: ${PANIC_WATCHDOG_PROBES:-}

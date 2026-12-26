@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { countVersions, matchRelease, releaseIdentity, type Release, type Version } from '../../shared/utils/mediaVersions';
 import { db, schema } from '../db';
 import { getStatsMany } from '../redis/cache';
@@ -9,37 +9,52 @@ const fields = {
   category:{name:c.name, newznabId:c.newznabId},
 };
 const visible = and(eq(t.isApproved,true), eq(t.isActive,true));
-function byMedia(rows: Release[]) {
-  const ids = ['imdbId','tmdbId','tvdbId'] as const;
-  const conditions: SQL[] = [];
-  for (const key of ids) {
-    const values = [...new Set(rows.map(r => r[key]).filter(v => v != null))];
-    if (values.length) conditions.push(inArray(t[key], values));
-  }
-  const groups = rows.flatMap(row => row.versionGroup ?? row.id ?? []);
-  const originals = rows.flatMap(row => row.versionGroup ? [row.versionGroup] : []);
-  if (groups.length) conditions.push(inArray(t.versionGroup,groups));
-  if (originals.length) conditions.push(inArray(t.id,originals));
-  return or(...conditions);
+// Arrays keep one SQL text whatever the number of releases: it is built once,
+// and PostgreSQL reuses one plan instead of preparing one per page shape.
+const byMedia = or(
+  sql`${t.imdbId} = any(${sql.placeholder('imdb')}::text[])`,
+  sql`${t.tmdbId} = any(${sql.placeholder('tmdb')}::int[])`,
+  sql`${t.tvdbId} = any(${sql.placeholder('tvdb')}::int[])`,
+  sql`${t.versionGroup} = any(${sql.placeholder('groups')}::text[])`,
+  sql`${t.id} = any(${sql.placeholder('originals')}::text[])`,
+);
+export function mediaKeys(rows: Release[]) {
+  const values = <T>(list: (T | null | undefined)[]) => [...new Set(list.filter((v): v is T => v != null))];
+  return {
+    imdb: values(rows.map(row => row.imdbId)),
+    tmdb: values(rows.map(row => row.tmdbId)),
+    tvdb: values(rows.map(row => row.tvdbId)),
+    groups: values(rows.map(row => row.versionGroup ?? row.id)),
+    originals: values(rows.map(row => row.versionGroup)),
+  };
 }
+const hasKeys = (keys: ReturnType<typeof mediaKeys>) => Object.values(keys).some(list => list.length);
+
+const countCandidates = db.select(fields).from(t).leftJoin(c,eq(c.id,t.categoryId))
+  .where(and(visible,byMedia)).prepare('version_counts');
+const candidatesOf = (match: SQL | undefined) => db
+  .select({...fields,size:t.size,createdAt:t.createdAt,uploader:users.username})
+  .from(t).leftJoin(c,eq(c.id,t.categoryId)).leftJoin(users,eq(users.id,t.uploaderId))
+  .where(and(visible,match)).orderBy(desc(t.createdAt),t.id);
+const versionsByMedia = candidatesOf(byMedia).prepare('versions_by_media');
+// Apart, so that the title search never weighs on the plan of the indexed one
+const versionsByTitle = candidatesOf(or(byMedia, ilike(t.name, sql.placeholder('title')))).prepare('versions_by_title');
 
 // One indexed lookup for all identified releases on a catalogue page.
 export async function versionCounts(rows: Release[]) {
-  const match = byMedia(rows);
-  if (!match) return new Map<string, number>();
-  const candidates = await db.select(fields).from(t).leftJoin(c,eq(c.id,t.categoryId))
-    .where(and(visible,match));
-  return countVersions(rows, candidates);
+  const keys = mediaKeys(rows);
+  if (!hasKeys(keys)) return new Map<string, number>();
+  return countVersions(rows, await countCandidates.execute(keys));
 }
 
 export async function otherVersions(row: Release): Promise<Version[]> {
   const {title,year,movie} = releaseIdentity(row);
-  const fallback = movie && title && year ? ilike(t.name,'%'+title.split(' ').join('%')+'%'+year+'%') : undefined;
-  const match = or(byMedia([row]), fallback);
-  if (!match) return [];
-  const candidates = await db.select({...fields,size:t.size,createdAt:t.createdAt,uploader:users.username})
-    .from(t).leftJoin(c,eq(c.id,t.categoryId)).leftJoin(users,eq(users.id,t.uploaderId))
-    .where(and(visible,match)).orderBy(desc(t.createdAt),t.id);
+  const pattern = movie && title && year ? '%'+title.split(' ').join('%')+'%'+year+'%' : undefined;
+  const keys = mediaKeys([row]);
+  if (!pattern && !hasKeys(keys)) return [];
+  const candidates = pattern
+    ? await versionsByTitle.execute({ ...keys, title: pattern })
+    : await versionsByMedia.execute(keys);
   const related = candidates.flatMap(candidate => {
     const kind = matchRelease(row,candidate);
     if (!kind) return [];

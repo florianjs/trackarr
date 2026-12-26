@@ -15,15 +15,27 @@ export function formatSize(bytes: number): string {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
 }
 
+// Building an Intl formatter costs far more than using it, and a torrent list
+// formats one date per row: keep one per locale
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
-  return date.toLocaleDateString(getI18n()?.locale.value ?? 'en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  // Unlike toLocaleDateString, format() throws on an invalid date
+  if (Number.isNaN(date.getTime())) return 'Invalid Date';
+  const locale = getI18n()?.locale.value ?? 'en-US';
+  let format = dateFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    dateFormats.set(locale, format);
+  }
+  return format.format(date);
 }
 
 export function formatAge(dateStr: string): string {

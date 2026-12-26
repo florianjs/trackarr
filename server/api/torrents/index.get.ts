@@ -108,10 +108,10 @@ export default defineEventHandler(async (event) => {
     hashes = (await candidates(whereClause).limit(query.limit).offset(offset)).map(row => row.infoHash);
   }
 
-  const firstPage = !canSeeUnapproved && offset === 0 && !hashes && conditions.length === 0
+  const plainListing = !canSeeUnapproved && !hashes && conditions.length === 0
     && query.sortBy === 'uploaded' && query.order === 'desc';
-  const torrents = firstPage
-    ? await newestForMember(user.id, query.limit)
+  const torrents = plainListing
+    ? await newestForMember(user.id, query.limit, offset)
     : await catalogPage(whereClause, orderBy, query.limit, offset, hashes);
 
   // Total for the pagination: the part shared by every member comes from a

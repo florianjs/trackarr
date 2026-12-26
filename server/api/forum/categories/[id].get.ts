@@ -9,6 +9,27 @@ import {
   postExcerpt,
 } from '~~/shared/utils/forum';
 
+// Compiled once, never their rows
+const categoryQuery = db.query.forumCategories.findFirst({
+  where: eq(forumCategories.id, sql.placeholder('id')),
+}).prepare('forum_category');
+const topicsQuery = db.query.forumTopics.findMany({
+  where: eq(forumTopics.categoryId, sql.placeholder('id')),
+  // The id keeps pages stable when two topics share a timestamp
+  orderBy: [desc(forumTopics.isPinned), desc(forumTopics.updatedAt), desc(forumTopics.id)],
+  limit: sql.placeholder('limit'),
+  offset: sql.placeholder('offset'),
+  with: {
+    author: {
+      columns: {
+        id: true,
+        username: true,
+        avatarUrl: true,
+      },
+    },
+  },
+}).prepare('forum_category_topics');
+
 /**
  * GET /api/forum/categories/:id?page=&limit=
  * A category and one page of its topics (pinned first, then most recently
@@ -27,9 +48,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const category = await db.query.forumCategories.findFirst({
-    where: eq(forumCategories.id, id),
-  });
+  const category = await categoryQuery.execute({ id });
 
   if (!category) {
     throw createError({
@@ -39,22 +58,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const [topics, [total]] = await Promise.all([
-    db.query.forumTopics.findMany({
-      where: eq(forumTopics.categoryId, id),
-      // The id keeps pages stable when two topics share a timestamp
-      orderBy: [desc(forumTopics.isPinned), desc(forumTopics.updatedAt), desc(forumTopics.id)],
-      limit,
-      offset: (page - 1) * limit,
-      with: {
-        author: {
-          columns: {
-            id: true,
-            username: true,
-            avatarUrl: true,
-          },
-        },
-      },
-    }),
+    topicsQuery.execute({ id, limit, offset: (page - 1) * limit }),
     db.select({ value: count() }).from(forumTopics).where(eq(forumTopics.categoryId, id)),
   ]);
 

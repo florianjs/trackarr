@@ -226,6 +226,8 @@ const authStatus = useAuthStatus();
 const transfer = ref<{ uploaded: number; downloaded: number } | null>(
   authStatus.value?.transfer ?? null
 );
+// Navigation refreshes the status too: show those totals at once
+watch(() => authStatus.value?.transfer, (fresh) => { if (fresh) transfer.value = fresh; });
 async function refreshStats() {
   if (showBalance.value) void refreshBarBalance();
   const status = await $fetch<{ user: { uploaded: number; downloaded: number } | null }>(

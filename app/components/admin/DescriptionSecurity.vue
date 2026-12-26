@@ -95,7 +95,7 @@ async function save() {
     });
     hostsDraft.value = form.value.trustedHosts.join('\n');
     // Pages already open keep the old policy until their next load
-    await refreshNuxtData('description-policy');
+    await refreshNuxtData('shared:/api/description-policy');
     message.value = { ok: true, text: t('safeguards.admin.saved') };
   } catch (err) {
     message.value = { ok: false, text: (err as { data?: { message?: string } }).data?.message ?? t('safeguards.error') };

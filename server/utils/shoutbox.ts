@@ -8,7 +8,7 @@ import { memberStyles } from './trophies';
 import { canViewProfileSection } from './profilePrivacy';
 import type { H3Event } from 'h3';
 import { randomUUID } from 'crypto';
-import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { SETTINGS_KEYS, getSetting, isShoutboxEnabled, setSetting } from './settings';
@@ -71,6 +71,12 @@ export async function homeAnnouncements(viewer: ShoutViewer) {
   );
 }
 
+// Read on every poll of a channel: compiled once, access is still checked on
+// the current row
+const channelQuery = db.query.shoutChannels.findFirst({
+  where: eq(schema.shoutChannels.id, sql.placeholder('channelId')),
+}).prepare('shout_channel');
+
 // Channel names are data, not translations: English like the default locale,
 // admins rename them in their own language
 const DEFAULT_CHANNELS = [
@@ -95,9 +101,7 @@ export async function ensureDefaultChannels(): Promise<void> {
 /** Channel from the :id param the viewer can read, or 404 */
 export async function requireReadableChannel(event: H3Event, viewer: ShoutViewer, param = 'id') {
   const channelId = validateParam(event, param, uuidSchema);
-  const channel = await db.query.shoutChannels.findFirst({
-    where: eq(schema.shoutChannels.id, channelId),
-  });
+  const channel = await channelQuery.execute({ channelId });
   if (!channel || !canReadChannel(channel, viewer)) {
     throw createError({ statusCode: 404, message: 'Channel not found' });
   }

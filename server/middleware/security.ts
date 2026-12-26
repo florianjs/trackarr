@@ -238,13 +238,13 @@ export default defineEventHandler(async (event) => {
       if (problem) throw createError(problem);
     }
 
-    // DDoS detection for API routes
-    if (!internal) await detectDDoS(event);
+    // DDoS detection for API routes (blacklist already checked above)
+    if (!internal) await detectDDoS(event, true);
   }
 
   // Rate limit check for tracker endpoints (high volume)
   if (!internal && (pathname.includes('/announce') || pathname.includes('/scrape'))) {
-    await detectDDoS(event);
+    await detectDDoS(event, true);
   }
 
   // 2. Check User Ban and session revocation (for authenticated sessions)

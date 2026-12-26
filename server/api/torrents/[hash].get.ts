@@ -4,9 +4,29 @@ import { commentQuotes } from '../../utils/replies';
 import { importedIds } from '../../federation/catalog';
 import { db, schema } from '../../db';
 import { COMMENTS_PER_PAGE, listPage } from '~~/shared/utils/listPages';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { getPeers, getStats } from '../../redis/cache';
 import { validateParam, infoHashSchema } from '../../utils/schemas';
+
+// Compile this large relational query once, never its rows. The comments come
+// all together, or one page at a time.
+const detailQuery = (paged: boolean) => db.query.torrents.findFirst({
+  where: eq(schema.torrents.infoHash, sql.placeholder('infoHash')),
+  // Raw .torrent blob embeds the uploader's announce URL (passkey)
+  columns: { torrentData: false },
+  with: {
+    category: true,
+    uploader: { columns: { id: true, username: true } },
+    torrentTags: { with: { tag: true } },
+    comments: {
+      with: { author: { columns: { id: true, username: true } } },
+      orderBy: (c, { desc }) => [desc(c.createdAt), desc(c.id)],
+      ...(paged && { limit: sql.placeholder('limit'), offset: sql.placeholder('offset') }),
+    },
+  },
+});
+const detail = detailQuery(false).prepare('torrent_detail');
+const detailPage = detailQuery(true).prepare('torrent_detail_page');
 
 export default defineEventHandler(async (event) => {
   // Require authentication
@@ -19,32 +39,9 @@ export default defineEventHandler(async (event) => {
   const slice = listPage(value, COMMENTS_PER_PAGE);
 
   // Get torrent from DB
-  const torrent = await db.query.torrents.findFirst({
-    where: (t, { eq }) => eq(t.infoHash, infoHash),
-    // Raw .torrent blob embeds the uploader's announce URL (passkey)
-    columns: { torrentData: false },
-    with: {
-      category: true,
-      uploader: { columns: { id: true, username: true } },
-      torrentTags: {
-        with: {
-          tag: true,
-        },
-      },
-      comments: {
-        with: {
-          author: {
-            columns: {
-              id: true,
-              username: true,
-            },
-          },
-        },
-        orderBy: (c, { desc }) => [desc(c.createdAt), desc(c.id)],
-        ...(value != null && { limit: slice.limit, offset: slice.offset }),
-      },
-    },
-  });
+  const torrent = value == null
+    ? await detail.execute({ infoHash })
+    : await detailPage.execute({ infoHash, limit: slice.limit, offset: slice.offset });
 
   // Staff retain access to the moderation record after withdrawal.
   if (!torrent || (!isStaffActor(user) && !canAccessTorrent(user, torrent))) {
