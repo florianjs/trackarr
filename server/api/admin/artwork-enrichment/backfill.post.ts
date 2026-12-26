@@ -48,7 +48,7 @@ export default defineEventHandler(async event => {
   }
   await logAdminAction(event, session.user, {
     action: 'settings.artwork_enrichment.backfill', targetType: 'settings',
-    summary: `Ran artwork enrichment for ${result.processed} releases`, metadata: result,
+    summary: `Ran artwork enrichment for ${result.processed} releases`, metadata: { ...result },
   });
   return { status: result.rateLimited ? 'provider_rate_limited' : result.incomplete ? 'incomplete' : 'completed', ...result };
 });

@@ -137,7 +137,7 @@ export async function getArtworkScanStatus(): Promise<ArtworkScanStatus> {
   ]);
   if (!state) return { paused, scan: null, progressUnavailable: true };
   const [rawScan, jobOwner] = state;
-  const scan = parseScan(rawScan);
+  const scan = parseScan(rawScan ?? null);
   if (!scan) return { paused, scan: null };
   const { owner: scanOwner, ...publicScan } = scan;
   return {
@@ -388,7 +388,7 @@ async function storeIfStillEmpty(epoch: number, candidate: Candidate, kind: Artw
     }).from(schema.torrents)
       .innerJoin(schema.categories, eq(schema.categories.id, schema.torrents.categoryId))
       .where(eq(schema.torrents.id, candidate.id)).for('update');
-    if (!torrent || torrent.categoryId !== candidate.categoryId || nativeTmdbKind(torrent.newznabId) !== candidate.kind) return false;
+    if (!torrent || candidate.tmdbId === null || torrent.categoryId !== candidate.categoryId || nativeTmdbKind(torrent.newznabId) !== candidate.kind) return false;
     await renewArtworkEnrichmentLease(lease);
     const empty = kind === 'poster' ? isNull(schema.torrents.poster) : isNull(schema.torrents.banner);
     const update = kind === 'poster' ? { poster: name } : { banner: name };
