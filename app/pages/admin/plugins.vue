@@ -24,7 +24,12 @@ import { PLUGIN_IDS, STORED_PLUGIN_IDS, SITE_PLUGINS, type IntegratedPluginState
 const { t } = useI18n();
 const filter = ref('all');
 const query = ref('');
-const { data: rows, error, refresh, status } = await useFetch<(PluginState | IntegratedPluginState)[]>('/api/admin/plugins');
+const { data: fetched, error, refresh, status } = await useFetch<(PluginState | IntegratedPluginState)[]>('/api/admin/plugins');
+// A failed refresh clears useFetch data. Keep open forms and their revisions.
+const rows = shallowRef(fetched.value);
+watch(fetched, value => {
+  if (value) rows.value = value;
+});
 const integrated = computed(() => rows.value?.filter((row): row is IntegratedPluginState => 'available' in row) ?? []);
 const stored = computed(() => new Map(rows.value?.filter(row => 'revision' in row).map(row => [row.config.id, row])));
 const matches = computed(() => PLUGIN_IDS.filter(id => {
