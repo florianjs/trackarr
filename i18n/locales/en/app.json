@@ -1201,7 +1201,10 @@
       "createFailed": "Failed to create role",
       "updateFailed": "Failed to update role",
       "confirmDelete": "Are you sure you want to delete the role \"{name}\"?",
-      "deleteFailed": "Failed to delete role"
+      "deleteFailed": "Failed to delete role",
+      "noRoleTitle": "Members without a role",
+      "noRoleHint": "These permissions apply to all current and future members without a role. Roles and staff keep their own permissions.",
+      "noRoleFailed": "Could not update the default permissions"
     },
     "users": {
       "title": "User Management",

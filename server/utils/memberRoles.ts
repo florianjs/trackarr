@@ -1,21 +1,23 @@
 import { eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
+import { getNoRolePermissions } from './settings';
 import type { Tx } from './bonus';
+import type { NoRolePermission } from '../../shared/utils/noRolePermissions';
 
 type Member = { id: string; isAdmin?: boolean; isModerator?: boolean };
-type Permission = 'canUpload' | 'canInvite' | 'canCreateTopics' | 'canReply' | 'canComment' | 'canCreateBounties';
 
 // Member permissions never confer staff access. Call after the session or CLI
 // guard, which also applies the staff two-factor policy.
-export async function requireRolePermission(member: Member, permission: Permission) {
+export async function requireRolePermission(member: Member, permission: NoRolePermission) {
   if (member.isAdmin || member.isModerator) return;
-  const [role] = await db.select({ allowed: schema.roles[permission], skip: schema.roles.canUploadWithoutModeration })
-    .from(schema.users).innerJoin(schema.roles, eq(schema.roles.id, schema.users.roleId))
+  const [role] = await db.select({ roleId: schema.users.roleId, allowed: schema.roles[permission], skip: schema.roles.canUploadWithoutModeration })
+    .from(schema.users).leftJoin(schema.roles, eq(schema.roles.id, schema.users.roleId))
     .where(eq(schema.users.id, member.id));
-  if (role && !role.allowed) {
+  const allowed = role && (role.roleId ? role.allowed : (await getNoRolePermissions())[permission]);
+  if (!allowed) {
     throw createError({ statusCode: 403, message: 'Your role does not allow this action', data: { code: 'ROLE_DENIED', permission } });
   }
-  return role;
+  return role?.roleId ? role : undefined;
 }
 
 // Serialize rule changes against torrent events. Uploaders can progress in
