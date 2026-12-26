@@ -47,7 +47,7 @@
       "enabledHint": "Ausgeschaltet verschwindet die Shoutbox für Mitglieder (Menü, Startseite), ihre Nachrichten bleiben erhalten.",
       "releases": "Neue Torrents ankündigen in",
       "releasesOff": "Nicht ankündigen",
-      "releasesHint": "Eine Nachricht pro Torrent, innerhalb einer Minute nach der Freigabe. Der Name fehlt, wenn die Uploads des Mitglieds privat sind. Während einer Pause veröffentlichte Torrents werden nicht angekündigt.",
+      "releasesHint": "Eine Nachricht pro Torrent, innerhalb einer Minute nach der Freigabe, bei vielen auf einmal nach einigen Minuten. Der Name fehlt, wenn die Uploads des Mitglieds privat sind. Während einer Pause veröffentlichte Torrents werden nicht angekündigt.",
       "channels": "Kanäle",
       "addChannel": "Neuer Kanal",
       "editChannel": "Kanal bearbeiten",

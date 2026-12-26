@@ -21,10 +21,10 @@ New requests check the database. An open chat clears at its next visible poll. A
 
 ### Announce new torrents
 
-In **Administration → Shoutbox**, choose a channel under **Announce new torrents in**. It is off by default. Each torrent gets one message, within a minute of its approval, with a link and the uploader's name. Anyone who can read the channel sees it.
+In **Administration → Shoutbox**, choose a channel under **Announce new torrents in**. It is off by default. Each torrent gets one message with a link and the uploader's name, within a minute of its approval. A large bulk approval takes longer: ten messages a minute. Anyone who can read the channel sees it.
 
-- The name, link and uploader are read each time the chat loads. If a torrent is withdrawn, its message disappears. The uploader's name is left out for members when their profile or uploads are private.
-- Torrents published while the shoutbox is off, or before you choose the channel, are never announced. After an outage, only the last 24 hours are. A large bulk approval arrives ten messages a minute.
+- The name, link and uploader are read each time the chat loads. If a torrent is withdrawn, its message disappears, within about a minute in a chat already open. The uploader's name is left out for members when their profile or uploads are private.
+- Torrents published while the shoutbox is off, or before you choose the channel, are never announced. After an outage, only the last 24 hours are.
 - Staff can delete an announcement, and it does not come back. Members can react to it but not reply.
 
 ## Watchlists, Telegram and artwork
@@ -124,7 +124,16 @@ The registry uses the existing `shoutbox_enabled` and `streaks_mode` settings. I
 
 Back up the database and uploads. Apply the guarded database migration `0061_site_plugins.sql` before starting **any** updated web, worker or tracker process. Drain old web processes, trackers and background workers before activating the launch page, even when reservations are off. Older servers ignore the launch policy and may admit members immediately. Never mix versions for panic activation or recovery.
 
-Apply `0063_shout_releases.sql` before updating the web replicas. After a rollback, announcements already posted stay in the chat as plain messages from the site's oldest admin account, with the torrent name.
+Apply `0063_shout_releases.sql` before updating the web replicas, and choose an announcement channel only once every replica is updated. Older versions show announcements as plain messages from the site's oldest admin account, even for a withdrawn torrent, and can mistake one for a staff notice.
+
+Before going back to an older version, choose **Do not announce**, then remove the announcements from the chat:
+
+```sql
+UPDATE shout_messages SET deleted_at = now()
+WHERE torrent_id IS NOT NULL AND deleted_at IS NULL;
+```
+
+Keep the rows: they prevent the same torrents from being announced again after the next update.
 
 ### Before rolling back
 

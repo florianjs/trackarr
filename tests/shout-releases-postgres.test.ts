@@ -32,7 +32,7 @@ it.skipIf(!url)('announces each visible torrent once, and nothing from a pause',
     vi.stubEnv('DATABASE_URL', scoped.toString());
     vi.stubGlobal('createError', (error: unknown) => error);
     close = (await import('../server/db')).closeDatabase;
-    const { announceReleases, getShoutReleases, setShoutReleases } = await import('../server/utils/shoutReleases');
+    const { announceReleases, getShoutReleases, lockShoutSettings, setShoutReleases } = await import('../server/utils/shoutReleases');
 
     const channel = randomUUID();
     await sql`insert into users values ('member', false, now() - interval '2 days'), ('new-admin', true, now()), ('admin', true, now() - interval '1 day')`;
@@ -72,7 +72,9 @@ it.skipIf(!url)('announces each visible torrent once, and nothing from a pause',
     await add('later');
     await setting('shoutbox_enabled', 'false');
     expect(await announceReleases()).toBe(0);
+    // Turned back on by an older app node, which does not move the start
     await setting('shoutbox_enabled', 'true');
+    expect(await announceReleases()).toBe(0);
     await sql`insert into panic_state values ('state', true)`;
     await expect(announceReleases()).rejects.toMatchObject({ statusCode: 503 });
     await sql`delete from panic_state`;
@@ -80,6 +82,20 @@ it.skipIf(!url)('announces each visible torrent once, and nothing from a pause',
     expect(await announceReleases()).toBe(0);
     await setting('shoutbox_releases', 'not json');
     expect(await announceReleases()).toBe(0);
+
+    // A change being saved holds the run back, which then follows it
+    await setShoutReleases(channel);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await add('during');
+    const { db } = await import('../server/db');
+    let run: Promise<number> | undefined;
+    await db.transaction(async (tx) => {
+      await lockShoutSettings(tx);
+      run = announceReleases();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await setShoutReleases(null, tx);
+    });
+    expect(await run).toBe(0);
 
     // Choosing a channel starts from now. A large batch comes in order, ten at a time
     await setShoutReleases(channel);

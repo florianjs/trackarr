@@ -1,11 +1,10 @@
-import { sql } from 'drizzle-orm';
 import { db } from '../../../db';
 import { SITE_PLUGINS } from '../../../../shared/utils/sitePlugins';
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { validateBody } from '../../../utils/schemas';
 import { SETTINGS_KEYS, getSettingFresh, setSetting, forgetSetting, shoutboxAllowed } from '../../../utils/settings';
-import { getShoutReleases, setShoutReleases } from '../../../utils/shoutReleases';
+import { getShoutReleases, lockShoutSettings, setShoutReleases } from '../../../utils/shoutReleases';
 
 const settingsSchema = SITE_PLUGINS.shoutbox.schema.extend({
   previous: SITE_PLUGINS.shoutbox.schema,
@@ -20,7 +19,7 @@ export default defineEventHandler(async (event) => {
   const { enabled, previous } = await validateBody(event, settingsSchema);
   await db.transaction(async tx => {
     // A site may still have the implicit default, with no row to lock.
-    await tx.execute(sql`select pg_advisory_xact_lock(7202667)`);
+    await lockShoutSettings(tx);
     const current = shoutboxAllowed(await getSettingFresh(SETTINGS_KEYS.SHOUTBOX_ENABLED, tx));
     if (previous.enabled !== current) {
       throw createError({ statusCode: 409, message: 'Shoutbox settings changed. Refresh and try again.' });

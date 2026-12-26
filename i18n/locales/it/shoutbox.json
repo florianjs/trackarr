@@ -47,7 +47,7 @@
       "enabledHint": "Se disattivata, la shoutbox scompare per i membri (menu, home page) e i suoi messaggi vengono conservati.",
       "releases": "Annuncia i nuovi torrent in",
       "releasesOff": "Non annunciare",
-      "releasesHint": "Un messaggio per torrent, entro un minuto dall’approvazione. Il nome del membro non compare se i suoi upload sono privati. I torrent pubblicati durante una pausa non vengono annunciati.",
+      "releasesHint": "Un messaggio per torrent, entro un minuto dall’approvazione, o qualche minuto dopo un gruppo numeroso. Il nome del membro non compare se i suoi upload sono privati. I torrent pubblicati durante una pausa non vengono annunciati.",
       "channels": "Canali",
       "addChannel": "Nuovo canale",
       "editChannel": "Modifica canale",

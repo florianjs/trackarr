@@ -8,7 +8,7 @@ import { memberStyles } from './trophies';
 import { canViewProfileSection } from './profilePrivacy';
 import type { H3Event } from 'h3';
 import { randomUUID } from 'crypto';
-import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { SETTINGS_KEYS, getSetting, isShoutboxEnabled, setSetting } from './settings';
@@ -179,6 +179,20 @@ async function shoutReleases(ids: string[], viewer: ShoutViewer) {
     uploader: row.uploaderId && row.username && canViewProfileSection(row, 'uploads', row.uploaderId === viewer.id, isStaff(viewer))
       ? { id: row.uploaderId, username: row.username } : null,
   }]));
+}
+/**
+ * Announcements still shown between two dates, by message. An open chat keeps
+ * older messages than the latest page, so it asks which of these are current.
+ * Beyond the newest 500, an announcement leaves the open chat until reloaded.
+ */
+export async function olderReleases(channelId: string, from: Date, before: Date, viewer: ShoutViewer) {
+  const { shoutMessages: m, torrents: t } = schema;
+  const rows = await db.select({ id: m.id, torrentId: t.id }).from(m).innerJoin(t, eq(t.id, m.torrentId))
+    .where(and(eq(m.channelId, channelId), gte(m.createdAt, from), lt(m.createdAt, before),
+      isNull(m.deletedAt), eq(t.isActive, true), eq(t.isApproved, true)))
+    .orderBy(desc(m.createdAt)).limit(500);
+  const releases = await shoutReleases(rows.map(row => row.torrentId), viewer);
+  return Object.fromEntries(rows.map(row => [row.id, releases.get(row.torrentId)]));
 }
 interface ShoutRelease { name: string; infoHash: string; uploader: { id: string; username: string } | null }
 

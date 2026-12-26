@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '../db';
 import { databaseTime } from '../../shared/utils/databaseTime';
-import { getSettingFresh, SETTINGS_KEYS, setSetting, shoutboxAllowed, type SettingsExecutor } from './settings';
+import { getSettingFresh, SETTINGS_KEYS, setSetting, shoutboxAllowed, type SettingsExecutor, type SettingsTransaction } from './settings';
 import { bumpChannelVersion } from './shoutbox';
 import { checkPanic } from './sitePlugins';
 
@@ -12,6 +12,9 @@ const PER_RUN = 10;
 const MAX_AGE = '24 hours';
 
 const configSchema = z.object({ channelId: z.uuid(), since: z.string() });
+
+/** Held by each run and each change of these settings, so a run never posts on settings just replaced */
+export const lockShoutSettings = (tx: SettingsTransaction) => tx.execute(sql`select pg_advisory_xact_lock(7202667)`);
 
 /** Where new torrents are announced, or null when nothing is announced */
 export async function getShoutReleases(executor: SettingsExecutor = db) {
@@ -46,9 +49,14 @@ export async function announceReleases(): Promise<number> {
   const sent = await db.transaction(async (tx) => {
     // Names are ciphertext in panic mode
     await checkPanic(tx);
-    if (!shoutboxAllowed(await getSettingFresh(SETTINGS_KEYS.SHOUTBOX_ENABLED, tx))) return null;
+    await lockShoutSettings(tx);
     const config = await getShoutReleases(tx);
     if (!config) return null;
+    if (!shoutboxAllowed(await getSettingFresh(SETTINGS_KEYS.SHOUTBOX_ENABLED, tx))) {
+      // Follows the pause, in case an app node of an older version ends it
+      await setShoutReleases(config.channelId, tx);
+      return null;
+    }
     const [channel] = await tx.select({ id: schema.shoutChannels.id }).from(schema.shoutChannels)
       .where(eq(schema.shoutChannels.id, config.channelId)).for('share');
     if (!channel) return null;

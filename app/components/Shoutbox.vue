@@ -245,7 +245,7 @@ interface Feed {
   canReact: boolean;
   canModerate: boolean;
 }
-type FeedResponse = { version: string | null } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
+type FeedResponse = { version: string | null; releases?: Record<string, NonNullable<Shout['release']>> } & ({ unchanged: true } | (Feed & { unchanged?: undefined }));
 
 const MAX_LENGTH = 500;
 // On the home page every open dashboard polls: ask half as often there
@@ -353,7 +353,10 @@ async function loadFeed(initial: boolean) {
   let data: FeedResponse;
   try {
     data = await $fetch<FeedResponse>(`/api/shoutbox/channels/${channelId}/messages`, {
-      query: initial || !version.value || Date.now()-lastFullFeed>60000 ? {} : { v: version.value },
+      query: {
+        v: initial || !version.value || Date.now()-lastFullFeed>60000 ? undefined : version.value,
+        from: initial ? undefined : oldestRelease(feed.value?.messages),
+      },
     });
   } catch (err) {
     if (!feedPoll.finish(request) || channelId !== activeId.value) return;
@@ -366,19 +369,12 @@ async function loadFeed(initial: boolean) {
   const unchanged = Boolean(data.version && data.version === version.value);
   if (!feedPoll.finish(request, unchanged) || channelId !== activeId.value || data.unchanged) return;
   lastFullFeed = Date.now();
-  const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages) : [];
+  const keepOlder = feed.value && !initial ? olderThanPage(feed.value.messages, data.messages, data.releases) : [];
   feed.value = { ...data, messages: [...keepOlder, ...data.messages] };
   version.value = data.version;
   loadError.value = '';
   if (initial || stickToBottom.value) scrollToBottom();
   if (initial) void showTarget();
-}
-
-/** Messages loaded with "earlier" that a refresh of the latest page would drop */
-function olderThanPage(current: Shout[], page: Shout[]): Shout[] {
-  const first = page[0];
-  if (!first) return [];
-  return current.filter((m) => m.createdAt < first.createdAt);
 }
 
 async function loadOlder() {

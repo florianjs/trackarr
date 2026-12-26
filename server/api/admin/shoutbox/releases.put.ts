@@ -4,7 +4,7 @@ import { db, schema } from '../../../db';
 import { requireAdminSession } from '../../../utils/adminAuth';
 import { logAdminAction } from '../../../utils/adminLog';
 import { uuidSchema, validateBody } from '../../../utils/schemas';
-import { getShoutReleases, setShoutReleases } from '../../../utils/shoutReleases';
+import { getShoutReleases, lockShoutSettings, setShoutReleases } from '../../../utils/shoutReleases';
 
 const bodySchema = z.object({ channelId: uuidSchema.nullable() }).strict();
 
@@ -19,9 +19,14 @@ export default defineEventHandler(async (event) => {
     where: eq(schema.shoutChannels.id, channelId), columns: { name: true },
   }) : null;
   if (channelId && !channel) throw createError({ statusCode: 404, message: 'Channel not found' });
-  // Saving the same channel again must not skip what is about to be announced
-  if ((await getShoutReleases())?.channelId !== (channelId ?? undefined)) {
-    await setShoutReleases(channelId);
+  const changed = await db.transaction(async (tx) => {
+    await lockShoutSettings(tx);
+    // Saving the same channel again must not skip what is about to be announced
+    if ((await getShoutReleases(tx))?.channelId === (channelId ?? undefined)) return false;
+    await setShoutReleases(channelId, tx);
+    return true;
+  });
+  if (changed) {
     await logAdminAction(event, session.user, {
       action: 'settings.shoutbox.update',
       targetType: 'settings',

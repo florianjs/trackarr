@@ -74,6 +74,8 @@ export async function shoutQuotes(rows: { replyTo: string | null }[]) {
   if (!ids.length) return new Map<string, Quote>();
   return byId(await db.select({
     id: shoutMessages.id, userId: users.id, username: users.username,
-    text: sql<string | null>`case when ${shoutMessages.deletedAt} is null then ${shoutMessages.body} end`,
+    // Announcements take no reply. One accepted by an older version shows no
+    // torrent name, since the torrent may have been withdrawn.
+    text: sql<string | null>`case when ${shoutMessages.deletedAt} is null and ${shoutMessages.torrentId} is null then ${shoutMessages.body} end`,
   }).from(shoutMessages).innerJoin(users, eq(users.id, shoutMessages.userId)).where(inArray(shoutMessages.id, ids)));
 }
