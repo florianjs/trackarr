@@ -14,7 +14,7 @@ vi.mock('../server/db', () => {
   };
   return { db: chain, schema: { torrents: {}, categories: {}, panicState: panicTable } };
 });
-vi.mock('drizzle-orm', () => ({ and: vi.fn(), asc: vi.fn(), eq: vi.fn(), sql: vi.fn(() => ({})) }));
+vi.mock('drizzle-orm', () => ({ and: vi.fn(), asc: vi.fn(), eq: vi.fn(), notInArray: vi.fn(), sql: vi.fn(() => ({})) }));
 vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: { TELEGRAM: 'telegram', TELEGRAM_STATE: 'telegram_state' },
   getSettingFresh: async (key: string) => mocks.settings.get(key) ?? null,
@@ -31,14 +31,16 @@ vi.mock('../server/utils/settings', () => ({
 
 import { claimOwned, renewClaim, type OwnedClaimStore } from '../server/redis/claim';
 import { getTelegram, getTelegramState, postNewTorrents, sendTelegram, setTelegram, telegramBlocked } from '../server/utils/telegram';
-import { parseTelegram, telegramSchema, telegramText } from '../shared/utils/telegram';
+import { afterPosting, freshState, parseTelegram, readFrom, telegramSchema, telegramText } from '../shared/utils/telegram';
 
 const TOKEN = '123456:secret-token';
 const on = { enabled: true, channel: '@my_channel', description: true };
 const torrent = (id: string) => ({
-  id, at: `2026-12-25 10:00:0${id}`, name: `Name ${id}`, size: 1536, category: 'Movies',
+  // After the bot was turned on, whatever the day of the test
+  id, at: `2100-01-01 10:00:0${id}`, name: `Name ${id}`, size: 1536, category: 'Movies',
   description: 'A story. https://tracker.example/x magnet:?xt=urn:btih:abc', uploaderId: 'u1', infoHash: 'f'.repeat(40),
 });
+const postedIds = async () => (await getTelegramState())?.posted.map(({ id }) => id);
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const send = vi.fn();
 
@@ -84,14 +86,16 @@ it('continues at the torrent that failed, and waits when asked to', async () => 
   let now = Date.now();
   const run = () => postNewTorrents(undefined, () => now);
   expect(await run()).toBe(1);
-  expect(await getTelegramState()).toMatchObject({ id: '1', error: 'Telegram answered 429: Too Many Requests', pauseUntil: now + 30_000 });
+  expect(await getTelegramState()).toMatchObject({ error: 'Telegram answered 429: Too Many Requests', pauseUntil: now + 30_000 });
+  expect(await postedIds()).toEqual(['1']);
   now += 10_000;
   expect(await run()).toBe(0);
   expect(send).toHaveBeenCalledTimes(2);
   mocks.rows = [torrent('2'), torrent('3')];
   now += 21_000;
   expect(await run()).toBe(2);
-  expect(await getTelegramState()).toMatchObject({ id: '3', error: null });
+  expect(await getTelegramState()).toMatchObject({ error: null });
+  expect(await postedIds()).toEqual(['1', '2', '3']);
 });
 
 it('starts from now when turned on or moved, not on any other change', async () => {
@@ -99,9 +103,9 @@ it('starts from now when turned on or moved, not on any other change', async () 
   mocks.rows = [torrent('1')];
   await postNewTorrents();
   await setTelegram({ ...on, description: false });
-  expect((await getTelegramState())?.id).toBe('1');
+  expect(await postedIds()).toEqual(['1']);
   await setTelegram({ ...on, channel: '@other_channel' });
-  expect((await getTelegramState())?.id).toBe('');
+  expect(await postedIds()).toEqual([]);
 });
 
 it('stays silent when off or without a token, and never shows the token', async () => {
@@ -116,6 +120,33 @@ it('stays silent when off or without a token, and never shows the token', async 
   expect(JSON.stringify(await sendTelegram('@my_channel', 'x'))).not.toContain(TOKEN);
   send.mockImplementationOnce(async () => answer(404, { description: `no bot${TOKEN}` }));
   expect(JSON.stringify(await sendTelegram('@my_channel', 'x'))).not.toContain(TOKEN);
+});
+
+it('waits as long as Telegram asks', async () => {
+  send.mockImplementationOnce(async () => answer(429, { parameters: { retry_after: 7200 } }));
+  expect((await sendTelegram('@my_channel', 'x')).retryAfter).toBe(7200);
+});
+
+describe('a torrent saved after a more recent one was posted', () => {
+  const now = new Date('2026-12-25T12:00:00Z');
+  const start = freshState(new Date('2026-12-25T09:55:00Z'));
+
+  it('is still read, and nothing is read twice', () => {
+    const recent = afterPosting(start, { id: 'recent', at: '2026-12-25 10:20:00.5' }, now);
+    expect(readFrom(recent)).toBe('2026-12-25 10:10:00.500');
+    const late = afterPosting(recent, { id: 'late', at: '2026-12-25 10:12:00' }, now);
+    // The late one does not move the reading back
+    expect(late.at).toBe(recent.at);
+    expect(late.posted.map(({ id }) => id)).toEqual(['recent', 'late']);
+    // Forgotten once too old to be read again
+    const next = afterPosting(late, { id: 'next', at: '2026-12-25 10:25:00' }, now);
+    expect(next.posted.map(({ id }) => id)).toEqual(['recent', 'next']);
+  });
+
+  it('never goes back before the bot was turned on', () => {
+    expect(readFrom(start)).toBe(start.since);
+    expect(readFrom(afterPosting(start, { id: 'a', at: '2026-12-25 09:56:00' }, now))).toBe(start.since);
+  });
 });
 
 describe('while a run is posting', () => {
@@ -149,7 +180,7 @@ describe('while a run is posting', () => {
     during(() => setTelegram({ ...on, channel: '@other_channel' }));
     await postNewTorrents();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(await getTelegramState()).toMatchObject({ id: '', sentAt: null });
+    expect(await getTelegramState()).toMatchObject({ posted: [], sentAt: null });
     // The same when that message is refused
     await setTelegram(on);
     send.mockImplementationOnce(async () => {
@@ -158,7 +189,7 @@ describe('while a run is posting', () => {
       return answer(429, { parameters: { retry_after: 30 } });
     });
     await postNewTorrents();
-    expect(await getTelegramState()).toMatchObject({ id: '', error: null, pauseUntil: 0 });
+    expect(await getTelegramState()).toMatchObject({ posted: [], error: null, pauseUntil: 0 });
   });
 
   it('stops when another node took over', async () => {
@@ -186,7 +217,7 @@ it('changes the channel and its start together, or not at all', async () => {
   mocks.failWrite = 'telegram';
   await expect(setTelegram({ ...on, channel: '@other_channel' })).rejects.toThrow();
   expect((await getTelegram()).channel).toBe('@my_channel');
-  expect((await getTelegramState())?.id).toBe('1');
+  expect(await postedIds()).toEqual(['1']);
 });
 
 it('posts nothing on a demo site', async () => {

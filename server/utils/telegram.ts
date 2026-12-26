@@ -1,10 +1,12 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, notInArray, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { releaseExcerpt } from '../../shared/utils/homeExcerpt';
 import {
+  afterPosting,
   freshState,
   parseTelegram,
   parseTelegramState,
+  readFrom,
   telegramText,
   type TelegramConfig,
   type TelegramState,
@@ -18,8 +20,7 @@ const TIMEOUT_MS = 8000;
 const PER_RUN = 10;
 // Older than this after an outage: no longer news
 const MAX_AGE = '24 hours';
-// An upload still being committed may carry an earlier date than one already
-// posted. Wait a little, so that it is not skipped.
+// Uploads saved at about the same time are posted in the order of their dates
 const SETTLE = '15 seconds';
 
 // TELEGRAM_API_URL: tests point it at a local stand-in
@@ -80,11 +81,11 @@ export async function sendTelegram(channel: string, text: string): Promise<SendR
   return {
     ok: false,
     error: `Telegram answered ${res.status}${reason && `: ${reason}`}`,
-    retryAfter: Number.isFinite(wait) && wait > 0 ? Math.min(wait, 3600) : 0,
+    retryAfter: Number.isFinite(wait) && wait > 0 ? wait : 0,
   };
 }
 
-/** Torrents visible to members since the last one posted, oldest first */
+/** Torrents visible to members and not posted yet, oldest first */
 function newTorrents(state: TelegramState) {
   const { torrents: t, categories } = schema;
   const published = sql`date_trunc('milliseconds', coalesce(${t.approvedAt}, ${t.createdAt}))`;
@@ -97,7 +98,8 @@ function newTorrents(state: TelegramState) {
     .leftJoin(categories, eq(categories.id, t.categoryId))
     .where(and(
       eq(t.isActive, true), eq(t.isApproved, true),
-      sql`(${published}, ${t.id}) > (${state.at}::timestamp, ${state.id})`,
+      sql`${published} > ${readFrom(state)}::timestamp`,
+      notInArray(t.id, state.posted.map(({ id }) => id)),
       sql`${published} > now()::timestamp - ${MAX_AGE}::interval`,
       sql`${published} <= now()::timestamp - ${SETTLE}::interval`
     ))
@@ -149,7 +151,7 @@ export async function postNewTorrents(
       if (result.error !== progress.error || pauseUntil) await save({ ...progress, error: result.error, pauseUntil });
       break;
     }
-    progress = { at: torrent.at, id: torrent.id, sentAt: new Date(clock()).toISOString(), error: null, pauseUntil: 0 };
+    progress = afterPosting(progress, torrent, new Date(clock()));
     sent++;
     if (!(await save(progress))) break;
   }

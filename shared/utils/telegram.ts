@@ -12,9 +12,13 @@ export type TelegramConfig = z.infer<typeof telegramSchema>;
 export const DEFAULT_TELEGRAM: TelegramConfig = { enabled: false, channel: '', description: true };
 
 const stateSchema = z.object({
-  // Last torrent posted, as the database writes it: a Date would lose digits
+  // Dates as the database writes them, so that they compare as text.
+  // Nothing published before this is ever posted
+  since: z.string(),
+  // The latest torrent posted
   at: z.string(),
-  id: z.string(),
+  // Those already posted among the ones that are read again
+  posted: z.array(z.object({ id: z.string(), at: z.string() })),
   sentAt: z.string().nullable(),
   error: z.string().nullable(),
   pauseUntil: z.number(),
@@ -33,9 +37,32 @@ function parse<T>(schema: z.ZodType<T>, raw: string | null): T | null {
 export const parseTelegram = (raw: string | null): TelegramConfig => parse(telegramSchema, raw) ?? DEFAULT_TELEGRAM;
 export const parseTelegramState = (raw: string | null): TelegramState | null => parse(stateSchema, raw);
 
+const databaseTime = (date: Date) => date.toISOString().replace('T', ' ').replace('Z', '');
+
 /** Start after everything already on the site: turning the bot on posts no backlog */
 export function freshState(now = new Date()): TelegramState {
-  return { at: now.toISOString().replace('T', ' ').replace('Z', ''), id: '', sentAt: null, error: null, pauseUntil: 0 };
+  const since = databaseTime(now);
+  return { since, at: since, posted: [], sentAt: null, error: null, pauseUntil: 0 };
+}
+
+// A torrent gets its date before it is saved: with many screenshots or a busy
+// server, it can appear after a more recent one was posted. So the last minutes
+// are read again each time.
+const LATE_MS = 10 * 60_000;
+
+/** Only what was published after this is read */
+export function readFrom({ since, at }: Pick<TelegramState, 'since' | 'at'>): string {
+  const from = databaseTime(new Date(Date.parse(`${at.replace(' ', 'T')}Z`) - LATE_MS));
+  return from > since ? from : since;
+}
+
+export function afterPosting(state: TelegramState, torrent: { id: string; at: string }, now: Date): TelegramState {
+  const at = torrent.at > state.at ? torrent.at : state.at;
+  const from = readFrom({ since: state.since, at });
+  return {
+    since: state.since, at, sentAt: now.toISOString(), error: null, pauseUntil: 0,
+    posted: [...state.posted, { id: torrent.id, at: torrent.at }].filter((one) => one.at > from),
+  };
 }
 
 export interface TelegramTorrent {
