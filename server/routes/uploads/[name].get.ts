@@ -16,6 +16,10 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  if (name.startsWith('launch-')) {
+    const { serveLaunchMedia } = await import('../../utils/serveLaunchMedia');
+    return serveLaunchMedia(event, name);
+  }
   const shot = name.startsWith('shot-');
   const artwork = name.startsWith('poster-') || name.startsWith('banner-');
   const memberOnly = shot || artwork || /^(avatar|trophy|quest)-/.test(name);

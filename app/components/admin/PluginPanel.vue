@@ -27,10 +27,8 @@
             <input v-model="date" required type="datetime-local" class="input block w-full mt-2" />
           </label>
           <template v-if="id === 'launch'">
-            <div class="flex flex-wrap gap-2">
-              <button type="button" v-for="item in LAUNCH_DESIGNS" :key="item" :aria-pressed="design === item"
-                class="btn" :class="design === item ? 'btn-primary' : 'btn-secondary'" @click="design = item">{{ t('plugins.'+item) }}</button>
-            </div>
+            <LaunchPicker v-model:color="color" v-model:color-end="colorEnd" v-model:glass="glass"
+              v-model:design="design" v-model:focus="focus" v-model:file="file" v-model:stored="media" @preview="local = $event" />
             <label class="flex items-start gap-2 text-sm"><input v-model="reservations" type="checkbox" class="mt-1">{{ t('plugins.allow') }}</label>
             <p class="text-text-secondary text-sm">{{ t('plugins.policy') }}</p>
             <NuxtLink v-if="reservations && !registrationAllowed" to="/admin/settings?section=registration" class="block text-sm text-warning underline">
@@ -44,8 +42,8 @@
         <p class="text-sm mb-3 text-text-secondary">{{ t('plugins.preview') }}</p>
         <PluginPoll v-if="draft?.id === 'polls'" :config="draft" preview />
         <PluginCountdown v-else-if="draft?.id === 'countdown'" :config="draft" />
-        <LaunchPoster v-else-if="draft?.id === 'launch'" :launch="draft" :site="site?.siteName || 'Trackarr'">
-          <span v-if="draft.reservations && registrationAllowed" class="reserve">{{ t('plugins.reserve') }}</span>
+        <LaunchPoster v-else-if="id === 'launch'" :launch="launchPreview" preview :local="local" :site="site?.siteName || 'Trackarr'">
+          <span v-if="reservations && registrationAllowed" class="reserve">{{ t('plugins.reserve') }}</span>
           <span class="enter">{{ t('auth.login.signIn') }}</span>
         </LaunchPoster>
         <p v-else class="text-text-muted text-sm">{{ t('plugins.complete') }}</p>
@@ -59,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-import { LAUNCH_DESIGNS, pluginConfig, type Launch, type StoredPluginId, type PluginChange, type PluginState } from '~~/shared/utils/sitePlugins';
+import { LAUNCH_COLORS, pluginConfig, type Launch, type StoredPluginId, type PluginChange, type PluginState } from '~~/shared/utils/sitePlugins';
 
 const props = defineProps<{ id: StoredPluginId; state?: PluginState }>();
 const emit = defineEmits<{ changed: [state: PluginState]; reload: [] }>();
@@ -77,19 +75,36 @@ const choices = ref<string[]>([]);
 const date = ref('');
 const design = ref<Launch['design']>('beacon');
 const reservations = ref(false);
+const media = ref<string>();
+const file = ref<File>();
+const focus = ref(50);
+const color = ref<string>(LAUNCH_COLORS[0]);
+const colorEnd = ref<string>(LAUNCH_COLORS[1]);
+const glass = ref(false);
+const local = ref<{ url: string; video: boolean }>();
 const replacePoll = ref(false);
 const editingRevision = ref(0);
+const launchPreview = computed<Launch>(() => ({
+  id: 'launch', title: title.value.trim() || t('plugins.launch'), design: design.value, reservations: reservations.value,
+  media: media.value, focus: file.value || media.value ? focus.value : undefined,
+  color: ['solid', 'gradient'].includes(design.value) ? color.value : undefined,
+  colorEnd: design.value === 'gradient' ? colorEnd.value : undefined, glass: glass.value || undefined,
+  endsAt: date.value && Number.isFinite(Date.parse(date.value)) ? new Date(date.value).toISOString() : new Date(0).toISOString(),
+}));
 const draft = computed(() => {
   const time = new Date(date.value);
   const endsAt = Number.isFinite(time.getTime()) ? time.toISOString() : '';
   const config = props.id === 'polls' ? { id: props.id, question: title.value, choices: choices.value }
-    : { id: props.id, title: title.value, endsAt, ...(props.id === 'launch' && { design: design.value, reservations: reservations.value }) };
+    : props.id === 'launch' ? { ...launchPreview.value, title: title.value, endsAt }
+      : { id: props.id, title: title.value, endsAt };
   return pluginConfig.safeParse(config).data;
 });
 function edit() {
   open.value = !open.value;
   saved.value = false;
   failed.value = '';
+  file.value = undefined;
+  local.value = undefined;
   if (!open.value) return;
   const config = props.state?.config;
   editingRevision.value = props.state?.revision ?? 0;
@@ -99,6 +114,11 @@ function edit() {
   const time = new Date(config && config.id !== 'polls' ? config.endsAt : Date.now() + 7 * 86400000);
   date.value = new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0,16);
   if (config?.id === 'launch') {
+    color.value = config.color ?? LAUNCH_COLORS[0];
+    colorEnd.value = config.colorEnd ?? LAUNCH_COLORS[1];
+    glass.value = !!config.glass;
+    media.value = config.media;
+    focus.value = config.focus ?? 50;
     design.value = config.design;
     reservations.value = config.reservations;
   }
@@ -131,12 +151,21 @@ async function save(body: PluginChange) {
   saved.value = false;
   failed.value = '';
   try {
-    const next = await $fetch<PluginState>('/api/admin/plugins', { method: 'PUT', body });
+    let payload: PluginChange | FormData = body;
+    if (file.value && body.action === 'configure' && body.config.id === 'launch') {
+      payload = new FormData();
+      payload.set('change', JSON.stringify(body));
+      payload.set('media', file.value);
+    }
+    const next = await $fetch<PluginState>('/api/admin/plugins', { method: 'PUT', body: payload });
+    file.value = undefined;
+    local.value = undefined;
     emit('changed', next);
     open.value = false;
     saved.value = true;
   } catch (error) {
-    failed.value = (error as { statusCode?: number }).statusCode === 409 ? 'plugins.conflict' : 'plugins.failed';
+    const status = (error as { statusCode?: number }).statusCode;
+    failed.value = status === 409 ? 'plugins.conflict' : file.value && (status === 400 || status === 413) ? 'plugins.badMedia' : 'plugins.failed';
   } finally { saving.value = false; }
 }
 </script>
