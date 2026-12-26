@@ -55,8 +55,7 @@ export function useSiteMenu(branding: () => HomeBranding | null | undefined, pre
     };
   }
 
-  const { data: pages } = useFetch<PageLink[]>('/api/pages', {
-    key: computed(() => 'site-pages:' + (user.value?.id ?? 'guest')),
+  const { data: pages } = useAsyncData(computed(() => 'site-pages:' + (user.value?.id ?? 'guest')), usePageLoader<PageLink[]>('/api/pages'), {
     immediate: !!user.value, watch: [() => user.value?.isAdmin, () => user.value?.isModerator],
     // The menu and the command palette render together: on the server they share
     // one read. In the browser a refresh after an edit must still ask again.

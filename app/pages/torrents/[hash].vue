@@ -372,6 +372,7 @@ const hash = route.params.hash as string;
 const { page: commentsPage, clampPage } = useListPage('commentsPage');
 const { data: torrent, error, refresh } = await useFetch<TorrentDetail>(`/api/torrents/${hash}`, {
   query: { commentsPage },
+  $fetch: usePageFetch(),
 });
 clampPage(() => torrent.value?.commentPagination.pages);
 if (error.value || !torrent.value) {

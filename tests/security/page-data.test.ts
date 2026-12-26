@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { usePageLoader } from '../../app/composables/usePageLoader';
+import { usePageFetch, usePageLoader } from '../../app/composables/usePageLoader';
 
 const request = vi.fn();
 const context = { signal: new AbortController().signal };
@@ -44,6 +44,26 @@ describe('page data during SSR', () => {
     await expect(usePageLoader('/api/notices')(null, context)).rejects.toEqual({
       statusCode: 500, message: 'Page data unavailable',
     });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('reads a list directly only for the exact query the server prepared', async () => {
+    render({ '/api/torrents?page=1&sortBy=uploaded': async () => ({ total: 3 }) });
+    const read = usePageFetch() as (url: string, options: object) => Promise<unknown>;
+    expect(await read('/api/torrents', { query: { page: 1, search: undefined, sortBy: 'uploaded' } })).toEqual({ total: 3 });
+    expect(request).not.toHaveBeenCalled();
+    const filtered = { query: { page: 1, search: 'x', sortBy: 'uploaded' } };
+    await read('/api/torrents', filtered);
+    expect(request.mock.calls).toEqual([['/api/torrents', filtered]]);
+  });
+
+  it('keeps the status of a refusal, without its message', async () => {
+    const refused = (error: object) => {
+      render({ '/api/pages/staff': async () => { throw Object.assign(new Error('private detail'), error); } });
+      return usePageLoader('/api/pages/staff')(null, context);
+    };
+    await expect(refused({ statusCode: 404 })).rejects.toEqual({ statusCode: 404, message: 'Page data unavailable' });
+    await expect(refused({ statusCode: 503 })).rejects.toEqual({ statusCode: 500, message: 'Page data unavailable' });
     expect(request).not.toHaveBeenCalled();
   });
 });

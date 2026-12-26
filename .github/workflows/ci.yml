@@ -83,6 +83,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      # SQL queries, HTML size and API calls against tests/page-cost/budget.json.
+      # The table, with the CPU time, is in the summary of the run.
+      - name: Check the cost of the pages
+        run: npm run test:pages
+        env:
+          REQUESTS: 80
+
       # Longer exercises use disposable local services, never operator hosts.
       - name: Set up the tracker toolchain for the longer rehearsal
         if: github.event_name == 'workflow_dispatch'

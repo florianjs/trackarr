@@ -1,3 +1,4 @@
+import type { H3Event } from 'h3';
 import { otherVersions } from '../../utils/releaseVersions';
 import { canAccessTorrent, isStaffActor } from '../../../shared/utils/contentRights';
 import { commentQuotes } from '../../utils/replies';
@@ -28,14 +29,17 @@ const detailQuery = (paged: boolean) => db.query.torrents.findFirst({
 const detail = detailQuery(false).prepare('torrent_detail');
 const detailPage = detailQuery(true).prepare('torrent_detail_page');
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler((event) =>
+  readTorrent(event, () => validateParam(event, 'hash', infoHashSchema), getQuery(event).commentsPage));
+
+/** A torrent for the member of this request, from its route or while the page renders */
+export async function readTorrent(event: H3Event, readHash: () => string, value: unknown) {
   // Require authentication
   const { user } = await requireAuthSession(event);
 
   // Validate info hash parameter
-  const infoHash = validateParam(event, 'hash', infoHashSchema);
+  const infoHash = readHash();
 
-  const value = getQuery(event).commentsPage;
   const slice = listPage(value, COMMENTS_PER_PAGE);
 
   // Get torrent from DB
@@ -90,4 +94,4 @@ export default defineEventHandler(async (event) => {
       lastSeen: new Date(p.updatedAt).toISOString(),
     })),
   };
-});
+}
