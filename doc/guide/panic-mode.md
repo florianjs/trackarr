@@ -94,7 +94,7 @@ Logs that hold passkeys or IPs are deleted from Redis, not encrypted, and are **
 
 ### While Encrypted
 
-The site keeps running, but nobody can log in (verifiers are encrypted) and the tracker refuses every announce (passkeys are encrypted). IP bans are inactive since banned IPs are encrypted too. Members already logged in may keep posting: posts, comments, messages and shouts written meanwhile stay in clear and are kept as is on restore, like accounts registered meanwhile. Uploads are refused until restore, torrents cannot be edited and categories cannot be deleted. The payment watcher is paused: invoices are not checked and unpaid accounts are not purged until restore. The [warrant canary](/guide/warrant-canary) is removed when panic mode starts and is not published again by the restore.
+The site keeps running, but nobody can log in (verifiers are encrypted) and the tracker refuses every announce (passkeys are encrypted). IP bans are inactive since banned IPs are encrypted too. Members already logged in may keep posting: posts, comments, messages and shouts written meanwhile stay in clear and are kept as is on restore, like accounts registered meanwhile. If the [launch page](/guide/plugins#before-opening) was on when panic mode started, new registrations are refused until the restore, even after the opening time: its settings are encrypted, so the server cannot tell whether signing up is allowed. Uploads are refused until restore, torrents cannot be edited and categories cannot be deleted. The payment watcher is paused: invoices are not checked and unpaid accounts are not purged until restore. The [warrant canary](/guide/warrant-canary) is removed when panic mode starts and is not published again by the restore.
 
 ## Restoration
 
@@ -104,7 +104,7 @@ To restore from Panic Mode:
 2. Enter the original Panic Password
 3. Click **Restore**
 
-Restore with the same application version that started panic mode or a compatible newer version. Older builds cannot decrypt the custody labels added in this release.
+Restore with the same application version that started panic mode or a compatible newer version. Older builds cannot decrypt the custody labels added in this release. Since 2.5.4, a restore stops and changes nothing if plugin settings, custom pages or poll votes were encrypted by a newer version. Update the server, then restore again. Versions before 2.5.4 do not have this check: keep them offline until the recovery is complete.
 
 Active [federation links](/guide/federation) remain in quarantine. Check the incident and the partner identities before publishing a new canary. Both operators must manually resume a suspended relationship after verification. A revoked link stays closed. Re-enable source monitoring separately to start collecting new measurements.
 

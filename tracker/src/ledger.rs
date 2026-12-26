@@ -268,20 +268,8 @@ async fn write_quests(pool: &Pool, pending: &Pending) -> Result<(), String> {
     let mut client = pool.get().await.map_err(|e| e.to_string())?;
     let tx = client.transaction().await.map_err(|e| e.to_string())?;
 
-    // The tracker can still have an old snapshot when a pause commits.
-    // Recheck once per batch, on this connection, before writing activity.
-    let flags = tx
-        .prepare_cached(
-            "SELECT key, value FROM settings WHERE key IN ('streaks_mode', 'trophies_enabled')",
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    let rows = tx.query(&flags, &[]).await.map_err(|e| e.to_string())?;
-    let settings = rows.iter().map(|row| (row.get(0), row.get(1))).collect();
-    if !crate::settings::Settings::from_map(&settings).quests_enabled {
-        return tx.commit().await.map_err(|e| e.to_string());
-    }
-
+    // Eligibility is decided at announce time. A pause between accepting
+    // contributions and flushing them must not discard the accepted batch.
     if !pending.daily_seed.is_empty() {
         let mut user_ids = Vec::with_capacity(pending.daily_seed.len());
         let mut days = Vec::with_capacity(pending.daily_seed.len());
@@ -400,7 +388,7 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires a test DATABASE_URL and DB_POOL_MAX=1 for temporary tables"]
-    async fn pause_skips_pending_quest_batches_without_replaying_them() {
+    async fn pause_preserves_already_accepted_quest_activity() {
         assert_eq!(std::env::var("DB_POOL_MAX").as_deref(), Ok("1"));
         assert!(std::env::var("DATABASE_URL").is_ok());
         let pool = crate::db::pool().unwrap();
@@ -430,7 +418,7 @@ mod tests {
             .query_one("SELECT seed_seconds FROM member_daily_activity", &[])
             .await
             .unwrap();
-        assert_eq!(row.get::<_, i64>(0), 30);
+        assert_eq!(row.get::<_, i64>(0), 130);
     }
 
     #[test]
