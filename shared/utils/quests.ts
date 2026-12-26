@@ -58,6 +58,12 @@ export function parseStreaksMode(value: string | null | undefined): StreaksMode 
   return (STREAKS_MODES as readonly string[]).includes(mode ?? '') ? mode as StreaksMode : DEFAULT_STREAKS_MODE;
 }
 
+/** A legacy installation already set to off has no previous mode. */
+export function resumeStreaksMode(value: string | null | undefined) {
+  const mode = parseStreaksMode(value);
+  return mode === 'off' ? 'full' : mode;
+}
+
 export function parseAutoClaim(value: string | null | undefined): boolean {
   return value === 'true';
 }

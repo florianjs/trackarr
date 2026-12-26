@@ -301,6 +301,7 @@ export async function purgeUnpaidAccounts(
       and(
         eq(users.paymentPending, true),
         lt(users.createdAt, cutoff),
+        sql`(${users.reservedUntil} is null or ${users.reservedUntil} < ${cutoff.getTime()})`,
         skipUserIds.length > 0 ? notInArray(users.id, skipUserIds) : undefined,
         sql`not exists (
           select 1 from ${registrationPayments}

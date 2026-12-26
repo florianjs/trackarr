@@ -30,7 +30,7 @@ export function useAdminNavigation() {
     ] },
     { label: 'admin.layout.site', items: [
       page('settings', 'sliders-horizontal'), page('branding', 'paint-brush'),
-      page('appearance', 'palette', 'appearance.nav'), page('integrations', 'plugs-connected', 'enrichment.nav'), page('torznab', 'plugs'),
+      page('appearance', 'palette', 'appearance.nav'), page('plugins', 'puzzle-piece', 'plugins.nav'), page('integrations', 'plugs-connected', 'enrichment.nav'), page('torznab', 'plugs'),
       ...(demo.value === false ? [page('federation', 'share-network', 'federation')] : []),
       page('security', 'shield-check', 'safeguards.adminNav'),
     ] },

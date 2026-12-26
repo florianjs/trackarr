@@ -138,6 +138,10 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  if (user.reservedUntil && user.reservedUntil > Date.now()) {
+    throw createError({ statusCode: 423, message: 'Account reserved until launch', data: { code: 'PRE_LAUNCH' } });
+  }
+
   // Second factor, only now that the password is proven: asked any earlier,
   // it would tell anyone which accounts have two-factor on
   const secondFactor = checkSecondFactor(user, body.code, Date.now());

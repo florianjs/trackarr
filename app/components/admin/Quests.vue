@@ -141,6 +141,7 @@ async function perform(action: () => Promise<void>) {
 function saveRules(body: QuestRules) {
   return perform(async () => {
     await $fetch('/api/admin/quests/settings', { method: 'PUT', body });
+    void refreshNuxtData('shared:/api/branding');
     await refreshSettings();
   });
 }

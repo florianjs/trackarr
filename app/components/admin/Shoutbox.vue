@@ -182,6 +182,7 @@ function saveSettings() {
         method: 'PUT',
         body: { enabled },
       });
+      void refreshNuxtData('shared:/api/branding');
     } catch (err) {
       // The checkbox already flipped: put it back to what is saved
       if (settings.value) settings.value.enabled = !enabled;

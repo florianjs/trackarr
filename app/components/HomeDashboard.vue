@@ -3,13 +3,11 @@
     <div class="modern-dashboard">
       <template v-for="block in blocks" :key="block.id">
         <section :data-edit="mark(block.id)" v-if="block.id==='shoutbox'" :class="place(block)" :style="{'--chat-height':CHAT_HEIGHTS[look.shoutbox.height]}">
-          <slot v-if="preview" name="shoutbox">
-            <div class="card p-6 flex items-center gap-3 text-text-secondary">
-              <Icon name="ph:chat-teardrop-dots" class="text-xl text-free" />{{ t('shoutbox.title') }}
-            </div>
-          </slot>
+          <ShoutboxPreview v-if="preview" />
           <Shoutbox v-else embedded />
         </section>
+        <LazySitePluginBlock v-else-if="isStoredPlugin(block.id)" :id="block.id" :preview="preview"
+          :data-edit="mark(block.id)" :class="place(block)" />
         <LazyMemberQuestCard v-else-if="block.id==='quests'" :data-edit="mark(block.id)" class="member-page"
           :class="place(block)" :options="look.quests" :preview="preview" @rewarded="refresh()" />
         <HomeOnline v-else-if="block.id==='online'" :data-edit="mark(block.id)" :class="place(block)"
@@ -137,6 +135,7 @@
 
 <script setup lang="ts">
 import type { DashboardAccount, HomeBranding, HomePosters } from '~/utils/home';
+import { isStoredPlugin } from '~~/shared/utils/sitePlugins';
 import { homeSections, type HomeSettings } from '~~/shared/utils/appearance';
 import { BLOCK_OPTIONS, blockOptions, isShelf, type BlockOptions } from '~~/shared/utils/homeOptions';
 
@@ -173,8 +172,8 @@ const { data, refresh } = await useAsyncData(dashboardUrl, usePageLoader<Dashboa
 
 const { data: branding } = useSharedFetch<HomeBranding>('/api/branding');
 const blocks = computed(() => homeSections(props.home).filter(block =>
-  block.visible && (block.id !== 'shoutbox' || branding.value?.shoutboxEnabled)
-  && (block.id !== 'quests' || props.preview || branding.value?.trophiesEnabled !== false)));
+  block.visible && (block.id !== 'shoutbox' || props.preview || branding.value?.shoutboxEnabled)
+  && (block.id !== 'quests' || props.preview || branding.value?.questsEnabled !== false)));
 
 // ---- Options of the blocks
 type Block = ReturnType<typeof homeSections>[number];

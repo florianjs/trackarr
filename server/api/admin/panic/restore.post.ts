@@ -36,6 +36,7 @@ import {
 } from '../../../utils/panic';
 import { openSealedDataKey } from '../../../utils/panicEnvelope';
 import { protectFederation } from '../../../utils/panicFederation';
+import { protectSitePlugins } from '../../../utils/sitePlugins';
 import { invalidateBannedIps } from '../../../utils/bannedIps';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../../../tracker/client';
 
@@ -192,6 +193,7 @@ export default defineEventHandler(async (event) => {
       // Decrypt torrent data (including .torrent file and metadata)
       // ===================================================================
       await protectFederation(tx, key, 'restore');
+      await protectSitePlugins(tx, key, 'restore');
       // Restore existing offers without making them new publications.
       await tx.execute(sql`set local trackarr.panic_rewrite = 'on'`);
       const allTorrents = await tx.select().from(torrents);

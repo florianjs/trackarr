@@ -15,10 +15,9 @@ import {
   getFooterIconSize,
   getFooterTagline,
   getArtworkEnrichmentSettings,
-  isShoutboxEnabled,
   getWarrantCanary,
 } from '../utils/settings';
-import { trophiesEnabled } from '../utils/trophies';
+import { getIntegratedPluginSettings } from '../utils/integratedPlugins';
 import { canaryExpiresAt } from '../../shared/utils/canary';
 import { sanitizeRichText } from '../utils/sanitize';
 
@@ -38,11 +37,11 @@ export default defineEventHandler(async () => {
   const authSubtitle = await getAuthSubtitle();
   const footerText = await getFooterText();
   const pageTitleSuffix = await getPageTitleSuffix();
-  const [footerLinks, footerIconSize, footerTagline, shoutboxEnabled, canary, artwork] = await Promise.all([
+  const [footerLinks, footerIconSize, footerTagline, plugins, canary, artwork] = await Promise.all([
     getFooterLinks(),
     getFooterIconSize(),
     getFooterTagline(),
-    isShoutboxEnabled(),
+    getIntegratedPluginSettings(),
     getWarrantCanary(),
     getArtworkEnrichmentSettings(),
   ]);
@@ -51,7 +50,8 @@ export default defineEventHandler(async () => {
   // values stored before sanitization was added are covered too.
   return {
     demoMode: isDemoMode(),
-    trophiesEnabled: await trophiesEnabled(),
+    trophiesEnabled: plugins.trophiesEnabled,
+    questsEnabled: plugins.mode !== 'off' && plugins.trophiesEnabled,
     siteName: sanitizeRichText(siteName),
     siteLogo,
     siteLogoImage,
@@ -67,7 +67,7 @@ export default defineEventHandler(async () => {
     footerIconSize, // Pixels: whole number from 12 to 32
     footerTagline, // Plain text; null = default, '' = hidden
     artworkCreditsVisible: artwork.creditsVisible,
-    shoutboxEnabled, // Hides the shoutbox link and widget when off
+    shoutboxEnabled: plugins.shoutboxEnabled, // Hides the shoutbox link and widget when off
     // Yellow canary of the footer: shown while this date is in the future
     canaryValidUntil: canary ? canaryExpiresAt(canary).toISOString() : null,
   };

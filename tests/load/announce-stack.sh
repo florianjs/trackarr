@@ -42,7 +42,7 @@ docker exec -i "$net-db" psql -U postgres -q -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE settings (key text PRIMARY KEY, value text);
 CREATE TABLE users (id text PRIMARY KEY, passkey text UNIQUE, is_banned boolean DEFAULT false,
   is_admin boolean DEFAULT false, is_moderator boolean DEFAULT false, ip_hold boolean DEFAULT false,
-  payment_pending boolean DEFAULT false, uploaded bigint DEFAULT 0, downloaded bigint DEFAULT 0,
+  reserved_until bigint, payment_pending boolean DEFAULT false, uploaded bigint DEFAULT 0, downloaded bigint DEFAULT 0,
   bonus_points double precision DEFAULT 0);
 CREATE TABLE torrents (id text PRIMARY KEY, info_hash text UNIQUE, is_active boolean DEFAULT true,
   is_approved boolean DEFAULT true, uploader_id text, size bigint DEFAULT 1073741824);
