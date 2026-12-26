@@ -38,6 +38,7 @@ doc/.vitepress/cache
 doc/.vitepress/dist
 .dev-test
 e2e-results/
+tools/gallery
 e2e/.state/
 **/test-results/
 **/playwright-report/
