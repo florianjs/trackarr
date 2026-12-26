@@ -91,19 +91,24 @@ const glass = ref(false);
 const local = ref<{ url: string; video: boolean }>();
 const replacePoll = ref(false);
 const editingRevision = ref(0);
+// The date field stops at the minute. Until it is edited, keep the stored time.
+const loaded = ref({ field: '', endsAt: '' });
+const endsAt = computed(() => {
+  if (loaded.value.endsAt && date.value === loaded.value.field) return loaded.value.endsAt;
+  const time = new Date(date.value);
+  return Number.isFinite(time.getTime()) ? time.toISOString() : '';
+});
 const launchPreview = computed<Launch>(() => ({
   id: 'launch', title: title.value.trim() || t('plugins.launch'), design: design.value, reservations: reservations.value,
   media: media.value, focus: file.value || media.value ? focus.value : undefined,
   color: ['solid', 'gradient'].includes(design.value) ? color.value : undefined,
   colorEnd: design.value === 'gradient' ? colorEnd.value : undefined, glass: glass.value || undefined,
-  endsAt: date.value && Number.isFinite(Date.parse(date.value)) ? new Date(date.value).toISOString() : new Date(0).toISOString(),
+  endsAt: endsAt.value || new Date(0).toISOString(),
 }));
 const draft = computed(() => {
-  const time = new Date(date.value);
-  const endsAt = Number.isFinite(time.getTime()) ? time.toISOString() : '';
   const config = props.id === 'polls' ? { id: props.id, question: title.value, choices: choices.value }
-    : props.id === 'launch' ? { ...launchPreview.value, title: title.value, endsAt }
-      : { id: props.id, title: title.value, endsAt };
+    : props.id === 'launch' ? { ...launchPreview.value, title: title.value, endsAt: endsAt.value }
+      : { id: props.id, title: title.value, endsAt: endsAt.value };
   return pluginConfig.safeParse(config).data;
 });
 function edit() {
@@ -121,6 +126,7 @@ function edit() {
   choices.value = config?.id === 'polls' ? [...config.choices] : ['', ''];
   const time = new Date(config && config.id !== 'polls' ? config.endsAt : Date.now() + 7 * 86400000);
   date.value = new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  loaded.value = { field: date.value, endsAt: config && config.id !== 'polls' ? config.endsAt : '' };
   if (config?.id === 'launch') {
     color.value = config.color ?? LAUNCH_COLORS[0];
     colorEnd.value = config.colorEnd ?? LAUNCH_COLORS[1];
@@ -154,7 +160,8 @@ async function configure() {
     saving.value = false;
     const known = impact ? t('plugins.pending', { count: impact.pending ?? 0 }) : t('plugins.impactUnknown');
     const opens = new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(config.endsAt));
-    if (impact?.pending !== 0 && !window.confirm(t('plugins.moveDate', { date: opens }) + '\n\n' + known)) return;
+    // Asked even at zero: an account can still be reserved before the save.
+    if (!window.confirm(t('plugins.moveDate', { date: opens }) + '\n\n' + known)) return;
   }
   void save({ action: 'configure', revision: editingRevision.value, config, replacePoll: replacePoll.value });
 }

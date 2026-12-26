@@ -13,7 +13,7 @@ Use **Edit** beside either switch for its detailed settings. Both admin screens 
 
 Quests require trophies. If bonus points are disabled, only trophy rewards are available. Turning quests back on restores the last active mode. An older installation already set to off resumes in full mode if it has no saved preference.
 
-Before turning a feature off, the confirmation lists where members see it: the homepage, published pages and the menu. Pages with a visibility condition on that feature are listed too. For the launch page, it shows how many reservations are pending, also when you change the opening date.
+Before turning a feature off, the confirmation lists where members see it: the homepage, published pages and the menu. Pages with a visibility condition on that feature are listed too. For the launch page, it shows how many reservations are pending. Changing the opening date asks for the same confirmation.
 
 A pause stops new quest activity when each tracker receives the settings update. If that notification is missed, a healthy tracker refreshes settings every 30 seconds. Activity already accepted by the tracker still counts, even when it reaches the database after the pause.
 
