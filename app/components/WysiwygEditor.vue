@@ -3,7 +3,7 @@
     <!-- Toolbar -->
     <div
       v-if="editor"
-      class="flex items-center gap-1 p-2 bg-bg-tertiary border border-border rounded-t border-b-0"
+      class="flex flex-wrap items-center gap-1 p-2 bg-bg-tertiary border border-border rounded-t border-b-0"
     >
       <!-- Text Formatting -->
       <button
@@ -130,6 +130,10 @@
 
       <div class="flex-1"></div>
 
+      <button v-if="links" type="button" class="toolbar-btn" :title="t('markdown.link')" :aria-pressed="editor.isActive('link')" @click="editLink">
+        <Icon name="ph:link" />
+      </button>
+
       <!-- Clear Formatting -->
       <button
         type="button"
@@ -190,6 +194,7 @@ import { Color } from '@tiptap/extension-color';
 
 const props = defineProps<{
   modelValue: string;
+  links?: boolean;
   placeholder?: string;
   maxLength?: number;
 }>();
@@ -203,7 +208,7 @@ const { t } = useI18n();
 const editor = useEditor({
   content: props.modelValue,
   extensions: [
-    StarterKit,
+    props.links ? StarterKit.configure({ link: { openOnClick: false } }) : StarterKit,
     Placeholder.configure({
       placeholder: props.placeholder || t('editor.placeholder'),
     }),
@@ -228,6 +233,16 @@ const characterCount = computed(() => {
     0
   );
 });
+
+function editLink() {
+  const instance = editor.value;
+  if (!instance) return;
+  const url = window.prompt(t('markdown.link'), instance.getAttributes('link').href ?? '/');
+  if (url === null) return;
+  const chain = instance.chain().focus().extendMarkRange('link');
+  if (!url.trim()) chain.unsetLink().run();
+  else if (/^(?:https?:\/\/|mailto:|\/(?![\\/]))/i.test(url.trim())) chain.setLink({ href: url.trim() }).run();
+}
 
 function setColor(event: Event) {
   const color = (event.target as HTMLInputElement).value;

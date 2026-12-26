@@ -111,6 +111,7 @@ export const BLOCK_OPTIONS = {
   online: { ...titled, count: range(5, 50, 20), ...placed },
   polls: placed,
   countdown: placed,
+  guides: placed,
   shoutbox: { height: pick(SIZES, 'medium'), ...placed },
 } as const satisfies Record<string, Record<string, Field>>;
 

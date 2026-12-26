@@ -198,7 +198,12 @@ export async function watchPage(database:Database, cmd:Extract<Command,{action:'
   });
 }
 
-export async function memberCalls(database:Database, now = Date.now()) {
+export async function memberCalls(database: Database, now = Date.now()) {
+  const rows = await rescueCalls(database, null, now);
+  return rows.map(({ name, hash }) => ({ name, hash }));
+}
+
+export async function rescueCalls(database: Database, viewer: string | null, now = Date.now()) {
   // Most sites have no current requests. Avoid locking or loading settings
   // for every catalogue visit in that case.
   const [pending] = await database.select({id:w.torrentId}).from(w).where(gt(w.callUntil,now)).limit(1);
@@ -206,8 +211,9 @@ export async function memberCalls(database:Database, now = Date.now()) {
   return database.transaction(async tx => {
     const state = await stateOf(tx,false);
     if (!state || !fresh(state,now)) return [];
-    return tx.select({name:t.name,hash:t.infoHash}).from(w).innerJoin(t,eq(t.id,w.torrentId))
+    const mine = sql<boolean>`coalesce(${t.uploaderId} = ${viewer}, false)`;
+    return tx.select({ name: t.name, hash: t.infoHash, size: t.size, mine }).from(w).innerJoin(t,eq(t.id,w.torrentId))
       .where(and(visible,recent(state,now),eq(w.alert,true),gt(w.callUntil,now)))
-      .orderBy(desc(w.callUntil),t.id).limit(20);
+      .orderBy(desc(mine),desc(w.callUntil),t.id).limit(20);
   });
 }

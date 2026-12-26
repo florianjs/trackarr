@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "guides": "News & guides",
+    "guidesHint": "Publish homepage news and a separate guide for reseeding.",
+    "news": "News",
+    "guide": "Guide",
+    "rescue": "Seeding & rescue",
+    "rescueHint": "Have the files? Help other members finish a download by seeding again.",
+    "mine": "Your upload",
+    "noCalls": "No active calls for seeds.",
+    "denied": "You cannot access these calls.",
+    "fallback": "Default language",
+    "guideHelp": "Write the default version for each section you use. It appears when a translation is missing. Saving updates both sections.",
     "aurora": "Aurora",
     "citadel": "Citadel",
     "neon": "Neon",

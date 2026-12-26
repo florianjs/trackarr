@@ -32,7 +32,8 @@
         <section :data-edit="mark(block.id)" v-else-if="block.id==='popular'||block.id==='rescue'" class="card" :class="place(block)">
           <div v-if="look[block.id].heading" class="card-header">
             <h2 class="flex items-center gap-2"><Icon :name="block.id==='rescue'?'ph:lifebuoy':'ph:trend-up'" />{{ look[block.id].title || t('admin.layout.'+block.id) }}</h2>
-            <span class="text-xs text-text-secondary">{{ t('dashboard.latest') }}</span>
+            <NuxtLink v-if="block.id === 'rescue' && !preview" class="text-sm text-free hover:underline" to="/rescue">{{ t('plugins.rescue') }} ↗</NuxtLink>
+            <span v-else class="text-xs text-text-secondary">{{ t('dashboard.latest') }}</span>
           </div>
           <div class="grid gap-3 p-4" :class="COLUMNS[look[block.id].columns]">
             <NuxtLink v-for="torrent in lists[block.id]" :key="torrent.infoHash" :to="'/torrents/'+torrent.infoHash"

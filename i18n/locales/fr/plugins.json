@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "guides": "Actualités et guides",
+    "guidesHint": "Publiez une actualité sur l’accueil et un guide sur la page de partage.",
+    "news": "Actualités",
+    "guide": "Guide",
+    "rescue": "Aide au partage",
+    "rescueHint": "Vous avez encore les fichiers ? Remettez-les en partage pour aider les autres membres à terminer leur téléchargement.",
+    "mine": "Votre publication",
+    "noCalls": "Aucun appel au partage en cours.",
+    "denied": "Vous n’avez pas accès aux appels au partage.",
+    "fallback": "Langue par défaut",
+    "guideHelp": "Rédigez la version par défaut de chaque section utilisée. Elle apparaît si une traduction manque. L’enregistrement met à jour les deux sections.",
     "aurora": "Aurore",
     "citadel": "Citadelle",
     "neon": "Néon",

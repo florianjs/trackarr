@@ -71,7 +71,7 @@ const now = useState('quest-clock', () => Date.now());
 // Do not register a rewards endpoint in the editor, even for global data refreshes.
 const { data: live, error, refresh } = props.preview
   ? { data: ref(null), error: ref(null), refresh: async () => {} }
-  : await useFetch('/api/quests', { key: 'quests:member' });
+  : await useFetch<QuestState & { rewarded: boolean }>('/api/quests', { key: 'quests:member' });
 const sample = props.preview ? (await import('~/utils/previewQuests')).previewQuests : null;
 const data = computed(() => sample ? sample(now.value, t) : live.value);
 const busy = ref('');

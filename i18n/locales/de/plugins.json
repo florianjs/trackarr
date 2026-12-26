@@ -1,5 +1,16 @@
 {
   "plugins": {
+    "guides": "Neuigkeiten und Anleitungen",
+    "guidesHint": "Veröffentliche Neuigkeiten auf der Startseite und eine Anleitung zum Seeden.",
+    "news": "Neuigkeiten",
+    "guide": "Anleitung",
+    "rescue": "Hilfe beim Seeden",
+    "rescueHint": "Hast du die Dateien noch? Seed sie erneut, damit andere ihren Download abschließen können.",
+    "mine": "Dein Upload",
+    "noCalls": "Keine aktiven Anfragen.",
+    "denied": "Du hast keinen Zugriff auf die Anfragen.",
+    "fallback": "Standardsprache",
+    "guideHelp": "Schreibe für jeden genutzten Bereich eine Standardversion. Sie wird bei fehlender Übersetzung angezeigt. Beide Bereiche werden zusammen gespeichert.",
     "aurora": "Polarlicht",
     "citadel": "Zitadelle",
     "neon": "Neon",

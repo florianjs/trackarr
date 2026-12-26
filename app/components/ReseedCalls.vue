@@ -9,6 +9,7 @@
         <Icon :name="expanded ? 'ph:caret-up' : 'ph:caret-down'" />
       </button>
       <div v-if="expanded">
+        <NuxtLink class="inline-block mt-2 text-free hover:underline" to="/rescue">{{ t('plugins.rescue') }} ↗</NuxtLink>
         <p class="mt-2 max-w-prose">{{ t('monitor.seed') }}</p>
         <ul class="mt-3 grid gap-2">
           <li v-for="row in calls" :key="row.hash">

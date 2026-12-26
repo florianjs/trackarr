@@ -2,6 +2,7 @@
   <div v-if="block || preview || failed" class="min-w-0">
     <PluginPoll v-if="block?.config.id === 'polls'" :key="block.revision" :config="block.config" :results="block.results"
       :busy="busy" :preview="preview" @vote="vote" />
+    <PluginGuide v-else-if="block?.config.id === 'guides' && block.config.home" :article="block.config.home" :preview="preview" />
     <PluginCountdown v-else-if="block?.config.id === 'countdown'" :config="block.config" @expired="refresh()" />
     <p v-else-if="preview && !failed" class="card p-5">{{ t('plugins.unavailable') }}</p>
     <p v-if="failed" role="alert" class="text-sm p-3">{{ t(voteError ? 'plugins.failed' : 'plugins.blockFailed') }}

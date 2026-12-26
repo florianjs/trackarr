@@ -1,3 +1,4 @@
+import { cleanGuides } from './guideText';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { panicState, pollVotes, sitePlugins, uploads, users } from '../db/schema';
@@ -21,7 +22,9 @@ function checkRegistry() {
 function stateOf(row: typeof sitePlugins.$inferSelect): PluginState | undefined {
   const config = pluginConfig.safeParse(row.config);
   if (!config.success || config.data.id !== row.id) return;
-  return { enabled: row.enabled, revision: row.revision, config: config.data };
+  const data = config.data.id === 'guides' ? cleanGuides(config.data) : config.data;
+  if (!data) return;
+  return { enabled: row.enabled, revision: row.revision, config: data };
 }
 
 async function checkPanic(tx: PanicTx) {
@@ -48,6 +51,18 @@ export async function listSitePlugins() {
   return rows.flatMap(row => stateOf(row) ?? []);
 }
 
+export async function getRescueGuide() {
+  checkRegistry();
+  return db.transaction(async tx => {
+    await checkPanic(tx);
+    const [row] = await tx.select().from(sitePlugins).where(eq(sitePlugins.id, 'guides')).for('share');
+    if (!row?.enabled) return null;
+    const config = stateOf(row)?.config;
+    if (config?.id !== 'guides') throw createError({ statusCode: 503 });
+    return config.rescue ?? null;
+  });
+}
+
 function conflict(): never {
   throw createError({ statusCode: 409, message: 'Plugin changed. Reload and try again.' });
 }
@@ -63,7 +78,12 @@ export async function saveSitePlugin(change: PluginChange, upload?: typeof uploa
     if (row && !current) conflict();
     const next = nextPluginState(current, change);
     if (!next) conflict();
-    if (next.config.id !== 'polls' && next.enabled && Date.parse(next.config.endsAt) <= Date.now()) {
+    if (next.config.id === 'guides') {
+      const safe = cleanGuides(next.config);
+      if (!safe) throw createError({ statusCode: 400, message: 'Invalid guide content' });
+      next.config = safe;
+    }
+    if ('endsAt' in next.config && next.enabled && Date.parse(next.config.endsAt) <= Date.now()) {
       throw createError({ statusCode: 400, message: 'Choose a future date' });
     }
     if (next.config.id === 'launch') {
@@ -143,6 +163,8 @@ export async function memberPluginBlocks(userId: string, vote?: { choice: number
           if (vote) throw error;
           (blocks.failed ??= []).push('polls');
         }
+      } else if (config.id === 'guides' && config.home) {
+        blocks.guides = { config: { id: 'guides', home: config.home }, revision };
       } else if (config.id === 'countdown' && Date.parse(config.endsAt) > Date.now()) {
         blocks.countdown = { config, revision };
       }
