@@ -55,7 +55,7 @@
       "loadFailed": "无法加载应用连接",
       "lastUsed": "上次使用 {date}",
       "revoke": "断开连接",
-      "revokeConfirm": "断开此应用吗？它将无法再访问你的账户。",
+      "revokeConfirm": "要断开此应用与 API 的连接吗？",
       "revoked": "应用已断开",
       "revokeFailed": "无法断开此应用"
     },
@@ -69,6 +69,7 @@
       "invalid": "此连接请求已失效。",
       "failed": "无法完成此连接请求。",
       "sessionChanged": "你的会话已更改。请重新检查权限后再继续。",
+      "announcePasskey": "应用可获取你的个人 BitTorrent 密钥。断开应用后，密钥仍然有效。如需使其作废，请在「集成」中重置密钥并在客户端更新受影响的种子。",
       "unavailable": "此账户无法使用所请求的权限。"
     },
     "device": {
@@ -113,7 +114,7 @@
       },
       "import": {
         "prepare": {
-          "label": "读取我的个人汇报 URL 和导入设置"
+          "label": "读取导入设置"
         },
         "match": {
           "label": "比较种子以进行交叉做种"

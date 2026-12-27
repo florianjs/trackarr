@@ -244,7 +244,7 @@ paths:
                     required: [siteName, announceUrl, source, tmdbEnabled, importPerMinute, categories, tags, capabilities]
                     properties:
                       siteName: { type: string }
-                      announceUrl: { type: string, format: uri }
+                      announceUrl: { type: string, format: uri, description: Includes the member’s announce passkey only with import.download. }
                       source: { type: string }
                       tmdbEnabled: { type: boolean }
                       importPerMinute: { type: integer, minimum: 1 }
@@ -389,9 +389,9 @@ components:
             catalog.download: Get a browser download link
             uploads.read: List own uploads
             uploads.create: Publish a release
-            import.prepare: Read personal announce URL and import settings
+            import.prepare: Read tracker announce URL and import settings
             import.match: Compare torrents by hash or fingerprint
-            import.download: Download personalized torrent files
+            import.download: Access the announce passkey and download personalized torrent files
             import.metadata: Search metadata and request a preset poster
             offline_access: Request refresh access after the browser session
   parameters:

@@ -18,6 +18,9 @@
               <McpScopePicker v-model="chosenScopes" :available="request.scopes" :disabled="submitting" />
             </fieldset>
             <p v-else class="text-sm text-text-secondary">{{ t('mcp.consent.unavailable') }}</p>
+            <p v-if="chosenScopes.includes('import.download')" role="status" class="rounded-lg bg-warning/10 p-3 text-sm text-text-secondary">
+              {{ t('mcp.consent.announcePasskey') }}
+            </p>
             <p v-if="message" role="alert" class="text-sm text-error">{{ message }}</p>
             <div class="flex flex-wrap justify-end gap-2">
               <button type="button" class="btn btn-secondary" :disabled="submitting" @click="submit(false)">{{ t('mcp.consent.decline') }}</button>

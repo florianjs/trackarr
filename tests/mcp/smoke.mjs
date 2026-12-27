@@ -213,6 +213,19 @@ export async function runRestSmoke(base, adminSession, memberSession, databaseUr
     query: 'REST fixture with no release',
   })), { data: [] });
 
+  const releaseScopes = desired.scopes;
+  const importScopes = ['import.prepare', 'import.download'];
+  await configure({ scopes: [...releaseScopes, ...importScopes] });
+  const prepareOnly = await connect(base, member, ['import.prepare'], importScopes);
+  const { data: prepareConfig } = await json(await apiRequest('/api/v1/import/config', prepareOnly.access_token));
+  assert.equal(prepareConfig.capabilities.download, false);
+  assert.equal(new URL(prepareConfig.announceUrl).searchParams.has('passkey'), false);
+  const personalized = await connect(base, member, importScopes, importScopes);
+  const { data: downloadConfig } = await json(await apiRequest('/api/v1/import/config', personalized.access_token));
+  assert.equal(downloadConfig.capabilities.download, true);
+  assert.ok(new URL(downloadConfig.announceUrl).searchParams.get('passkey'));
+  await configure({ scopes: releaseScopes });
+
   const { access_token: uploadToken } = await connect(base, member, desired.scopes);
   const name = 'API REST fixture ' + randomBytes(6).toString('hex') + '.txt';
   const bytes = Buffer.from(name);

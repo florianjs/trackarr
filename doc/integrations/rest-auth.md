@@ -99,7 +99,9 @@ The token endpoint returns OAuth JSON with `access_token`, `token_type`, and `ex
 
 Send `Authorization: Bearer <access-token>` to the exact resource origin. Start with `GET /api/v1/actions` to see the actions the member can currently perform through this connection. Permissions can change after consent.
 
-The application calls only its resource endpoints with the token. The member signs in and approves on the tracker origin. The application does not need the member’s password, browser cookie, `tk_` key, or announce passkey.
+The application calls only its resource endpoints with the token. The member signs in and approves on the tracker origin. Keep the member’s password, browser cookie and `tk_` key out of the application.
+
+Approve `import.download` only for a trusted application that handles seeding. The personalized files and announce URL contain the member’s BitTorrent passkey, which torrent clients use independently of OAuth. Disconnecting an app revokes its API connection. To invalidate a passkey it already received, reset the passkey from **Integrations** and replace the affected torrents in your client.
 
 ## Refresh, revoke and reconnect
 

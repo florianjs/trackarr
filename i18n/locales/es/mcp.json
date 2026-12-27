@@ -55,7 +55,7 @@
       "loadFailed": "No se pudieron cargar las conexiones de aplicaciones",
       "lastUsed": "Último uso {date}",
       "revoke": "Desconectar",
-      "revokeConfirm": "¿Desconectar esta aplicación? Ya no accederá a tu cuenta.",
+      "revokeConfirm": "¿Desconectar esta aplicación de la API?",
       "revoked": "Aplicación desconectada",
       "revokeFailed": "No se pudo desconectar la aplicación"
     },
@@ -69,6 +69,7 @@
       "invalid": "Esta solicitud de conexión ya no es válida.",
       "failed": "No se pudo completar esta solicitud de conexión.",
       "sessionChanged": "Tu sesión ha cambiado. Revisa los permisos de nuevo antes de continuar.",
+      "announcePasskey": "La aplicación puede obtener tu clave personal de BitTorrent. La clave seguirá siendo válida al desconectar la aplicación. Para invalidarla, restablécela en Integraciones y actualiza los torrents afectados en tu cliente.",
       "unavailable": "Ninguno de los permisos solicitados está disponible para esta cuenta."
     },
     "device": {
@@ -113,7 +114,7 @@
       },
       "import": {
         "prepare": {
-          "label": "Leer mi URL de anuncio personal y los ajustes de importación"
+          "label": "Leer los ajustes de importación"
         },
         "match": {
           "label": "Comparar torrents para cross-seed"

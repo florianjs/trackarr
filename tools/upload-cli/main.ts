@@ -443,7 +443,12 @@ async function main() {
   const result = await publishImport(connection, form);
   const existing = result.created === false || result.message === 'Torrent already exists';
   console.log(`\n✓ ${existing ? 'Already on the tracker' : 'Published'}: ${base}/torrents/${result.data.infoHash}`);
-  console.log(`  Seed it: add ${torrentPath} to your client, saving to ${resolve(positionals[0]!, '..')}`);
+  const seedPath = resolve(positionals[0]!, '..');
+  if (connection.rest && !config.capabilities?.download) {
+    console.log(`  Seed it: download your personalized .torrent from the release page and add it to your client, saving to ${seedPath}`);
+  } else {
+    console.log(`  Seed it: add ${torrentPath} to your client, saving to ${seedPath}`);
+  }
 }
 
 main().catch((err: Error) => fail(err.message));

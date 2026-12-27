@@ -10,9 +10,9 @@ In **Administration → Integrations → REST API**, activate the API and choose
 
 | Permission | What it allows |
 | --- | --- |
-| `import.prepare` | Read import settings, categories, tags and the member’s personal announce URL. |
+| `import.prepare` | Read import settings, categories, tags and the tracker announce URL. The URL is personalized when `import.download` is also approved. |
 | `import.match` | Compare torrents by exact info hash or compatible content fingerprint. |
-| `import.download` | Obtain a personalized `.torrent` for the member’s torrent client. |
+| `import.download` | Obtain the member’s announce passkey and personalized `.torrent` files for their torrent client. |
 | `import.metadata` | Use configured TMDb search and add a selected poster when importing. |
 | `uploads.create` | Publish torrents subject to the member’s upload permissions and moderation. |
 

@@ -36,7 +36,7 @@
                   <span v-if="connection.lastUsedAt"> · {{ t('mcp.member.lastUsed', { date: formatDate(connection.lastUsedAt) }) }}</span>
                 </p>
               </div>
-              <button type="button" class="btn btn-secondary !py-1.5 text-danger" :disabled="revoking === connection.id" @click="revoke(connection.id)">
+              <button type="button" class="btn btn-secondary !py-1.5 text-danger" :disabled="revoking === connection.id" @click="revoke(connection)">
                 <Icon :name="revoking === connection.id ? 'ph:circle-notch' : 'ph:link-break'" :class="{ 'animate-spin': revoking === connection.id }" />
                 {{ t('mcp.member.revoke') }}
               </button>
@@ -89,8 +89,10 @@ async function copyUrl(endpoint: Endpoint) {
     notifications.error(t('integrations.copyFailed'));
   }
 }
-async function revoke(id: string) {
-  if (!await requestConfirmation(t('mcp.member.revokeConfirm'))) return;
+async function revoke({ id, scopes }: Connection) {
+  const prompt = t('mcp.member.revokeConfirm');
+  const message = scopes.includes('import.download') ? prompt + ' ' + t('mcp.consent.announcePasskey') : prompt;
+  if (!await requestConfirmation(message)) return;
   revoking.value = id;
   try {
     await $fetch(`/api/mcp/connections/${id}`, { method: 'DELETE' });

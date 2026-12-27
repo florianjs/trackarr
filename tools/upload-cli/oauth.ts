@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -183,6 +183,10 @@ function revokedConnectionPath(key: string, connectionId: string) {
 
 function lockPath(key: string) { return join(configDirectory(), `.refresh-${key}.lock`); }
 
+function lockSlotPath(key: string, generation: number) {
+  return join(configDirectory(), `.refresh-${key}.${generation}.lock`);
+}
+
 function connectionKey(origin: string, profile: string) {
   return createHash('sha256').update(origin + '\n' + profile).digest('hex');
 }
@@ -335,18 +339,67 @@ async function writeLockRecord(handle: Awaited<ReturnType<typeof open>>, ownerId
   await handle.write(lockOwnerRecord(ownerId, timestamp), 0, 'utf8');
 }
 
-function ownedLock(handle: Awaited<ReturnType<typeof open>>, lock: string, ownerId: string): RefreshLock {
+type LockSlot = { generation: number; path: string; raw: string; lastChange: number };
+
+async function readSlot(path: string) {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+async function generationSlots(key: string): Promise<LockSlot[]> {
+  const prefix = `.refresh-${key}.`;
+  const names = await readdir(configDirectory()).catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [] as string[];
+    throw error;
+  });
+  const slots = await Promise.all(names.flatMap((name) => {
+    const suffix = name.startsWith(prefix) ? name.slice(prefix.length) : '';
+    if (!/^\d+\.lock$/.test(suffix)) return [];
+    const generation = Number(suffix.slice(0, -'.lock'.length));
+    if (!Number.isSafeInteger(generation) || generation < 1) return [];
+    const path = join(configDirectory(), name);
+    return [Promise.all([readSlot(path), stat(path)]).then(([raw, info]) => {
+      if (raw === undefined) return undefined;
+      return { generation, path, raw, lastChange: lockTimestamp(raw) ?? info.mtimeMs };
+    }).catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw error;
+    })];
+  }));
+  return slots.filter((slot): slot is LockSlot => Boolean(slot)).sort((a, b) => a.generation - b.generation);
+}
+
+async function highestGenerationSlot(key: string) {
+  const slots = await generationSlots(key);
+  return slots.at(-1);
+}
+
+async function pruneOlderSlots(key: string, generation: number) {
+  const slots = await generationSlots(key);
+  await Promise.all(slots.filter(slot => slot.generation < generation).map(async (slot) => {
+    try {
+      await unlink(slot.path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }));
+}
+
+function ownedLock(handle: Awaited<ReturnType<typeof open>>, key: string, generation: number, path: string, ownerId: string): RefreshLock {
   return {
     async assertOwned() {
-      const current = await readFile(lock, 'utf8').catch(() => undefined);
-      if (!current?.startsWith(ownerId + ' ')) {
+      const highest = await highestGenerationSlot(key);
+      const current = highest && await readSlot(highest.path);
+      if (!highest || highest.generation !== generation || highest.path !== path || !current?.startsWith(ownerId + ' ')) {
         throw cliError('another upload process replaced this OAuth connection lock');
       }
     },
     async release() {
       try {
-        // Write through the opened inode. If a stale recovery replaced the pathname,
-        // this only marks the displaced lock as released and cannot remove its replacement.
         await writeLockRecord(handle, ownerId, 0);
       } finally {
         await handle.close().catch(() => {});
@@ -355,54 +408,60 @@ function ownedLock(handle: Awaited<ReturnType<typeof open>>, lock: string, owner
   };
 }
 
-async function createLock(lock: string, ownerId: string, staleContents?: string) {
-  const replace = staleContents !== undefined;
-  const temporary = replace ? `${lock}.${process.pid}.${ownerId}.tmp` : lock;
-  let handle: Awaited<ReturnType<typeof open>> | undefined;
+async function acquireGenerationSlot(key: string, generation: number) {
+  const ownerId = randomUUID();
+  const path = lockSlotPath(key, generation);
+  const handle = await open(path, 'wx', 0o600);
   try {
-    handle = await open(temporary, 'wx', 0o600);
     await writeLockRecord(handle, ownerId, Date.now());
-    if (replace) {
-      // Recheck the observed inode contents immediately before replacement.
-      // A contender that already replaced the stale lock wins this round.
-      if (await readFile(lock, 'utf8') !== staleContents) {
-        const error = new Error('stale lock changed') as NodeJS.ErrnoException;
-        error.code = 'EAGAIN';
-        throw error;
-      }
-      await rename(temporary, lock);
-      // Let contenders that observed the same abandoned lease finish their claim.
-      // A displaced claimant retries and cannot enter its critical section.
-      await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
-    }
-    const owned = ownedLock(handle, lock, ownerId);
+    await pruneOlderSlots(key, generation);
+    const owned = ownedLock(handle, key, generation, path, ownerId);
     await owned.assertOwned();
     return owned;
   } catch (error) {
-    await handle?.close().catch(() => {});
-    if (replace) await unlink(temporary).catch(() => {});
+    await handle.close().catch(() => {});
+    throw error;
+  }
+}
+
+async function legacyLockIsFresh(key: string) {
+  const legacy = lockPath(key);
+  try {
+    const raw = await readFile(legacy, 'utf8');
+    const lastChange = lockTimestamp(raw) ?? (await stat(legacy)).mtimeMs;
+    return Date.now() - lastChange <= LOCK_STALE_MS;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
     throw error;
   }
 }
 
 async function acquireRefreshLock(key: string): Promise<RefreshLock> {
   await ensureDirectory();
-  const lock = lockPath(key);
   for (let attempt = 0; attempt < LOCK_WAIT_ATTEMPTS; attempt++) {
+    const highest = await highestGenerationSlot(key);
+    if (highest) {
+      if (Date.now() - highest.lastChange <= LOCK_STALE_MS) {
+        await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
+        continue;
+      }
+      try {
+        return await acquireGenerationSlot(key, highest.generation + 1);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw cliError('cannot coordinate OAuth token refresh');
+        continue;
+      }
+    }
+    if (await legacyLockIsFresh(key)) {
+      await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
+      continue;
+    }
+    // A delayed contender may have created a generation after our first scan.
+    if (await highestGenerationSlot(key)) continue;
     try {
-      return await createLock(lock, randomUUID());
+      return await acquireGenerationSlot(key, 1);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw cliError('cannot coordinate OAuth token refresh');
-      try {
-        const raw = await readFile(lock, 'utf8');
-        const stamp = lockTimestamp(raw);
-        const lastChange = stamp === undefined ? (await stat(lock)).mtimeMs : stamp;
-        if (Date.now() - lastChange > LOCK_STALE_MS) {
-          // Atomic replacement avoids deleting a fresh lock that another contender created.
-          return await createLock(lock, randomUUID(), raw);
-        }
-      } catch { /* Another process may have released the lock. */ }
-      await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
     }
   }
   throw cliError('another upload process is refreshing this OAuth connection');

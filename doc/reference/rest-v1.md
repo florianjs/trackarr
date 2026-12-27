@@ -84,7 +84,7 @@ catalogue. A client requests the import permissions explicitly.
 
 | Method and path | Permission | Result |
 | --- | --- | --- |
-| `GET /api/v1/import/config` | `import.prepare` | `data` with site name, personal `announceUrl`, source tag, import pacing, categories, tags, TMDb status and allowed import capabilities. |
+| `GET /api/v1/import/config` | `import.prepare` | `data` with site name, `announceUrl`, source tag, import pacing, categories, tags, TMDb status and allowed import capabilities. The announce URL contains the member’s passkey only with `import.download`. |
 | `POST /api/v1/import/matches` | `import.match` | `data` array of matches with `hash`, `approved` and `fingerprint` (null for exact matches). |
 | `GET /api/v1/import/tmdb/search` | `import.metadata` | `data` array of matches from configured TMDb. Pass `q` and optionally `language`. |
 | `GET /api/v1/import/torrents/{hash}` | `import.download` | Binary `application/x-bittorrent` with the member’s primary announce URL. |

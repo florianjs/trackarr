@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdir, mkdtemp, readFile, rename, rm, unlink, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, unlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loginCli, logoutCli, openCliSession } from '../tools/upload-cli/oauth';
@@ -249,13 +249,14 @@ describe('upload CLI OAuth device flow', () => {
     expect(second).not.toBeNull();
     const current = JSON.parse(await readFile(join(directory!, `oauth-${key}.json`), 'utf8'));
     expect(current.connectionId).toMatch(/^[0-9a-f-]{36}$/i);
+    const slots = (await readdir(directory!)).filter(name => new RegExp(`^\\.refresh-${key}\\.\\d+\\.lock$`).test(name));
+    expect(slots).toHaveLength(1);
   });
 
-  it('keeps a replacement profile and lock when an old refresh finishes late', async () => {
+  it('keeps a replacement profile when an old refresh finishes late', async () => {
     await prepare();
     const { __oauth } = await import('../tools/upload-cli/oauth');
     const key = __oauth.connectionKey(origin, 'replaced');
-    const lock = join(directory!, `.refresh-${key}.lock`);
     await writeActiveConnection('replaced', {
       connectionId: '44444444-4444-4444-8444-444444444444', origin, resource: origin + '/api/v1', scopes: [],
       accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() - 1, refreshToken: 'r'.repeat(32),
@@ -283,15 +284,11 @@ describe('upload CLI OAuth device flow', () => {
       connectionId: '55555555-5555-4555-8555-555555555555', origin, resource: origin + '/api/v1', scopes: [],
       accessToken: 'b'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 's'.repeat(32),
     });
-    const replacementLock = `${lock}.replacement`;
-    await writeFile(replacementLock, `replacement ${Date.now()}\n`, { mode: 0o600 });
-    await rename(replacementLock, lock);
     resolveToken!(response({ access_token: 'c'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 't'.repeat(32) }));
-    await expect(pending).rejects.toThrow('replaced this OAuth connection lock');
+    await expect(pending).rejects.toThrow('connection changed during this CLI run');
     const profile = JSON.parse(await readFile(join(directory!, `oauth-${key}.json`), 'utf8'));
     const current = JSON.parse(await readFile(__oauth.connectionStatePath(key, profile.connectionId), 'utf8'));
     expect(current.connectionId).toBe('55555555-5555-4555-8555-555555555555');
-    await expect(readFile(lock, 'utf8')).resolves.toContain('replacement');
   });
 
   it('does not reactivate a profile replaced after a refresh starts', async () => {

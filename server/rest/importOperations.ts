@@ -15,18 +15,22 @@ export function appendImportOperations(
 ) {
   if (hasScope('import.prepare')) {
     add('get_import_config', {
-      description: 'Read configuration and the member’s personal announce URL for preparing imports.',
+      description: 'Read import configuration. The announce URL includes the member’s passkey only with import.download.',
       resourceOnly: true,
       annotations: read,
       inputSchema: z.strictObject({}),
       async run() {
         const settings = await invoke(config) as Awaited<ReturnType<typeof config>>;
+        const downloadAllowed = hasScope('import.download');
+        const announceUrl = new URL(settings.announceUrl);
+        if (!downloadAllowed) announceUrl.searchParams.delete('passkey');
         return {
           ...settings,
+          announceUrl: announceUrl.href,
           source: new URL(origin).hostname,
           capabilities: {
             match: hasScope('import.match'),
-            download: hasScope('import.download'),
+            download: downloadAllowed,
             metadata: hasScope('import.metadata'),
             publish: hasScope('uploads.create'),
           },

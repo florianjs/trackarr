@@ -55,7 +55,7 @@
       "loadFailed": "Could not load your application connections",
       "lastUsed": "Last used {date}",
       "revoke": "Disconnect",
-      "revokeConfirm": "Disconnect this application? It will no longer access your account.",
+      "revokeConfirm": "Disconnect this app from the API?",
       "revoked": "Application disconnected",
       "revokeFailed": "Could not disconnect this application"
     },
@@ -69,6 +69,7 @@
       "invalid": "This connection request is no longer valid.",
       "failed": "Could not finish this connection request.",
       "sessionChanged": "Your session changed. Review the permissions again before continuing.",
+      "announcePasskey": "The app can receive your personal BitTorrent passkey. It remains valid after disconnection. To invalidate it, reset it in Integrations and update the affected torrents in your client.",
       "unavailable": "None of the requested permissions is available for this account."
     },
     "device": {
@@ -113,7 +114,7 @@
       },
       "import": {
         "prepare": {
-          "label": "Read my personal announce URL and import settings"
+          "label": "Read import settings"
         },
         "match": {
           "label": "Compare torrents for cross-seed"

@@ -92,9 +92,17 @@ export async function retryPanicRedisPurge(): Promise<boolean> {
       sql`select pg_try_advisory_xact_lock(${PANIC_LOCK_ID}, 1) as acquired`,
     );
     if (!lock?.acquired) return false;
+    const [state] = await tx.select({ encrypted: panicState.isEncrypted }).from(panicState).limit(1);
     const pending = await getSettingFresh(key, tx);
     if (pending === null) return true;
-    const result = await purgePanicRedisData(readPanicPurgeProgress(pending));
+    // Once restored, tracker abuse events may be newly queued and not yet
+    // delivered. They survive a delayed retry. A locked tracker still purges
+    // them with the rest of the original panic cleanup.
+    const result = await purgePanicRedisData(
+      readPanicPurgeProgress(pending),
+      undefined,
+      { includeTrackerAbuseEvents: state?.encrypted === true },
+    );
     if (result.complete) await deleteSetting(key, tx);
     else await setSetting(key, JSON.stringify(result.progress), tx);
     return result.complete;

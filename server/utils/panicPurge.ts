@@ -29,8 +29,8 @@ export const PANIC_PURGED_KEYS = [
   'mcp:activity:stats',
   'mcp:activity:accounts',
   'security:alerts', // admin alert inbox: IPs, user agents
-  'tracker:abuse_events', // raw IPs, user ids, info hashes (tracker service)
 ];
+export const TRACKER_ABUSE_EVENTS_KEY = 'tracker:abuse_events';
 const panicPurgedPrefixes = [
   'torznab:user:logs:', // per passkey request logs
   'mcp:activity:user:',
@@ -72,6 +72,7 @@ const deleteBeforeDeadline = `
 export async function purgePanicRedisData(
   progress: PanicPurgeProgress = { cursor: '0', fixedKeysPurged: false },
   deadlineMs = PURGE_DEADLINE_MS,
+  options: { includeTrackerAbuseEvents?: boolean } = {},
 ): Promise<{ complete: boolean; progress: PanicPurgeProgress }> {
   const deadline = Date.now() + deadlineMs;
   const generation = randomUUID();
@@ -79,15 +80,17 @@ export async function purgePanicRedisData(
     const [seconds, microseconds] = await boundedPurge(() => redis.time(), deadline);
     const redisDeadline = Number(seconds) * 1000 + Math.floor(Number(microseconds) / 1000)
       + Math.max(0, deadline - Date.now());
-    const info = await boundedPurge(() => redis.info('server'), deadline).catch(() => '');
+    const info = await boundedPurge(() => redis.info('server'), deadline);
     const runId = /^run_id:([a-f0-9]{40})\r?$/m.exec(info ?? '')?.[1];
-    if (runId && progress.runId && runId !== progress.runId) {
-      // SCAN cursors belong to one Redis process. Start a new traversal after
-      // a restart or failover, when some acknowledged deletions may be absent.
-      progress = { cursor: '0', fixedKeysPurged: false };
+    // A SCAN cursor only belongs to the Redis process that returned it. Do not
+    // resume or mark fixed keys as deleted when the current identity is absent
+    // or malformed. The persisted marker remains available for a later retry.
+    if (!runId) return { complete: false, progress };
+    if (progress.runId !== runId) {
+      // This also resets legacy progress with no bound identity.
+      progress = { cursor: '0', fixedKeysPurged: false, runId };
     }
-    const server = runId ?? progress.runId;
-    const cursorContext = server ? { runId: server } : {};
+    const cursorContext = { runId };
     await boundedPurge(() => redis.set(MCP_ACTIVITY_GENERATION, generation), deadline);
     const erase = async (keys: string[]) => {
       const deleted = await boundedPurge(() =>
@@ -97,7 +100,10 @@ export async function purgePanicRedisData(
     };
 
     if (!progress.fixedKeysPurged) {
-      await erase(PANIC_PURGED_KEYS);
+      const fixedKeys = options.includeTrackerAbuseEvents
+        ? [...PANIC_PURGED_KEYS, TRACKER_ABUSE_EVENTS_KEY]
+        : PANIC_PURGED_KEYS;
+      await erase(fixedKeys);
       progress = { cursor: '0', fixedKeysPurged: true, ...cursorContext };
     }
 
