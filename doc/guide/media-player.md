@@ -17,7 +17,7 @@ Members can play audio and video on a torrent page, without downloading the rele
 
 The controls fade while the video plays. Move the pointer or tap the picture to bring them back. Audio and subtitle menus appear when the file has tracks to choose from. Drag the timeline to jump anywhere, even past the part already loaded.
 
-**Cast** opens the browser's remote playback chooser where supported. If your device cannot access a signed-in stream, try casting the browser tab instead.
+**Cast** opens the browser's remote playback chooser where supported. If your device cannot access a signed-in stream, try casting the browser tab instead. Safari and iPhone cannot cast a film that is being converted.
 
 The keyboard works while the player is selected:
 
@@ -48,6 +48,8 @@ Browsing files and probing tracks are free. Starting a new session resets the co
 Update both the web app and the Rust tracker. Docker includes FFmpeg. For a manual installation, put FFmpeg 7.1 or later with libx264, AAC and ffprobe on the web server's PATH. Keep the tracker internal API private and set the same `TRACKER_INTERNAL_TOKEN` on both services.
 
 The tracker connects to a public seeder over plain BitTorrent v1 TCP on a port of 1024 or higher. Peers see the tracker's outgoing IP address. A seeder behind NAT with no forwarded port, one requiring encrypted connections or one accepting only UDP will not work. The production Compose file adds a dedicated outbound bridge for this traffic. No extra port needs to be published.
+
+Everyone who watches the same release from the same seeder shares one connection, because qBittorrent accepts a single one per IP address. It stays open for a minute after the last viewer leaves. Transmission accepts new peers only every 10 seconds, so playback can take a little longer to start with it.
 
 The web app verifies each piece and keeps a small RAM cache per player. Compatible files support HTTP ranges. Other formats require live encoding to H.264 and AAC, up to 1080p. Budget for CPU and traffic in both directions. Each web process allows six sessions, one per member, expiring after five idle minutes or eight hours in total. With multiple instances, route a member's media requests to the same web process. Keep the tracker and its seeder on the same site.
 
