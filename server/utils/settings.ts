@@ -63,9 +63,6 @@ export const SETTINGS_KEYS = {
   PAGE_TITLE_SUFFIX: 'page_title_suffix',
   WELCOME_MESSAGE: 'welcome_message',
   SITE_RULES: 'site_rules',
-  // A failed panic Redis purge is retried explicitly. This contains no
-  // member data and remains readable while the database is encrypted.
-  PANIC_REDIS_PURGE_PENDING: 'panic_redis_purge_pending',
   ANNOUNCEMENT_VERSION: 'announcement_version',
   ANNOUNCEMENT_ENABLED: 'announcement_enabled',
   ANNOUNCEMENT_MESSAGE: 'announcement_message',

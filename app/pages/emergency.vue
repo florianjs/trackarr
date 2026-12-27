@@ -20,9 +20,6 @@
           <Icon name="ph:lock-open" class="shrink-0" />
           {{ t('emergency.restored') }}
         </p>
-        <p v-if="redisPurgePending" role="status" class="text-sm text-warning">
-          {{ t('admin.panic.redisPurgeHandoff') }}
-        </p>
         <NuxtLink to="/auth/login" class="text-sm underline text-text-primary">{{ t('emergency.signIn') }}</NuxtLink>
       </div>
 
@@ -110,7 +107,6 @@ const showRestore = ref(false);
 const panicPassword = ref('');
 const restoreError = ref('');
 const restored = ref(false);
-const redisPurgePending = ref(false);
 
 onMounted(() => {
   token.value = tokenFromHash(window.location.hash);
@@ -145,11 +141,10 @@ async function restore() {
   loading.value = true;
   restoreError.value = '';
   try {
-    const result = await $fetch<{ redisPurged: boolean }>('/api/admin/panic/restore', {
+    await $fetch('/api/admin/panic/restore', {
       method: 'POST',
       body: { panicPassword: panicPassword.value },
     });
-    redisPurgePending.value = result.redisPurged === false;
     restored.value = true;
     outcome.value = null;
     panicPassword.value = '';

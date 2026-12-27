@@ -1,117 +1,70 @@
 import { randomUUID } from 'node:crypto';
-import Redis from 'ioredis';
 import postgres from 'postgres';
 import { expect, it, vi } from 'vitest';
 
 const databaseUrl = process.env.ARTWORK_TEST_DATABASE_URL;
-const redisUrl = process.env.ARTWORK_TEST_REDIS_URL;
 
-it.skipIf(!databaseUrl || !redisUrl)('fences late MCP activity writes without holding the panic lock', async () => {
-  for (const url of [databaseUrl!, redisUrl!]) {
-    expect(['localhost', '127.0.0.1']).toContain(new URL(url).hostname);
-  }
+it.skipIf(!databaseUrl)('stores bounded API diagnostics in PostgreSQL and lets panic erase an admitted write', async () => {
+  expect(['localhost', '127.0.0.1']).toContain(new URL(databaseUrl!).hostname);
   const suffix = randomUUID().replaceAll('-', '');
   const schemaName = 'mcp_activity_test_' + suffix;
-  const prefix = 'test:mcp:activity:' + suffix + ':';
-  const scopedDatabase = new URL(databaseUrl!);
-  scopedDatabase.searchParams.set('options', '-c search_path=' + schemaName);
+  const scoped = new URL(databaseUrl!);
+  scoped.searchParams.set('options', '-c search_path=' + schemaName);
   const control = postgres(databaseUrl!, { max: 1, onnotice: () => {} });
-  const cache = new Redis(redisUrl!, { keyPrefix: prefix, lazyConnect: true, retryStrategy: () => null });
-  const record = {
-    connectionId: 'connection', userId: 'member', clientId: 'client',
-    kind: 'read' as const, outcome: 'ok' as const, durationMs: 1, log: true,
-  };
   let closeDatabase: (() => Promise<void>) | undefined;
 
-  vi.stubEnv('DATABASE_URL', scopedDatabase.toString());
-  vi.stubEnv('REDIS_KEY_PREFIX', prefix);
-  vi.doMock('../server/redis/client', () => ({ redis: cache }));
+  vi.stubEnv('DATABASE_URL', scoped.toString());
   try {
     await control.begin(async tx => {
       await tx`create schema ${tx(schemaName)}`;
       await tx`select set_config('search_path', ${schemaName}, true)`;
+      await tx`create table users (id text primary key, username text not null, session_version integer not null)`;
       await tx`create table panic_state (id text primary key, is_encrypted boolean not null)`;
-      await tx`create table settings (key text primary key)`;
-      await tx`create table mcp_connections (id text primary key, user_id text not null)`;
-      await tx`insert into mcp_connections values ('connection', 'member')`;
+      await tx`create table mcp_connections (id text primary key, user_id text not null, client_id text not null, session_version integer not null, expires_at timestamptz not null, last_used_at timestamptz)`;
+      await tx`create table mcp_blocked_accounts (user_id text primary key)`;
+      await tx`create table mcp_activity_stats (user_id text primary key, requests integer not null default 0, reads integer not null default 0, writes integer not null default 0, errors integer not null default 0, limited integer not null default 0, duration_total_ms bigint not null default 0, last_used_at timestamptz not null default now())`;
+      await tx`create table mcp_activity_logs (id uuid primary key default gen_random_uuid(), at timestamptz not null default now(), user_id text not null, client_id text not null, surface text not null, kind text not null, outcome text not null, tool text, duration_ms integer not null)`;
+      await tx`insert into users values ('member', 'member', 0)`;
+      await tx`insert into mcp_connections values ('connection', 'member', 'client', 0, now() + interval '1 hour', null)`;
     });
-    await cache.connect();
     closeDatabase = (await import('../server/db')).closeDatabase;
     const { PANIC_LOCK_ID } = await import('../server/utils/panic');
-    const { recordMcpActivity } = await import('../server/utils/mcpActivity');
-    const { purgePanicRedisData } = await import('../server/utils/panicPurge');
+    const { recordMcpActivity, getMcpActivityLogs, getMcpActivityStats, pruneMcpActivity } = await import('../server/utils/mcpActivity');
+    const entry = { connectionId: 'connection', userId: 'member', clientId: 'client', kind: 'read' as const, outcome: 'ok' as const, durationMs: 42, log: true };
 
-    await recordMcpActivity(record);
-    const [journalId] = await cache.zrange('mcp:activity:journal-index', 0, 0);
-    expect(journalId).toBeTruthy();
-    expect(await cache.ttl('mcp:activity:journal-entry:' + journalId)).toBeGreaterThan(604_790);
+    await recordMcpActivity(entry);
+    expect(await getMcpActivityStats()).toMatchObject({ total: 1, reads: 1, accounts: 1, avgMs: 42 });
+    expect(await getMcpActivityLogs()).toMatchObject([{ userId: 'member', clientId: 'client', kind: 'read', outcome: 'ok', durationMs: 42 }]);
 
-    const evalNormally = cache.eval.bind(cache);
-    const entered = Promise.withResolvers<void>();
-    const finish = Promise.withResolvers<void>();
-    const delayed = vi.spyOn(cache, 'eval').mockImplementationOnce(async (...args) => {
-      entered.resolve();
-      await finish.promise;
-      return evalNormally(...args);
+    await control`update ${control(schemaName)}.mcp_activity_stats set last_used_at = now() - interval '31 days'`;
+    await recordMcpActivity({ ...entry, log: false });
+    expect(await getMcpActivityStats()).toMatchObject({ total: 1, reads: 1, accounts: 1, avgMs: 42 });
+
+    await control.begin(async tx => {
+      await tx`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`;
+      await tx`delete from ${tx(schemaName)}.mcp_activity_logs`;
+      await tx`delete from ${tx(schemaName)}.mcp_activity_stats`;
+      await tx`delete from ${tx(schemaName)}.mcp_connections`;
+      await tx`insert into ${tx(schemaName)}.panic_state values ('singleton', true)`;
     });
-    const writing = recordMcpActivity(record);
-    try {
-      await Promise.race([entered.promise, writing]);
-      expect(delayed).toHaveBeenCalledOnce();
-      const [lock] = await control`select pg_try_advisory_xact_lock(${PANIC_LOCK_ID}) as acquired`;
-      expect(lock?.acquired).toBe(true);
-      await purgePanicRedisData();
-    } finally {
-      finish.resolve();
-      await writing;
-      delayed.mockRestore();
-    }
-    expect(await cache.exists('mcp:activity:stats', 'mcp:activity:journal-index')).toBe(0);
-    expect(await cache.get('mcp:activity:journal-entry:' + journalId)).toBeNull();
+    await recordMcpActivity(entry);
+    expect(await getMcpActivityStats()).toMatchObject({ total: 0, accounts: 0 });
+    await control`update ${control(schemaName)}.panic_state set is_encrypted = false`;
+    await recordMcpActivity(entry);
+    expect(await getMcpActivityStats()).toMatchObject({ total: 0, accounts: 0 });
+    expect(await getMcpActivityLogs()).toEqual([]);
 
-    await control`insert into ${control(schemaName)}.settings values ('panic_redis_purge_pending')`;
-    await recordMcpActivity(record);
-    expect(await cache.exists('mcp:activity:stats')).toBe(0);
-
-    const deletionQueued = Promise.withResolvers<void>();
-    const releaseDeletion = Promise.withResolvers<void>();
-    const deletionFinished = Promise.withResolvers<unknown>();
-    let deletionStarted = false;
-    const lateDeletion = vi.spyOn(cache, 'eval').mockImplementation(async (...args) => {
-      // Generation installation also uses EVAL, but only the fixed-key
-      // deletion touches multiple Redis keys.
-      if (Number(args[1]) === 1) return evalNormally(...args);
-      deletionStarted = true;
-      deletionQueued.resolve();
-      await releaseDeletion.promise;
-      try {
-        const result = await evalNormally(...args);
-        deletionFinished.resolve(result);
-        return result;
-      } catch (error) {
-        deletionFinished.reject(error);
-        throw error;
-      }
-    });
-    try {
-      const cleanup = purgePanicRedisData(undefined, 500);
-      await Promise.race([deletionQueued.promise, cleanup]);
-      expect(deletionStarted).toBe(true);
-      expect((await cleanup).complete).toBe(false);
-      await cache.set('mcp:activity:stats', 'new generation fixture', 'EX', 60);
-      releaseDeletion.resolve();
-      expect(await deletionFinished.promise).toBe(-1);
-      expect(await cache.get('mcp:activity:stats')).toBe('new generation fixture');
-    } finally {
-      releaseDeletion.resolve();
-      lateDeletion.mockRestore();
-    }
+    await control`insert into ${control(schemaName)}.mcp_activity_logs (at, user_id, client_id, surface, kind, outcome, duration_ms) values (now() - interval '8 days', 'member', 'client', 'rest', 'read', 'ok', 1)`;
+    await control`insert into ${control(schemaName)}.mcp_activity_stats (user_id, last_used_at) values ('member', now() - interval '31 days')`;
+    await pruneMcpActivity();
+    const [logs] = await control`select count(*)::int as count from ${control(schemaName)}.mcp_activity_logs`;
+    const [stats] = await control`select count(*)::int as count from ${control(schemaName)}.mcp_activity_stats`;
+    expect(logs.count).toBe(0);
+    expect(stats.count).toBe(0);
   } finally {
     await closeDatabase?.();
-    cache.disconnect();
     await control`drop schema if exists ${control(schemaName)} cascade`;
     await control.end();
-    vi.doUnmock('../server/redis/client');
     vi.unstubAllEnvs();
     vi.resetModules();
   }

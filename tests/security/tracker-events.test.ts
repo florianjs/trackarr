@@ -15,12 +15,6 @@ describe('tracker abuse events', () => {
     expect(parseTrackerEvent('not json')).toBeNull();
   });
 
-  it('only accepts new events while a panic purge is pending', () => {
-    const raw = '{"kind":"blocked_client","ip":"71c3fe563ea5b0b4","failures":120,"at":42}';
-    expect(parseTrackerEvent(raw, 42)).toBeNull();
-    expect(parseTrackerEvent(raw, 41)?.at).toBe(42);
-  });
-
   it('maps a blocked client to a brute force alert per IP', () => {
     const alert = trackerEventAlert({ kind: 'blocked_client', ip: '203.0.113.5', failures: 120, at: 0 });
     expect(alert.type).toBe(SecurityAlertType.BRUTE_FORCE_DETECTED);

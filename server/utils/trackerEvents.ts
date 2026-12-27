@@ -56,12 +56,10 @@ function size(bytes: number): string {
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
 }
 
-export function parseTrackerEvent(raw: string, panicCutoff?: number): TrackerAbuseEvent | null {
+export function parseTrackerEvent(raw: string): TrackerAbuseEvent | null {
   try {
     const event = JSON.parse(raw) as TrackerAbuseEvent;
-    if (!KINDS.has(event?.kind)) return null;
-    if (panicCutoff !== undefined && (!Number.isSafeInteger(event.at) || event.at <= panicCutoff)) return null;
-    return event;
+    return KINDS.has(event?.kind) ? event : null;
   } catch {
     return null;
   }

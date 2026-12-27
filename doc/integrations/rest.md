@@ -34,11 +34,9 @@ activity and block an account. The journal caps entries at 1,000 across seven
 days. It records the client, operation class and outcome. It excludes request
 and response bodies, IP addresses and tokens.
 
-Panic mode revokes REST OAuth connections and clears their activity data. If
-Redis cleanup remains pending after recovery, **Administration → Security →
-Panic mode** can resume it. REST activity recording and its journal stay paused
-until cleanup finishes. A resumed purge keeps tracker abuse events, Torznab
-blocks and security alerts created after panic mode began.
+Panic mode revokes REST OAuth connections and deletes the REST activity
+counters and journal in the same PostgreSQL transaction. Members authorize
+their applications again after restoration.
 
 ## Make your first requests
 

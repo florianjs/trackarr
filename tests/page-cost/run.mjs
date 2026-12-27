@@ -113,49 +113,7 @@ if (restSmoke) {
       convert_to('d4:infodee', 'UTF8'), true, true, now(), now()
     from users where username = 'member0'
   `);
-  await runRestSmoke(base, admin.cookie, members[0].cookie);
-  const encryption = JSON.parse(await admin.call('POST', '/api/admin/panic/encrypt', {
-    confirm: 'ENCRYPT_ALL_DATA', panicPassword,
-  }));
-  if (encryption.redisPurgePending !== false) throw new Error('Normal panic Redis cleanup did not complete');
-  // Simulate a durable pending marker after encryption. The preceding request
-  // has already inspected the status, so the restore must read fresh state.
-  sql("insert into settings (key, value) values ('panic_redis_purge_pending', 'true') on conflict (key) do update set value = 'true'");
-  const activityKey = 'ot:mcp:activity:user:fixture';
-  const redisCommand = (...args) => docker('exec', '--env', 'REDISCLI_AUTH=cost', redis, 'redis-cli', ...args);
-  redisCommand('SET', activityKey, 'synthetic');
-  const restoration = JSON.parse(await new Member().call('POST', '/api/admin/panic/restore', { panicPassword }));
-  const pending = sql("select count(*) from settings where key = 'panic_redis_purge_pending'");
-  if (!restoration.redisPurged || pending !== '0' || redisCommand('EXISTS', activityKey) !== '0') {
-    throw new Error('Restore did not retry the pending panic Redis cleanup');
-  }
-  // An interrupted cleanup on an unlocked site retains its original cutoff.
-  const cutoff = Date.now();
-  const progress = JSON.stringify({
-    cursor: '0', fixedKeysPurged: false,
-    trackerAbuseBefore: cutoff, torznabBlocksBefore: cutoff, securityAlertsBefore: cutoff,
-  });
-  sql(`insert into settings (key, value) values ('panic_redis_purge_pending', '${progress}')`);
-  redisCommand('SET', activityKey, 'synthetic');
-  const torznabBlocks = 'ot:torznab:blocked';
-  redisCommand('HSET', torznabBlocks,
-    'old-fixture', JSON.stringify({ blockedAt: cutoff - 1 }),
-    'new-fixture', JSON.stringify({ blockedAt: cutoff + 1 }));
-  const alertInbox = 'ot:security:alerts';
-  const oldAlert = JSON.stringify({ timestamp: new Date(cutoff - 1).toISOString(), title: 'Old fixture' });
-  const newAlert = JSON.stringify({ timestamp: new Date(cutoff + 1).toISOString(), title: 'New fixture' });
-  redisCommand('LPUSH', alertInbox, oldAlert, newAlert);
-  const cleanup = JSON.parse(await admin.call('POST', '/api/admin/panic/redis-purge', {}));
-  if (cleanup.redisPurgePending || redisCommand('EXISTS', activityKey) !== '0') {
-    throw new Error('The admin could not resume a pending purge on the restored site');
-  }
-  if (redisCommand('HEXISTS', torznabBlocks, 'old-fixture') !== '0' ||
-      redisCommand('HEXISTS', torznabBlocks, 'new-fixture') !== '1') {
-    throw new Error('A pending purge must preserve the newer Torznab block');
-  }
-  if (redisCommand('LPOS', alertInbox, oldAlert) !== '' || !/^\d+$/.test(redisCommand('LPOS', alertInbox, newAlert))) {
-    throw new Error('A pending purge must preserve the newer security alert');
-  }
+  await runRestSmoke(base, admin.cookie, members[0].cookie, panicPassword);
   process.exit(0);
 }
 

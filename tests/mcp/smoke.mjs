@@ -85,7 +85,7 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
 }
 
 
-export async function runRestSmoke(base, adminSession, memberSession) {
+export async function runRestSmoke(base, adminSession, memberSession, panicPassword) {
   assert.equal(new URL(base).hostname, '127.0.0.1');
   const admin = browser(base, adminSession);
   const member = browser(base, memberSession);
@@ -188,4 +188,27 @@ export async function runRestSmoke(base, adminSession, memberSession) {
   assert.equal((await apiRequest(restActions, renewed.access_token)).status, 401);
   assert.equal((await apiRequest(restActions, memberToken.access_token)).status, 401);
   console.log('Read-only REST smoke passed: partial consent, refresh, member scopes, quota, blocking and revocation.');
+
+  if (panicPassword) {
+    const grant = await connect(base, member, ['catalog.read'], ['catalog.read', 'offline_access']);
+    assert.ok(grant.refresh_token);
+    await json(await apiRequest('/api/v1/releases?query=panic-fixture', grant.access_token));
+    const before = await json(await admin('/api/admin/mcp/activity?panel=config'));
+    assert.ok(before.stats.total > 0);
+    const journal = await json(await admin('/api/admin/mcp/activity?panel=logs'));
+    assert.ok(journal.logs.length > 0);
+
+    await json(await admin('/api/admin/panic/encrypt', {
+      method: 'POST', body: { confirm: 'ENCRYPT_ALL_DATA', panicPassword },
+    }));
+    await json(await anonymous('/api/admin/panic/restore', { method: 'POST', body: { panicPassword } }));
+
+    assert.equal((await apiRequest(restActions, grant.access_token)).status, 401);
+    assert.equal((await refresh(grant.refresh_token)).status, 400);
+    const after = await json(await admin('/api/admin/mcp/activity?panel=config'));
+    assert.equal(after.stats.total, 0);
+    const restoredJournal = await json(await admin('/api/admin/mcp/activity?panel=logs'));
+    assert.deepEqual(restoredJournal.logs, []);
+    console.log('Panic mode revoked REST grants and cleared their PostgreSQL activity.');
+  }
 }
