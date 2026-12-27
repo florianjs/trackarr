@@ -4,7 +4,7 @@ MCP is an optional interface for agents. The tracker administrator enables it un
 
 ## Configure the server
 
-Pass the following variables to the Trackarr app process. For Docker Compose, pass them to the app service using a local override or its environment configuration.
+Pass the following variables to the Trackarr app process. The supplied Docker Compose files forward these variables from the Compose environment.
 
 | Variable | Value |
 | --- | --- |

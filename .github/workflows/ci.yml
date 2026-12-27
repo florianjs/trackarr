@@ -83,6 +83,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check MCP consent, scoped actions and revocation on loopback
+        run: npm run test:pages -- --mcp-smoke
+
       # SQL queries, HTML size and API calls against tests/page-cost/budget.json.
       # The table, with the CPU time, is in the summary of the run.
       - name: Check the cost of the pages

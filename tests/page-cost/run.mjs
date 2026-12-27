@@ -12,10 +12,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { nextBudget, overBudget, table } from './budget.mjs';
+import { MCP_TEST_CALLBACK, runMcpSmoke } from '../mcp/smoke.mjs';
 
 const option = (name) => process.argv.includes(name) && process.argv[process.argv.indexOf(name) + 1];
 const root = resolve(import.meta.dirname, '../..');
 const app = resolve(option('--app') || root);
+const mcpSmoke = process.argv.includes('--mcp-smoke');
 const budgetFile = new URL('budget.json', import.meta.url);
 const REQUESTS = Number(process.env.REQUESTS || 200);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -45,6 +47,7 @@ await until('PostgreSQL', () => quiet(() => docker('exec', postgres, 'pg_isready
 sql('create extension pg_trgm; create extension pg_stat_statements');
 
 const port = await new Promise((done) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+const base = `http://127.0.0.1:${port}`;
 const secret = () => randomBytes(32).toString('hex');
 const env = {
   PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port),
@@ -52,6 +55,10 @@ const env = {
   REDIS_URL: `redis://:cost@${address(redis, '6379')}`, REDIS_PASSWORD: 'cost',
   NUXT_SESSION_COOKIE_SECURE: 'false', TRUSTED_PROXIES: '127.0.0.1',
   NUXT_APP_SECRET: secret(), IP_HASH_SECRET: secret(), ADMIN_API_KEY: secret(),
+  ...(mcpSmoke && {
+    MCP_ORIGIN: base, MCP_OAUTH_COOKIE_KEY: secret(),
+    MCP_OAUTH_CLIENTS: JSON.stringify([{ id: 'mcp-smoke', name: 'CI test agent', redirectUris: [MCP_TEST_CALLBACK] }]),
+  }),
 };
 execFileSync('./scripts/db-push.sh', ['--force'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
 // The server reports its own CPU time: ps only counts whole seconds on Linux
@@ -61,7 +68,6 @@ let log = '';
 server.stderr.on('data', (chunk) => { log = (log + chunk).slice(-4000); });
 cleanups.push(() => server.kill());
 const cpu = () => new Promise((done) => { server.once('message', ({ user, system }) => done((user + system) / 1000)); server.send('cpu'); });
-const base = `http://127.0.0.1:${port}`;
 await until('The server', () => fetch(base + '/api/auth/status').then((r) => r.ok, () => false)).catch((error) => { console.error(log); throw error; });
 
 // ---- Members. The rate limits count addresses, so each request has its own
@@ -98,7 +104,11 @@ class Member {
 const admin = await new Member().register('ada', { panicPassword: 'Panic-password-123!' });
 sql("insert into settings (key, value) values ('registration_open', 'true') on conflict (key) do update set value = 'true'");
 const members = [];
-for (let i = 0; i < 4; i++) members.push(await new Member().register('member' + i));
+for (let i = 0; i < (mcpSmoke ? 1 : 4); i++) members.push(await new Member().register('member' + i));
+if (mcpSmoke) {
+  await runMcpSmoke(base, admin.cookie, members[0].cookie);
+  process.exit(0);
+}
 
 // ---- The same content every time
 sql(`
