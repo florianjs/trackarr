@@ -64,7 +64,7 @@
     <nav class="flex-1 overflow-y-auto overscroll-contain px-2 py-3 space-y-5">
       <div v-for="group in visibleGroups" :key="group.id">
         <p v-if="group.text" class="px-2 mb-1 text-xs text-text-muted">{{ group.text }}</p>
-        <ul :class="admin ? undefined : 'space-y-1.5 [@media(pointer:coarse)]:space-y-0'">
+        <ul :class="admin ? undefined : 'space-y-1.5 max-lg:[@media(pointer:coarse)]:space-y-0'">
           <li v-for="item in group.items" :key="item.id" :data-edit="preview ? 'nav:' + item.id : undefined">
             <ShellMenuLink
               :item="item"

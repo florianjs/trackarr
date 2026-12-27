@@ -162,40 +162,42 @@
           </h2>
           <ul v-if="torrent.comments.length" class="divide-y divide-border">
             <li v-for="comment in torrent.comments" :id="`comment-${comment.id}`" :key="comment.id" class="px-4 py-3 group">
-              <div class="flex items-baseline gap-2">
-                <NuxtLink v-if="comment.author" :to="`/users/${comment.author.id}`" class="text-sm font-medium hover:underline underline-offset-2">{{ comment.author.username }}</NuxtLink>
+              <div class="flex flex-wrap items-baseline gap-2">
+                <NuxtLink v-if="comment.author" :to="`/users/${comment.author.id}`" class="min-w-0 break-words text-sm font-medium hover:underline underline-offset-2">{{ comment.author.username }}</NuxtLink>
                 <span class="text-xs text-text-muted" :title="formatDate(comment.createdAt)">{{ formatAge(comment.createdAt) }}</span>
                 <span v-if="comment.updatedAt && comment.updatedAt !== comment.createdAt" class="text-xs text-text-muted">{{ t('torrents.detail.edited') }}</span>
-                <button
-                  v-if="comment.author"
-                  type="button"
-                  class="tap ms-auto p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
-                  :title="t('replies.replyTo', { name: comment.author.username })"
-                  :aria-label="t('replies.replyTo', { name: comment.author.username })"
-                  @click="startReply(comment.id, comment.author.username)"
-                >
-                  <Icon name="ph:arrow-bend-up-left" class="block text-sm rtl:-scale-x-100" />
-                </button>
-                <button
-                  v-if="canEditComment(comment)"
-                  type="button"
-                  class="tap p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
-                  :title="t('common.edit')"
-                  :aria-label="t('common.edit')"
-                  @click="startCommentEdit(comment)"
-                >
-                  <Icon name="ph:pencil-simple" class="block text-sm" />
-                </button>
-                <button
-                  v-if="canDeleteComment(comment)"
-                  type="button"
-                  class="tap p-1 rounded text-text-muted hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
-                  :title="t('common.delete')"
-                  :aria-label="t('common.delete')"
-                  @click="deleteComment(comment.id)"
-                >
-                  <Icon name="ph:trash" class="block text-sm" />
-                </button>
+                <div class="ms-auto flex shrink-0 gap-2">
+                  <button
+                    v-if="comment.author"
+                    type="button"
+                    class="tap p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                    :title="t('replies.replyTo', { name: comment.author.username })"
+                    :aria-label="t('replies.replyTo', { name: comment.author.username })"
+                    @click="startReply(comment.id, comment.author.username)"
+                  >
+                    <Icon name="ph:arrow-bend-up-left" class="block text-sm rtl:-scale-x-100" />
+                  </button>
+                  <button
+                    v-if="canEditComment(comment)"
+                    type="button"
+                    class="tap p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                    :title="t('common.edit')"
+                    :aria-label="t('common.edit')"
+                    @click="startCommentEdit(comment)"
+                  >
+                    <Icon name="ph:pencil-simple" class="block text-sm" />
+                  </button>
+                  <button
+                    v-if="canDeleteComment(comment)"
+                    type="button"
+                    class="tap p-1 rounded text-text-muted hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                    :title="t('common.delete')"
+                    :aria-label="t('common.delete')"
+                    @click="deleteComment(comment.id)"
+                  >
+                    <Icon name="ph:trash" class="block text-sm" />
+                  </button>
+                </div>
               </div>
               <ReplyQuote v-if="comment.quote" :quote="comment.quote" class="mt-1" :to="{ query: { ...route.query, commentsPage: comment.quote.page }, hash: `#comment-${comment.quote.id}` }"
                 @click="jump(`comment-${comment.quote.id}`)" />

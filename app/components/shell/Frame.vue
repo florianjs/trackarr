@@ -5,12 +5,13 @@
     @close="sidebarOpen = false" @preview="(path, label) => emit('preview', path, label)"
   />
 
-  <div class="app-content min-h-screen flex flex-col" :class="offset">
+  <div class="app-content min-h-screen flex flex-col" :class="offset" :style="{ '--bar-bottom': barBottom }">
     <img v-if="!admin && appearance.images.headerBanner" :src="appearance.images.headerBanner" alt=""
       class="site-banner block w-full shrink-0 aspect-[4/1] max-h-[200px] object-cover" fetchpriority="high" />
     <ShellTopMenu v-if="position === 'top'" :groups="groups" :branding="branding" :preview="preview"
       @preview="(path, label) => emit('preview', path, label)" />
     <header
+      ref="header"
       :data-edit="preview ? 'bar' : undefined"
       class="app-bar sticky top-0 z-20 h-14 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b border-border bg-bg-primary/90 backdrop-blur"
       :class="admin ? 'admin-bar' : ['member-bar', resolveHeader(home)]"
@@ -76,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core';
 import { resolveHeader, type HomeSettings } from '~~/shared/utils/appearance';
 import { barEntries, isMenuLink, splitBar, type MenuLink } from '~~/shared/utils/siteLayout';
 import type { HomeBranding } from '~/utils/home';
@@ -115,6 +117,13 @@ const compact = props.preview ? ref(layout.value.nav.collapsed) : useCookie<bool
 if (props.preview) watch(() => layout.value.nav.collapsed, (value) => (compact.value = value));
 const sidebarOpen = ref(false);
 watch(() => route.fullPath, () => (sidebarOpen.value = false));
+
+// The bar grows when its entries wrap: what sticks below it follows
+const header = ref<HTMLElement | null>(null);
+const barBottom = ref<string>();
+useResizeObserver(header, () => {
+  if (header.value) barBottom.value = (parseFloat(getComputedStyle(header.value).top) || 0) + header.value.offsetHeight + 'px';
+}, { box: 'border-box' });
 
 const shortcut = ref('Ctrl K');
 onMounted(() => {

@@ -108,7 +108,7 @@ useHead({ title: () => t('rewards.title') });
 .reward h2 { font:600 19px/1.2 var(--display,var(--font-heading)); margin-bottom:6px; flex:1 }
 .reward .btn { justify-content:center; width:100% }
 @media(max-width:600px) {
-  .collection { grid-template-columns:repeat(auto-fill,minmax(min(148px,100%),1fr)); gap:10px }
+  .collection { grid-template-columns:repeat(auto-fill,minmax(min(138px,100%),1fr)); gap:10px }
   .reward { padding:16px 12px }
   .reward img { width:68px; height:68px; margin-bottom:12px }
   .reward h2 { font-size:16px }

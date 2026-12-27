@@ -303,7 +303,7 @@ h1 { font:600 clamp(28px,3vw,40px)/1.2 var(--display,var(--font-heading)); lette
 .queue:hover { color:rgb(var(--ink)) }
 .queue[aria-pressed=true] { border-color:var(--tone) }
 .categories button:focus-visible { outline-offset:-2px }
-.bulk { position:sticky; top:60px; z-index:5; border:1px solid rgb(var(--line)); border-radius:10px; padding:10px; margin-bottom:16px; background:rgb(var(--surface)/.94); backdrop-filter:blur(16px) }
+.bulk { position:sticky; top:calc(var(--bar-bottom,56px) + 4px); z-index:5; border:1px solid rgb(var(--line)); border-radius:10px; padding:10px; margin-bottom:16px; background:rgb(var(--surface)/.94); backdrop-filter:blur(16px) }
 .bottom { justify-content:space-between; margin-top:26px; padding-top:10px; gap:12px; border-top:1px solid rgb(var(--line)) }
 .bottom label { gap:10px; color:rgb(var(--ink-2)); font-size:13px }
 .bottom .pager { flex:1 }
