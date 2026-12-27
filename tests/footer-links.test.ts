@@ -9,6 +9,7 @@ import {
   MIN_FOOTER_ICON_SIZE,
   parseFooterIconSize,
   parseFooterLinks,
+  refreshExpiredInvites,
 } from '../shared/utils/footerLinks';
 
 const require = createRequire(import.meta.url);
@@ -65,6 +66,36 @@ describe('parseFooterLinks', () => {
       return !(name in phosphor.icons) && !(name in (phosphor.aliases ?? {}));
     });
     expect(missing).toEqual([]);
+  });
+});
+
+describe('refreshExpiredInvites', () => {
+  const current = DEFAULT_FOOTER_LINKS.find((link) => link.icon === 'ph:discord-logo')!.url;
+
+  it('replaces the expired default invites with the current one', () => {
+    const stored = [
+      { icon: 'ph:discord-logo', label: 'Discord', url: 'https://discord.gg/bbbkCPkdRk' },
+      { icon: 'ph:link', label: 'Chat', url: 'https://discord.gg/GRFu35djvz' },
+    ];
+    expect(refreshExpiredInvites(stored)).toEqual([
+      { icon: 'ph:discord-logo', label: 'Discord', url: current },
+      { icon: 'ph:link', label: 'Chat', url: current },
+    ]);
+  });
+
+  it('leaves every other link alone, another Discord invite included', () => {
+    const stored = [
+      { icon: 'ph:globe', label: 'Website', url: 'https://example.com/' },
+      { icon: 'ph:discord-logo', label: 'Our Discord', url: 'https://discord.gg/abcDEF123' },
+    ];
+    expect(refreshExpiredInvites(stored)).toEqual(stored);
+    expect(refreshExpiredInvites([])).toEqual([]);
+  });
+
+  it('does not change the stored list in place', () => {
+    const stored = [{ icon: 'ph:discord-logo', label: 'Discord', url: 'https://discord.gg/bbbkCPkdRk' }];
+    refreshExpiredInvites(stored);
+    expect(stored[0]!.url).toBe('https://discord.gg/bbbkCPkdRk');
   });
 });
 
