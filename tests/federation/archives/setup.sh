@@ -85,7 +85,7 @@ done
   -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
   -o AuthorizedKeysFile=/etc/trackarr-lab/%u.keys -o PermitRootLogin=no -o AllowUsers='vault vaultc'
 if [[ ${FULL_RESTORE:-} == 1 ]]; then
-  cp scripts/db-{transfer-ownership,isolate-federation,review-recovery}.sql /offline/clean/scripts/
+  cp scripts/db-{transfer-ownership,isolate-federation,reset-rest-api,review-recovery}.sql /offline/clean/scripts/
   printf 'DB_USER=restored\n' > /offline/clean/.env
   mkdir /runtime
   mv .output /runtime/

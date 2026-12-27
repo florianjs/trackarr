@@ -125,6 +125,8 @@ sudo ./scripts/restore.sh --verify /var/backups/trackarr/trackarr-db-20261201-03
 
 This is a real restore: the backup is loaded into a scratch database next to the live one, its tables, users and torrents are counted, and the scratch database is dropped. The live database is not touched, so run it as often as you like, once a month at least and after every upgrade.
 
+The script prints the scratch database name. If a forced interruption or a cleanup failure leaves that database behind, remove it once you have confirmed the corresponding verification has stopped. Each retry uses a separate database.
+
 An encrypted backup needs the private key for this, which is the point of testing: do it on your own computer, or copy the key to the server for the test and remove it afterwards.
 
 ```bash

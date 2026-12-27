@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 const RESTORE = resolve('scripts/restore.sh');
 
-type Mode = 'create' | 'create-fails' | 'missing-tables';
+type Mode = 'create' | 'create-fails' | 'missing-tables' | 'load-and-cleanup-fail';
 
 function runVerify(mode: Mode) {
   const root = mkdtempSync(join(tmpdir(), 'trackarr-restore-verify-'));
@@ -53,19 +53,21 @@ if [[ "$args" == *" exec -T "* && "$args" == *" postgres sh -c "* ]]; then
   create=$(printf '%s\\n' "$payload" | sed -n 's/.*CREATE DATABASE "\\([^"]*\\)".*/\\1/p' | head -1)
   if [[ -n "$create" ]]; then
     printf 'create:%s\\n' "$create" >> "$trace"
-    [[ "\${MOCK_CREATE_MODE:?}" == create ]] || exit 41
+    [[ "\${MOCK_MODE:?}" != create-fails ]] || exit 41
     exit 0
   fi
   if [[ "$payload" == *'DROP DATABASE IF EXISTS'* ]]; then
+    [[ "\${MOCK_MODE:?}" != load-and-cleanup-fail ]] || exit 43
     exit 0
   fi
   if [[ "$payload" == *'information_schema.tables'* ]]; then
     printf '4\\n'
   elif [[ "$payload" == *'FROM users'* || "$payload" == *'FROM torrents'* ]]; then
-    [[ "\${MOCK_TABLES:?}" == present ]] || exit 42
+    [[ "\${MOCK_MODE:?}" != missing-tables ]] || exit 42
     printf '1\\n'
   elif [[ -n "$target" ]]; then
     printf 'load:%s\\n' "$target" >> "$trace"
+    [[ "\${MOCK_MODE:?}" != load-and-cleanup-fail ]] || exit 44
   fi
   exit 0
 fi
@@ -83,8 +85,7 @@ exit 90
       PATH: `${bin}:${process.env.PATH}`,
       TRACE: trace,
       MOCK_DATABASE: database,
-      MOCK_CREATE_MODE: mode === 'create-fails' ? 'create-fails' : 'create',
-      MOCK_TABLES: mode === 'missing-tables' ? 'missing' : 'present',
+      MOCK_MODE: mode,
     },
   });
   const lines = existsSync(trace) ? readFileSync(trace, 'utf8').trim().split('\n').filter(Boolean) : [];
@@ -121,5 +122,15 @@ describe('restore verification scratch database', () => {
     const created = lines.find(line => line.startsWith('create:'))?.slice('create:'.length);
     expect(created).toBeDefined();
     expect(lines).toEqual([`create:${created}`, `load:${created}`, `drop:${created}`]);
+  });
+
+  it('names the scratch database when loading and cleanup fail', () => {
+    const { lines, result } = runVerify('load-and-cleanup-fail');
+    expect(result.status).toBe(1);
+    const created = lines.find(line => line.startsWith('create:'))?.slice('create:'.length);
+    expect(created).toBeDefined();
+    expect(lines).toEqual([`create:${created}`, `load:${created}`, `drop:${created}`]);
+    expect(result.stdout).toContain(`Verifying the backup in scratch database '${created}'`);
+    expect(result.stderr).toContain(`Could not remove the scratch database ${created}`);
   });
 });

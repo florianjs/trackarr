@@ -233,9 +233,10 @@ if [[ $VERIFY == true ]]; then
     drop_scratch() {
         db_psql postgres -q <<< "DROP DATABASE IF EXISTS \"$SCRATCH\" WITH (FORCE);" > /dev/null
     }
+    log_info "Verifying the backup in scratch database '$SCRATCH'"
     db_psql postgres -q <<< "CREATE DATABASE \"$SCRATCH\";" \
         || die "Could not create the scratch database $SCRATCH"
-    trap 'drop_scratch || true' EXIT
+    trap 'drop_scratch || log_error "Could not remove the scratch database $SCRATCH"' EXIT
 
     load_backup "$SCRATCH" || die "The backup does NOT restore: see the error above. Make a new backup now."
     TABLES=$(count_rows "$SCRATCH" "information_schema.tables WHERE table_schema = 'public'")
