@@ -1,0 +1,31 @@
+{
+  "media": {
+    "title": "Lettore multimediale",
+    "enable": "Consenti la riproduzione nelle pagine dei torrent",
+    "hint": "Il server verifica i pezzi dei seeder e converte i formati incompatibili con FFmpeg. Questo richiede banda e CPU. Il freeleech globale ha la precedenza.",
+    "rate": "Download conteggiato nel rapporto",
+    "normal": "Intero (100%)",
+    "reduced": "Ridotto",
+    "free": "Nessun impatto sul rapporto",
+    "pieces": "Conta ogni pezzo una volta per sessione, incluso il precaricamento",
+    "file": "Conta tutto il file scelto all’avvio della trasmissione",
+    "intro": "Mostra l’intro di Trackarr una volta per scheda",
+    "play": "Riproduci",
+    "amount": "{percent}% · {size} conteggiati",
+    "maximum": "{percent}% · fino a {size}",
+    "skip": "Salta intro",
+    "connecting": "Connessione ai seeder…",
+    "seek": "Sposta posizione",
+    "audio": "Audio",
+    "subtitles": "Sottotitoli",
+    "cast": "Trasmetti",
+    "stop": "Interrompi",
+    "castError": "Trasmissione non disponibile. Prova a trasmettere la scheda.",
+    "captionError": "Impossibile caricare i sottotitoli.",
+    "empty": "Nessun file riproducibile.",
+    "low": "Il tuo rapporto è inferiore al minimo.",
+    "failed": "Riproduzione non disponibile. Verifica i seeder e riprova.",
+    "demo": "Nella demo si può vedere solo questo film. Metti ALMA-ESO.mkv sulla seedbox. Mantieni privato il torrent personalizzato.",
+    "seed": "Aggiungi il film e scarica il mio .torrent"
+  }
+}

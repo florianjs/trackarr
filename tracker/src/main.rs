@@ -17,6 +17,7 @@ mod internal;
 mod invalidate;
 mod ledger;
 mod lookups;
+mod media;
 mod owners;
 mod peers;
 mod publish;

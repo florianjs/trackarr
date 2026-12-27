@@ -1,3 +1,4 @@
+import { playableHash, playerSettings } from '../../media/policy';
 import type { H3Event } from 'h3';
 import { otherVersions } from '../../utils/releaseVersions';
 import { canAccessTorrent, isStaffActor } from '../../../shared/utils/contentRights';
@@ -73,6 +74,7 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
   return {
     ...publicTorrent,
     comments: torrent.comments.map((comment) => ({ ...comment, quote: comment.replyTo ? quotes.get(comment.replyTo) : undefined })),
+    playerEnabled: playableHash(infoHash) && torrent.isActive && torrent.isApproved && (await playerSettings(false)).enabled,
     strictHold: isStaffActor(user) && !!storageHold,
     federated: imported.has(torrent.id),
     versions,

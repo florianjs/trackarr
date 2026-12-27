@@ -219,6 +219,7 @@ services:
       - "8090"
     networks:
       - trackarr-internal
+      - media-peers
     depends_on:
       redis:
         condition: service_healthy
@@ -535,6 +536,10 @@ services:
   #     - trackarr-internal
   # 
 networks:
+  # Dedicated outbound path for the tracker to reach public seeders.
+  # No host port is published. Only the tracker joins this bridge.
+  media-peers:
+    driver: bridge
   trackarr-public:
     driver: bridge
   docker-proxy:
