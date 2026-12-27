@@ -1,0 +1,166 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "REST-API-Dokumentation",
+      "cli": "CLI einrichten und automatisieren",
+      "legacy": "Bisheriger Schlüssel",
+      "login": "Wenn die REST-API aktiviert ist, autorisieren Sie die CLI einmal über den angezeigten Browserlink."
+    },
+    "api": {
+      "title": "REST-API",
+      "description": "Versionierter Zugriff für Drittanbieter-Tools.",
+      "endpoint": "REST-API-Endpunkt",
+      "status": {
+        "label": "REST-API aktivieren",
+        "description": "Bei deaktiviertem Zugriff lehnt der Tracker neue REST-Anfragen ab."
+      },
+      "audience": {
+        "label": "Wer Werkzeuge autorisieren kann",
+        "description": "Wählen Sie, wer REST-API-Clients autorisieren darf.",
+        "off": "Deaktiviert",
+        "staff": "Nur Team",
+        "members": "Mitglieder und Team"
+      },
+      "capabilities": {
+        "label": "Verfügbare Funktionen",
+        "description": "Werkzeuge erhalten nur hier aktivierte Funktionen."
+      },
+      "legacyImport": {
+        "label": "Historische Importwerkzeuge erlauben",
+        "description": "Lässt den tk_-Schlüssel für CLI-Import, Cross-Seed-Vergleich und personalisierte Downloads weiterarbeiten, unabhängig davon, ob die REST-API aktiviert oder deaktiviert ist."
+      },
+      "rateLimit": {
+        "label": "REST-API-Anfragelimit",
+        "description": "REST-Aufrufe und ältere Importe teilen sich dieses Kontolimit, solange die API aktiviert ist. Torznab hat ein eigenes Limit.",
+        "requests": "Alle Anfragen",
+        "requestsDescription": "Lese- und Schreibzugriffe aller autorisierten Clients dieses Kontos.",
+        "writes": "Schreibaktionen",
+        "writesDescription": "Zusätzliches Limit für Aktionen, die den Tracker ändern."
+      },
+      "logging": "API-Anfragen protokollieren",
+      "loggingDescription": "Protokolliert authentifizierte API-Anfragen bis zu sieben Tage lang.",
+      "saved": "REST-API-Einstellungen gespeichert",
+      "saveFailed": "REST-API-Einstellungen konnten nicht gespeichert werden",
+      "unavailable": "REST-API-Einstellungen sind nicht verfügbar",
+      "needsConfiguration": "Konfiguriere Serveradresse und OAuth-Clients vor dem Aktivieren der REST-API.",
+      "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu."
+    },
+    "member": {
+      "description": "Hier finden Sie die REST-API-Adresse und verwalten autorisierte Anwendungen.",
+      "restUrl": "REST-API-Adresse",
+      "connections": "Verbundene Anwendungen",
+      "connectionsTitle": "Verbundene Anwendungen",
+      "empty": "Keine Anwendung ist mit deinem Konto verbunden.",
+      "unavailable": "Anwendungszugriff ist für dein Konto nicht verfügbar.",
+      "loadFailed": "Anwendungsverbindungen konnten nicht geladen werden",
+      "lastUsed": "Zuletzt verwendet {date}",
+      "revoke": "Trennen",
+      "revokeConfirm": "Diese Anwendung trennen? Sie kann nicht mehr auf dein Konto zugreifen.",
+      "revoked": "Anwendung getrennt",
+      "revokeFailed": "Anwendung konnte nicht getrennt werden"
+    },
+    "consent": {
+      "restTitle": "Anwendung verbinden",
+      "subtitle": "Wähle, was diese Anwendung in deinem Konto lesen oder ändern darf. Du kannst diese Verbindung widerrufen. Sie gilt höchstens 30 Tage.",
+      "client": "{name} bittet um Zugriff auf dein Konto bei {site}.",
+      "access": "Angeforderter Zugriff",
+      "approve": "Zugriff erlauben",
+      "decline": "Ablehnen",
+      "invalid": "Diese Verbindungsanfrage ist nicht mehr gültig.",
+      "failed": "Diese Verbindungsanfrage konnte nicht abgeschlossen werden.",
+      "unavailable": "Keine der angeforderten Berechtigungen ist für dieses Konto verfügbar."
+    },
+    "device": {
+      "input": {
+        "title": "Trackarr upload verbinden",
+        "body": "Gib den von Trackarr upload angezeigten Code ein.",
+        "error": "Der Code ist ungültig, abgelaufen oder bereits verwendet. Prüfe das Terminal und versuche es erneut.",
+        "submit": "Weiter",
+        "hint": "Damit wird das Terminal autorisiert. Es erhält weder dein Passwort noch deinen tk_-Schlüssel."
+      },
+      "confirm": {
+        "title": "Verbindung bestätigen",
+        "body": "{name} bittet um Zugriff.",
+        "match": "Der Code muss mit dem im Terminal angezeigten Code übereinstimmen.",
+        "code": "Bestätigungscode",
+        "submit": "Weiter",
+        "abort": "Ablehnen"
+      },
+      "success": {
+        "title": "Verbindung autorisiert",
+        "body": "{name} kann jetzt fortfahren. Du kannst diese Seite schließen und zum Terminal zurückkehren."
+      }
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Katalog durchsuchen",
+          "description": "Releases suchen und ihre öffentlichen Tracker-Details lesen."
+        },
+        "download": {
+          "label": "Downloadlinks öffnen"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "Meine Uploads ansehen",
+          "description": "Den Status deiner veröffentlichten Releases lesen."
+        },
+        "create": {
+          "label": "Release veröffentlichen"
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "Meine persönliche Announce-URL und Importeinstellungen lesen"
+        },
+        "match": {
+          "label": "Torrents für Cross-Seeding vergleichen"
+        },
+        "download": {
+          "label": "Personalisierte .torrent-Dateien herunterladen"
+        },
+        "metadata": {
+          "label": "Metadaten für den Import suchen"
+        }
+      }
+    },
+    "groups": {
+      "releases": "Releases und Merkliste",
+      "import": "Importwerkzeuge"
+    },
+    "activity": {
+      "stats": "Integrationsstatistiken",
+      "accounts": "Konten",
+      "journal": "Anfrageprotokoll",
+      "search": "Konten suchen",
+      "find": "Suchen",
+      "unavailable": "Die Integrationsaktivität ist vorübergehend nicht verfügbar.",
+      "lastRequest": "Letzte Anfrage",
+      "blocked": "Gesperrt",
+      "unblock": "Entsperren",
+      "block": "Sperren",
+      "noAccounts": "Keine passenden Integrationskonten.",
+      "retention": "Das Protokoll zeigt bis zu 1.000 Anfragen der letzten sieben Tage.",
+      "noLogs": "Das Protokoll ist leer. Aktiviere die Protokollierung in der Konfiguration.",
+      "date": "Datum",
+      "client": "Client",
+      "operation": "Vorgang",
+      "result": "Ergebnis",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "confirmBlock": "Integrationszugriff für {name} sperren? Bestehende Verbindungen werden abgewiesen.",
+      "confirmUnblock": "Integrationszugriff für {name} wiederherstellen?",
+      "kind": {
+        "read": "Lesezugriffe",
+        "write": "Schreibzugriffe",
+        "other": "Andere Anfragen"
+      },
+      "outcome": {
+        "ok": "Angenommen",
+        "error": "Fehlgeschlagen",
+        "limited": "Limit erreicht"
+      }
+    }
+  }
+}

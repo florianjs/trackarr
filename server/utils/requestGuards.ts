@@ -84,6 +84,7 @@ export const MAX_MULTIPART_BODY_BYTES = 11 * 1024 * 1024;
 // endpoint (login included) buffer eleven times more than JSON can.
 const UPLOAD_ROUTES = new Set([
   '/api/torrents',
+  '/api/v1/uploads',
   '/api/users/me/avatar',
   '/api/admin/trophies',
   '/api/admin/logo',

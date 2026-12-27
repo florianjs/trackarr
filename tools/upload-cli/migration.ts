@@ -5,6 +5,7 @@ import { prepareSeed } from '../../shared/utils/release/crossSeed';
 import { SeedClient, SeedRequestError, type SeedInput, type SeedRow } from '../../shared/utils/release/seedClient';
 import { connectQbit } from './qbittorrent';
 import { files } from './seed';
+import { importConfig, requireImportCapabilities, type ImportConnection } from './connection';
 
 type Client = Awaited<ReturnType<typeof connectQbit>>;
 type Inspection = Awaited<ReturnType<Client['inspect']>>;
@@ -59,9 +60,7 @@ async function execute(client: SeedClient, qb: Client, plan: Plan, from: string,
   report('apply', row, 'recheck-requested');
 }
 
-export async function runMigration(path: string, oldSite: string, newSite: string, confirm?: string) {
-  const key = process.env.TRACKARR_API_KEY ?? '';
-  if (!/^tk_[a-f0-9]{40}$/i.test(key)) throw new Error('Set TRACKARR_API_KEY for the new site');
+export async function runMigration(path: string, oldSite: string, connection: ImportConnection, confirm?: string) {
   const address = process.env.QBITTORRENT_URL || 'http://127.0.0.1:8080';
   const user = process.env.QBITTORRENT_USERNAME ?? '';
   const password = process.env.QBITTORRENT_PASSWORD ?? '';
@@ -69,7 +68,7 @@ export async function runMigration(path: string, oldSite: string, newSite: strin
   let qb: Client | undefined;
   let stage = 'site selection';
   try {
-    const base = origin(newSite);
+    const base = connection.base;
     const from = origin(oldSite);
     const destination = origin(process.env.TRACKARR_ANNOUNCE_ORIGIN || base);
     if ([base, destination].some(site => site === from || (site.startsWith('http:') &&
@@ -82,14 +81,12 @@ export async function runMigration(path: string, oldSite: string, newSite: strin
     }
     if (!inputs.length) throw new Error();
     stage = 'new site authentication or announce origin';
-    const response = await fetch(base + '/api/upload-assistant/config', {
-      headers: { Authorization: 'Bearer ' + key }, redirect: 'error', signal: AbortSignal.timeout(20000),
-    });
-    if (!response.ok) throw new SeedRequestError(response.status);
-    const { announceUrl: announce } = await response.json();
+    const config = await importConfig(connection);
+    requireImportCapabilities(config, ['match', 'download']);
+    const announce = config.announceUrl;
     const url = new URL(announce);
     if (url.origin !== destination || !url.searchParams.get('passkey') || url.username || url.password || url.hash) throw new Error();
-    const client = new SeedClient('migrate', url.hostname, 0, base, key);
+    const client = new SeedClient('migrate', url.hostname, 0, base, connection.key, false, undefined, connection.rest);
     const signal = new AbortController().signal;
     stage = 'catalogue comparison';
     const rows = await client.scan(inputs, signal);

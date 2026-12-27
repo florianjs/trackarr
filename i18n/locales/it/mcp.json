@@ -1,0 +1,166 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "Documentazione dell’API REST",
+      "cli": "Configurare e automatizzare la CLI",
+      "legacy": "Chiave precedente",
+      "login": "Se l’API REST è attiva, autorizzate la CLI una volta aprendo il link che mostra."
+    },
+    "api": {
+      "title": "API REST",
+      "description": "Accesso versionato per strumenti di terze parti.",
+      "endpoint": "Endpoint API REST",
+      "status": {
+        "label": "Abilita API REST",
+        "description": "Il tracker rifiuta nuove richieste REST quando l’accesso è disabilitato."
+      },
+      "audience": {
+        "label": "Chi può autorizzare gli strumenti",
+        "description": "Scegli chi può autorizzare i client API REST.",
+        "off": "Disabilitato",
+        "staff": "Solo staff",
+        "members": "Membri e staff"
+      },
+      "capabilities": {
+        "label": "Funzioni disponibili",
+        "description": "Gli strumenti possono ricevere solo le funzioni abilitate qui."
+      },
+      "legacyImport": {
+        "label": "Consenti strumenti di importazione legacy",
+        "description": "Mantiene la chiave tk_ per l'importazione CLI, la corrispondenza cross-seed e i download torrent personalizzati, sia quando l'API REST è abilitata sia quando è disabilitata."
+      },
+      "rateLimit": {
+        "label": "Limite richieste API REST",
+        "description": "Le chiamate REST e le importazioni precedenti condividono questo limite quando l’API è attiva. Torznab ha un limite proprio.",
+        "requests": "Richieste totali",
+        "requestsDescription": "Totale delle letture e delle scritture dei client autorizzati di questo account.",
+        "writes": "Azioni di scrittura",
+        "writesDescription": "Limite aggiuntivo per le azioni che modificano il tracker."
+      },
+      "logging": "Registra le richieste API",
+      "loggingDescription": "Mantiene un registro limitato delle richieste API autenticate per un massimo di sette giorni.",
+      "saved": "Impostazioni API REST salvate",
+      "saveFailed": "Impossibile salvare le impostazioni API REST",
+      "unavailable": "Le impostazioni API REST non sono disponibili",
+      "needsConfiguration": "Configura l'indirizzo del server e i client OAuth prima di abilitare l'API REST.",
+      "conflict": "Le impostazioni sono cambiate. Ricaricale prima di salvare."
+    },
+    "member": {
+      "description": "Trova l’indirizzo dell’API REST e gestisci le applicazioni autorizzate.",
+      "restUrl": "Indirizzo API REST",
+      "connections": "Applicazioni connesse",
+      "connectionsTitle": "Applicazioni connesse",
+      "empty": "Nessuna applicazione è connessa al tuo account.",
+      "unavailable": "L’accesso alle applicazioni non è disponibile per il tuo account.",
+      "loadFailed": "Impossibile caricare le connessioni delle applicazioni",
+      "lastUsed": "Ultimo utilizzo {date}",
+      "revoke": "Disconnetti",
+      "revokeConfirm": "Disconnettere questa applicazione? Non accederà più al tuo account.",
+      "revoked": "Applicazione disconnessa",
+      "revokeFailed": "Impossibile disconnettere l’applicazione"
+    },
+    "consent": {
+      "restTitle": "Connetti un'applicazione",
+      "subtitle": "Scegli cosa questa applicazione può leggere o modificare nel tuo account. Puoi revocare questa connessione, valida per un massimo di 30 giorni.",
+      "client": "{name} chiede di accedere al tuo account su {site}.",
+      "access": "Accesso richiesto",
+      "approve": "Consenti accesso",
+      "decline": "Rifiuta",
+      "invalid": "Questa richiesta di connessione non è più valida.",
+      "failed": "Impossibile completare questa richiesta di connessione.",
+      "unavailable": "Nessuno dei permessi richiesti è disponibile per questo account."
+    },
+    "device": {
+      "input": {
+        "title": "Connetti Trackarr upload",
+        "body": "Inserisci il codice mostrato da Trackarr upload.",
+        "error": "Il codice non è valido, è scaduto o è già stato usato. Controlla il terminale e riprova.",
+        "submit": "Continua",
+        "hint": "Questa operazione autorizza il terminale. Non riceve la tua password né la chiave tk_."
+      },
+      "confirm": {
+        "title": "Verifica la connessione",
+        "body": "{name} richiede l’accesso.",
+        "match": "Il codice deve corrispondere a quello mostrato nel terminale.",
+        "code": "Codice di verifica",
+        "submit": "Continua",
+        "abort": "Rifiuta"
+      },
+      "success": {
+        "title": "Connessione autorizzata",
+        "body": "{name} può continuare. Puoi chiudere questa pagina e tornare al terminale."
+      }
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Sfoglia il catalogo",
+          "description": "Cerca release e leggi i loro dettagli pubblici sul tracker."
+        },
+        "download": {
+          "label": "Aprire i link di download"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "Vedi i miei invii",
+          "description": "Leggi lo stato delle release che hai pubblicato."
+        },
+        "create": {
+          "label": "Pubblicare una release"
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "Leggere il mio URL di annuncio personale e le impostazioni di importazione"
+        },
+        "match": {
+          "label": "Confrontare i torrent per il cross-seed"
+        },
+        "download": {
+          "label": "Scaricare file .torrent personalizzati"
+        },
+        "metadata": {
+          "label": "Cercare metadati per l’importazione"
+        }
+      }
+    },
+    "groups": {
+      "releases": "Release ed elenco",
+      "import": "Strumenti di importazione"
+    },
+    "activity": {
+      "stats": "Statistiche delle integrazioni",
+      "accounts": "Account",
+      "journal": "Registro delle richieste",
+      "search": "Cerca account",
+      "find": "Cerca",
+      "unavailable": "L’attività delle integrazioni non è temporaneamente disponibile.",
+      "lastRequest": "Ultima richiesta",
+      "blocked": "Bloccato",
+      "unblock": "Sblocca",
+      "block": "Blocca",
+      "noAccounts": "Nessun account di integrazione corrispondente.",
+      "retention": "Il registro mostra fino a 1000 richieste degli ultimi sette giorni.",
+      "noLogs": "Il registro è vuoto. Attiva la registrazione nelle impostazioni per salvare le nuove richieste.",
+      "date": "Data",
+      "client": "Client",
+      "operation": "Operazione",
+      "result": "Risultato",
+      "previous": "Precedente",
+      "next": "Successiva",
+      "confirmBlock": "Bloccare l’accesso alle integrazioni di {name}? Le connessioni esistenti saranno rifiutate.",
+      "confirmUnblock": "Ripristinare l’accesso alle integrazioni di {name}?",
+      "kind": {
+        "read": "Letture",
+        "write": "Scritture",
+        "other": "Altre richieste"
+      },
+      "outcome": {
+        "ok": "Accettata",
+        "error": "Non riuscita",
+        "limited": "Limite raggiunto"
+      }
+    }
+  }
+}

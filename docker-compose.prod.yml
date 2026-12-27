@@ -111,6 +111,10 @@ services:
       # Posters from TMDB, fetched by the server (empty: upload only)
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      # Optional MCP integration (empty: unavailable)
+      MCP_ORIGIN: ${MCP_ORIGIN:-}
+      MCP_OAUTH_COOKIE_KEY: ${MCP_OAUTH_COOKIE_KEY:-}
+      MCP_OAUTH_CLIENTS: ${MCP_OAUTH_CLIENTS:-}
       # Security alerts: also sent to these webhooks (empty: admin panel only)
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}

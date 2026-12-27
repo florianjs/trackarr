@@ -1,0 +1,166 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "REST API documentation",
+      "cli": "CLI setup and automation",
+      "legacy": "Legacy key",
+      "login": "If REST API access is enabled, authorize the CLI once using the browser link it prints."
+    },
+    "api": {
+      "title": "REST API",
+      "description": "Versioned access for third-party tools.",
+      "endpoint": "REST API endpoint",
+      "status": {
+        "label": "Enable REST API",
+        "description": "The tracker refuses new REST calls when access is disabled."
+      },
+      "audience": {
+        "label": "Who can authorize tools",
+        "description": "Choose who can authorize REST API clients.",
+        "off": "Disabled",
+        "staff": "Staff only",
+        "members": "Members and staff"
+      },
+      "capabilities": {
+        "label": "Available capabilities",
+        "description": "Tools can only receive capabilities enabled here."
+      },
+      "legacyImport": {
+        "label": "Allow legacy import tools",
+        "description": "Keep the existing tk_ key working for CLI import, cross-seed matching and personalized torrent downloads whether REST API is enabled or disabled."
+      },
+      "rateLimit": {
+        "label": "REST API request limit",
+        "description": "REST calls and legacy imports share this account budget while the API is enabled. Torznab has its own quota.",
+        "requests": "Total requests",
+        "requestsDescription": "Total reads and writes across this account’s authorized clients.",
+        "writes": "Write actions",
+        "writesDescription": "Additional limit for actions that change the tracker."
+      },
+      "logging": "Log API requests",
+      "loggingDescription": "Keep a bounded log of authenticated API requests for up to 7 days.",
+      "saved": "REST API settings saved",
+      "saveFailed": "Could not save REST API settings",
+      "unavailable": "REST API settings are unavailable",
+      "needsConfiguration": "Configure the server origin and OAuth clients before enabling the REST API.",
+      "conflict": "The settings changed. Reload them before saving."
+    },
+    "member": {
+      "description": "Find the REST endpoint and manage applications you have authorized.",
+      "restUrl": "REST API address",
+      "connections": "Connected applications",
+      "connectionsTitle": "Connected applications",
+      "empty": "No application is connected to your account.",
+      "unavailable": "Application access is not available for your account.",
+      "loadFailed": "Could not load your application connections",
+      "lastUsed": "Last used {date}",
+      "revoke": "Disconnect",
+      "revokeConfirm": "Disconnect this application? It will no longer access your account.",
+      "revoked": "Application disconnected",
+      "revokeFailed": "Could not disconnect this application"
+    },
+    "consent": {
+      "restTitle": "Connect an application",
+      "subtitle": "Choose what this application can read or change on your account. You can revoke this connection, which lasts up to 30 days.",
+      "client": "{name} requests access to your account on {site}.",
+      "access": "Requested access",
+      "approve": "Allow access",
+      "decline": "Decline",
+      "invalid": "This connection request is no longer valid.",
+      "failed": "Could not finish this connection request.",
+      "unavailable": "None of the requested permissions is available for this account."
+    },
+    "device": {
+      "input": {
+        "title": "Connect Trackarr upload",
+        "body": "Enter the code displayed by Trackarr upload.",
+        "error": "This code is invalid, expired, or already used. Check the terminal and try again.",
+        "submit": "Continue",
+        "hint": "This authorizes the terminal. The terminal never receives your password or tk_ key."
+      },
+      "confirm": {
+        "title": "Verify the connection",
+        "body": "{name} requests access.",
+        "match": "The code must match the one displayed in the terminal.",
+        "code": "Verification code",
+        "submit": "Continue",
+        "abort": "Decline"
+      },
+      "success": {
+        "title": "Connection authorized",
+        "body": "{name} can now continue. You can close this page and return to the terminal."
+      }
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Browse the catalogue",
+          "description": "Search releases and read their public tracker details."
+        },
+        "download": {
+          "label": "Open tracker download links"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "View my uploads",
+          "description": "Read the state of releases you have uploaded."
+        },
+        "create": {
+          "label": "Publish a release"
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "Read my personal announce URL and import settings"
+        },
+        "match": {
+          "label": "Compare torrents for cross-seed"
+        },
+        "download": {
+          "label": "Download personalized .torrent files"
+        },
+        "metadata": {
+          "label": "Search metadata for imports"
+        }
+      }
+    },
+    "groups": {
+      "releases": "Releases and watchlist",
+      "import": "Import tools"
+    },
+    "activity": {
+      "stats": "Integration statistics",
+      "accounts": "Accounts",
+      "journal": "Request log",
+      "search": "Search accounts",
+      "find": "Search",
+      "unavailable": "Integration activity is temporarily unavailable.",
+      "lastRequest": "Last request",
+      "blocked": "Blocked",
+      "unblock": "Unblock",
+      "block": "Block",
+      "noAccounts": "No integration accounts match.",
+      "retention": "The log shows up to 1,000 requests from the last 7 days.",
+      "noLogs": "The log is empty. Enable request logging in configuration to collect new entries.",
+      "date": "Date",
+      "client": "Client",
+      "operation": "Operation",
+      "result": "Result",
+      "previous": "Previous",
+      "next": "Next",
+      "confirmBlock": "Block integration access for {name}? Existing connections will be denied.",
+      "confirmUnblock": "Restore integration access for {name}?",
+      "kind": {
+        "read": "Reads",
+        "write": "Writes",
+        "other": "Other requests"
+      },
+      "outcome": {
+        "ok": "Accepted",
+        "error": "Failed",
+        "limited": "Rate limit reached"
+      }
+    }
+  }
+}

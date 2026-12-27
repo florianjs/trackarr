@@ -1,0 +1,166 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "Documentation de l’API REST",
+      "cli": "Configurer et automatiser le CLI",
+      "legacy": "Clé historique",
+      "login": "Si l’API REST est activée, autorisez le CLI une fois en ouvrant le lien qu’il affiche."
+    },
+    "api": {
+      "title": "API REST",
+      "description": "Accès versionné pour les outils tiers.",
+      "endpoint": "Point d’accès de l’API REST",
+      "status": {
+        "label": "Activer l’API REST",
+        "description": "Le tracker refuse les nouveaux appels REST quand l’accès est désactivé."
+      },
+      "audience": {
+        "label": "Qui peut autoriser des outils",
+        "description": "Choisissez qui peut autoriser des clients de l’API REST.",
+        "off": "Désactivée",
+        "staff": "Équipe seulement",
+        "members": "Membres et équipe"
+      },
+      "capabilities": {
+        "label": "Fonctionnalités disponibles",
+        "description": "Les outils ne peuvent recevoir que les fonctionnalités activées ici."
+      },
+      "legacyImport": {
+        "label": "Autoriser les outils d’import historiques",
+        "description": "Conserve la clé tk_ pour l’import CLI, la comparaison cross-seed et les téléchargements personnalisés, que l’API REST soit activée ou désactivée."
+      },
+      "rateLimit": {
+        "label": "Limite des requêtes de l’API REST",
+        "description": "Les appels REST et les imports historiques partagent ce budget lorsque l’API est activée. Torznab a son propre quota.",
+        "requests": "Requêtes totales",
+        "requestsDescription": "Total des lectures et écritures des clients autorisés de ce compte.",
+        "writes": "Actions d’écriture",
+        "writesDescription": "Limite supplémentaire pour les actions qui modifient le tracker."
+      },
+      "logging": "Journaliser les requêtes API",
+      "loggingDescription": "Conserve un journal limité des requêtes API authentifiées pendant sept jours au maximum.",
+      "saved": "Réglages de l’API REST enregistrés",
+      "saveFailed": "Impossible d’enregistrer les réglages de l’API REST",
+      "unavailable": "Les réglages de l’API REST sont indisponibles",
+      "needsConfiguration": "Configurez l’adresse du serveur et les clients OAuth avant d’activer l’API REST.",
+      "conflict": "Les réglages ont changé. Rechargez-les avant d’enregistrer."
+    },
+    "member": {
+      "description": "Retrouvez l’adresse de l’API REST et gérez les applications que vous avez autorisées.",
+      "restUrl": "Adresse de l’API REST",
+      "connections": "Applications connectées",
+      "connectionsTitle": "Applications connectées",
+      "empty": "Aucune application n’est connectée à votre compte.",
+      "unavailable": "L’accès aux applications n’est pas disponible pour votre compte.",
+      "loadFailed": "Impossible de charger vos connexions d’application",
+      "lastUsed": "Dernière utilisation {date}",
+      "revoke": "Déconnecter",
+      "revokeConfirm": "Déconnecter cette application ? Elle n’accédera plus à votre compte.",
+      "revoked": "Application déconnectée",
+      "revokeFailed": "Impossible de déconnecter cette application"
+    },
+    "consent": {
+      "restTitle": "Connecter une application",
+      "subtitle": "Choisissez ce que cette application peut lire ou modifier sur votre compte. Vous pourrez révoquer cette connexion, valable jusqu’à 30 jours.",
+      "client": "{name} demande à se connecter à votre compte sur {site}.",
+      "access": "Accès demandés",
+      "approve": "Autoriser l’accès",
+      "decline": "Refuser",
+      "invalid": "Cette demande de connexion n’est plus valide.",
+      "failed": "Impossible de terminer cette demande de connexion.",
+      "unavailable": "Aucun des accès demandés n’est disponible pour ce compte."
+    },
+    "device": {
+      "input": {
+        "title": "Connecter Trackarr upload",
+        "body": "Saisissez le code affiché par Trackarr upload.",
+        "error": "Ce code est invalide, expiré ou déjà utilisé. Vérifiez le terminal puis réessayez.",
+        "submit": "Continuer",
+        "hint": "Cette étape autorise le terminal. Il ne reçoit ni votre mot de passe ni votre clé tk_."
+      },
+      "confirm": {
+        "title": "Vérifier la connexion",
+        "body": "{name} demande un accès.",
+        "match": "Le code doit correspondre à celui affiché dans le terminal.",
+        "code": "Code de vérification",
+        "submit": "Continuer",
+        "abort": "Refuser"
+      },
+      "success": {
+        "title": "Connexion autorisée",
+        "body": "{name} peut maintenant continuer. Vous pouvez fermer cette page et revenir au terminal."
+      }
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Parcourir le catalogue",
+          "description": "Rechercher des releases et lire leurs détails publics sur le tracker."
+        },
+        "download": {
+          "label": "Ouvrir les liens de téléchargement"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "Voir mes envois",
+          "description": "Lire l’état des releases que vous avez publiées."
+        },
+        "create": {
+          "label": "Publier une release"
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "Lire mon URL d’annonce personnelle et les réglages d’import"
+        },
+        "match": {
+          "label": "Comparer des torrents pour le cross-seed"
+        },
+        "download": {
+          "label": "Télécharger des fichiers .torrent personnalisés"
+        },
+        "metadata": {
+          "label": "Rechercher des métadonnées pour l’import"
+        }
+      }
+    },
+    "groups": {
+      "releases": "Releases et suivi",
+      "import": "Outils d’import"
+    },
+    "activity": {
+      "stats": "Statistiques des intégrations",
+      "accounts": "Comptes",
+      "journal": "Journal des requêtes",
+      "search": "Rechercher des comptes",
+      "find": "Rechercher",
+      "unavailable": "L’activité des intégrations est temporairement indisponible.",
+      "lastRequest": "Dernière requête",
+      "blocked": "Bloqué",
+      "unblock": "Débloquer",
+      "block": "Bloquer",
+      "noAccounts": "Aucun compte d’intégration ne correspond.",
+      "retention": "Le journal affiche jusqu’à 1 000 requêtes des sept derniers jours.",
+      "noLogs": "Le journal est vide. Activez la journalisation dans la configuration pour recueillir les prochaines requêtes.",
+      "date": "Date",
+      "client": "Client",
+      "operation": "Opération",
+      "result": "Résultat",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "confirmBlock": "Bloquer l’accès aux intégrations de {name} ? Ses connexions existantes seront refusées.",
+      "confirmUnblock": "Rétablir l’accès aux intégrations de {name} ?",
+      "kind": {
+        "read": "Lectures",
+        "write": "Écritures",
+        "other": "Autres requêtes"
+      },
+      "outcome": {
+        "ok": "Acceptée",
+        "error": "En échec",
+        "limited": "Quota atteint"
+      }
+    }
+  }
+}

@@ -1,0 +1,64 @@
+import { z } from 'zod';
+
+export const CLI_IMPORT_SCOPES = ['import.prepare', 'import.match', 'import.download', 'import.metadata', 'uploads.create'] as const;
+
+export const MCP_GROUPS = [
+  { id: 'releases', scopes: ['catalog.read', 'catalog.download', 'uploads.read', 'uploads.create'] },
+  { id: 'import', scopes: ['import.prepare', 'import.match', 'import.download', 'import.metadata'] },
+] as const;
+
+export type McpScope = typeof MCP_GROUPS[number]['scopes'][number];
+export const MCP_SCOPES: McpScope[] = MCP_GROUPS.flatMap(group => [...group.scopes]);
+export const MCP_AUDIENCES = ['off', 'staff', 'members'] as const;
+export type McpAudience = typeof MCP_AUDIENCES[number];
+
+export function getMcpScopeRole(scope: string): 'admin' | 'moderator' | 'member' {
+  if (scope.startsWith('admin.')) return 'admin';
+  if (scope.startsWith('moderation.')) return 'moderator';
+  return 'member';
+}
+
+export function mcpScopesForRole(scopes: readonly McpScope[], role: 'member' | 'moderator' | 'admin') {
+  return scopes.filter(scope => {
+    const required = getMcpScopeRole(scope);
+    return required === 'member' || role === 'admin' || (required === 'moderator' && role === 'moderator');
+  });
+}
+
+export const DEFAULT_MCP_SETTINGS = {
+  apiEnabled: false,
+  legacyImportEnabled: true,
+  audience: 'off',
+  scopes: ['catalog.read', 'uploads.read'],
+  requestLimit: 60,
+  writeLimit: 20,
+  windowSeconds: 60,
+  enableLogging: false,
+} as const satisfies McpSettings;
+
+export const mcpSettingsSchema = z.strictObject({
+  apiEnabled: z.boolean().default(false),
+  legacyImportEnabled: z.boolean().default(true),
+  audience: z.enum(MCP_AUDIENCES),
+  scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length).refine(
+    scopes => new Set(scopes).size === scopes.length,
+    'Scopes must be unique'
+  ),
+  requestLimit: z.number().int().min(1).max(1000),
+  writeLimit: z.number().int().min(1).max(500).default(20),
+  windowSeconds: z.number().int().min(10).max(3600),
+  enableLogging: z.boolean().default(false),
+});
+
+export type McpSettings = z.infer<typeof mcpSettingsSchema>;
+export type McpSettingsView = { settings: McpSettings; revision: string; configured: boolean; restEndpoint: string | null };
+
+export function parseMcpSettings(raw: string | null): McpSettings {
+  if (raw) {
+    try {
+      const parsed = mcpSettingsSchema.safeParse(JSON.parse(raw));
+      if (parsed.success) return parsed.data;
+    } catch { /* Invalid settings keep the integration off. */ }
+  }
+  return { ...DEFAULT_MCP_SETTINGS, scopes: [...DEFAULT_MCP_SETTINGS.scopes] };
+}

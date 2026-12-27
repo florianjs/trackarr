@@ -174,10 +174,17 @@
       </summary>
       <div class="card-body space-y-3 text-sm">
         <p class="text-text-muted">{{ t('assistant.cli.intro') }}</p>
-        <pre class="bg-bg-tertiary border border-border rounded p-3 text-xs overflow-x-auto">{{ cliCommand }}</pre>
+        <p class="text-text-muted">{{ t('mcp.docs.login') }}</p>
+        <pre dir="ltr" class="bg-bg-tertiary border border-border rounded p-3 text-xs overflow-x-auto">{{ cliLogin }}
+{{ cliCommand }}</pre>
+        <details>
+          <summary class="cursor-pointer">{{ t('mcp.docs.legacy') }}</summary>
+          <pre dir="ltr" class="bg-bg-tertiary border border-border rounded p-3 text-xs overflow-x-auto">{{ cliCommand }} --key YOUR_API_KEY</pre>
+          <NuxtLink to="/integrations" class="underline underline-offset-2">{{ t('assistant.cli.apiKey') }}</NuxtLink>
+        </details>
         <p class="text-xs text-text-muted">
           {{ t('assistant.cli.requirements') }}
-          <NuxtLink to="/integrations" class="underline underline-offset-2">{{ t('assistant.cli.apiKey') }}</NuxtLink>
+          <a :href="UPLOAD_CLI_DOCS" class="underline underline-offset-2">{{ t('mcp.docs.cli') }}</a>
         </p>
         <a href="/tools/trackarr-upload.mjs" download class="btn inline-flex">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('assistant.cli.download') }}
@@ -221,6 +228,7 @@
 </template>
 
 <script setup lang="ts">
+import { UPLOAD_CLI_DOCS } from '~~/shared/utils/integrationDocs';
 import { flattenCategories, categoryTree } from '~~/shared/utils/categoryTree';
 import { saveUploadArtwork, type PosterChoice } from '~/utils/posterChoice';
 import { toWebP } from '~/utils/webp';
@@ -330,9 +338,10 @@ function languageLabel(code: string) {
 const descriptionPolicy = useDescriptionPolicy();
 const preview = computed(() => renderDescription(description.value, descriptionPolicy.value));
 
+const cliLogin = `node trackarr-upload.mjs auth login --url ${requestUrl.origin}`;
 const cliCommand = computed(
   () =>
-    `node trackarr-upload.mjs "/path/to/release" --url ${requestUrl.origin} --key YOUR_API_KEY --lang ${form.lang}`
+    `node trackarr-upload.mjs "/path/to/release" --url ${requestUrl.origin} --lang ${form.lang}`
 );
 
 const canPublish = computed(
