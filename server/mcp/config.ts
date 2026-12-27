@@ -64,6 +64,11 @@ const configured = (() => {
 
 export const mcpConfig = configured;
 
+/** Registered applications, without their redirect URIs and secrets. */
+export function mcpClientNames() {
+  return mcpConfig?.clients.map(({ id, name }) => ({ id, name })) ?? [];
+}
+
 export function oauthMetadata() {
   if (!mcpConfig) return null;
   const { issuer } = mcpConfig;

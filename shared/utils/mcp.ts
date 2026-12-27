@@ -44,7 +44,10 @@ export const mcpSettingsSchema = z.strictObject({
 });
 
 export type McpSettings = z.infer<typeof mcpSettingsSchema>;
-export type McpSettingsView = { settings: McpSettings; revision: string; configured: boolean; restEndpoint: string | null };
+export type McpSettingsView = {
+  settings: McpSettings; revision: string; configured: boolean; restEndpoint: string | null;
+  clients: { id: string; name: string }[];
+};
 
 export function parseMcpSettings(raw: string | null): McpSettings {
   if (raw) {

@@ -1,95 +1,87 @@
 <template>
-  <div class="card">
-    <div class="card-header">
-      <div class="flex items-center gap-2">
-        <Icon name="ph:robot" class="text-text-muted" />
-        <h3 class="text-base font-semibold text-text-primary">{{ t('mcp.member.connectionsTitle') }}</h3>
-      </div>
+  <section class="card" aria-labelledby="connected-apps">
+    <div class="card-header flex items-center justify-between gap-3">
+      <h2 id="connected-apps" class="flex items-center gap-2 text-base font-semibold text-text-primary">
+        <Icon name="ph:plugs-connected" />{{ t('mcp.member.connectionsTitle') }}
+      </h2>
+      <a v-if="data?.restUrl" :href="REST_API_DOCS" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:underline">
+        <Icon name="ph:book-open" aria-hidden="true" />{{ t('mcp.docs.api') }}
+      </a>
     </div>
-    <div class="card-body space-y-4">
-      <template v-if="data">
-        <p v-if="endpoints.length" class="text-sm text-text-secondary">{{ t('mcp.member.description') }}</p>
-        <div v-for="endpoint in endpoints" :key="endpoint.surface" class="space-y-1">
-          <label :for="'integration-endpoint-' + endpoint.surface" class="text-xs text-text-muted">{{ t(endpoint.label) }}</label>
-          <div class="flex flex-wrap items-center gap-2">
-            <input :id="'integration-endpoint-' + endpoint.surface" :value="endpoint.url" readonly class="input min-w-0 flex-1 font-mono text-xs" />
-            <button type="button" class="btn btn-secondary shrink-0" @click="copyUrl(endpoint)">
-              <Icon :name="copied === endpoint.surface ? 'ph:check' : 'ph:copy'" />
-              {{ copied === endpoint.surface ? t('integrations.copied') : t('integrations.copy') }}
-            </button>
-          </div>
-        </div>
-        <div v-if="data.restUrl" class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <a :href="REST_API_DOCS" class="underline">{{ t('mcp.docs.api') }}</a>
-        </div>
-        <p v-if="!endpoints.length && data.connections.length" class="text-sm text-text-muted">{{ t('mcp.member.unavailable') }}</p>
 
-        <div v-if="data.connections.length" class="border-t border-border pt-4">
-          <h4 class="mb-3 text-sm font-medium text-text-primary">{{ t('mcp.member.connections') }}</h4>
-          <ul class="divide-y divide-border rounded border border-border">
-            <li v-for="connection in data.connections" :key="connection.id" class="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-text-primary">{{ connection.clientName }} <span class="ms-1 text-xs text-text-muted">{{ t('mcp.api.title') }}</span></p>
-                <p class="mt-0.5 text-xs text-text-muted">
-                  {{ scopesLabel(connection.scopes) }}
-                  <span v-if="connection.lastUsedAt"> · {{ t('mcp.member.lastUsed', { date: formatDate(connection.lastUsedAt) }) }}</span>
-                </p>
-              </div>
-              <button type="button" class="btn btn-secondary !py-1.5 text-danger" :disabled="revoking === connection.id" @click="revoke(connection)">
-                <Icon :name="revoking === connection.id ? 'ph:circle-notch' : 'ph:link-break'" :class="{ 'animate-spin': revoking === connection.id }" />
-                {{ t('mcp.member.revoke') }}
-              </button>
-            </li>
-          </ul>
+    <template v-if="data">
+      <ul v-if="data.connections.length" class="divide-y divide-border">
+        <li v-for="connection in data.connections" :key="connection.id" class="app">
+          <McpAppMark :name="connection.clientName" />
+          <div class="min-w-0 flex-1">
+            <p class="break-words text-sm font-semibold text-text-primary">{{ connection.clientName }}</p>
+            <p class="mt-0.5 text-xs text-text-secondary">
+              {{ connection.lastUsedAt ? t('mcp.member.lastUsed', { date: formatAge(connection.lastUsedAt) }) : t('mcp.member.neverUsed') }}
+            </p>
+            <ul class="mt-2.5 flex flex-wrap gap-1.5">
+              <li v-for="scope in connection.scopes" :key="scope" class="scope">{{ t(`mcp.scopes.${scope}.label`) }}</li>
+            </ul>
+            <p class="mt-2.5 text-xs text-text-muted">{{ t('mcp.member.period', { from: formatDate(connection.createdAt), to: formatDate(connection.expiresAt) }) }}</p>
+          </div>
+          <button type="button" class="btn btn-secondary text-danger" :disabled="revoking === connection.id" @click="revoke(connection)">
+            <Icon :name="revoking === connection.id ? 'ph:circle-notch' : 'ph:link-break'" :class="{ 'animate-spin': revoking === connection.id }" />
+            {{ t('mcp.member.revoke') }}
+          </button>
+        </li>
+      </ul>
+      <div v-else class="card-body flex items-start gap-4">
+        <Icon name="ph:plugs" class="mt-0.5 shrink-0 text-2xl text-text-muted" aria-hidden="true" />
+        <div>
+          <p class="text-sm font-medium text-text-primary">{{ t('mcp.member.empty') }}</p>
+          <p class="mt-1 max-w-prose text-sm text-text-secondary">{{ t(data.restUrl ? 'mcp.member.emptyHint' : 'mcp.member.unavailable') }}</p>
         </div>
-        <p v-else class="rounded border border-dashed border-border px-3 py-3 text-sm text-text-muted">{{ t('mcp.member.empty') }}</p>
-      </template>
-      <p v-else-if="error" role="alert" class="text-sm text-error">{{ t('mcp.member.loadFailed') }}</p>
-      <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
-    </div>
-  </div>
+      </div>
+      <p v-if="data.connections.length && !data.restUrl" class="border-t border-border px-5 py-3 text-sm text-warning">{{ t('mcp.member.unavailable') }}</p>
+      <div v-if="data.restUrl" class="address">
+        <label for="integration-endpoint-rest" class="text-xs text-text-secondary">{{ t('mcp.member.restUrl') }}</label>
+        <input id="integration-endpoint-rest" :value="data.restUrl" readonly dir="ltr" class="min-w-0 flex-1 bg-transparent font-mono text-xs text-text-primary" />
+        <button type="button" class="tap btn-ghost rounded p-2" :aria-label="t(copied ? 'integrations.copied' : 'integrations.copy')" @click="copyUrl(data.restUrl)">
+          <Icon :name="copied ? 'ph:check' : 'ph:copy'" class="block" />
+        </button>
+      </div>
+    </template>
+    <p v-else-if="error" role="alert" class="card-body text-sm text-error">{{ t('mcp.member.loadFailed') }}</p>
+    <p v-else class="card-body text-sm text-text-muted" role="status">{{ t('common.loading') }}</p>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { REST_API_DOCS } from '~~/shared/utils/integrationDocs';
+import { formatAge } from '~/utils/format';
 import { useNotificationStore } from '~/stores/notifications';
 import type { McpScope } from '~~/shared/utils/mcp';
 
-type Endpoint = { surface: 'rest'; url: string; label: string };
-type Connection = { id: string; clientName: string; surface: Endpoint['surface']; scopes: McpScope[]; createdAt: string; lastUsedAt: string | null };
+type Connection = { id: string; clientName: string; scopes: McpScope[]; createdAt: string; lastUsedAt: string | null; expiresAt: string };
 type Connections = { restUrl: string | null; connections: Connection[] };
 
 const { t, locale } = useI18n();
 const notifications = useNotificationStore();
 const { data, error, refresh } = await useFetch<Connections>('/api/mcp/connections', { server: false });
-const endpoints = computed(() => {
-  const values: Endpoint[] = [];
-  if (data.value?.restUrl) values.push({ surface: 'rest', url: data.value.restUrl, label: 'mcp.member.restUrl' });
-  return values;
-});
-const copied = ref<Endpoint['surface'] | null>(null);
+const copied = ref(false);
 let copyTimer: ReturnType<typeof setTimeout>;
 onBeforeUnmount(() => clearTimeout(copyTimer));
 const revoking = ref<string | null>(null);
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(value));
 }
-function scopesLabel(scopes: McpScope[]) {
-  return scopes.map(scope => t(`mcp.scopes.${scope}.label`)).join(', ');
-}
-async function copyUrl(endpoint: Endpoint) {
+async function copyUrl(url: string) {
   try {
-    await navigator.clipboard.writeText(endpoint.url);
-    copied.value = endpoint.surface;
+    await navigator.clipboard.writeText(url);
+    copied.value = true;
     clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => { copied.value = null; }, 2000);
+    copyTimer = setTimeout(() => { copied.value = false; }, 2000);
   } catch {
     notifications.error(t('integrations.copyFailed'));
   }
 }
-async function revoke({ id }: Connection) {
-  if (!await requestConfirmation(t('mcp.member.revokeConfirm'))) return;
+async function revoke({ id, clientName }: Connection) {
+  if (!await requestConfirmation(t('mcp.member.revokeConfirm', { name: clientName }))) return;
   revoking.value = id;
   try {
     await $fetch(`/api/mcp/connections/${id}`, { method: 'DELETE' });
@@ -102,3 +94,14 @@ async function revoke({ id }: Connection) {
   }
 }
 </script>
+
+<style scoped>
+.app { display:flex; align-items:flex-start; gap:14px; padding:18px var(--inset,20px) }
+.scope { padding:3px 9px; border-radius:99px; font-size:12px; color:rgb(var(--ink-2)); background:rgb(var(--ink)/.06) }
+.address { display:flex; align-items:center; flex-wrap:wrap; column-gap:12px; padding:10px var(--inset,20px); border-top:1px solid rgb(var(--line)); background:rgb(var(--ink)/.02) }
+@media (max-width:560px) {
+  .app { flex-wrap:wrap }
+  .app > .btn { width:100%; justify-content:center }
+  .address label { flex-basis:100% }
+}
+</style>

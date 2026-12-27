@@ -1,8 +1,8 @@
 export const apiRestAdminTabs = [
-  { id: 'config', label: 'mcp.api.title', icon: 'ph:gear' },
-  { id: 'limits', label: 'mcp.api.rateLimit.label', icon: 'ph:speedometer' },
+  { id: 'config', label: 'mcp.tabs.overview', icon: 'ph:gear' },
+  { id: 'limits', label: 'mcp.tabs.limits', icon: 'ph:speedometer' },
   { id: 'accounts', label: 'mcp.activity.accounts', icon: 'ph:users' },
-  { id: 'logs', label: 'mcp.activity.journal', icon: 'ph:list-bullets' },
+  { id: 'logs', label: 'mcp.tabs.log', icon: 'ph:list-bullets' },
 ] as const;
 
 // The sidebar, page headings and command palette share the same destinations.

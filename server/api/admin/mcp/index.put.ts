@@ -5,7 +5,7 @@ import { changedKeys, describeFields, logAdminAction } from '../../../utils/admi
 import { validateBody } from '../../../utils/schemas';
 import { mcpSettingsSchema } from '../../../../shared/utils/mcp';
 import { mcpSettingsRevision, readMcpSettings, saveMcpSettings } from '../../../utils/mcpSettings';
-import { mcpConfig } from '../../../mcp/config';
+import { mcpClientNames, mcpConfig } from '../../../mcp/config';
 import { db } from '../../../db';
 import { checkPanic } from '../../../utils/sitePlugins';
 
@@ -45,6 +45,6 @@ export default defineEventHandler(async event => {
   });
   return {
     settings: next, revision: mcpSettingsRevision(next), configured: !!mcpConfig,
-    restEndpoint: mcpConfig?.restResource ?? null,
+    restEndpoint: mcpConfig?.restResource ?? null, clients: mcpClientNames(),
   };
 });

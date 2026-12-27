@@ -1,89 +1,112 @@
 {
   "mcp": {
     "docs": {
-      "api": "Documentation de l’API REST"
+      "api": "Documentation de l’API REST",
+      "clients": "Enregistrer une application"
     },
     "api": {
       "title": "API REST",
-      "description": "Accès versionné pour les outils tiers.",
-      "endpoint": "Point d’accès de l’API REST",
+      "description": "Des applications tierces peuvent lire le tracker au nom des membres qui les autorisent. Elles ne peuvent rien publier, modifier ni supprimer.",
+      "endpoint": "Adresse de l’API",
       "status": {
-        "label": "Activer l’API REST",
-        "description": "Le tracker refuse les nouveaux appels REST quand l’accès est désactivé."
+        "label": "Activer l’API REST"
       },
       "audience": {
-        "label": "Qui peut autoriser des outils",
-        "description": "Choisissez qui peut autoriser des clients de l’API REST.",
-        "off": "Désactivée",
+        "label": "Qui peut connecter des applications",
         "staff": "Équipe seulement",
-        "members": "Membres et équipe"
+        "members": "Membres et équipe",
+        "staffHint": "Administrateurs et modérateurs. Pratique pour un premier essai.",
+        "membersHint": "Tous les membres en règle, pour leur propre compte."
       },
       "capabilities": {
-        "label": "Fonctionnalités disponibles",
-        "description": "Les outils ne peuvent recevoir que les fonctionnalités activées ici."
+        "label": "Ce que les applications peuvent demander",
+        "description": "Chaque membre choisit ensuite ce qu’il autorise, application par application.",
+        "required": "Gardez au moins une permission, ou désactivez l’API."
       },
       "rateLimit": {
-        "label": "Limite des requêtes de l’API REST",
-        "description": "Les applications autorisées partagent cette limite de requêtes par compte. Torznab dispose de son propre quota.",
+        "label": "Requêtes par membre",
+        "description": "Toutes les applications d’un membre partagent cette limite. Torznab a la sienne.",
         "requests": "Requêtes totales",
-        "requestsDescription": "Nombre total de requêtes des clients autorisés de ce compte."
+        "sentence": "{count} requêtes toutes les {seconds} secondes",
+        "after": "Au-delà, l’API refuse les requêtes jusqu’à la fin des {seconds} secondes.",
+        "bounds": "Choisissez entre 1 et 1000 requêtes, et entre 10 et 3600 secondes.",
+        "presets": "Choix courants",
+        "perMinute": "{count} par minute"
       },
-      "logging": "Journaliser les requêtes API",
-      "loggingDescription": "Conserve un journal limité des requêtes API authentifiées pendant sept jours au maximum.",
+      "logging": "Tenir un journal des requêtes",
+      "loggingDescription": "Qui a appelé quoi et quand, pendant 7 jours au plus. Les recherches ne sont pas enregistrées.",
       "saved": "Réglages de l’API REST enregistrés",
       "saveFailed": "Impossible d’enregistrer les réglages de l’API REST",
       "unavailable": "Les réglages de l’API REST sont indisponibles",
-      "needsConfiguration": "Configurez l’adresse du serveur et les clients OAuth avant d’activer l’API REST.",
-      "conflict": "Les réglages ont changé. Rechargez-les avant d’enregistrer."
+      "needsConfiguration": "Trois étapes sur le serveur, puis vous pourrez l’activer ici.",
+      "conflict": "Les réglages ont changé. Rechargez-les avant d’enregistrer.",
+      "state": {
+        "on": "L’API REST est activée",
+        "off": "L’API REST est désactivée",
+        "setup": "L’API REST n’est pas encore configurée"
+      },
+      "setup": {
+        "env": "Ajoutez ces lignes au fichier .env du serveur, avec vos propres applications dans la liste.",
+        "key": "Donnez une valeur aléatoire à MCP_OAUTH_COOKIE_KEY. Cette commande en affiche une.",
+        "restart": "Recréez le conteneur de l’app pour qu’il lise les nouvelles valeurs, puis rechargez cette page."
+      },
+      "clients": "Applications enregistrées",
+      "noClients": "Aucune : rien ne peut se connecter. Ajoutez-en une dans MCP_OAUTH_CLIENTS.",
+      "help": "Documentation"
     },
     "member": {
-      "description": "Retrouvez l’adresse de l’API REST et gérez les applications que vous avez autorisées.",
       "restUrl": "Adresse de l’API REST",
       "connections": "Applications connectées",
       "connectionsTitle": "Applications connectées",
-      "empty": "Aucune application n’est connectée à votre compte.",
+      "empty": "Aucune application connectée",
       "unavailable": "L’accès aux applications n’est pas disponible pour votre compte.",
       "loadFailed": "Impossible de charger vos connexions d’application",
-      "lastUsed": "Dernière utilisation {date}",
+      "lastUsed": "Dernière utilisation : {date}",
       "revoke": "Déconnecter",
-      "revokeConfirm": "Déconnecter cette application de l’API ?",
+      "revokeConfirm": "Déconnecter {name} ? Elle perd tout de suite l’accès à votre compte.",
       "revoked": "Application déconnectée",
-      "revokeFailed": "Impossible de déconnecter cette application"
+      "revokeFailed": "Impossible de déconnecter cette application",
+      "emptyHint": "Quand une application demande l’accès à votre compte, vous l’autorisez sur ce site et elle apparaît ici.",
+      "neverUsed": "Jamais utilisée",
+      "period": "Connectée le {from}, expire le {to}"
     },
     "consent": {
       "restTitle": "Connecter une application",
-      "subtitle": "Choisissez les informations que cette application peut lire. Vous pouvez révoquer cette connexion, valable jusqu’à 30 jours.",
-      "client": "{name} demande à se connecter à votre compte sur {site}.",
-      "access": "Accès demandés",
       "approve": "Autoriser l’accès",
       "decline": "Refuser",
-      "invalid": "Cette demande de connexion n’est plus valide.",
+      "invalid": "Cette demande a expiré",
       "failed": "Impossible de terminer cette demande de connexion.",
       "sessionChanged": "Votre session a changé. Vérifiez à nouveau les autorisations avant de continuer.",
-      "unavailable": "Aucun des accès demandés n’est disponible pour ce compte."
+      "unavailable": "Aucun des accès demandés n’est disponible pour ce compte.",
+      "heading": "{name} veut se connecter à {site}",
+      "account": "Avec votre compte {name}",
+      "choose": "Choisissez ce qu’elle peut faire",
+      "never": "Elle peut seulement lire. Elle n’obtient jamais votre mot de passe ni votre passkey.",
+      "duration": "L’accès s’arrête après 30 jours, ou avant si vous la déconnectez dans Intégrations.",
+      "returnTo": "Vous retournerez ensuite sur {host}",
+      "invalidHint": "Retournez dans l’application et relancez la connexion.",
+      "manage": "Voir mes applications"
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "Parcourir le catalogue",
-          "description": "Rechercher des releases et lire leurs détails publics sur le tracker."
+          "description": "Rechercher des releases et lire leurs détails."
         },
         "download": {
-          "label": "Ouvrir les liens de téléchargement"
+          "label": "Obtenir les liens de téléchargement",
+          "description": "Des liens valables seulement dans un navigateur connecté à ce site."
         }
       },
       "uploads": {
         "read": {
-          "label": "Voir mes envois",
-          "description": "Lire l’état des releases que vous avez publiées."
+          "label": "Voir les envois du compte",
+          "description": "Y compris les releases qui attendent encore une validation."
         }
       }
     },
-    "groups": {
-      "releases": "Publications"
-    },
     "activity": {
-      "stats": "Statistiques des intégrations",
+      "stats": "Activité de l’API REST",
       "accounts": "Comptes",
       "journal": "Journal des requêtes",
       "search": "Rechercher des comptes",
@@ -93,26 +116,43 @@
       "blocked": "Bloqué",
       "unblock": "Débloquer",
       "block": "Bloquer",
-      "noAccounts": "Aucun compte d’intégration ne correspond.",
-      "retention": "Le journal affiche jusqu’à 1 000 requêtes des sept derniers jours.",
-      "noLogs": "Le journal est vide. Activez la journalisation dans la configuration pour recueillir les prochaines requêtes.",
-      "date": "Date",
-      "client": "Client",
+      "noAccounts": "Aucun compte ne porte ce nom.",
+      "retention": "Jusqu’à 1 000 requêtes des 7 derniers jours.",
+      "noLogs": "Le journal est vide. Activez-le dans la vue d’ensemble pour le remplir.",
+      "date": "Quand",
+      "client": "Application",
       "operation": "Opération",
       "result": "Résultat",
       "previous": "Précédent",
       "next": "Suivant",
       "confirmBlock": "Bloquer l’accès aux intégrations de {name} ? Ses connexions existantes seront refusées.",
       "confirmUnblock": "Rétablir l’accès aux intégrations de {name} ?",
-      "kind": {
-        "read": "Lectures",
-        "other": "Autres requêtes"
-      },
       "outcome": {
         "ok": "Acceptée",
         "error": "En échec",
-        "limited": "Quota atteint"
-      }
+        "limited": "Limite dépassée"
+      },
+      "requests": "Requêtes",
+      "activeAccounts": "Comptes actifs",
+      "average": "Réponse moyenne",
+      "overLimit": "Limite dépassée",
+      "errors": "Erreurs",
+      "period": "Totaux des comptes actifs ces 30 derniers jours",
+      "quiet": "Aucune requête pour l’instant. Les chiffres apparaîtront après le premier appel.",
+      "never": "Jamais",
+      "noneYet": "Aucun membre n’a encore connecté d’application.",
+      "duration": "Durée"
+    },
+    "tabs": {
+      "overview": "Vue d’ensemble",
+      "limits": "Limites",
+      "log": "Journal"
+    },
+    "operations": {
+      "search_catalog": "Recherche dans le catalogue",
+      "get_release": "Détails d’une release",
+      "get_release_download_link": "Lien de téléchargement",
+      "list_my_uploads": "Ses propres envois"
     }
   }
 }

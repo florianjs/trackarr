@@ -1,89 +1,112 @@
 {
   "mcp": {
     "docs": {
-      "api": "REST API documentation"
+      "api": "REST API documentation",
+      "clients": "Register an application"
     },
     "api": {
       "title": "REST API",
-      "description": "Versioned access for third-party tools.",
-      "endpoint": "REST API endpoint",
+      "description": "Third-party applications can read the tracker on behalf of members who approve them. They cannot publish, edit or delete anything.",
+      "endpoint": "API address",
       "status": {
-        "label": "Enable REST API",
-        "description": "The tracker refuses new REST calls when access is disabled."
+        "label": "Enable REST API"
       },
       "audience": {
-        "label": "Who can authorize tools",
-        "description": "Choose who can authorize REST API clients.",
-        "off": "Disabled",
+        "label": "Who can connect applications",
         "staff": "Staff only",
-        "members": "Members and staff"
+        "members": "Members and staff",
+        "staffHint": "Administrators and moderators. A good way to try it first.",
+        "membersHint": "Every member in good standing, for their own account."
       },
       "capabilities": {
-        "label": "Available capabilities",
-        "description": "Tools can only receive capabilities enabled here."
+        "label": "What applications can ask for",
+        "description": "Each member then chooses what to allow, application by application.",
+        "required": "Keep at least one permission on, or turn the API off."
       },
       "rateLimit": {
-        "label": "REST API request limit",
-        "description": "Authorized API applications share this account limit. Torznab has its own quota.",
+        "label": "Requests per member",
+        "description": "All the applications of a member share this limit. Torznab has its own.",
         "requests": "Total requests",
-        "requestsDescription": "Total requests across this account’s authorized clients."
+        "sentence": "{count} requests every {seconds} seconds",
+        "after": "Past that, the API refuses requests until the {seconds} seconds are over.",
+        "bounds": "Choose 1 to 1000 requests and 10 to 3600 seconds.",
+        "presets": "Common choices",
+        "perMinute": "{count} per minute"
       },
-      "logging": "Log API requests",
-      "loggingDescription": "Keep a bounded log of authenticated API requests for up to 7 days.",
+      "logging": "Keep a request log",
+      "loggingDescription": "Who called what and when, for up to 7 days. Searches are not recorded.",
       "saved": "REST API settings saved",
       "saveFailed": "Could not save REST API settings",
       "unavailable": "REST API settings are unavailable",
-      "needsConfiguration": "Configure the server origin and OAuth clients before enabling the REST API.",
-      "conflict": "The settings changed. Reload them before saving."
+      "needsConfiguration": "Three steps on the server, then you can turn it on here.",
+      "conflict": "The settings changed. Reload them before saving.",
+      "state": {
+        "on": "The REST API is on",
+        "off": "The REST API is off",
+        "setup": "The REST API is not set up yet"
+      },
+      "setup": {
+        "env": "Add these lines to the .env file of the server, with your own applications in the list.",
+        "key": "Give MCP_OAUTH_COOKIE_KEY a random value. This command prints one.",
+        "restart": "Recreate the app container so it reads the new values, then reload this page."
+      },
+      "clients": "Registered applications",
+      "noClients": "None yet: no application can connect. Add one to MCP_OAUTH_CLIENTS.",
+      "help": "Documentation"
     },
     "member": {
-      "description": "Find the REST endpoint and manage applications you have authorized.",
       "restUrl": "REST API address",
       "connections": "Connected applications",
       "connectionsTitle": "Connected applications",
-      "empty": "No application is connected to your account.",
+      "empty": "No connected application",
       "unavailable": "Application access is not available for your account.",
       "loadFailed": "Could not load your application connections",
       "lastUsed": "Last used {date}",
       "revoke": "Disconnect",
-      "revokeConfirm": "Disconnect this app from the API?",
+      "revokeConfirm": "Disconnect {name}? It loses access to your account right away.",
       "revoked": "Application disconnected",
-      "revokeFailed": "Could not disconnect this application"
+      "revokeFailed": "Could not disconnect this application",
+      "emptyHint": "When an application asks for access to your account, you approve it on this site and it appears here.",
+      "neverUsed": "Never used",
+      "period": "Connected on {from}, expires on {to}"
     },
     "consent": {
       "restTitle": "Connect an application",
-      "subtitle": "Choose which information this application can read. You can revoke this connection, which lasts up to 30 days.",
-      "client": "{name} requests access to your account on {site}.",
-      "access": "Requested access",
       "approve": "Allow access",
       "decline": "Decline",
-      "invalid": "This connection request is no longer valid.",
+      "invalid": "This request has expired",
       "failed": "Could not finish this connection request.",
       "sessionChanged": "Your session changed. Review the permissions again before continuing.",
-      "unavailable": "None of the requested permissions is available for this account."
+      "unavailable": "None of the requested permissions is available for this account.",
+      "heading": "{name} wants to connect to {site}",
+      "account": "With your account {name}",
+      "choose": "Choose what it can do",
+      "never": "It only reads. It never gets your password or your passkey.",
+      "duration": "Access ends after 30 days, or sooner if you disconnect it in Integrations.",
+      "returnTo": "You will then go back to {host}",
+      "invalidHint": "Go back to the application and start the connection again.",
+      "manage": "See my applications"
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "Browse the catalogue",
-          "description": "Search releases and read their public tracker details."
+          "description": "Search releases and read their details."
         },
         "download": {
-          "label": "Open tracker download links"
+          "label": "Get download links",
+          "description": "Links that only work in a browser signed in to this site."
         }
       },
       "uploads": {
         "read": {
-          "label": "View my uploads",
-          "description": "Read the state of releases you have uploaded."
+          "label": "See the uploads of the account",
+          "description": "Including releases still waiting for approval."
         }
       }
     },
-    "groups": {
-      "releases": "Releases"
-    },
     "activity": {
-      "stats": "Integration statistics",
+      "stats": "REST API activity",
       "accounts": "Accounts",
       "journal": "Request log",
       "search": "Search accounts",
@@ -93,26 +116,43 @@
       "blocked": "Blocked",
       "unblock": "Unblock",
       "block": "Block",
-      "noAccounts": "No integration accounts match.",
-      "retention": "The log shows up to 1,000 requests from the last 7 days.",
-      "noLogs": "The log is empty. Enable request logging in configuration to collect new entries.",
-      "date": "Date",
-      "client": "Client",
+      "noAccounts": "No account matches this name.",
+      "retention": "Up to 1,000 requests from the last 7 days.",
+      "noLogs": "The log is empty. Turn on the request log in Overview to fill it.",
+      "date": "When",
+      "client": "Application",
       "operation": "Operation",
       "result": "Result",
       "previous": "Previous",
       "next": "Next",
       "confirmBlock": "Block integration access for {name}? Existing connections will be denied.",
       "confirmUnblock": "Restore integration access for {name}?",
-      "kind": {
-        "read": "Reads",
-        "other": "Other requests"
-      },
       "outcome": {
         "ok": "Accepted",
         "error": "Failed",
-        "limited": "Rate limit reached"
-      }
+        "limited": "Over the limit"
+      },
+      "requests": "Requests",
+      "activeAccounts": "Active accounts",
+      "average": "Average response",
+      "overLimit": "Over the limit",
+      "errors": "Errors",
+      "period": "Totals of the accounts active in the last 30 days",
+      "quiet": "No request yet. Figures appear here after the first call.",
+      "never": "Never",
+      "noneYet": "No member has connected an application yet.",
+      "duration": "Duration"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "limits": "Limits",
+      "log": "Log"
+    },
+    "operations": {
+      "search_catalog": "Catalogue search",
+      "get_release": "Release details",
+      "get_release_download_link": "Download link",
+      "list_my_uploads": "Own uploads"
     }
   }
 }

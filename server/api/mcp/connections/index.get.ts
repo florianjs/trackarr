@@ -14,7 +14,7 @@ export default defineEventHandler(async event => {
     await mayUseMcp(event, event.context.authUser as AuthUserState, settings) && !await isMcpAccountBlocked(session.user.id);
   const rows = await db.select({
     id: table.id, clientId: table.clientId, surface: table.surface, scopes: table.scopes,
-    createdAt: table.createdAt, lastUsedAt: table.lastUsedAt,
+    createdAt: table.createdAt, lastUsedAt: table.lastUsedAt, expiresAt: table.expiresAt,
   }).from(table).where(and(eq(table.userId, session.user.id),
     eq(table.sessionVersion, session.sessionVersion ?? 0), gt(table.expiresAt, new Date())))
     .orderBy(desc(table.createdAt)).limit(10);

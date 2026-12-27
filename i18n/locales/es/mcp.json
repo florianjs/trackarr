@@ -1,89 +1,112 @@
 {
   "mcp": {
     "docs": {
-      "api": "Documentación de la API REST"
+      "api": "Documentación de la API REST",
+      "clients": "Registrar una aplicación"
     },
     "api": {
       "title": "API REST",
-      "description": "Acceso versionado para herramientas de terceros.",
-      "endpoint": "Punto de acceso API REST",
+      "description": "Las aplicaciones de terceros pueden leer el tracker en nombre de los miembros que las autorizan. No pueden publicar, modificar ni eliminar nada.",
+      "endpoint": "Dirección de la API",
       "status": {
-        "label": "Activar API REST",
-        "description": "El tracker rechaza las nuevas llamadas REST cuando el acceso está desactivado."
+        "label": "Activar API REST"
       },
       "audience": {
-        "label": "Quién puede autorizar herramientas",
-        "description": "Elige quién puede autorizar clientes de la API REST.",
-        "off": "Desactivada",
+        "label": "Quién puede conectar aplicaciones",
         "staff": "Solo equipo",
-        "members": "Miembros y equipo"
+        "members": "Miembros y equipo",
+        "staffHint": "Administradores y moderadores. Útil para una primera prueba.",
+        "membersHint": "Todos los miembros sin restricciones, para su propia cuenta."
       },
       "capabilities": {
-        "label": "Funciones disponibles",
-        "description": "Las herramientas solo reciben las funciones activadas aquí."
+        "label": "Qué pueden pedir las aplicaciones",
+        "description": "Después, cada miembro elige qué permite a cada aplicación.",
+        "required": "Deja al menos un permiso activo o desactiva la API."
       },
       "rateLimit": {
-        "label": "Límite de solicitudes API REST",
-        "description": "Las aplicaciones autorizadas comparten el límite de solicitudes de esta cuenta. Torznab tiene su propia cuota.",
+        "label": "Solicitudes por miembro",
+        "description": "Todas las aplicaciones de un miembro comparten este límite. Torznab tiene el suyo.",
         "requests": "Solicitudes totales",
-        "requestsDescription": "Total de solicitudes de los clientes autorizados en esta cuenta."
+        "sentence": "{count} solicitudes cada {seconds} segundos",
+        "after": "A partir de ahí, la API rechaza solicitudes hasta que pasen los {seconds} segundos.",
+        "bounds": "Elige entre 1 y 1000 solicitudes y entre 10 y 3600 segundos.",
+        "presets": "Opciones habituales",
+        "perMinute": "{count} por minuto"
       },
-      "logging": "Registrar solicitudes API",
-      "loggingDescription": "Conserva un registro limitado de solicitudes API autenticadas durante siete días como máximo.",
+      "logging": "Guardar un registro de solicitudes",
+      "loggingDescription": "Quién llamó a qué y cuándo, durante 7 días como máximo. Las búsquedas no se guardan.",
       "saved": "Configuración de API REST guardada",
       "saveFailed": "No se pudo guardar la configuración de API REST",
       "unavailable": "La configuración de API REST no está disponible",
-      "needsConfiguration": "Configura la dirección del servidor y clientes OAuth antes de activar la API REST.",
-      "conflict": "La configuración ha cambiado. Vuelve a cargarla antes de guardar."
+      "needsConfiguration": "Tres pasos en el servidor y luego podrás activarla aquí.",
+      "conflict": "La configuración ha cambiado. Vuelve a cargarla antes de guardar.",
+      "state": {
+        "on": "La API REST está activada",
+        "off": "La API REST está desactivada",
+        "setup": "La API REST aún no está configurada"
+      },
+      "setup": {
+        "env": "Añade estas líneas al archivo .env del servidor, con tus propias aplicaciones en la lista.",
+        "key": "Asigna un valor aleatorio a MCP_OAUTH_COOKIE_KEY. Este comando muestra uno.",
+        "restart": "Vuelve a crear el contenedor de la app para que lea los nuevos valores y recarga esta página."
+      },
+      "clients": "Aplicaciones registradas",
+      "noClients": "Ninguna: no se puede conectar ninguna aplicación. Añade una en MCP_OAUTH_CLIENTS.",
+      "help": "Documentación"
     },
     "member": {
-      "description": "Consulta la dirección de la API REST y administra las aplicaciones autorizadas.",
       "restUrl": "Dirección de la API REST",
       "connections": "Aplicaciones conectadas",
       "connectionsTitle": "Aplicaciones conectadas",
-      "empty": "No hay aplicaciones conectadas a tu cuenta.",
+      "empty": "Ninguna aplicación conectada",
       "unavailable": "El acceso de aplicaciones no está disponible para tu cuenta.",
       "loadFailed": "No se pudieron cargar las conexiones de aplicaciones",
-      "lastUsed": "Último uso {date}",
+      "lastUsed": "Último uso: {date}",
       "revoke": "Desconectar",
-      "revokeConfirm": "¿Desconectar esta aplicación de la API?",
+      "revokeConfirm": "¿Desconectar {name}? Perderá el acceso a tu cuenta de inmediato.",
       "revoked": "Aplicación desconectada",
-      "revokeFailed": "No se pudo desconectar la aplicación"
+      "revokeFailed": "No se pudo desconectar la aplicación",
+      "emptyHint": "Cuando una aplicación pide acceso a tu cuenta, la autorizas en este sitio y aparece aquí.",
+      "neverUsed": "Nunca usada",
+      "period": "Conectada el {from}, caduca el {to}"
     },
     "consent": {
       "restTitle": "Conectar una aplicación",
-      "subtitle": "Elige qué información puede leer la aplicación. Puedes revocar esta conexión, que dura hasta 30 días.",
-      "client": "{name} solicita acceso a tu cuenta en {site}.",
-      "access": "Acceso solicitado",
-      "approve": "Permitir acceso",
+      "approve": "Permitir el acceso",
       "decline": "Rechazar",
-      "invalid": "Esta solicitud de conexión ya no es válida.",
+      "invalid": "Esta solicitud ha caducado",
       "failed": "No se pudo completar esta solicitud de conexión.",
       "sessionChanged": "Tu sesión ha cambiado. Revisa los permisos de nuevo antes de continuar.",
-      "unavailable": "Ninguno de los permisos solicitados está disponible para esta cuenta."
+      "unavailable": "Ninguno de los permisos solicitados está disponible para esta cuenta.",
+      "heading": "{name} quiere conectarse a {site}",
+      "account": "Con tu cuenta {name}",
+      "choose": "Elige qué puede hacer",
+      "never": "Solo puede leer. Nunca obtiene tu contraseña ni tu passkey.",
+      "duration": "El acceso termina a los 30 días, o antes si la desconectas en Integraciones.",
+      "returnTo": "Después volverás a {host}",
+      "invalidHint": "Vuelve a la aplicación e inicia la conexión de nuevo.",
+      "manage": "Ver mis aplicaciones"
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "Explorar el catálogo",
-          "description": "Buscar releases y leer sus detalles públicos en el tracker."
+          "description": "Buscar releases y leer sus detalles."
         },
         "download": {
-          "label": "Abrir enlaces de descarga"
+          "label": "Obtener enlaces de descarga",
+          "description": "Enlaces que solo funcionan en un navegador con sesión iniciada en este sitio."
         }
       },
       "uploads": {
         "read": {
-          "label": "Ver mis envíos",
-          "description": "Leer el estado de las releases que has publicado."
+          "label": "Ver las subidas de la cuenta",
+          "description": "Incluidas las releases que aún esperan aprobación."
         }
       }
     },
-    "groups": {
-      "releases": "Publicaciones"
-    },
     "activity": {
-      "stats": "Estadísticas de integraciones",
+      "stats": "Actividad de la API REST",
       "accounts": "Cuentas",
       "journal": "Registro de solicitudes",
       "search": "Buscar cuentas",
@@ -93,26 +116,43 @@
       "blocked": "Bloqueado",
       "unblock": "Desbloquear",
       "block": "Bloquear",
-      "noAccounts": "No se encontraron cuentas de integración.",
-      "retention": "El registro muestra hasta 1000 solicitudes de los últimos siete días.",
-      "noLogs": "El registro está vacío. Activa el registro en la configuración para guardar nuevas solicitudes.",
-      "date": "Fecha",
-      "client": "Cliente",
+      "noAccounts": "Ninguna cuenta coincide con ese nombre.",
+      "retention": "Hasta 1000 solicitudes de los últimos 7 días.",
+      "noLogs": "El registro está vacío. Actívalo en el resumen para llenarlo.",
+      "date": "Cuándo",
+      "client": "Aplicación",
       "operation": "Operación",
       "result": "Resultado",
       "previous": "Anterior",
       "next": "Siguiente",
       "confirmBlock": "¿Bloquear el acceso a las integraciones de {name}? Se denegarán las conexiones existentes.",
       "confirmUnblock": "¿Restablecer el acceso a las integraciones de {name}?",
-      "kind": {
-        "read": "Lecturas",
-        "other": "Otras solicitudes"
-      },
       "outcome": {
         "ok": "Aceptada",
         "error": "Fallida",
-        "limited": "Límite alcanzado"
-      }
+        "limited": "Límite superado"
+      },
+      "requests": "Solicitudes",
+      "activeAccounts": "Cuentas activas",
+      "average": "Respuesta media",
+      "overLimit": "Límite superado",
+      "errors": "Errores",
+      "period": "Totales de las cuentas activas en los últimos 30 días",
+      "quiet": "Aún no hay solicitudes. Las cifras aparecerán tras la primera llamada.",
+      "never": "Nunca",
+      "noneYet": "Ningún miembro ha conectado todavía una aplicación.",
+      "duration": "Duración"
+    },
+    "tabs": {
+      "overview": "Resumen",
+      "limits": "Límites",
+      "log": "Registro"
+    },
+    "operations": {
+      "search_catalog": "Búsqueda en el catálogo",
+      "get_release": "Detalles de una release",
+      "get_release_download_link": "Enlace de descarga",
+      "list_my_uploads": "Subidas propias"
     }
   }
 }
