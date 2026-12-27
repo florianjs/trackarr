@@ -1,9 +1,9 @@
 <template>
-  <div class="flex flex-col md:flex-row gap-8">
+  <div class="flex flex-col md:flex-row gap-6 md:gap-8">
     <!-- Sidebar -->
     <aside class="w-full md:w-64 flex-shrink-0">
-      <div class="sticky top-24 space-y-1">
-        <div class="px-3 mb-4">
+      <div class="md:sticky md:top-24 space-y-1">
+        <div class="hidden md:block px-3 mb-4">
           <h2
             class="text-xs font-bold text-text-muted"
           >
@@ -11,16 +11,18 @@
           </h2>
         </div>
 
-        <nav class="space-y-1">
+        <!-- Small screens: one row that scrolls sideways, so each page starts with its content -->
+        <nav ref="menu" :aria-label="t('mod.layout.title')" class="flex gap-1 overflow-x-auto -mx-4 px-4 pb-1 sm:-mx-6 sm:px-6 md:block md:space-y-1 md:mx-0 md:p-0">
           <NuxtLink
             v-for="item in menuItems"
             :key="item.path"
             :to="item.path"
-            class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors"
+            class="flex shrink-0 items-center gap-2 md:gap-3 px-3 py-2 max-md:min-h-[44px] whitespace-nowrap border text-sm font-medium rounded-md transition-colors"
+            :aria-current="$route.path === item.path ? 'page' : undefined"
             :class="[
               $route.path === item.path
-                ? 'bg-bg-secondary text-text-primary border border-border'
-                : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary/50',
+                ? 'bg-bg-secondary text-text-primary border-border'
+                : 'border-transparent text-text-muted hover:text-text-primary hover:bg-bg-secondary/50',
             ]"
           >
             <Icon :name="item.icon" class="w-4 h-4" />
@@ -101,6 +103,15 @@ const menuItems = computed(() => [
     description: t('safeguards.modNav.description'),
   },
 ]);
+
+const menu = ref<HTMLElement | null>(null);
+function showCurrent() {
+  const nav = menu.value;
+  const link = nav?.querySelector<HTMLElement>('[aria-current]');
+  if (nav && link) nav.scrollLeft += link.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - link.offsetWidth) / 2;
+}
+onMounted(showCurrent);
+watch(() => route.path, showCurrent, { flush: 'post' });
 
 const currentItem = computed(
   () => menuItems.value.find((item) => item.path === route.path) || menuItems.value[0]

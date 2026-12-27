@@ -250,7 +250,8 @@ async function copyId(id: string) {
   .access fieldset { align-items:stretch; flex-direction:column; gap:14px }
   .access label { justify-content:space-between }
   .card-header { flex-wrap:wrap }
-  .search { flex-basis:100% }
+  .search { flex-basis:140px }
+  .search:has(~ select) { flex-basis:100% }
   .card-header select { flex:1 }
 }
 </style>
