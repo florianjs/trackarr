@@ -19,6 +19,7 @@ import {
   DEFAULT_FOOTER_LINKS,
   parseFooterIconSize,
   parseFooterLinks,
+  refreshExpiredInvites,
   type FooterLink,
 } from '../../shared/utils/footerLinks';
 import {
@@ -742,7 +743,8 @@ export async function getFooterLinks(): Promise<FooterLink[]> {
   const value = await getSetting(SETTINGS_KEYS.FOOTER_LINKS);
   if (value === null) return DEFAULT_FOOTER_LINKS;
   try {
-    return parseFooterLinks(JSON.parse(value)) ?? DEFAULT_FOOTER_LINKS;
+    const links = parseFooterLinks(JSON.parse(value));
+    return links ? refreshExpiredInvites(links) : DEFAULT_FOOTER_LINKS;
   } catch {
     return DEFAULT_FOOTER_LINKS;
   }

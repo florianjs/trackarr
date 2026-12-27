@@ -112,7 +112,7 @@ export default defineConfig({
     ],
     socialLinks: [
       { icon: 'github', link: TRACKARR_REPOSITORY },
-      { icon: 'discord', link: 'https://discord.gg/bbbkCPkdRk' },
+      { icon: 'discord', link: 'https://discord.gg/pC5J6aPmsU' },
     ],
     footer: { message: 'Trackarr · MIT License' },
     search: { provider: 'local' },
