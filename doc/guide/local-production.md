@@ -72,6 +72,10 @@ docker compose -f docker-compose.local.yml --env-file .env.local-prod down
 docker compose -f docker-compose.local.yml --env-file .env.local-prod restart
 ```
 
+A restart does not apply changes made in `.env.local-prod`: run the same command with `up -d` instead of `restart`. Only the variables that `docker-compose.local.yml` passes to a container are applied, such as `TELEGRAM_BOT_TOKEN`. Add any other one to its `environment` section first.
+
+Do not change `DB_USER`, `DB_PASSWORD` or `DB_NAME` this way: PostgreSQL keeps the values of its first start in its volume. `DATABASE_URL` and `REDIS_URL` are built by the Compose file, so editing them has no effect.
+
 **Open Database (PSQL):**
 
 ```bash

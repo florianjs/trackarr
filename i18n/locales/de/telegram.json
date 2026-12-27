@@ -4,7 +4,7 @@
     "on": "An",
     "off": "Aus",
     "hint": "Veröffentlicht jeden neuen Torrent etwa eine Minute nach seiner Freigabe in Ihrem Telegram-Kanal.",
-    "noToken": "Tragen Sie das Token Ihres Bots als {name} in die Konfigurationsdatei des Servers ein und starten Sie Trackarr neu.",
+    "noToken": "Tragen Sie das Token Ihres Bots als {name} in die Konfigurationsdatei des Servers ein. Mit Docker erstellen Sie danach den App-Container mit docker compose up -d und Ihren üblichen Optionen neu: Ein einfacher Neustart reicht nicht. Ohne Docker starten Sie Trackarr neu.",
     "channel": "Kanal",
     "channelHint": "Name eines öffentlichen Kanals oder numerische ID eines privaten (beginnt mit -100). Der Bot muss Administrator des Kanals sein.",
     "badChannel": "Das ist kein gültiger Kanalname und keine gültige ID.",

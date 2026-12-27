@@ -4,7 +4,7 @@
     "on": "On",
     "off": "Off",
     "hint": "Posts each new torrent in your Telegram channel, within about a minute of its publication.",
-    "noToken": "Add your bot's token as {name} in the server settings file, then restart Trackarr.",
+    "noToken": "Add your bot's token as {name} in the server settings file. With Docker, then recreate the app container with docker compose up -d and your usual options: a simple restart is not enough. Without Docker, restart Trackarr.",
     "channel": "Channel",
     "channelHint": "Name of a public channel, or numeric ID of a private one (it starts with -100). The bot must be an administrator of the channel.",
     "badChannel": "This is not a valid channel name or ID.",
