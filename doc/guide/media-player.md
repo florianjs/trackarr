@@ -7,6 +7,10 @@ Members can play audio and video on a torrent page, without downloading the rele
   <img src="/player-intro.gif" width="960" height="400" alt="Trackarr intro: a lighthouse under a full moon, with the arms of the Kraken rising from the sea." style="width: 100%; height: auto; border-radius: 12px;">
 </picture>
 
+::: tip Try it now
+Create an account on the [live demo](https://trackarr.florianargaud.com/), then open [ALMA and Chajnantor](https://trackarr.florianargaud.com/torrents/c013a5877cf7908aca5c9a6ed2489744b1e930a9) and select **Media player**. The film is by ESO, under CC BY 4.0, and costs nothing in ratio.
+:::
+
 ## Play a release
 
 1. Open an approved release and select **Media player**, next to **Download**. The player takes the place of the banner.

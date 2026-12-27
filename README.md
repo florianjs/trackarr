@@ -91,6 +91,8 @@ Private messages, forum, shoutbox, comments and bounties.
 
 Watch or listen on the torrent page, streamed from the seeders without downloading first. Choose audio tracks and subtitles, jump anywhere, or cast to another screen. Staff decide what playback costs in ratio, from nothing to the full amount. [How it works](https://florianjs.github.io/trackarr/guide/media-player)
 
+**[▶ Try it on the live demo](https://trackarr.florianargaud.com/torrents/c013a5877cf7908aca5c9a6ed2489744b1e930a9)**: create an account, then play the film at the top of the home page.
+
 <img src="doc/public/screens/player.webp" width="100%" alt="Media player on a torrent page, with its controls over the picture and subtitles on">
 
 <br>
