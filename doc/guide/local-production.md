@@ -72,6 +72,8 @@ docker compose -f docker-compose.local.yml --env-file .env.local-prod down
 docker compose -f docker-compose.local.yml --env-file .env.local-prod restart
 ```
 
+A restart does not apply changes made in `.env.local-prod`. Run the same command with `up -d` instead of `restart` for that.
+
 **Open Database (PSQL):**
 
 ```bash
