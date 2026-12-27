@@ -1,5 +1,11 @@
 {
   "mcp": {
+    "docs": {
+      "api": "REST-API-Dokumentation",
+      "cli": "CLI einrichten und automatisieren",
+      "legacy": "Bisheriger Schlüssel",
+      "login": "Wenn die REST-API aktiviert ist, autorisieren Sie die CLI einmal über den angezeigten Browserlink."
+    },
     "admin": {
       "title": "MCP-Zugriff",
       "description": "Erlaube zugelassenen Agenten, sich mit den Rechten jedes Mitglieds zu verbinden.",
@@ -27,7 +33,7 @@
       "saved": "MCP-Einstellungen gespeichert",
       "saveFailed": "MCP-Einstellungen konnten nicht gespeichert werden",
       "unavailable": "MCP-Einstellungen sind nicht verfügbar",
-      "needsConfiguration": "Konfiguriere die Serveradresse und die OAuth-Clients, um MCP bereitzustellen.",
+      "needsConfiguration": "Konfigurieren Sie den OAuth-Ursprung und das Cookie-Geheimnis, bevor Sie die REST-API aktivieren.",
       "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu.",
       "logging": "MCP-Anfragen protokollieren",
       "loggingDescription": "Speichert authentifizierte Anfragen bis zu sieben Tage in einem begrenzten Protokoll."
@@ -62,7 +68,26 @@
       "failed": "Diese Verbindungsanfrage konnte nicht abgeschlossen werden.",
       "unavailable": "Keine der angeforderten Berechtigungen ist für dieses Konto verfügbar."
     },
+    "device": {
+      "input": { "title": "Trackarr upload verbinden", "body": "Gib den von Trackarr upload angezeigten Code ein.", "error": "Der Code ist ungültig, abgelaufen oder bereits verwendet. Prüfe das Terminal und versuche es erneut.", "submit": "Weiter", "hint": "Damit wird das Terminal autorisiert. Es erhält weder dein Passwort noch deinen tk_-Schlüssel." },
+      "confirm": { "title": "Verbindung bestätigen", "body": "{name} bittet um Zugriff.", "match": "Der Code muss mit dem im Terminal angezeigten Code übereinstimmen.", "code": "Bestätigungscode", "submit": "Weiter", "abort": "Ablehnen" },
+      "success": { "title": "Verbindung autorisiert", "body": "{name} kann jetzt fortfahren. Du kannst diese Seite schließen und zum Terminal zurückkehren." }
+    },
     "scopes": {
+      "import": {
+        "prepare": {
+          "label": "Meine persönliche Announce-URL und Importeinstellungen lesen"
+        },
+        "match": {
+          "label": "Torrents für Cross-Seeding vergleichen"
+        },
+        "download": {
+          "label": "Personalisierte .torrent-Dateien herunterladen"
+        },
+        "metadata": {
+          "label": "Metadaten für den Import suchen"
+        }
+      },
       "catalog": {
         "read": {
           "label": "Katalog durchsuchen",
@@ -168,6 +193,7 @@
       }
     },
     "groups": {
+      "import": "Importwerkzeuge",
       "releases": "Releases und Merkliste",
       "community": "Forum und Meldungen",
       "messages": "Nachrichten und Shoutbox",

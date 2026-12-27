@@ -11,6 +11,9 @@
         <Icon :name="tab.icon" />{{ t(tab.label) }}
       </NuxtLink>
     </nav>
+    <a :href="REST_API_DOCS" class="inline-flex items-center gap-2 text-sm text-text-secondary hover:underline">
+      <Icon name="ph:book-open" aria-hidden="true" />{{ t('mcp.docs.api') }}
+    </a>
 
     <AdminMcpActivity v-if="selected === 'config' || selected === 'accounts' || selected === 'logs'" :panel="selected" />
 
@@ -99,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { REST_API_DOCS } from '~~/shared/utils/integrationDocs';
 import { MCP_AUDIENCES, MCP_SCOPES } from '~~/shared/utils/mcp';
 import { apiRestAdminTabs } from '~/composables/useAdminNavigation';
 import type { ApiRateLimitDraft } from './ApiRateLimits.vue';

@@ -1,3 +1,4 @@
+import type { ImportConnection } from './connection';
 import { connectQbit } from './qbittorrent';
 import { createSeedDraft, type SeedCategory } from '../../shared/utils/release/seedDraft';
 import type { DescriptionLanguage } from '../../shared/utils/release/labels';
@@ -26,7 +27,7 @@ export async function* files(path: string, out?: string): AsyncGenerator<SeedInp
 }
 
 export async function runSeeds(options: {
-  base: string; key: string; source: string; budget: number; mode: SeedMode;
+  connection: ImportConnection; source: string; budget: number; mode: SeedMode;
   path: string; out?: string; categoryId?: string; tags: string[];
   categories: SeedCategory[]; lang: DescriptionLanguage; tmdb: boolean; qbittorrent: boolean;
   catalogOnly: boolean; dryRun: boolean; onlyMatches: boolean; yes: boolean;
@@ -40,7 +41,8 @@ export async function runSeeds(options: {
   const showThrottle = (seconds: number) => {
     if (seconds) console.error(`Rate limit, waiting ${seconds}s`);
   };
-  const client = new SeedClient(options.mode, options.source, options.budget, options.base, options.key, false, showThrottle);
+  const { base, key, rest } = options.connection;
+  const client = new SeedClient(options.mode, options.source, options.budget, base, key, false, showThrottle, rest);
   const signal = new AbortController().signal;
   const qb = options.qbittorrent && !options.dryRun
     ? await connectQbit(process.env.QBITTORRENT_URL || 'http://127.0.0.1:8080',

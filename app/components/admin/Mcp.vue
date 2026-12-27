@@ -29,6 +29,7 @@
           <input :value="settings.endpoint" readonly class="input w-full font-mono text-sm" :aria-label="t('mcp.member.url')" />
         </SettingsGroup>
         <p class="text-xs text-text-muted">{{ t('mcp.mcp.usesApi') }}</p>
+        <a :href="REST_API_DOCS" class="inline-block text-sm text-text-secondary underline">{{ t('mcp.docs.api') }}</a>
         <button type="button" class="btn btn-primary w-full" :disabled="saving || !changed" @click="save">
           {{ saving ? t('common.saving') : t('common.saveChanges') }}
         </button>
@@ -41,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import { REST_API_DOCS } from '~~/shared/utils/integrationDocs';
 type Settings = { apiEnabled: boolean; mcpEnabled: boolean; legacyImportEnabled: boolean; audience: string; scopes: string[]; requestLimit: number; writeLimit: number; windowSeconds: number; enableLogging: boolean };
 type SettingsView = { settings: Settings; revision: string; configured: boolean; endpoint: string | null; restEndpoint: string | null };
 

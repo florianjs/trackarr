@@ -6,6 +6,8 @@ import { appendReleaseOperations } from './releaseOperations';
 import { appendForumOperations } from './forumOperations';
 import { appendMemberOperations } from './memberOperations';
 import { appendStaffOperations } from './staffOperations';
+import { appendImportOperations } from './importOperations';
+import type { ApiSurface } from '../mcp/access';
 
 export type RestOperationKind = 'read' | 'write';
 export type RestOperationAnnotations = {
@@ -19,6 +21,7 @@ export interface RestOperation {
   inputSchema: z.ZodType;
   annotations: RestOperationAnnotations;
   kind: RestOperationKind;
+  resourceOnly?: true;
   run(input: unknown): Promise<unknown>;
 }
 export type RestOperationMap = Map<string, RestOperation>;
@@ -60,6 +63,7 @@ export function createRestOperations(
   userId: string,
   origin: string,
   invoke: RestOperationInvoker,
+  surface: ApiSurface = 'mcp',
 ): RestOperationMap {
   const { operations, add } = operationMap();
   const hasScope = (scope: string) => scopes.includes(scope);
@@ -100,5 +104,6 @@ export function createRestOperations(
   appendForumOperations(add, hasScope, invoke);
   appendMemberOperations(add, hasScope, invoke, userId);
   appendStaffOperations(add, hasScope, invoke);
+  if (surface === 'rest') appendImportOperations(add, hasScope, invoke, origin);
   return operations;
 }

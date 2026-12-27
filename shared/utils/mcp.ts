@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
+export const CLI_IMPORT_SCOPES = ['import.prepare', 'import.match', 'import.download', 'import.metadata', 'uploads.create'] as const;
+
+export function isRestImportScope(scope: string) {
+  return scope.startsWith('import.');
+}
+
 export const MCP_GROUPS = [
   { id: 'releases', scopes: ['catalog.read', 'catalog.download', 'uploads.read', 'uploads.create', 'uploads.edit', 'catalog.comment', 'watchlist.read', 'watchlist.write'] },
+  { id: 'import', scopes: ['import.prepare', 'import.match', 'import.download', 'import.metadata'] },
   { id: 'community', scopes: ['forum.read', 'forum.topic.create', 'forum.reply.create', 'forum.edit', 'community.report'] },
   { id: 'messages', scopes: ['messages.read', 'messages.send', 'shoutbox.read', 'shoutbox.write'] },
   { id: 'account', scopes: ['account.read', 'account.edit'] },

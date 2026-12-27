@@ -1,5 +1,11 @@
 {
   "mcp": {
+    "docs": {
+      "api": "REST API のドキュメント",
+      "cli": "CLI の設定と自動化",
+      "legacy": "従来のキー",
+      "login": "REST API が有効な場合は、CLI が表示するリンクを開いて一度認可してください。"
+    },
     "admin": {
       "title": "MCP アクセス",
       "description": "承認済みエージェントが、各メンバー固有の権限で接続できるようにします。",
@@ -27,7 +33,7 @@
       "saved": "MCP 設定を保存しました",
       "saveFailed": "MCP 設定を保存できませんでした",
       "unavailable": "MCP 設定は利用できません",
-      "needsConfiguration": "MCP を利用するには、サーバーのアドレスと OAuth クライアントを設定してください。",
+      "needsConfiguration": "REST API を有効にする前に、OAuth のオリジンと Cookie シークレットを設定してください。",
       "conflict": "設定が変更されました。保存する前に再読み込みしてください。",
       "logging": "MCP リクエストを記録する",
       "loggingDescription": "認証済みリクエストを最大7日間、件数を制限して記録します。"
@@ -76,7 +82,26 @@
       "failed": "この接続リクエストを完了できませんでした。",
       "unavailable": "このアカウントで利用できる権限は要求されていません。"
     },
+    "device": {
+      "input": { "title": "Trackarr upload を接続", "body": "Trackarr upload に表示されたコードを入力してください。", "error": "コードが無効、期限切れ、または使用済みです。ターミナルを確認してもう一度試してください。", "submit": "続ける", "hint": "この操作でターミナルを認可します。パスワードや tk_ キーがターミナルに渡ることはありません。" },
+      "confirm": { "title": "接続を確認", "body": "{name} がアクセスを求めています。", "match": "コードはターミナルに表示されたものと一致している必要があります。", "code": "確認コード", "submit": "続ける", "abort": "拒否" },
+      "success": { "title": "接続を認可しました", "body": "{name} は続行できます。このページを閉じてターミナルに戻ってください。" }
+    },
     "scopes": {
+      "import": {
+        "prepare": {
+          "label": "個人用アナウンス URL とインポート設定を読み取る"
+        },
+        "match": {
+          "label": "クロスシード用にトレントを比較する"
+        },
+        "download": {
+          "label": "個人用 .torrent ファイルをダウンロードする"
+        },
+        "metadata": {
+          "label": "インポート用のメタデータを検索する"
+        }
+      },
       "catalog": {
         "read": {
           "label": "カタログを閲覧",
@@ -182,6 +207,7 @@
       }
     },
     "groups": {
+      "import": "インポートツール",
       "releases": "リリースとウォッチリスト",
       "community": "フォーラムと通報",
       "messages": "メッセージとチャット",

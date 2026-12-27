@@ -193,6 +193,7 @@ paths:
                       description: Optional repeated WebP files of up to 1 MiB each.
                       items: { type: string, format: binary, contentMediaType: image/webp }
                     tagIds: { type: string, description: JSON array of at most 20 tag UUIDs. }
+                    seedImport: { type: string, enum: ['true', 'false'], description: Restore a sanitized private export. }
             encoding:
               torrent: { contentType: application/x-bittorrent }
               screenshot: { contentType: image/webp }
@@ -209,6 +210,7 @@ paths:
                       type: array
                       maxItems: 12
                       items: { type: string, contentEncoding: base64, contentMediaType: image/webp }
+                    seedImport: { type: boolean, default: false }
                     tagIds:
                       type: array
                       maxItems: 20
@@ -221,6 +223,153 @@ paths:
         '413': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Limited' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/config:
+    get:
+      operationId: importConfig
+      summary: Read personal import configuration
+      security:
+        - restOAuth: [import.prepare]
+      responses:
+        '200':
+          description: Configuration containing the member’s personal announce URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [siteName, announceUrl, source, tmdbEnabled, importPerMinute, categories, tags, capabilities]
+                    properties:
+                      siteName: { type: string }
+                      announceUrl: { type: string, format: uri }
+                      source: { type: string }
+                      tmdbEnabled: { type: boolean }
+                      importPerMinute: { type: integer, minimum: 1 }
+                      categories:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, name]
+                          properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                            parentId: { type: [string, 'null'] }
+                            slug: { type: string }
+                            newznabId: { type: [integer, 'null'] }
+                      tags:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, name]
+                          properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                      capabilities:
+                        type: object
+                        required: [match, download, metadata, publish]
+                        properties:
+                          match: { type: boolean }
+                          download: { type: boolean }
+                          metadata: { type: boolean }
+                          publish: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/matches:
+    post:
+      operationId: matchImportTorrents
+      summary: Compare exports by v1 hash or content fingerprint
+      description: This comparison consumes the read budget.
+      security:
+        - restOAuth: [import.match]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [hashes, fingerprints]
+              properties:
+                hashes:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: { type: string, pattern: '^[a-f0-9]{40}$' }
+                fingerprints:
+                  type: array
+                  maxItems: 200
+                  items: { type: string, pattern: '^[a-f0-9]{64}$' }
+      responses:
+        '200':
+          description: Visible exact matches and compatible fingerprint matches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [hash, fingerprint, approved]
+                      properties:
+                        hash: { $ref: '#/components/schemas/Hash' }
+                        fingerprint: { type: [string, 'null'], pattern: '^[a-f0-9]{64}$' }
+                        approved: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/tmdb/search:
+    get:
+      operationId: searchImportMetadata
+      summary: Search configured TMDb metadata for imports
+      security:
+        - restOAuth: [import.metadata]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: language
+          in: query
+          schema: { type: string, pattern: '^[a-z]{2}(-[A-Z]{2})?$', default: en-US }
+      responses:
+        '200':
+          description: Matching titles, without image paths or credentials.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/torrents/{hash}:
+    get:
+      operationId: downloadImportTorrent
+      summary: Download a personalized torrent for cross-seeding
+      security:
+        - restOAuth: [import.download]
+      parameters:
+        - $ref: '#/components/parameters/Hash'
+      responses:
+        '200':
+          description: Binary torrent with the member’s primary announce URL.
+          content:
+            application/x-bittorrent:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     restOAuth:
@@ -241,6 +390,10 @@ components:
             uploads.read: List own uploads
             uploads.create: Publish a release
             uploads.edit: Edit own releases and tags
+            import.prepare: Read personal announce URL and import settings
+            import.match: Compare torrents by hash or fingerprint
+            import.download: Download personalized torrent files
+            import.metadata: Search metadata and request a preset poster
             watchlist.read: View the release watchlist
             watchlist.write: Change the release watchlist
             forum.read: Read forum topics and categories
@@ -304,6 +457,7 @@ components:
         tmdbId: { type: [string, number], maxLength: 200 }
         tvdbId: { type: [string, number], maxLength: 200 }
         versionOf: { $ref: '#/components/schemas/Hash' }
+        tmdbPosterKind: { type: string, enum: [movie, tv], description: Requires seed import mode and the import.metadata scope. }
     Error:
       type: object
       properties:

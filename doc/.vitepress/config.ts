@@ -101,6 +101,7 @@ export default defineConfig({
         '/reference/api': 'API overview',
         '/reference/rest-v1': 'REST API v1 reference',
         '/integrations/rest-auth': 'API authentication',
+        '/integrations/rest-cli': 'Upload CLI and OAuth',
         '/reference/env': 'Environment variables',
         troubleshooting: 'Troubleshooting',
         roadmap: 'Roadmap',

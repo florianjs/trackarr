@@ -80,6 +80,31 @@ The REST HTTP body limit is 11 MiB for multipart and 1 MiB for JSON. MCP accepts
 
 A named upload returns 201 for a new release and 200 when a visible matching release already exists. The action route returns 200 with the same payload. This payload, inside the outer `data` envelope, contains `success`, `created`, `message` and its own `data` with the release `id`, `infoHash`, `name` and `size`. A newly created release also includes fields such as `isApproved` and `madePrivate`. A concurrent publication can return 409. Check the catalogue or your uploads before retrying.
 
+## Import routes
+
+The [upload CLI](../integrations/rest-cli.md) uses these dedicated REST routes
+with the same OAuth account quota. They are separate from the generic action
+catalogue and MCP tools. A client requests the import permissions explicitly.
+
+| Method and path | Permission | Result |
+| --- | --- | --- |
+| `GET /api/v1/import/config` | `import.prepare` | `data` with site name, personal `announceUrl`, source tag, import pacing, categories, tags, TMDb status and allowed import capabilities. |
+| `POST /api/v1/import/matches` | `import.match` | `data` array of matches with `hash`, `approved` and `fingerprint` (null for exact matches). |
+| `GET /api/v1/import/tmdb/search` | `import.metadata` | `data` array of matches from configured TMDb. Pass `q` and optionally `language`. |
+| `GET /api/v1/import/torrents/{hash}` | `import.download` | Binary `application/x-bittorrent` with the member’s primary announce URL. |
+
+Comparison accepts a JSON object with `hashes` (1–200 lowercase v1 hex hashes)
+and `fingerprints` (0–200 lowercase 64-digit content fingerprints). Comparison
+counts as a read despite its POST method. Torrent download can include an own
+pending release if the site permits access. Never share configuration responses
+or downloaded personal torrent files in logs.
+
+On publication, send `seedImport: true` in JSON or the literal `true` in
+multipart when restoring a sanitized private export. This mode checks the
+export format and excludes screenshots. With the `import.metadata` scope,
+`tmdbPosterKind` may be `movie` or `tv` when `tmdbId` is set and a poster was
+selected. Bulk publication consumes the normal write quota.
+
 ## Actions and permissions
 
 Call any available entry as `POST /api/v1/actions/{name}`. The following tables describe the inputs most clients need to supply. Optional filters, field lengths, nullability and pagination defaults are specified by the connection’s `inputSchema`. UUIDs and info hashes are different identifiers. Use the identifier shown in the action schema.

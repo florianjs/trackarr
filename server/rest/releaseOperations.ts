@@ -65,9 +65,17 @@ export function appendReleaseOperations(
         tmdbId: z.union([z.string().max(200), z.number()]).optional(),
         tvdbId: z.union([z.string().max(200), z.number()]).optional(),
         versionOf: hash.optional(),
+        seedImport: z.boolean().default(false),
+        tmdbPosterKind: z.enum(['movie', 'tv']).optional(),
       }),
       annotations: write,
-      async run({ torrentBase64, screenshotsBase64, categoryId, name, description, tagIds, imdbId, tmdbId, tvdbId, versionOf }) {
+      async run({
+        torrentBase64, screenshotsBase64, categoryId, name, description, tagIds,
+        imdbId, tmdbId, tvdbId, versionOf, seedImport, tmdbPosterKind,
+      }) {
+        if (tmdbPosterKind && (!seedImport || !hasScope('import.metadata'))) {
+          throw createError({ statusCode: 403, message: 'Import metadata permission required for an imported poster' });
+        }
         const torrent = decodeUploadFile(torrentBase64, MAX_TORRENT_BYTES, 'torrent');
         const form = new FormData();
         form.set('torrent', new Blob([torrent], { type: 'application/x-bittorrent' }), 'release.torrent');
@@ -83,7 +91,8 @@ export function appendReleaseOperations(
         if (tmdbId !== undefined) form.set('tmdbId', String(tmdbId));
         if (tvdbId !== undefined) form.set('tvdbId', String(tvdbId));
         if (versionOf) form.set('versionOf', versionOf);
-        return publicValue(await invoke(upload, { method: 'POST', body: form }));
+        if (tmdbPosterKind) form.set('tmdbPosterKind', tmdbPosterKind);
+        return publicValue(await invoke(upload, { method: 'POST', body: form, seedImport }));
       },
     });
   if (hasScope('uploads.edit')) {

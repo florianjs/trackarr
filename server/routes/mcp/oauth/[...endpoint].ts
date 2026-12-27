@@ -9,10 +9,13 @@ export default defineEventHandler(async event => {
   const path = event.path.split('?')[0]!.slice(MCP_ISSUER_PATH.length);
   const authorization = event.method === 'GET' && /^\/auth(?:\/[A-Za-z0-9_-]{20,128})?$/.test(path);
   const token = event.method === 'POST' && (path === '/token' || path === '/token/revocation');
+  const deviceAuthorization = event.method === 'POST' && path === '/device/auth';
+  const deviceVerification = (event.method === 'GET' && /^\/device(?:\/[A-Za-z0-9_-]{20,128})?$/.test(path)) ||
+    (event.method === 'POST' && path === '/device');
   const endSessionConfirm = event.method === 'POST' && path === '/session/end/confirm';
-  if (!authorization && !token && !endSessionConfirm) throw createError({ statusCode: 404, message: 'OAuth route not found' });
+  if (!authorization && !token && !deviceAuthorization && !deviceVerification && !endSessionConfirm) throw createError({ statusCode: 404, message: 'OAuth route not found' });
   if (event.path.length > 8192) throw createError({ statusCode: 414, message: 'OAuth URL too long' });
-  if (token || endSessionConfirm) {
+  if (token || deviceAuthorization || endSessionConfirm || event.method === 'POST' && path === '/device') {
     const length = getHeader(event, 'content-length') ?? '';
     if (!/^\d+$/.test(length)) throw createError({ statusCode: 411, message: 'Content-Length required' });
     if (Number(length) > 8192) throw createError({ statusCode: 413, message: 'OAuth request too large' });

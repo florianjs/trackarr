@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import bencode from 'bencode';
 import sharp from 'sharp';
+import { runUploadCliSmoke } from './upload-cli.mjs';
 
 // No listener is required. The test stops at the client's OAuth redirect.
 export const MCP_TEST_CALLBACK = 'http://127.0.0.1:44997/callback';
@@ -302,5 +303,6 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   const tagSchema = actions.find(action => action.name === 'set_my_release_tags')?.inputSchema;
   assert.ok(tagSchema?.required.includes('tagIds'), 'A tag update must explicitly allow removal');
   assert.deepEqual(actions.map(({ name, kind }) => [name, kind]).sort(), documented);
-  console.log('REST + MCP smoke passed: OAuth audiences, refresh and revocation, shared quotas, legacy and REST uploads, cross-seed lookup, personal download and documented actions.');
+  await runUploadCliSmoke(base, member, admin, configure);
+  console.log('REST + MCP + upload CLI smoke passed: OAuth audiences, refresh and revocation, shared quotas, legacy and REST uploads, cross-seed lookup, personal download and documented actions.');
 }

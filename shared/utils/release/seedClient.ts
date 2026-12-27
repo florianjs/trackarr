@@ -1,8 +1,12 @@
 import { suggestSeedTitle, type SeedDraft, type SeedTitle } from './seedDraft';
 import { findSeedMatch, prepareSeed, type SeedMatch, type SeedMode, type SeedPreview } from './crossSeed';
 
+export interface SeedRestClient {
+  request(path: string, init?: RequestInit): Promise<Response>;
+}
+
 export class SeedRequestError extends Error {
-  constructor(public status: number, public retryAfter?: number) { super(`HTTP ${status}`); }
+  constructor(public status: number, public retryAfter?: number, message = `HTTP ${status}`) { super(message); }
 }
 
 export interface SeedInput {
@@ -35,6 +39,7 @@ export class SeedClient {
     // as it is, not a source the member already seeds from
     private acceptOwn = false,
     private onThrottle?: (seconds: number) => void,
+    private rest?: SeedRestClient,
   ) {}
 
   private async request(path: string, init: RequestInit, signal: AbortSignal) {
@@ -44,16 +49,23 @@ export class SeedClient {
       // Stay below the site's IP-wide burst limit, including batch downloads.
       await waitUntil(this.lastRequest + 160, signal);
       this.lastRequest = Date.now();
-      return fetch(this.base + path, {
+      const options: RequestInit = {
         ...init, headers, signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]), redirect: 'error',
-      });
+      };
+      if (!this.rest) return fetch(this.base + path, options);
+      try {
+        return await this.rest.request(path, options);
+      } catch (error) {
+        signal.throwIfAborted();
+        throw new SeedRequestError(503, undefined, error instanceof Error ? error.message : 'REST API is unavailable');
+      }
     };
     let res = await send();
     // A throttled request has not entered the upload handler. Repeat only a
     // definite 429 with a bounded delay, never an ambiguous network failure.
     const raw = res.headers.get('Retry-After') ?? '';
     const seconds = /^\d{1,4}$/.test(raw) ? Number(raw) : 0;
-    const retryAfter = this.key && res.status === 429 && seconds >= 1 && seconds <= 3600 ? seconds : undefined;
+    const retryAfter = (this.key || this.rest) && res.status === 429 && seconds >= 1 && seconds <= 3600 ? seconds : undefined;
     if (retryAfter !== undefined) {
       this.onThrottle?.(retryAfter);
       await res.body?.cancel();
@@ -62,6 +74,11 @@ export class SeedClient {
     }
     if (!res.ok) throw new SeedRequestError(res.status, retryAfter);
     return res;
+  }
+
+  private async json<T>(response: Response): Promise<T> {
+    const value = await response.json();
+    return this.rest ? value.data : value;
   }
 
   // Keep file handles, not hundreds of decoded piece lists, in the queue.
@@ -98,14 +115,14 @@ export class SeedClient {
     for (const batch of batches) await attempt(async () => {
       await waitUntil(this.lastLookup + 1050, signal);
       this.lastLookup = Date.now();
-      const response = await this.request('/api/torrents/matches', {
+      const response = await this.request(this.rest ? '/api/v1/import/matches' : '/api/torrents/matches', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           hashes: [...new Set(batch.flatMap(hashesOf))],
           fingerprints: this.mode === 'rescue' ? [] : batch.map(r => r.preview!.fingerprint),
         }),
       }, signal);
-      const matches: SeedMatch[] = await response.json();
+      const matches = await this.json<SeedMatch[]>(response);
       for (const row of batch) {
         const own = this.acceptOwn
           ? hashesOf(row).map(hash => matches.find(m => m.hash === hash)).find(m => m) : undefined;
@@ -132,8 +149,8 @@ export class SeedClient {
     if (!results) {
       await waitUntil(this.lastSearch + 700, signal);
       this.lastSearch = Date.now();
-      const response = await this.request('/api/tmdb/search?' + query, {}, signal);
-      results = await response.json() as SeedTitle[];
+      const response = await this.request((this.rest ? '/api/v1/import/tmdb/search?' : '/api/tmdb/search?') + query, {}, signal);
+      results = await this.json<SeedTitle[]>(response);
       if (this.searches.size >= 1000) this.searches.clear();
       this.searches.set(query, results);
     }
@@ -171,13 +188,14 @@ export class SeedClient {
           if (draft.poster) body.append('tmdbPosterKind', draft.title.kind);
         }
       }
-      if (tags.length) body.append('tags', JSON.stringify(tags));
+      if (tags.length) body.append(this.rest ? 'tagIds' : 'tags', JSON.stringify(tags));
+      if (this.rest) body.append('seedImport', 'true');
       this.uploads.push(Date.now());
       try {
-        const response = await this.request('/api/torrents', {
+        const response = await this.request(this.rest ? '/api/v1/uploads' : '/api/torrents', {
           method: 'POST', body, headers: { 'X-Trackarr-Import': '1' },
         }, signal);
-        const { data } = await response.json();
+        const { data } = await this.json<{ data: { infoHash: string; isApproved?: boolean; posterFailed?: boolean } }>(response);
         if (data.infoHash !== item.hash) throw new Error('Unexpected info hash');
         // An upload by another user may have finished during the preview.
         if (data.isApproved === undefined) {
@@ -201,7 +219,8 @@ export class SeedClient {
 
   async download(row: SeedRow, signal: AbortSignal) {
     if (!row.hash || !row.preview) throw new Error('No match');
-    const res = await this.request('/api/torrents/' + row.hash + '/download', {
+    const path = this.rest ? '/api/v1/import/torrents/' + row.hash : '/api/torrents/' + row.hash + '/download';
+    const res = await this.request(path, {
       headers: { 'X-Trackarr-Import': '1' },
     }, signal);
     const bytes = new Uint8Array(await res.arrayBuffer());

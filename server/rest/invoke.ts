@@ -12,6 +12,9 @@ export interface ApiActionInput {
   params?: Record<string, string>;
   query?: Record<string, string>;
   staffScope?: string;
+  readOnly?: true;
+  seedImport?: boolean;
+  binaryTorrent?: boolean;
 }
 export type RestOperationInvoker = (handler: (event: H3Event) => unknown, input?: ApiActionInput) => Promise<unknown>;
 type ApiActionHooks = { beforeWrite: () => Promise<void> };
@@ -41,8 +44,9 @@ export function createApiActionInvoker(
     const target = new URL('http://trackarr.internal/');
     for (const [name, value] of Object.entries(input.query ?? {})) target.searchParams.set(name, value);
     const method = input.method ?? 'GET';
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) await hooks.beforeWrite();
+    if (!input.readOnly && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) await hooks.beforeWrite();
     const headers = new Headers();
+    if (input.seedImport) headers.set('x-trackarr-import', '1');
     let body: BodyInit | undefined;
     if (input.body instanceof FormData) {
       const encoded = new Request(target, { method: 'POST', body: input.body });
@@ -83,6 +87,14 @@ export function createApiActionInvoker(
       });
     }
     if (response.status === 204) return null;
+    if (input.binaryTorrent) {
+      // Only a statically registered route may return a personalized torrent.
+      const contentType = response.headers.get('content-type');
+      if (!contentType?.startsWith('application/x-bittorrent')) {
+        throw createError({ statusCode: 502, message: 'Unexpected torrent response' });
+      }
+      return response;
+    }
     return response.json();
   };
 }

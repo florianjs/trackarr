@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { db, schema } from '../db';
 import { PANIC_LOCK_ID } from '../utils/panic';
 import { requireAuthSession, type AuthUserState } from '../utils/adminAuth';
-import { MCP_SCOPES } from '../../shared/utils/mcp';
+import { CLI_IMPORT_CLIENT_ID } from './config';
+import { CLI_IMPORT_SCOPES, MCP_SCOPES } from '../../shared/utils/mcp';
 import { collectExpiredMcpOAuthRecords, runMcpOAuthWithin } from './adapter';
 import { allowedMcpScopes, mayUseMcp, requireRestAvailable } from './access';
 import { MCP_CONNECTION_SECONDS, mcpRequestId } from './config';
@@ -44,8 +45,15 @@ export async function inspectMcpConsent(event: H3Event, request: string, executo
   const surface = resource === config.restResource ? 'rest' as const : 'mcp' as const;
   const client = config.clients.find(entry => entry.id === interaction.params.client_id);
   if (!client) throw createError({ statusCode: 400, message: 'Unknown OAuth client' });
+  if (client.id === CLI_IMPORT_CLIENT_ID && resource !== config.restResource) {
+    throw createError({ statusCode: 400, message: 'Trackarr upload requires the REST API resource' });
+  }
   const requested = new Set(String(interaction.params.scope ?? '').split(/\s+/));
-  const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => requested.has(scope)), executor);
+  const eligible = settings.scopes.filter(scope => requested.has(scope));
+  const cliScopes = client.id === CLI_IMPORT_CLIENT_ID
+    ? eligible.filter(scope => CLI_IMPORT_SCOPES.includes(scope as typeof CLI_IMPORT_SCOPES[number]))
+    : eligible;
+  const scopes = await allowedMcpScopes(user, cliScopes, executor, surface);
   return { provider, config, resource, surface, interaction, client, scopes, requested, session };
 }
 

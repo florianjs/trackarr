@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readMultipartFormData, type H3Event } from 'h3';
+import { readMultipartFormData, sendWebResponse, type H3Event } from 'h3';
 import { MAX_TORRENT_BYTES } from '../../../shared/utils/release/crossSeed';
 import { MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../../shared/utils/release/uploadLimits';
 import { limitMcpEntry, requireRestAvailable, requireMcpConnection } from '../../mcp/access';
@@ -7,7 +7,8 @@ import { createApiSession } from '../../rest/session';
 
 const actionsPath = /^actions\/([a-z][a-z0-9_]{0,99})$/;
 const releasePath = /^releases\/([a-fA-F0-9]{40})(\/download-link)?$/;
-const uploadFields = ['categoryId', 'name', 'description', 'imdbId', 'tmdbId', 'tvdbId', 'versionOf'] as const;
+const importTorrentPath = /^import\/torrents\/([a-fA-F0-9]{40})$/;
+const uploadFields = ['seedImport', 'tmdbPosterKind', 'categoryId', 'name', 'description', 'imdbId', 'tmdbId', 'tvdbId', 'versionOf'] as const;
 
 function pagination(event: H3Event) {
   const { limit, offset } = getQuery(event);
@@ -17,6 +18,10 @@ function pagination(event: H3Event) {
 
 function route(event: H3Event, path: string) {
   if (event.method === 'GET') {
+    if (path === 'import/config') return { name: 'get_import_config', input: () => ({}) };
+    if (path === 'import/tmdb/search') return { name: 'search_import_metadata', input: () => getQuery(event) };
+    const download = importTorrentPath.exec(path);
+    if (download) return { name: 'download_import_torrent', input: () => ({ infoHash: download[1] }) };
     if (path === 'releases') return { name: 'search_catalog', input: () => ({ ...pagination(event), query: getQuery(event).query }) };
     if (path === 'uploads') return { name: 'list_my_uploads', input: () => pagination(event) };
     const release = releasePath.exec(path);
@@ -25,6 +30,7 @@ function route(event: H3Event, path: string) {
     };
   }
   if (event.method === 'POST') {
+    if (path === 'import/matches') return { name: 'match_import_releases', input: () => readBody(event) };
     if (path === 'uploads') return { name: 'upload_release', input: () => readUpload(event) };
     const action = actionsPath.exec(path);
     if (action) return { name: action[1]!, input: async () => (await readBody(event)) ?? {} };
@@ -52,6 +58,13 @@ async function readUpload(event: H3Event) {
     } else if (name && !filename && (name === 'tagIds' || uploadFields.some(field => field === name))) {
       if (Object.hasOwn(input, name)) throw createError({ statusCode: 400, message: 'Duplicate upload field' });
       const value = data.toString('utf8');
+      if (name === 'seedImport') {
+        if (value !== 'true' && value !== 'false') {
+          throw createError({ statusCode: 400, message: 'seedImport must be true or false' });
+        }
+        input.seedImport = value === 'true';
+        continue;
+      }
       if (name !== 'tagIds') {
         input[name] = value;
         continue;
@@ -79,7 +92,7 @@ export default defineEventHandler(async event => {
   if (event.method === 'GET' && (!path || path === 'actions')) {
     return {
       version: 1,
-      actions: [...api.operations].map(([name, { kind, description, inputSchema }]) => ({
+      actions: [...api.operations].filter(([, operation]) => !operation.resourceOnly).map(([name, { kind, description, inputSchema }]) => ({
         name, kind, description, inputSchema: z.toJSONSchema(inputSchema, { io: 'input' }),
       })),
     };
@@ -87,11 +100,12 @@ export default defineEventHandler(async event => {
 
   const request = route(event, path);
   const operation = request && api.operations.get(request.name);
-  if (!request || !operation) throw createError({ statusCode: 404, message: 'API operation unavailable' });
+  if (!request || !operation || operation.resourceOnly && path.startsWith('actions/')) throw createError({ statusCode: 404, message: 'API operation unavailable' });
 
   try {
     await api.reserve(request.name);
     const data = await api.execute(operation, await request.input());
+    if (data instanceof Response) return await sendWebResponse(event, data);
     if (event.method === 'GET' && data === null) throw createError({ statusCode: 404, message: 'Release not found' });
     if (request.name === 'upload_release' && path === 'uploads' &&
         data && typeof data === 'object' && 'created' in data && data.created === true) {

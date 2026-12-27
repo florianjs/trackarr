@@ -1,3 +1,4 @@
+import { isRestImportScope } from '../../../../shared/utils/mcp';
 import { limitMcpEntry, requireMcpAvailable } from '../../../mcp/access';
 
 export default defineEventHandler(async event => {
@@ -8,6 +9,6 @@ export default defineEventHandler(async event => {
     resource_name: 'Trackarr',
     authorization_servers: [config.issuer],
     bearer_methods_supported: ['header'],
-    scopes_supported: settings.scopes,
+    scopes_supported: settings.scopes.filter(scope => !isRestImportScope(scope)),
   };
 });

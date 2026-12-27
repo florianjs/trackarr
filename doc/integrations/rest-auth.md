@@ -2,6 +2,13 @@
 
 REST API v1 uses OAuth 2.0 Authorization Code with PKCE S256. An operator registers an application, and each member authorizes that application in their browser. The client then calls the API with an opaque Bearer token.
 
+## Use the built-in CLI
+
+The official upload CLI uses [OAuth device authorization](./rest-cli.md#authorize-once).
+Its public client ID is `trackarr-upload`. Configure the origin and cookie key
+below, enable REST API and select the import scopes. There is no separate client
+entry or redirect URI to set up for this tool.
+
 ## Register a client
 
 These settings are common to REST and [MCP](./mcp.md). Pass them to the Trackarr app process. The Compose files forward these environment variables. Restart the app after editing its environment.
@@ -10,7 +17,7 @@ These settings are common to REST and [MCP](./mcp.md). Pass them to the Trackarr
 | --- | --- |
 | `MCP_ORIGIN` | Exact public origin, for example `https://tracker.example`. Include the port if it is nonstandard. Omit a path and trailing slash. The proxy must preserve the public Host header. Plain HTTP is accepted for loopback development only. |
 | `MCP_OAUTH_COOKIE_KEY` | Dedicated random secret of at least 32 characters. Keep it identical across app replicas. |
-| `MCP_OAUTH_CLIENTS` | JSON array of 1–16 clients with distinct `id` values. Each client has a display `name` and 1–4 exact `redirectUris`. Use HTTPS for deployed callbacks. HTTP loopback callbacks are supported for local clients. |
+| `MCP_OAUTH_CLIENTS` | Optional JSON array of up to 16 additional clients with distinct `id` values. Each client has a display `name` and 1–4 exact `redirectUris`. Use HTTPS for deployed callbacks. HTTP loopback callbacks are supported for local clients. |
 
 Example value of `MCP_OAUTH_CLIENTS` for a native public client:
 
@@ -39,6 +46,7 @@ For a tracker at `https://tracker.example`:
 | OAuth authorization server metadata | `GET /.well-known/oauth-authorization-server/mcp/oauth` |
 | OAuth issuer | `https://tracker.example/mcp/oauth` |
 | Authorization endpoint | `GET /mcp/oauth/auth` |
+| Device authorization endpoint | `POST /mcp/oauth/device/auth` for the built-in upload CLI. |
 | Token endpoint | `POST /mcp/oauth/token` |
 | Token revocation endpoint | `POST /mcp/oauth/token/revocation` |
 | MCP resource | `https://tracker.example/mcp` |

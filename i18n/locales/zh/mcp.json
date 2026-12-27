@@ -1,5 +1,11 @@
 {
   "mcp": {
+    "docs": {
+      "api": "REST API 文档",
+      "cli": "配置和自动化 CLI",
+      "legacy": "旧版密钥",
+      "login": "如果已启用 REST API，请打开 CLI 显示的链接完成一次授权。"
+    },
     "admin": {
       "title": "MCP 访问",
       "description": "允许已批准的代理使用每位成员自己的权限进行连接。",
@@ -27,7 +33,7 @@
       "saved": "MCP 设置已保存",
       "saveFailed": "无法保存 MCP 设置",
       "unavailable": "MCP 设置不可用",
-      "needsConfiguration": "请配置服务器地址和 OAuth 客户端以启用 MCP。",
+      "needsConfiguration": "启用 REST API 前，请配置 OAuth 来源地址和 Cookie 密钥。",
       "conflict": "设置已更改。请重新加载后再保存。",
       "logging": "记录 MCP 请求",
       "loggingDescription": "身份验证后的请求最多保留七天，日志条数有限。"
@@ -76,7 +82,26 @@
       "failed": "无法完成此连接请求。",
       "unavailable": "此账户无法使用所请求的权限。"
     },
+    "device": {
+      "input": { "title": "连接 Trackarr upload", "body": "请输入 Trackarr upload 显示的代码。", "error": "代码无效、已过期或已被使用。请检查终端后重试。", "submit": "继续", "hint": "此操作会授权终端。终端不会获得你的密码或 tk_ 密钥。" },
+      "confirm": { "title": "确认连接", "body": "{name} 正在请求访问。", "match": "代码必须与终端显示的代码一致。", "code": "验证码", "submit": "继续", "abort": "拒绝" },
+      "success": { "title": "已授权连接", "body": "{name} 现在可以继续。你可以关闭此页面并返回终端。" }
+    },
     "scopes": {
+      "import": {
+        "prepare": {
+          "label": "读取我的个人汇报 URL 和导入设置"
+        },
+        "match": {
+          "label": "比较种子以进行交叉做种"
+        },
+        "download": {
+          "label": "下载个性化的 .torrent 文件"
+        },
+        "metadata": {
+          "label": "搜索导入所需的元数据"
+        }
+      },
       "catalog": {
         "read": {
           "label": "浏览目录",
@@ -182,6 +207,7 @@
       }
     },
     "groups": {
+      "import": "导入工具",
       "releases": "资源和关注列表",
       "community": "论坛和举报",
       "messages": "私信和聊天室",

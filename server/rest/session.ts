@@ -40,7 +40,7 @@ export function createApiSession(
   }
 
   const invoke = createApiActionInvoker(event, connection, scope => scopes.includes(scope), { beforeWrite });
-  const operations = createRestOperations(scopes, connection.userId, origin, invoke);
+  const operations = createRestOperations(scopes, connection.userId, origin, invoke, surface);
 
   return {
     operations,

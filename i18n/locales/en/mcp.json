@@ -1,5 +1,11 @@
 {
   "mcp": {
+    "docs": {
+      "api": "REST API documentation",
+      "cli": "CLI setup and automation",
+      "legacy": "Legacy key",
+      "login": "If REST API access is enabled, authorize the CLI once using the browser link it prints."
+    },
     "admin": {
       "title": "MCP access",
       "description": "Let approved agents connect with each member's own permissions.",
@@ -27,7 +33,7 @@
       "saved": "MCP settings saved",
       "saveFailed": "Could not save MCP settings",
       "unavailable": "MCP settings are unavailable",
-      "needsConfiguration": "Configure the server origin and OAuth clients to make MCP available.",
+      "needsConfiguration": "Configure the OAuth origin and cookie secret before enabling the REST API.",
       "conflict": "The settings changed. Reload them before saving.",
       "logging": "Log MCP requests",
       "loggingDescription": "Keep a bounded log of authenticated requests for up to 7 days."
@@ -89,7 +95,26 @@
       "failed": "Could not finish this connection request.",
       "unavailable": "None of the requested permissions is available for this account."
     },
+    "device": {
+      "input": { "title": "Connect Trackarr upload", "body": "Enter the code displayed by Trackarr upload.", "error": "This code is invalid, expired, or already used. Check the terminal and try again.", "submit": "Continue", "hint": "This authorizes the terminal. The terminal never receives your password or tk_ key." },
+      "confirm": { "title": "Verify the connection", "body": "{name} requests access.", "match": "The code must match the one displayed in the terminal.", "code": "Verification code", "submit": "Continue", "abort": "Decline" },
+      "success": { "title": "Connection authorized", "body": "{name} can now continue. You can close this page and return to the terminal." }
+    },
     "scopes": {
+      "import": {
+        "prepare": {
+          "label": "Read my personal announce URL and import settings"
+        },
+        "match": {
+          "label": "Compare torrents for cross-seed"
+        },
+        "download": {
+          "label": "Download personalized .torrent files"
+        },
+        "metadata": {
+          "label": "Search metadata for imports"
+        }
+      },
       "catalog": {
         "read": {
           "label": "Browse the catalogue",
@@ -195,6 +220,7 @@
       }
     },
     "groups": {
+      "import": "Import tools",
       "releases": "Releases and watchlist",
       "community": "Forum and reports",
       "messages": "Messaging and shoutbox",

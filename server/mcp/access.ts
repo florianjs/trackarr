@@ -6,7 +6,7 @@ import { getClientIP, rateLimit } from '../utils/rateLimit';
 import { staffNetwork } from '../utils/staffNetwork';
 import { isStaffTwoFactorRequired } from '../utils/settings';
 import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
-import { mcpScopesForRole, type McpScope, type McpSettings } from '../../shared/utils/mcp';
+import { isRestImportScope, mcpScopesForRole, type McpScope, type McpSettings } from '../../shared/utils/mcp';
 import { readMcpSettings } from '../utils/mcpSettings';
 import { mcpConfig } from './config';
 import { getMcpProvider } from './provider';
@@ -56,7 +56,13 @@ export async function mayUseMcp(event: H3Event, user: AuthUserState | undefined,
   );
 }
 
-export async function allowedMcpScopes(user: AuthUserState, scopes: readonly McpScope[], executor?: SettingsExecutor) {
+export async function allowedMcpScopes(
+  user: AuthUserState,
+  scopes: readonly McpScope[],
+  executor?: SettingsExecutor,
+  surface: ApiSurface = 'mcp',
+) {
+  if (surface === 'mcp') scopes = scopes.filter(scope => !isRestImportScope(scope));
   if (isDemoMode()) scopes = scopes.filter(scope => !scope.startsWith('shoutbox.'));
   if ((!user.isAdmin && !user.isModerator) ||
       staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired(executor))) {
@@ -106,7 +112,8 @@ export async function requireMcpConnection(event: H3Event, settings: McpSettings
     throw createError({ statusCode: 403, message: 'API REST access is blocked for this account' });
   }
   const granted = new Set(token.scope?.split(' ') ?? []);
-  const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => granted.has(scope) && connection.scopes.includes(scope)));
+  const enabled = settings.scopes.filter(scope => granted.has(scope) && connection.scopes.includes(scope));
+  const scopes = await allowedMcpScopes(user, enabled, undefined, surface);
   return { connection, scopes };
 }
 

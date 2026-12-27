@@ -1,5 +1,11 @@
 {
   "mcp": {
+    "docs": {
+      "api": "Documentation de l’API REST",
+      "cli": "Configurer et automatiser le CLI",
+      "legacy": "Clé historique",
+      "login": "Si l’API REST est activée, autorisez le CLI une fois en ouvrant le lien qu’il affiche."
+    },
     "admin": {
       "title": "Accès MCP",
       "description": "Autorisez des agents approuvés à se connecter avec les droits propres à chaque membre.",
@@ -24,7 +30,7 @@
         "writes": "Actions d’écriture",
         "writesDescription": "Limite supplémentaire pour les actions qui modifient le tracker."
       },
-      "needsConfiguration": "Configurez l’adresse et les clients OAuth du serveur pour rendre le MCP disponible.",
+      "needsConfiguration": "Configurez l’origine OAuth et le secret de cookie avant d’activer l’API REST.",
       "conflict": "Les réglages ont changé. Rechargez-les avant d’enregistrer.",
       "saved": "Réglages MCP enregistrés",
       "saveFailed": "Impossible d’enregistrer les réglages MCP",
@@ -76,7 +82,26 @@
       "failed": "Impossible de terminer cette demande de connexion.",
       "unavailable": "Aucun des accès demandés n’est disponible pour ce compte."
     },
+    "device": {
+      "input": { "title": "Connecter Trackarr upload", "body": "Saisissez le code affiché par Trackarr upload.", "error": "Ce code est invalide, expiré ou déjà utilisé. Vérifiez le terminal puis réessayez.", "submit": "Continuer", "hint": "Cette étape autorise le terminal. Il ne reçoit ni votre mot de passe ni votre clé tk_." },
+      "confirm": { "title": "Vérifier la connexion", "body": "{name} demande un accès.", "match": "Le code doit correspondre à celui affiché dans le terminal.", "code": "Code de vérification", "submit": "Continuer", "abort": "Refuser" },
+      "success": { "title": "Connexion autorisée", "body": "{name} peut maintenant continuer. Vous pouvez fermer cette page et revenir au terminal." }
+    },
     "scopes": {
+      "import": {
+        "prepare": {
+          "label": "Lire mon URL d’annonce personnelle et les réglages d’import"
+        },
+        "match": {
+          "label": "Comparer des torrents pour le cross-seed"
+        },
+        "download": {
+          "label": "Télécharger des fichiers .torrent personnalisés"
+        },
+        "metadata": {
+          "label": "Rechercher des métadonnées pour l’import"
+        }
+      },
       "catalog": {
         "read": {
           "label": "Parcourir le catalogue",
@@ -182,6 +207,7 @@
       }
     },
     "groups": {
+      "import": "Outils d’import",
       "releases": "Releases et suivi",
       "community": "Forum et signalements",
       "messages": "Messagerie et shoutbox",

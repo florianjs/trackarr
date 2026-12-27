@@ -1,5 +1,11 @@
 {
   "mcp": {
+    "docs": {
+      "api": "Documentación de la API REST",
+      "cli": "Configurar y automatizar la CLI",
+      "legacy": "Clave antigua",
+      "login": "Si la API REST está habilitada, autoriza la CLI una vez abriendo el enlace que muestra."
+    },
     "admin": {
       "title": "Acceso MCP",
       "description": "Permite que agentes aprobados se conecten con los permisos propios de cada miembro.",
@@ -27,7 +33,7 @@
       "saved": "Ajustes MCP guardados",
       "saveFailed": "No se pudieron guardar los ajustes MCP",
       "unavailable": "Los ajustes MCP no están disponibles",
-      "needsConfiguration": "Configura el origen del servidor y los clientes OAuth para habilitar MCP.",
+      "needsConfiguration": "Configura el origen de OAuth y el secreto de la cookie antes de activar la API REST.",
       "conflict": "La configuración ha cambiado. Vuelve a cargarla antes de guardar.",
       "logging": "Registrar solicitudes MCP",
       "loggingDescription": "Conserva un registro limitado de solicitudes autenticadas durante un máximo de siete días."
@@ -62,7 +68,26 @@
       "failed": "No se pudo completar esta solicitud de conexión.",
       "unavailable": "Ninguno de los permisos solicitados está disponible para esta cuenta."
     },
+    "device": {
+      "input": { "title": "Conectar Trackarr upload", "body": "Introduce el código que muestra Trackarr upload.", "error": "El código no es válido, ha caducado o ya se usó. Comprueba la terminal e inténtalo de nuevo.", "submit": "Continuar", "hint": "Esto autoriza la terminal. No recibe tu contraseña ni la clave tk_." },
+      "confirm": { "title": "Verificar la conexión", "body": "{name} solicita acceso.", "match": "El código debe coincidir con el que muestra la terminal.", "code": "Código de verificación", "submit": "Continuar", "abort": "Rechazar" },
+      "success": { "title": "Conexión autorizada", "body": "{name} puede continuar. Puedes cerrar esta página y volver a la terminal." }
+    },
     "scopes": {
+      "import": {
+        "prepare": {
+          "label": "Leer mi URL de anuncio personal y los ajustes de importación"
+        },
+        "match": {
+          "label": "Comparar torrents para cross-seed"
+        },
+        "download": {
+          "label": "Descargar archivos .torrent personalizados"
+        },
+        "metadata": {
+          "label": "Buscar metadatos para la importación"
+        }
+      },
       "catalog": {
         "read": {
           "label": "Explorar el catálogo",
@@ -168,6 +193,7 @@
       }
     },
     "groups": {
+      "import": "Herramientas de importación",
       "releases": "Releases y seguimiento",
       "community": "Foro y denuncias",
       "messages": "Mensajería y chat",
