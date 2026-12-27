@@ -15,7 +15,13 @@ printf '\nTELEGRAM_BOT_TOKEN=%s\n' 'your-token' | sudo tee -a .env > /dev/null
 sudo docker compose -f docker-compose.prod.yml up -d app
 ```
 
-`docker compose restart` is not enough: it keeps the old environment, so the **Post new torrents** box and the test button stay disabled. With `docker-compose.local.yml`, put the token in `.env.local-prod` and add `--env-file .env.local-prod` to the command.
+`docker compose restart` is not enough: it keeps the old environment, so the **Post new torrents** box and the test button stay disabled.
+
+For a [local production](/guide/local-production) stack, put the token in `.env.local-prod` instead and run this from the project folder:
+
+```bash
+docker compose -f docker-compose.local.yml --env-file .env.local-prod up -d app
+```
 
 4. In **Administration > Settings > Telegram**, enter the channel: `@name` for a public one, or its numeric ID (`-100...`) for a private one. Send a test message, then turn on **Post new torrents** and save.
 
