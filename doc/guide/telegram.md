@@ -15,7 +15,7 @@ printf '\nTELEGRAM_BOT_TOKEN=%s\n' 'your-token' | sudo tee -a .env > /dev/null
 sudo docker compose -f docker-compose.prod.yml up -d app
 ```
 
-4. In **Administration > Settings > Telegram**, enter the channel: `@name` for a public one, or its numeric ID (`-100...`) for a private one. Send a test message, then turn on **Post new torrents** and save.
+4. Open **Administration → Integrations → Telegram** and enter `@name` for a public channel or its numeric ID (`-100...`) for a private one. Send a test message, then turn on **Post new torrents** and save. The Telegram switch in **Plugins** controls the same saved activation setting.
 
 The token stays on the server: the admin panel only says whether there is one.
 

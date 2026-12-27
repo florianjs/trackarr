@@ -14,6 +14,10 @@
           <Icon name="ph:warning-circle" class="shrink-0" aria-hidden="true" />
           {{ reason }}
         </span>
+        <span v-if="state.artworkPaused" class="inline-flex items-center gap-1 text-warning" :title="t('enrichment.scanStatus.pausedDescription')">
+          <Icon name="ph:pause" class="shrink-0" aria-hidden="true" />
+          {{ t('enrichment.scanStatus.states.paused') }}
+        </span>
         <template v-if="state.artwork">
           <span v-if="state.artwork.posters" class="format"><Icon name="ph:rectangle" class="rotate-90" />{{ t('plugins.posters') }}</span>
           <span v-if="state.artwork.banners" class="format"><Icon name="ph:rectangle" />{{ t('plugins.banners') }}</span>
@@ -83,7 +87,7 @@ async function toggle(enabled: boolean) {
     } else if (id.value === 'artwork') {
       if (enabled && !window.confirm(t('enrichment.scanDisclosure'))) return;
       await $fetch('/api/admin/artwork-enrichment/scan', {
-        method: 'PUT', body: { paused: !enabled, previous: !state.enabled, formats: state.artwork },
+        method: 'PUT', body: { paused: !enabled, previous: state.artworkPaused, formats: state.artwork },
       });
     } else {
       if (id.value === 'quests') {

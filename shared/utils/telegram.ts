@@ -12,6 +12,12 @@ export type TelegramConfig = z.infer<typeof telegramSchema>;
 
 export const DEFAULT_TELEGRAM: TelegramConfig = { enabled: false, channel: '', description: true };
 
+export function telegramSetupReason(channel: string, hasToken: boolean, demo: boolean) {
+  if (demo) return 'demo' as const;
+  if (!hasToken) return 'token' as const;
+  if (!channel) return 'channel' as const;
+}
+
 const stateSchema = z.object({
   // Dates as the database writes them, so that they compare as text.
   // Nothing published before this is ever posted

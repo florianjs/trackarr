@@ -58,6 +58,11 @@ describe('native plugins', () => {
 });
 
 describe('built-in plugin registry', () => {
+  it('links integrated services to their own configuration tabs', () => {
+    expect(SITE_PLUGINS.telegram.path).toBe('/admin/integrations?section=telegram');
+    expect(SITE_PLUGINS.artwork.path).toBe('/admin/integrations?section=metadata');
+  });
+
   it('checks the complete graph, unknown IDs, cycles and duplicate providers', () => {
     expect(() => validatePluginRegistry(SITE_PLUGINS)).not.toThrow();
     const registry: Record<string, PluginManifest> = { ...SITE_PLUGINS };

@@ -33,7 +33,7 @@ vi.mock('../server/utils/settings', () => ({
 
 import { claimOwned, renewClaim, type OwnedClaimStore } from '../server/redis/claim';
 import { getTelegram, getTelegramState, postNewTorrents, sendTelegram, setTelegram, telegramBlocked } from '../server/utils/telegram';
-import { afterPosting, freshState, parseTelegram, readFrom, telegramSchema, telegramText } from '../shared/utils/telegram';
+import { afterPosting, freshState, parseTelegram, readFrom, telegramSchema, telegramSetupReason, telegramText } from '../shared/utils/telegram';
 
 const TOKEN = '123456:secret-token';
 const on = { enabled: true, channel: '@my_channel', description: true };
@@ -62,6 +62,12 @@ afterEach(() => {
 });
 
 describe('settings', () => {
+  it('reports the same missing prerequisite even when posting is disabled', () => {
+    expect(telegramSetupReason('@fixture_channel', true, false)).toBeUndefined();
+    expect(telegramSetupReason('', true, false)).toBe('channel');
+    expect(telegramSetupReason('@fixture_channel', false, false)).toBe('token');
+    expect(telegramSetupReason('@fixture_channel', false, true)).toBe('demo');
+  });
   it('accepts a public name or a private id only', () => {
     for (const channel of ['@my_channel', '-1001234567890']) expect(telegramSchema.safeParse({ ...on, channel }).success).toBe(true);
     for (const channel of ['', 'my_channel', '@a', '12345', '@x/../y', 'https://t.me/x']) {

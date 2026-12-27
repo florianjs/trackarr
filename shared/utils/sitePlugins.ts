@@ -77,14 +77,14 @@ export const SITE_PLUGINS = {
   },
   telegram: {
     version: 1, icon: 'telegram-logo', title: 'telegram.title', hint: 'telegram.hint',
-    path: '/admin/settings?section=telegram', storage: 'settings',
+    path: '/admin/integrations?section=telegram', storage: 'settings',
     schema: z.object({ enabled: z.boolean(), expectedVersion: z.string().max(64) }).strict(),
     requires: [], blocks: [], jobs: ['telegram'],
     permissions: { configure: 'admin', view: 'admin', actions: { test: 'admin' } },
   },
   artwork: {
     version: 1, icon: 'images-duotone', title: 'plugins.artwork', hint: 'enrichment.intro',
-    path: '/admin/integrations', storage: 'settings',
+    path: '/admin/integrations?section=metadata', storage: 'settings',
     schema: z.object({
       paused: z.boolean(), previous: z.boolean().optional(),
       formats: z.object({ posters: z.boolean(), banners: z.boolean() }).strict().optional(),
@@ -186,6 +186,7 @@ export interface IntegratedPluginState {
   reason?: 'demo' | 'token' | 'channel' | 'key' | 'formats';
   version?: string;
   artwork?: { posters: boolean; banners: boolean };
+  artworkPaused?: boolean;
   mode?: import('./quests').StreaksMode;
   rewards?: 'full' | 'trophies_only' | null;
 }

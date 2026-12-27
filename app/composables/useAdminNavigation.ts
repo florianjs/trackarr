@@ -62,7 +62,6 @@ export function useAdminNavigation() {
       section('registration', 'admin.registration.title', 'user-plus', ['admin.registration.minRatioLabel', 'admin.registration.starterCreditLabel', 'admin.registration.inviteOnlyLabel']),
       section('announcements', 'admin.announcements.title', 'megaphone'),
       section('freeleech', 'freeleech.admin.title', 'gift'),
-      section('telegram', 'telegram.title', 'telegram-logo'),
     ],
     '/admin/security': [
       section('system', 'admin.system.versionTitle', 'package'),
@@ -89,6 +88,7 @@ export function useAdminNavigation() {
       section('torznab', 'admin.nav.torznab.label', 'plugs', ['admin.torznabConfig.title', 'admin.torznabRateLimit.title', 'admin.torznabUsers.title']),
       section('metadata', 'enrichment.metadata.title', 'database', ['enrichment.tmdb.title', 'enrichment.posters', 'enrichment.banners', 'enrichment.rateLimit']),
       section('mcp', 'mcp.nav', 'robot', ['mcp.admin.audience.label', 'mcp.admin.capabilities.label', 'mcp.admin.rateLimit.label']),
+      section('telegram', 'telegram.title', 'telegram-logo', ['telegram.channel', 'telegram.enable', 'telegram.test']),
     ],
   };
   const tabs = computed(() => sections[current.value?.to ?? ''] ?? []);

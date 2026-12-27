@@ -3,6 +3,7 @@
     <AdminEnrichment v-if="selected === 'metadata'" />
     <AdminMcp v-else-if="selected === 'mcp'" />
     <AdminTorznab v-else-if="selected === 'torznab'" />
+    <AdminTelegram v-else-if="selected === 'telegram'" />
   </div>
 </template>
 

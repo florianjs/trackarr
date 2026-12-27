@@ -7,6 +7,7 @@ import {
   parseTelegram,
   parseTelegramState,
   readFrom,
+  telegramSetupReason,
   telegramText,
   type TelegramConfig,
   type TelegramState,
@@ -48,7 +49,7 @@ export async function setTelegram(change: TelegramChange) {
     }
     const { channel, description } = 'channel' in change ? change : before;
     const config = { enabled: change.enabled, channel, description };
-    if (config.enabled && (!channel || !telegramToken() || isDemoMode())) {
+    if (config.enabled && telegramSetupReason(channel, !!telegramToken(), isDemoMode())) {
       throw createError({ statusCode: 409, message: 'Telegram posting is unavailable' });
     }
     // Turned on, or another channel: start from now

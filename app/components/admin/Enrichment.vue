@@ -6,6 +6,9 @@
           <Icon name="ph:database" />
           <h3>{{ t('enrichment.metadata.title') }}</h3>
         </div>
+        <span v-if="scanStatus && settings" class="text-xs text-text-muted" role="status">
+          {{ t(scanStatus.paused ? 'enrichment.scanStatus.states.paused' : formatsReady ? 'common.enabled' : 'common.disabled') }}
+        </span>
       </div>
       <div class="card-body">
         <p class="mb-5 text-sm text-text-secondary">{{ t('enrichment.metadata.description') }}</p>
@@ -77,7 +80,7 @@
         </div>
         <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
       </div>
-      <div class="card-header border-t border-border">
+      <div class="card-header mt-4 border-t border-border">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <Icon name="ph:arrows-clockwise" />
@@ -113,7 +116,7 @@
           <button
             type="button"
             class="btn btn-secondary !py-2 text-xs"
-            :disabled="changingPause || !scanStatus"
+            :disabled="changingPause || !scanStatus || (scanStatus.paused && !canResume)"
             @click="setPaused(!scanStatus?.paused)"
           >
             <Icon :name="changingPause ? 'ph:circle-notch' : scanStatus?.paused ? 'ph:play' : 'ph:pause'" :class="{ 'animate-spin': changingPause }" />
@@ -132,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core';
 import { DEFAULT_ARTWORK_CREDITS_VISIBLE, DEFAULT_ARTWORK_RELEASES_PER_HOUR } from '~~/shared/utils/artworkEnrichment';
 
 interface Settings {
@@ -208,6 +212,8 @@ const unchanged = computed(() => !settings.value || (
   draft.posters === settings.value.posters && draft.banners === settings.value.banners
   && draft.rateLimit === settings.value.rateLimit && draft.creditsVisible === settings.value.creditsVisible
 ));
+const formatsReady = computed(() => !!settings.value?.tmdbConfigured && (settings.value.posters || settings.value.banners));
+const canResume = computed(() => formatsReady.value && unchanged.value);
 const canScan = computed(() => Boolean(
   settings.value?.tmdbConfigured && unchanged.value && (draft.posters || draft.banners)
   && scanStatus.value && !scanStatus.value.paused && !scanStatus.value.progressUnavailable
@@ -224,7 +230,8 @@ const scanStateLabel = computed(() => {
   if (!scanStatus.value) return t(scanStatusError.value ? 'enrichment.failed' : 'common.loading');
   const state = activeScan.value?.state;
   if (scanStatus.value?.paused && state === 'running') return t('enrichment.scanStatus.suspending');
-  if (scanStatus.value?.paused || state === 'paused') return t('enrichment.scanStatus.states.paused');
+  if (scanStatus.value.paused) return t('enrichment.scanStatus.states.paused');
+  if (settings.value && !formatsReady.value) return t('common.disabled');
   if (scanStatus.value.progressUnavailable) return t('enrichment.scanStatus.unavailable');
   if (!state) return t('enrichment.scanStatus.idle');
   return t(`enrichment.scanStatus.states.${state}`);
@@ -239,6 +246,8 @@ const scanDescription = computed(() => {
   if (scanStatus.value.progressUnavailable) return t('enrichment.scanStatus.unavailableDescription');
   if (scanStatus.value?.paused && activeScan.value?.state === 'running') return t('enrichment.scanStatus.suspendingDescription');
   if (scanStatus.value?.paused) return t('enrichment.scanStatus.pausedDescription');
+  if (settings.value && !settings.value.tmdbConfigured) return 'TMDb · ' + t('enrichment.tmdb.notConfigured');
+  if (settings.value && !formatsReady.value) return t('plugins.needsFormats');
   if (!activeScan.value) return t('enrichment.scanStatus.idleDescription');
   if (activeScan.value.state === 'incomplete') return t('enrichment.scanStatus.incompleteDescription');
   return t(`enrichment.scanStatus.descriptions.${activeScan.value.state}`);
@@ -252,6 +261,7 @@ const scanProgressLabel = computed(() => {
 });
 const scanPillClass = computed(() => {
   const state = activeScan.value?.state;
+  if (settings.value && !formatsReady.value && !scanStatus.value?.paused) return 'bg-bg-tertiary text-text-muted';
   if (scanStatus.value?.paused || state === 'paused') return 'bg-warning/15 text-warning';
   if (state === 'failed') return 'bg-danger/15 text-danger';
   if (state === 'running') return 'bg-success/15 text-success';
@@ -275,6 +285,16 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (scanPoll) clearInterval(scanPoll);
+});
+
+useEventListener('focus', async () => {
+  void refreshScan();
+  if (saving.value || !unchanged.value || tmdbKey.value) return;
+  const before = { ...draft };
+  await refreshSettings();
+  if (settings.value && !saving.value && !tmdbKey.value &&
+      draft.posters === before.posters && draft.banners === before.banners &&
+      draft.rateLimit === before.rateLimit && draft.creditsVisible === before.creditsVisible) syncDraft(settings.value);
 });
 
 async function put(body: Record<string, unknown>) {
@@ -345,11 +365,15 @@ async function scan() {
 }
 
 async function setPaused(paused: boolean) {
-  if (changingPause.value) return;
+  if (changingPause.value || !scanStatus.value || !settings.value || (!paused && !canResume.value)) return;
+  if (!paused && !window.confirm(t('enrichment.scanDisclosure'))) return;
+  const { posters, banners } = settings.value;
   changingPause.value = true;
   scanMessage.value = null;
   try {
-    const result = await $fetch<Pick<ScanStatus, 'paused'>>('/api/admin/artwork-enrichment/scan', { method: 'PUT', body: { paused, previous: scanStatus.value?.paused } });
+    const result = await $fetch<Pick<ScanStatus, 'paused'>>('/api/admin/artwork-enrichment/scan', {
+      method: 'PUT', body: { paused, previous: scanStatus.value.paused, formats: { posters, banners } },
+    });
     scanStatus.value = { scan: null, ...scanStatus.value, paused: result.paused };
   } catch {
     scanMessage.value = { ok: false, text: t('enrichment.scanStatus.pauseFailed') };

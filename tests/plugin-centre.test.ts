@@ -67,7 +67,7 @@ describe('plugin centre', () => {
     settings.paused = true;
     expect(await centre()).toMatchObject({
       telegram: { available: false, reason: 'demo' },
-      artwork: { enabled: false, available: true, artwork: { banners: true } },
+      artwork: { enabled: false, available: true, artworkPaused: true, artwork: { banners: true } },
     });
   });
 });

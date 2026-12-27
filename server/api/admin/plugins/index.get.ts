@@ -3,6 +3,7 @@ import { listSitePlugins } from '../../../utils/sitePlugins';
 import { isDemoMode } from '../../../utils/demo';
 import { getIntegratedPluginSettings } from '../../../utils/integratedPlugins';
 import { telegramSnapshot, telegramToken } from '../../../utils/telegram';
+import { telegramSetupReason } from '../../../../shared/utils/telegram';
 import { getArtworkEnrichmentSettings, getSettingFresh, SETTINGS_KEYS } from '../../../utils/settings';
 import { tmdbCredential } from '../../../utils/artworkProviderKey';
 import type { IntegratedPluginState } from '../../../../shared/utils/sitePlugins';
@@ -14,7 +15,7 @@ export default defineEventHandler(async event => {
     listSitePlugins(), getIntegratedPluginSettings(), telegramSnapshot(), getArtworkEnrichmentSettings(),
     getSettingFresh(SETTINGS_KEYS.ARTWORK_ENRICHMENT_PAUSED), tmdbCredential(),
   ]);
-  const telegramReason = isDemoMode() ? 'demo' : !telegramToken() ? 'token' : !telegram.config.channel ? 'channel' : undefined;
+  const telegramReason = telegramSetupReason(telegram.config.channel, !!telegramToken(), isDemoMode());
   const artworkReason = !credential.value ? 'key' : !posters && !banners ? 'formats' : undefined;
   const { mode, rewards, shoutboxEnabled, trophiesEnabled } = flags;
   const tools: IntegratedPluginState[] = [
@@ -29,6 +30,7 @@ export default defineEventHandler(async event => {
     },
     {
       config: { id: 'artwork' }, enabled: (posters || banners) && pause !== 'true', artwork: { posters, banners },
+      artworkPaused: pause === 'true',
       available: !artworkReason, reason: artworkReason,
     },
   ];
