@@ -929,6 +929,7 @@
       "redisPurgeFailed": "Cleanup could not be completed.",
       "redisPurgePendingLocked": "Some temporary privacy records could not be removed. Recovery will retry cleanup before the database is unlocked.",
       "redisPurgePendingUnlocked": "Restoration succeeded, but temporary privacy records still need to be removed.",
+      "redisPurgeHandoff": "Redis cleanup is still pending. Ask an administrator to resume it in Panic Mode when Redis is available.",
       "redisPurgeRetry": "Retry cleanup",
       "redisPurgeScope": "This also removes current activity logs and cached artwork.",
       "encrypting": "Encrypting...",

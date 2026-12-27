@@ -929,6 +929,7 @@
       "redisPurgeFailed": "No se ha podido completar la limpieza.",
       "redisPurgePendingLocked": "No se han podido eliminar algunos registros temporales de privacidad. La restauración volverá a intentar la limpieza antes de desbloquear la base de datos.",
       "redisPurgePendingUnlocked": "La restauración se ha completado, pero aún deben eliminarse registros temporales de privacidad.",
+      "redisPurgeHandoff": "La limpieza de Redis sigue pendiente. Pide a un administrador que la reanude en el modo de pánico cuando Redis esté disponible.",
       "redisPurgeRetry": "Reintentar la limpieza",
       "redisPurgeScope": "Esta acción también elimina los registros de actividad actuales y las imágenes en caché.",
       "encrypting": "Cifrando...",

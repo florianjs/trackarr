@@ -4,6 +4,7 @@ import { REST_DOCUMENTATION } from '../../shared/utils/integrationDocs.ts';
 
 // No listener is required. The test stops at the client's OAuth redirect.
 export const MCP_TEST_CALLBACK = 'http://127.0.0.1:44997/callback';
+export const REST_CATALOGUE_FIXTURE = 'Catalogue fixture Film 2026 1080p WEB DL DDP MULTI SUBS SOURCE GROUP';
 const clientId = 'mcp-smoke';
 const secret = () => randomBytes(32).toString('base64url');
 
@@ -127,13 +128,14 @@ export async function runRestSmoke(base, adminSession, memberSession) {
   const readOnly = await connect(base, member, ['catalog.read'],
     ['catalog.read', 'uploads.read', 'offline_access'], adminSession);
   assert.ok(readOnly.refresh_token);
-  const renewed = await json(await member('/mcp/oauth/token', {
+  const refresh = token => member('/mcp/oauth/token', {
     method: 'POST',
     body: new URLSearchParams({
       client_id: clientId, grant_type: 'refresh_token', resource: base + '/api/v1',
-      refresh_token: readOnly.refresh_token,
+      refresh_token: token,
     }),
-  }));
+  });
+  const renewed = await json(await refresh(readOnly.refresh_token));
   assert.ok(renewed.refresh_token);
   assert.notEqual(renewed.refresh_token, readOnly.refresh_token);
   const index = await json(await apiRequest(restActions, renewed.access_token));
@@ -146,11 +148,20 @@ export async function runRestSmoke(base, adminSession, memberSession) {
   assert.deepEqual(await json(await apiRequest(restActions + '/search_catalog', renewed.access_token, {
     query: 'REST fixture with no release',
   })), { data: [] });
+  const search = query => apiRequest(restActions + '/search_catalog', renewed.access_token, { query });
+  const matching = await json(await search(REST_CATALOGUE_FIXTURE));
+  assert.ok(matching.data.some(release => release.name === REST_CATALOGUE_FIXTURE));
+  assert.deepEqual(await json(await search(REST_CATALOGUE_FIXTURE + ' UnmatchedTerm')), { data: [] });
 
   const memberToken = await connect(base, member, desired.scopes);
   assert.ok(Array.isArray((await json(await apiRequest('/api/v1/uploads', memberToken.access_token))).data));
   await configure({ requestLimit: 1 });
-  const limited = await apiRequest(restActions + '/search_catalog', renewed.access_token, { query: 'fixture' });
+  let limited = await search('fixture');
+  // The first request can use the next window's single slot if the UTC hour rolls over.
+  if (limited.status === 200) {
+    await limited.body?.cancel();
+    limited = await search('fixture');
+  }
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
   await configure({ requestLimit: 60 });
@@ -165,6 +176,11 @@ export async function runRestSmoke(base, adminSession, memberSession) {
   assert.equal((await apiRequest(restActions, renewed.access_token)).status, 404);
   assert.equal((await legacy()).status, 200);
   await configure({ apiEnabled: true });
+
+  const reused = await json(await refresh(readOnly.refresh_token), 400);
+  assert.equal(reused.error, 'invalid_grant');
+  assert.equal((await apiRequest(restActions, renewed.access_token)).status, 401);
+  assert.equal((await apiRequest(restActions, memberToken.access_token)).status, 200);
   const { connections } = await json(await member('/api/mcp/connections'));
   for (const { id } of connections) {
     assert.equal((await member('/api/mcp/connections/' + id, { method: 'DELETE' })).status, 204);

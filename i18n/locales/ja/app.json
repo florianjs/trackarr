@@ -929,6 +929,7 @@
       "redisPurgeFailed": "クリーンアップを完了できませんでした。",
       "redisPurgePendingLocked": "一部の一時的なプライバシー記録を削除できませんでした。復旧時にデータベースのロック解除前にクリーンアップを再試行します。",
       "redisPurgePendingUnlocked": "復元は成功しましたが、一時的なプライバシー記録を削除する必要があります。",
+      "redisPurgeHandoff": "Redis のクリーンアップが保留中です。Redis が利用可能になったら、管理者にパニックモードで処理の再開を依頼してください。",
       "redisPurgeRetry": "クリーンアップを再試行",
       "redisPurgeScope": "この操作により、現在のアクティビティログとキャッシュされた画像も削除されます。",
       "encrypting": "暗号化中...",

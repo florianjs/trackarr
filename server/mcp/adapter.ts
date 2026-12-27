@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
 import { db, schema } from '../db';
 import type { SettingsExecutor } from '../utils/settings';
@@ -9,6 +9,7 @@ const records = schema.mcpOAuthRecords;
 const live = () => gt(records.expiresAt, new Date());
 const keyFor = (model: string, id: string) => createHash('sha256').update(model + ':' + id).digest('hex');
 const executor = new AsyncLocalStorage<SettingsExecutor>();
+const REFRESH_GRANT_LOCK = 82_218;
 
 /** Provider persistence joins the consent transaction when one is open. This
  * prevents a held transaction connection from waiting for another pool slot. */
@@ -18,6 +19,30 @@ export function runMcpOAuthWithin<T>(tx: SettingsExecutor, work: () => Promise<T
 
 export function queryExecutor() {
   return executor.getStore() ?? db;
+}
+
+async function lockRefreshGrant(tx: SettingsExecutor, grantId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${grantId}, ${REFRESH_GRANT_LOCK}))`);
+}
+
+async function hasLiveConnection(tx: SettingsExecutor, grantId: string) {
+  const [connection] = await tx.select({ id: schema.mcpConnections.id })
+    .from(schema.mcpConnections).where(eq(schema.mcpConnections.id, grantId)).limit(1);
+  return Boolean(connection);
+}
+
+async function revokeRefreshGrant(tx: SettingsExecutor, grantId: string) {
+  await tx.delete(records).where(eq(records.grantId, grantId));
+  await tx.delete(schema.mcpConnections).where(eq(schema.mcpConnections.id, grantId));
+}
+
+async function revokeRefreshGrantDurably(grantId: string) {
+  const revoke = async (tx: SettingsExecutor) => {
+    await lockRefreshGrant(tx, grantId);
+    await revokeRefreshGrant(tx, grantId);
+  };
+  const current = executor.getStore();
+  return current ? revoke(current) : db.transaction(revoke);
 }
 
 /** oidc-provider owns the state machine. Persistence makes each code
@@ -38,7 +63,19 @@ export class McpOAuthAdapter implements Adapter {
       await executor.insert(records).values({ ...values, key: keyFor(this.model, id) })
         .onConflictDoUpdate({ target: records.key, set: values });
     };
-    return persist(queryExecutor());
+    if ((this.model !== 'AccessToken' && this.model !== 'RefreshToken') || !payload.grantId) {
+      return persist(queryExecutor());
+    }
+
+    const fencedPersist = async (tx: SettingsExecutor) => {
+      await lockRefreshGrant(tx, payload.grantId!);
+      if (!await hasLiveConnection(tx, payload.grantId!)) {
+        throw new errors.InvalidGrant('The authorization was revoked');
+      }
+      await persist(tx);
+    };
+    const current = executor.getStore();
+    return current ? fencedPersist(current) : db.transaction(fencedPersist);
   }
 
   async find(id: string): Promise<AdapterPayload | undefined> {
@@ -66,10 +103,29 @@ export class McpOAuthAdapter implements Adapter {
   }
 
   async consume(id: string) {
-    const [updated] = await queryExecutor().update(records).set({ consumedAt: new Date() })
-      .where(and(eq(records.key, keyFor(this.model, id)), live(), isNull(records.consumedAt)))
-      .returning({ key: records.key });
-    if (!updated) throw new errors.InvalidGrant('The authorization has expired or was already used');
+    const consume = async (tx: SettingsExecutor) => {
+      const [candidate] = await tx.select({ grantId: records.grantId }).from(records)
+        .where(and(eq(records.key, keyFor(this.model, id)), live())).limit(1);
+      if (!candidate) return 'invalid' as const;
+
+      if (this.model === 'RefreshToken' && candidate.grantId) {
+        await lockRefreshGrant(tx, candidate.grantId);
+      }
+      const [updated] = await tx.update(records).set({ consumedAt: new Date() })
+        .where(and(eq(records.key, keyFor(this.model, id)), live(), isNull(records.consumedAt)))
+        .returning({ key: records.key });
+      if (updated) return 'consumed' as const;
+
+      if (this.model === 'RefreshToken' && candidate.grantId) {
+        // Reuse of a rotating refresh token ends the whole connection. The
+        // same advisory lock fences later replacement-token writes.
+        await revokeRefreshGrant(tx, candidate.grantId);
+      }
+      return 'replayed' as const;
+    };
+    const current = executor.getStore();
+    const result = await (current ? consume(current) : db.transaction(consume));
+    if (result !== 'consumed') throw new errors.InvalidGrant('The authorization has expired or was already used');
   }
 
   async destroy(id: string) {
@@ -78,7 +134,14 @@ export class McpOAuthAdapter implements Adapter {
   }
 
   async revokeByGrantId(grantId: string) {
-    await queryExecutor().delete(records).where(and(eq(records.model, this.model), eq(records.grantId, grantId)));
+    if (this.model !== 'RefreshToken') {
+      await queryExecutor().delete(records).where(and(eq(records.model, this.model), eq(records.grantId, grantId)));
+      return;
+    }
+    // oidc-provider validates the refresh-token client, expiration, binding
+    // and grant before calling this adapter hook. Revocation here therefore
+    // cannot be triggered by an unauthenticated token lookup.
+    await revokeRefreshGrantDurably(grantId);
   }
 }
 

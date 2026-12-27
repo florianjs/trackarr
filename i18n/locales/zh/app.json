@@ -929,6 +929,7 @@
       "redisPurgeFailed": "无法完成清理。",
       "redisPurgePendingLocked": "部分临时隐私记录未能删除。恢复时会在解锁数据库前再次尝试清理。",
       "redisPurgePendingUnlocked": "恢复已成功，但仍需删除临时隐私记录。",
+      "redisPurgeHandoff": "Redis 清理尚未完成。Redis 恢复可用后，请让管理员在紧急模式中继续清理。",
       "redisPurgeRetry": "重试清理",
       "redisPurgeScope": "此操作也会删除当前活动日志和缓存图片。",
       "encrypting": "加密中…",

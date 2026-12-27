@@ -109,6 +109,6 @@ data-urlencode = "resource=${TRACKARR_ORIGIN}/api/v1"
 EOF
 ```
 
-Persist the replacement refresh token when returned. Serialize refreshes for a connection so workers do not reuse a rotated token. On an expired or revoked grant, start authorization again. A connection has a 30-day maximum lifetime and there are up to ten active application connections per member.
+Persist the replacement refresh token when returned. Serialize refreshes for a connection. Reuse of a rotated token revokes the connection, and the member must authorize the application again. A connection has a 30-day maximum lifetime and there are up to ten active application connections per member.
 
 A member can disconnect the application in **Integrations → Connected applications**. An OAuth client can request token revocation at `/mcp/oauth/token/revocation` using a form with `token`, its client authentication, and optionally `token_type_hint`. Delete local tokens when disconnecting. Signing out everywhere, an account restriction or emergency locking can invalidate access. Administrators can block an account’s REST access from the REST API accounts tab.

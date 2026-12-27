@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { nextBudget, overBudget, table } from './budget.mjs';
-import { MCP_TEST_CALLBACK, runRestSmoke } from '../mcp/smoke.mjs';
+import { MCP_TEST_CALLBACK, REST_CATALOGUE_FIXTURE, runRestSmoke } from '../mcp/smoke.mjs';
 
 const option = (name) => process.argv.includes(name) && process.argv[process.argv.indexOf(name) + 1];
 const root = resolve(import.meta.dirname, '../..');
@@ -107,6 +107,12 @@ sql("insert into settings (key, value) values ('registration_open', 'true') on c
 const members = [];
 for (let i = 0; i < (restSmoke ? 1 : 4); i++) members.push(await new Member().register('member' + i));
 if (restSmoke) {
+  sql(`
+    insert into torrents (id, info_hash, name, size, uploader_id, description, torrent_data, is_active, is_approved, approved_at, created_at)
+    select 'rest-catalogue-fixture', repeat('e', 40), '${REST_CATALOGUE_FIXTURE}', 100, id, 'Fixture',
+      convert_to('d4:infodee', 'UTF8'), true, true, now(), now()
+    from users where username = 'member0'
+  `);
   await runRestSmoke(base, admin.cookie, members[0].cookie);
   const encryption = JSON.parse(await admin.call('POST', '/api/admin/panic/encrypt', {
     confirm: 'ENCRYPT_ALL_DATA', panicPassword,
@@ -123,12 +129,22 @@ if (restSmoke) {
   if (!restoration.redisPurged || pending !== '0' || redisCommand('EXISTS', activityKey) !== '0') {
     throw new Error('Restore did not retry the pending panic Redis cleanup');
   }
-  // An interrupted cleanup can also leave the marker on an unlocked site.
-  sql("insert into settings (key, value) values ('panic_redis_purge_pending', 'true')");
+  // An interrupted cleanup on an unlocked site retains its original cutoff.
+  const cutoff = Date.now();
+  const progress = JSON.stringify({ cursor: '0', fixedKeysPurged: false, trackerAbuseBefore: cutoff, torznabBlocksBefore: cutoff });
+  sql(`insert into settings (key, value) values ('panic_redis_purge_pending', '${progress}')`);
   redisCommand('SET', activityKey, 'synthetic');
+  const torznabBlocks = 'ot:torznab:blocked';
+  redisCommand('HSET', torznabBlocks,
+    'old-fixture', JSON.stringify({ blockedAt: cutoff - 1 }),
+    'new-fixture', JSON.stringify({ blockedAt: cutoff + 1 }));
   const cleanup = JSON.parse(await admin.call('POST', '/api/admin/panic/redis-purge', {}));
   if (cleanup.redisPurgePending || redisCommand('EXISTS', activityKey) !== '0') {
     throw new Error('The admin could not resume a pending purge on the restored site');
+  }
+  if (redisCommand('HEXISTS', torznabBlocks, 'old-fixture') !== '0' ||
+      redisCommand('HEXISTS', torznabBlocks, 'new-fixture') !== '1') {
+    throw new Error('A pending purge must preserve the newer Torznab block');
   }
   process.exit(0);
 }

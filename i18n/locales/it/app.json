@@ -929,6 +929,7 @@
       "redisPurgeFailed": "Non è stato possibile completare la pulizia.",
       "redisPurgePendingLocked": "Alcuni dati temporanei sulla privacy non sono stati rimossi. Il ripristino ritenterà la pulizia prima di sbloccare il database.",
       "redisPurgePendingUnlocked": "Il ripristino è riuscito, ma alcuni dati temporanei sulla privacy devono ancora essere rimossi.",
+      "redisPurgeHandoff": "La pulizia di Redis è ancora in sospeso. Chiedi a un amministratore di riprenderla in modalità panico quando Redis è disponibile.",
       "redisPurgeRetry": "Riprova la pulizia",
       "redisPurgeScope": "Questa azione rimuove anche i registri attività attuali e le immagini nella cache.",
       "encrypting": "Crittografia in corso...",

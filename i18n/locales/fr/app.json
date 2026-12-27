@@ -929,6 +929,7 @@
       "redisPurgeFailed": "Le nettoyage n’a pas pu être terminé.",
       "redisPurgePendingLocked": "Certains enregistrements temporaires liés à la vie privée n’ont pas pu être supprimés. La restauration réessaiera le nettoyage avant le déverrouillage de la base de données.",
       "redisPurgePendingUnlocked": "La restauration a réussi, mais des enregistrements temporaires liés à la vie privée doivent encore être supprimés.",
+      "redisPurgeHandoff": "Le nettoyage Redis est encore en attente. Demandez à un administrateur de le reprendre dans le mode panique dès que Redis est disponible.",
       "redisPurgeRetry": "Réessayer le nettoyage",
       "redisPurgeScope": "Cette action supprime aussi les journaux d’activité actuels et les visuels en cache.",
       "encrypting": "Chiffrement...",

@@ -16,13 +16,19 @@ export default defineNitroPlugin(() => {
       const { claim } = await import('../redis/claim');
       if (!(await claim(redis, 'job:tracker-events', INTERVAL_MS * 0.9))) return;
 
+      const { getSettingFresh, SETTINGS_KEYS } = await import('../utils/settings');
+      const { readPanicPurgeProgress } = await import('../utils/panicPurge');
+      const pending = await getSettingFresh(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING);
+      const cutoff = pending === null ? undefined : readPanicPurgeProgress(pending).trackerAbuseBefore;
+      if (pending !== null && cutoff === undefined) return;
+
       const result = await redis.multi().lrange(EVENTS_KEY, 0, -1).del(EVENTS_KEY).exec();
       raw = (result?.[0]?.[1] as string[] | undefined) ?? [];
       if (raw.length === 0) return;
 
       const { parseTrackerEvent, trackerEventAlert } = await import('../utils/trackerEvents');
       const { sendSecurityAlert } = await import('../utils/alerts');
-      const events = raw.map(parseTrackerEvent);
+      const events = raw.map(item => parseTrackerEvent(item, cutoff));
 
       // Usernames read better than ids in an alert
       const userIds = [

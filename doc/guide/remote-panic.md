@@ -138,6 +138,11 @@ curl -X POST https://tracker.example/api/admin/panic/restore \
   -d '{"panicPassword":"YOUR_PANIC_PASSWORD"}'
 ```
 
+If the emergency page reports pending Redis cleanup, ask an administrator to
+open **Admin → Security → Panic Mode** and resume it when Redis is available.
+API callers should make the same handoff when the restore response returns
+`redisPurged: false`. In either case, the database has been restored.
+
 ::: danger The panic password is the only way back
 The remote trigger makes panic mode easier to start, not easier to undo. Without the panic password the data is lost, exactly as with the panic button.
 :::

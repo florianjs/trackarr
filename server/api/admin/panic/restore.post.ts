@@ -41,6 +41,7 @@ import { NewerPanicData, refuseNewerPanicData } from '../../../utils/panicNewer'
 import { invalidateBannedIps } from '../../../utils/bannedIps';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../../../tracker/client';
 import { retryPanicRedisPurge } from '../../../utils/panicRun';
+import { getSettingFresh, SETTINGS_KEYS } from '../../../utils/settings';
 
 const bodySchema = z.object({
   panicPassword: z.string().min(1).max(256),
@@ -128,7 +129,8 @@ export default defineEventHandler(async (event) => {
   // If the post-encryption Redis purge failed, retry it under the shared panic
   // lock before any restore can commit. A Redis outage must never prevent
   // recovery. The durable marker remains when this attempt fails.
-  const redisPurged = await retryPanicRedisPurge();
+  await retryPanicRedisPurge();
+  let redisPurged = false;
 
   // Legacy scheme (shared IV stored in panic_state, key derived from the
   // stored hash) is still decrypted so instances encrypted before the fix
@@ -173,6 +175,10 @@ export default defineEventHandler(async (event) => {
       ) {
         throw new Error('Database was encrypted again meanwhile');
       }
+      // Another worker may have completed the retry while this restore was
+      // waiting for the exclusive lock. The response reflects the durable
+      // marker observed at the exact restoration boundary.
+      redisPurged = await getSettingFresh(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, tx) === null;
 
       // ===================================================================
       // Decrypt user data

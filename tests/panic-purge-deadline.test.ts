@@ -70,6 +70,21 @@ describe('panic Redis purge deadline', () => {
     expect(redis.scan).not.toHaveBeenCalled();
   });
 
+  it('keeps durable cutoffs even before fixed-key cleanup has completed', async () => {
+    const { readPanicPurgeProgress } = await import('../server/utils/panicPurge');
+    expect(readPanicPurgeProgress(JSON.stringify({
+      cursor: '0',
+      fixedKeysPurged: false,
+      trackerAbuseBefore: 1_700_000_000_000,
+      torznabBlocksBefore: 1_700_000_000_000,
+    }))).toMatchObject({
+      cursor: '0',
+      fixedKeysPurged: false,
+      trackerAbuseBefore: 1_700_000_000_000,
+      torznabBlocksBefore: 1_700_000_000_000,
+    });
+  });
+
   it('starts again if Redis has restarted or failed over', async () => {
     redis.time.mockResolvedValue(['1750000000', '0']);
     redis.info.mockResolvedValue('run_id:' + 'b'.repeat(40) + '\r\n');
@@ -78,26 +93,48 @@ describe('panic Redis purge deadline', () => {
     redis.scan.mockResolvedValue(['0', []]);
     const { purgePanicRedisData } = await import('../server/utils/panicPurge');
     const result = await purgePanicRedisData(
-      { cursor: '17', fixedKeysPurged: true, runId: 'a'.repeat(40) },
-      undefined,
-      { includeTrackerAbuseEvents: true },
+      {
+        cursor: '17',
+        fixedKeysPurged: true,
+        runId: 'a'.repeat(40),
+        trackerAbuseBefore: 1_700_000_000_000,
+        torznabBlocksBefore: 1_700_000_000_000,
+      },
     );
     expect(result.complete).toBe(true);
     expect(redis.scan.mock.calls[0]?.[0]).toBe('0');
     expect(redis.eval.mock.calls[0]).toContain('mcp:activity:journal-index');
-    expect(redis.eval.mock.calls[0]).toContain('tracker:abuse_events');
+    expect(result.progress).toMatchObject({
+      runId: 'b'.repeat(40),
+      trackerAbuseBefore: 1_700_000_000_000,
+      torznabBlocksBefore: 1_700_000_000_000,
+    });
   });
 
-  it('keeps tracker abuse events on a retry after restoration', async () => {
+  it('removes only pre-panic tracker events and Torznab blocks after restoration', async () => {
     redis.time.mockResolvedValue(['1750000000', '0']);
     redis.info.mockResolvedValue('run_id:' + 'a'.repeat(40) + '\r\n');
     redis.set.mockResolvedValue('OK');
     redis.eval.mockResolvedValue(1);
     redis.scan.mockResolvedValue(['0', []]);
-    const { purgePanicRedisData, TRACKER_ABUSE_EVENTS_KEY } = await import('../server/utils/panicPurge');
+    const { purgePanicRedisData, TRACKER_ABUSE_EVENTS_KEY, TORZNAB_BLOCKS_KEY } = await import('../server/utils/panicPurge');
 
-    await expect(purgePanicRedisData(undefined, undefined, { includeTrackerAbuseEvents: false }))
+    await expect(purgePanicRedisData({
+      cursor: '0',
+      fixedKeysPurged: false,
+      trackerAbuseBefore: 1_700_000_000_000,
+      torznabBlocksBefore: 1_700_000_000_000,
+    }))
       .resolves.toMatchObject({ complete: true });
-    expect(redis.eval.mock.calls.flat()).not.toContain(TRACKER_ABUSE_EVENTS_KEY);
+    // The fixed-key deletion leaves fresh decisions alone. The two atomic
+    // scripts receive the persistent millisecond cutoffs instead.
+    expect(redis.eval.mock.calls[0]).not.toContain(TRACKER_ABUSE_EVENTS_KEY);
+    expect(redis.eval.mock.calls[0]).not.toContain(TORZNAB_BLOCKS_KEY);
+    const trackerTrim = redis.eval.mock.calls.find(call => call.includes(TRACKER_ABUSE_EVENTS_KEY));
+    const blockTrim = redis.eval.mock.calls.find(call => call.includes(TORZNAB_BLOCKS_KEY));
+    expect(trackerTrim?.[0]).toContain('LRANGE');
+    expect(trackerTrim).toContain(1_700_000_000_000);
+    expect(blockTrim?.[0]).toContain('HGETALL');
+    expect(blockTrim).toContain(1_700_000_000_000);
   });
 });

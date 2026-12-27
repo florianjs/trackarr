@@ -92,17 +92,23 @@ export async function retryPanicRedisPurge(): Promise<boolean> {
       sql`select pg_try_advisory_xact_lock(${PANIC_LOCK_ID}, 1) as acquired`,
     );
     if (!lock?.acquired) return false;
-    const [state] = await tx.select({ encrypted: panicState.isEncrypted }).from(panicState).limit(1);
+    const [state] = await tx.select({
+      encrypted: panicState.isEncrypted,
+      encryptedAt: panicState.encryptedAt,
+    }).from(panicState).limit(1);
     const pending = await getSettingFresh(key, tx);
     if (pending === null) return true;
-    // Once restored, tracker abuse events may be newly queued and not yet
-    // delivered. They survive a delayed retry. A locked tracker still purges
-    // them with the rest of the original panic cleanup.
-    const result = await purgePanicRedisData(
-      readPanicPurgeProgress(pending),
-      undefined,
-      { includeTrackerAbuseEvents: state?.encrypted === true },
-    );
+    // The persisted millisecond cutoffs remove the backlog that existed at
+    // panic encryption. Later tracker events and Torznab decisions survive
+    // whether this retry runs before or after restoration.
+    const progress = readPanicPurgeProgress(pending);
+    const encryptedAt = state?.encryptedAt?.getTime();
+    const effectiveProgress = {
+      ...progress,
+      ...(progress.trackerAbuseBefore === undefined && state?.encrypted && encryptedAt !== undefined && { trackerAbuseBefore: encryptedAt }),
+      ...(progress.torznabBlocksBefore === undefined && state?.encrypted && encryptedAt !== undefined && { torznabBlocksBefore: encryptedAt }),
+    };
+    const result = await purgePanicRedisData(effectiveProgress);
     if (result.complete) await deleteSetting(key, tx);
     else await setSetting(key, JSON.stringify(result.progress), tx);
     return result.complete;
@@ -437,7 +443,13 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
     await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY, tx);
     // This marker commits with the encrypted state. A crash or Redis outage
     // immediately after commit is therefore visible and retried on restore.
-    await setSetting(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, 'true', tx);
+    const redisCutoff = Date.now();
+    await setSetting(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, JSON.stringify({
+      cursor: '0',
+      fixedKeysPurged: false,
+      trackerAbuseBefore: redisCutoff,
+      torznabBlocksBefore: redisCutoff,
+    }), tx);
 
     // Agent grants and outstanding OAuth exchanges cannot survive a panic run.
     await tx.delete(mcpConnections);

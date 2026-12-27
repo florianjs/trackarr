@@ -38,17 +38,13 @@ function serializeRelease(value: McpReleaseRow): McpRelease {
   return { ...release, createdAt: release.createdAt.toISOString(), status: isApproved ? 'published' : 'pending' };
 }
 
-function nameTerms(query: string) {
-  return query.trim().split(/\s+/).filter(Boolean).slice(0, 12);
-}
-
 /** Published catalogue entries only. A blank query never becomes a catalogue dump. */
 export async function searchMcpCatalog(query: string, limit: number, offset: number): Promise<McpRelease[]> {
-  const terms = nameTerms(query);
-  if (!terms.length) return [];
-  const matches = /^[a-f0-9]{40}$/i.test(query.trim())
-    ? [eq(torrents.infoHash, query.trim().toLowerCase())]
-    : terms.map(term => ilike(torrents.name, `%${escapeLike(term)}%`));
+  const search = query.trim();
+  if (!search) return [];
+  const matches = /^[a-f0-9]{40}$/i.test(search)
+    ? [eq(torrents.infoHash, search.toLowerCase())]
+    : search.split(/\s+/).map(term => ilike(torrents.name, `%${escapeLike(term)}%`));
   const rows = await db
     .select(releaseFields)
     .from(torrents)
