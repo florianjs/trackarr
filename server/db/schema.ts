@@ -671,6 +671,7 @@ export const mcpConnections = pgTable('mcp_connections', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   clientId: text('client_id').notNull(),
+  surface: text('surface').$type<'rest' | 'mcp'>().default('mcp').notNull(),
   scopes: jsonb('scopes').$type<string[]>().notNull(),
   sessionVersion: integer('session_version').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

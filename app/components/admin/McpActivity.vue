@@ -65,7 +65,7 @@
               <tr v-for="(log, index) in data.logs" :key="log.at + ':' + index" class="border-b border-border/50">
                 <td class="whitespace-nowrap p-2 text-text-muted">{{ formatDate(log.at) }}</td>
                 <td class="p-2">{{ log.username ?? '—' }}</td>
-                <td class="p-2 text-xs text-text-muted">{{ log.clientId }}</td>
+                <td class="p-2 text-xs text-text-muted">{{ log.clientId }} · {{ t(log.surface === 'rest' ? 'mcp.api.title' : 'mcp.mcp.title') }}</td>
                 <td class="p-2">{{ t('mcp.activity.kind.' + log.kind) }}</td>
                 <td class="p-2">{{ t('mcp.activity.outcome.' + log.outcome) }}</td>
               </tr>
@@ -90,7 +90,7 @@ type Stat = 'total' | 'reads' | 'writes' | 'errors' | 'limited' | 'avgMs' | 'acc
 type Activity = {
   stats: Record<Stat, number> | null;
   accounts: Account[];
-  logs: { at: string; username: string | null; clientId: string; kind: 'read' | 'write' | 'other'; outcome: 'ok' | 'error' | 'limited' }[];
+  logs: { at: string; username: string | null; clientId: string; surface: 'rest' | 'mcp'; kind: 'read' | 'write' | 'other'; outcome: 'ok' | 'error' | 'limited' }[];
 };
 const props = defineProps<{ panel: 'config' | 'accounts' | 'logs' }>();
 const { t, locale } = useI18n();

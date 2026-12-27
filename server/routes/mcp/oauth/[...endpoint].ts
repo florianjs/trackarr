@@ -1,11 +1,11 @@
 import { fromNodeMiddleware, useBase } from 'h3';
-import { limitMcpEntry, requireMcpAvailable } from '../../../mcp/access';
+import { limitMcpEntry, requireRestAvailable } from '../../../mcp/access';
 import { MCP_ISSUER_PATH } from '../../../mcp/config';
 import { getMcpProvider } from '../../../mcp/provider';
 
 export default defineEventHandler(async event => {
   await limitMcpEntry(event, 'oauth');
-  const { config } = await requireMcpAvailable(event);
+  const { config } = await requireRestAvailable(event);
   const path = event.path.split('?')[0]!.slice(MCP_ISSUER_PATH.length);
   const authorization = event.method === 'GET' && /^\/auth(?:\/[A-Za-z0-9_-]{20,128})?$/.test(path);
   const token = event.method === 'POST' && (path === '/token' || path === '/token/revocation');

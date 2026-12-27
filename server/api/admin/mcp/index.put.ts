@@ -15,6 +15,10 @@ export default defineEventHandler(async event => {
   const { settings: next, revision } = await validateBody(event, z.strictObject({
     settings: mcpSettingsSchema, revision: z.string().regex(/^[a-f0-9]{64}$/),
   }));
+  if (!next.apiEnabled) next.mcpEnabled = false;
+  if (next.apiEnabled && (next.audience === 'off' || !next.scopes.length)) {
+    throw createError({ statusCode: 400, message: 'Select an API audience and at least one scope' });
+  }
 
   const before = await db.transaction(async tx => {
     await checkPanic(tx);
@@ -30,9 +34,12 @@ export default defineEventHandler(async event => {
   await logAdminAction(event, user, {
     action: 'settings.mcp.update',
     targetType: 'settings',
-    summary: describeFields('Updated MCP settings', changedKeys(before, next)),
+    summary: describeFields('Updated API REST settings', changedKeys(before, next)),
     metadata: {
       audience: next.audience,
+      apiEnabled: next.apiEnabled,
+      mcpEnabled: next.mcpEnabled,
+      legacyImportEnabled: next.legacyImportEnabled,
       scopeCount: next.scopes.length,
       requestLimit: next.requestLimit,
       writeLimit: next.writeLimit,
@@ -40,5 +47,8 @@ export default defineEventHandler(async event => {
       enableLogging: next.enableLogging,
     },
   });
-  return { settings: next, revision: mcpSettingsRevision(next), configured: !!mcpConfig, endpoint: mcpConfig?.resource ?? null };
+  return {
+    settings: next, revision: mcpSettingsRevision(next), configured: !!mcpConfig,
+    endpoint: mcpConfig?.resource ?? null, restEndpoint: mcpConfig?.restResource ?? null,
+  };
 });

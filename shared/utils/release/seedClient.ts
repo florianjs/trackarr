@@ -2,7 +2,7 @@ import { suggestSeedTitle, type SeedDraft, type SeedTitle } from './seedDraft';
 import { findSeedMatch, prepareSeed, type SeedMatch, type SeedMode, type SeedPreview } from './crossSeed';
 
 export class SeedRequestError extends Error {
-  constructor(public status: number) { super(`HTTP ${status}`); }
+  constructor(public status: number, public retryAfter?: number) { super(`HTTP ${status}`); }
 }
 
 export interface SeedInput {
@@ -34,18 +34,33 @@ export class SeedClient {
     // Bulk upload: the file itself may be the listed release, or one to publish
     // as it is, not a source the member already seeds from
     private acceptOwn = false,
+    private onThrottle?: (seconds: number) => void,
   ) {}
 
   private async request(path: string, init: RequestInit, signal: AbortSignal) {
-    // Stay below the site's IP-wide burst limit, including batch downloads.
-    await waitUntil(this.lastRequest + 160, signal);
-    this.lastRequest = Date.now();
     const headers = new Headers(init.headers);
     if (this.key) headers.set('Authorization', 'Bearer ' + this.key);
-    const res = await fetch(this.base + path, {
-      ...init, headers, signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]), redirect: 'error',
-    });
-    if (!res.ok) throw new SeedRequestError(res.status);
+    const send = async () => {
+      // Stay below the site's IP-wide burst limit, including batch downloads.
+      await waitUntil(this.lastRequest + 160, signal);
+      this.lastRequest = Date.now();
+      return fetch(this.base + path, {
+        ...init, headers, signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]), redirect: 'error',
+      });
+    };
+    let res = await send();
+    // A throttled request has not entered the upload handler. Repeat only a
+    // definite 429 with a bounded delay, never an ambiguous network failure.
+    const raw = res.headers.get('Retry-After') ?? '';
+    const seconds = /^\d{1,4}$/.test(raw) ? Number(raw) : 0;
+    const retryAfter = this.key && res.status === 429 && seconds >= 1 && seconds <= 3600 ? seconds : undefined;
+    if (retryAfter !== undefined) {
+      this.onThrottle?.(retryAfter);
+      await res.body?.cancel();
+      await waitUntil(Date.now() + retryAfter * 1000, signal);
+      res = await send();
+    }
+    if (!res.ok) throw new SeedRequestError(res.status, retryAfter);
     return res;
   }
 
@@ -177,7 +192,7 @@ export class SeedClient {
         }
         return;
       } catch (error) {
-        if (attempt || !(error instanceof SeedRequestError) || error.status !== 429) throw error;
+        if (attempt || !(error instanceof SeedRequestError) || error.status !== 429 || error.retryAfter !== undefined) throw error;
         waiting(61);
         await waitUntil(Date.now() + 61_000, signal);
       }

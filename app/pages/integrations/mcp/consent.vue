@@ -9,7 +9,7 @@
 
       <section class="card">
         <div class="card-body space-y-4">
-          <h1 class="text-xl font-semibold">{{ t('mcp.consent.title') }}</h1>
+          <h1 class="text-xl font-semibold">{{ t(titleKey) }}</h1>
           <template v-if="request">
             <p class="text-sm text-text-secondary">{{ t('mcp.consent.client', { name: request.clientName, site: siteName }) }}</p>
             <p class="text-xs text-text-muted">{{ t('mcp.consent.subtitle') }}</p>
@@ -40,7 +40,7 @@ import { plainBrandingText, type AuthBranding } from '~/utils/authBranding';
 import type { McpScope } from '~~/shared/utils/mcp';
 
 definePageMeta({ layout: false });
-type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[] };
+type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[]; surface: 'mcp' | 'rest' };
 
 const { t } = useI18n();
 const route = useRoute();
@@ -53,6 +53,7 @@ const { data: request, error } = await useFetch<ConsentRequest>('/api/mcp/consen
   server: false,
   watch: [requestId],
 });
+const titleKey = computed(() => request.value?.surface === 'rest' ? 'mcp.consent.restTitle' : 'mcp.consent.title');
 const chosenScopes = ref<McpScope[]>([]);
 const submitting = ref(false);
 const message = ref<string | null>(null);
@@ -79,5 +80,5 @@ async function submit(approve: boolean) {
   }
 }
 
-useHead({ title: () => t('mcp.consent.title') + ' · ' + siteName.value });
+useHead({ title: () => t(titleKey.value) + ' · ' + siteName.value });
 </script>

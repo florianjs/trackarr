@@ -37,7 +37,10 @@ export async function runSeeds(options: {
   if (!options.yes && !options.dryRun && !options.onlyMatches) {
     throw new Error('Preview with --dry-run first. Pass --yes to publish missing releases.');
   }
-  const client = new SeedClient(options.mode, options.source, options.budget, options.base, options.key);
+  const showThrottle = (seconds: number) => {
+    if (seconds) console.error(`Rate limit, waiting ${seconds}s`);
+  };
+  const client = new SeedClient(options.mode, options.source, options.budget, options.base, options.key, false, showThrottle);
   const signal = new AbortController().signal;
   const qb = options.qbittorrent && !options.dryRun
     ? await connectQbit(process.env.QBITTORRENT_URL || 'http://127.0.0.1:8080',
@@ -57,8 +60,7 @@ export async function runSeeds(options: {
         }
         if (!options.dryRun) {
           if (row.status === 'missing' && !options.onlyMatches) {
-            await client.publish(row, options.categoryId ?? '', options.tags, signal,
-              seconds => { if (seconds) console.error(`Rate limit, waiting ${seconds}s`); });
+            await client.publish(row, options.categoryId ?? '', options.tags, signal, showThrottle);
           }
           if (row.hash && qb) {
             injection = row.status === 'pending' ? 'pending-approval'

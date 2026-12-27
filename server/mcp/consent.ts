@@ -7,7 +7,7 @@ import { PANIC_LOCK_ID } from '../utils/panic';
 import { requireAuthSession, type AuthUserState } from '../utils/adminAuth';
 import { MCP_SCOPES } from '../../shared/utils/mcp';
 import { collectExpiredMcpOAuthRecords, runMcpOAuthWithin } from './adapter';
-import { allowedMcpScopes, mayUseMcp, requireMcpAvailable } from './access';
+import { allowedMcpScopes, mayUseMcp, requireRestAvailable } from './access';
 import { MCP_CONNECTION_SECONDS, mcpRequestId } from './config';
 import { getMcpProvider } from './provider';
 import { isMcpAccountBlocked } from '../utils/mcpActivity';
@@ -20,27 +20,33 @@ export const mcpConsentSchema = z.strictObject({
 });
 
 export async function inspectMcpConsent(event: H3Event, request: string, executor?: SettingsExecutor) {
-  const { config, settings } = await requireMcpAvailable(event, executor);
+  const { config, settings } = await requireRestAvailable(event, executor);
   const session = await requireAuthSession(event, { executor });
   const user = event.context.authUser as AuthUserState;
   if (!await mayUseMcp(event, user, settings, executor) || await isMcpAccountBlocked(session.user.id, executor)) {
-    throw createError({ statusCode: 403, message: 'MCP access is unavailable for this account' });
+    throw createError({ statusCode: 403, message: 'API access is unavailable for this account' });
   }
 
   const provider = getMcpProvider();
   const interaction = await provider.interactionDetails(event.node.req, event.node.res)
     .catch(error => {
       if (!(error instanceof errors.SessionNotFound)) throw error;
-      throw createError({ statusCode: 410, message: 'MCP authorization expired' });
+      throw createError({ statusCode: 410, message: 'API authorization expired' });
     });
   if (interaction.uid !== request || interaction.result) {
-    throw createError({ statusCode: 410, message: 'MCP authorization expired' });
+    throw createError({ statusCode: 410, message: 'API authorization expired' });
   }
+  const indicator = interaction.params.resource;
+  const resource = indicator === undefined ? config.resource : Array.isArray(indicator) && indicator.length === 1 ? indicator[0] : indicator;
+  if (resource !== config.restResource && (resource !== config.resource || !settings.mcpEnabled)) {
+    throw createError({ statusCode: 404, message: 'OAuth resource is unavailable' });
+  }
+  const surface = resource === config.restResource ? 'rest' as const : 'mcp' as const;
   const client = config.clients.find(entry => entry.id === interaction.params.client_id);
-  if (!client) throw createError({ statusCode: 400, message: 'Unknown MCP client' });
+  if (!client) throw createError({ statusCode: 400, message: 'Unknown OAuth client' });
   const requested = new Set(String(interaction.params.scope ?? '').split(/\s+/));
-  const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => requested.has(scope)));
-  return { provider, config, interaction, client, scopes, requested, session };
+  const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => requested.has(scope)), executor);
+  return { provider, config, resource, surface, interaction, client, scopes, requested, session };
 }
 
 export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpConsentSchema>) {
@@ -48,14 +54,14 @@ export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpCo
   if (input.approve) await collectExpiredMcpOAuthRecords();
   return db.transaction(async tx => {
     // Order approval against panic and other submits for the same interaction.
-    // The provider saves its own interaction using a separate database query.
+    // The provider joins the same transaction through its adapter.
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.request}, 82214))`);
     return runMcpOAuthWithin(tx, async () => {
-      const { provider, config, client, scopes, requested, session } = await inspectMcpConsent(event, input.request, tx);
+      const { provider, resource, surface, client, scopes, requested, session } = await inspectMcpConsent(event, input.request, tx);
       const chosen = [...new Set(input.scopes)];
       if (input.approve && (!chosen.length || chosen.some(scope => !scopes.includes(scope)))) {
-        throw createError({ statusCode: 400, message: 'Choose at least one requested MCP permission' });
+        throw createError({ statusCode: 400, message: 'Choose at least one requested permission' });
       }
 
       if (!input.approve) {
@@ -74,15 +80,15 @@ export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpCo
         eq(table.userId, userId), eq(table.sessionVersion, sessionVersion),
         gt(table.expiresAt, new Date()),
       )).limit(10);
-      if (active.length >= 10) throw createError({ statusCode: 409, message: 'Revoke an MCP connection before adding another' });
+      if (active.length >= 10) throw createError({ statusCode: 409, message: 'Revoke an app connection before adding another' });
 
       const grant = new provider.Grant({ clientId: client.id, accountId: userId });
-      grant.addResourceScope(config.resource, chosen);
-      grant.rejectResourceScope(config.resource, MCP_SCOPES.filter(scope => requested.has(scope) && !chosen.includes(scope)));
+      grant.addResourceScope(resource, chosen);
+      grant.rejectResourceScope(resource, MCP_SCOPES.filter(scope => requested.has(scope) && !chosen.includes(scope)));
       if (requested.has('offline_access')) grant.addOIDCScope('offline_access');
       const grantId = await grant.save();
       await tx.insert(table).values({
-        id: grantId, userId, clientId: client.id, scopes: chosen,
+        id: grantId, userId, clientId: client.id, surface, scopes: chosen,
         sessionVersion,
         expiresAt: new Date(Date.now() + MCP_CONNECTION_SECONDS * 1000),
       });

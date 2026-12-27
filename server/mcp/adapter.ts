@@ -16,7 +16,7 @@ export function runMcpOAuthWithin<T>(tx: SettingsExecutor, work: () => Promise<T
   return executor.run(tx, work);
 }
 
-function queryExecutor() {
+export function queryExecutor() {
   return executor.getStore() ?? db;
 }
 

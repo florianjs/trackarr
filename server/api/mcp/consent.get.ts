@@ -1,5 +1,5 @@
 import { inspectMcpConsent } from '../../mcp/consent';
-import { limitMcpEntry, requireMcpAvailable } from '../../mcp/access';
+import { limitMcpEntry, requireRestAvailable } from '../../mcp/access';
 import { MCP_CONSENT_PATH, mcpRequestId } from '../../mcp/config';
 
 export default defineEventHandler(async event => {
@@ -8,13 +8,13 @@ export default defineEventHandler(async event => {
   const id = mcpRequestId.safeParse(open ?? request);
   if (!id.success) throw createError({ statusCode: 400, message: 'Invalid MCP authorization request' });
   if (open !== undefined) {
-    await requireMcpAvailable(event);
+    await requireRestAvailable(event);
     const session = await getUserSession(event);
     const destination = session.user
       ? MCP_CONSENT_PATH + '?request=' + id.data
       : '/auth/login?mcpRequest=' + id.data;
     return sendRedirect(event, destination, 303);
   }
-  const { config, client, scopes } = await inspectMcpConsent(event, id.data);
-  return { clientName: client.name, siteHost: config.host, scopes };
+  const { config, client, scopes, surface } = await inspectMcpConsent(event, id.data);
+  return { clientName: client.name, siteHost: config.host, scopes, surface };
 });

@@ -14,6 +14,8 @@ import { isMcpAccountBlocked } from '../utils/mcpActivity';
 import { isDemoMode } from '../utils/demo';
 import type { SettingsExecutor } from '../utils/settings';
 
+export type ApiSurface = 'rest' | 'mcp';
+
 export function checkMcpHost(event: H3Event) {
   const requestOrigin = getHeader(event, 'origin');
   if (!mcpConfig || getHeader(event, 'host')?.toLowerCase() !== mcpConfig.host ||
@@ -27,21 +29,27 @@ export async function assertMcpUnlocked(executor: SettingsExecutor = db) {
   if (state?.locked) throw createError({ statusCode: 423, message: 'MCP is unavailable while Trackarr is locked' });
 }
 
-export async function requireMcpAvailable(event: H3Event, executor?: SettingsExecutor) {
-  if (!mcpConfig) throw createError({ statusCode: 404, message: 'MCP is unavailable' });
+export async function requireRestAvailable(event: H3Event, executor?: SettingsExecutor) {
+  if (!mcpConfig) throw createError({ statusCode: 404, message: 'API REST is unavailable' });
   checkMcpHost(event);
   const settings = await readMcpSettings(executor);
-  if (settings.audience === 'off' || !settings.scopes.length) {
-    throw createError({ statusCode: 404, message: 'MCP is unavailable' });
+  if (!settings.apiEnabled || settings.audience === 'off' || !settings.scopes.length) {
+    throw createError({ statusCode: 404, message: 'API REST is unavailable' });
   }
   await assertMcpUnlocked(executor);
   return { config: mcpConfig, settings };
 }
 
+export async function requireMcpAvailable(event: H3Event, executor?: SettingsExecutor) {
+  const state = await requireRestAvailable(event, executor);
+  if (!state.settings.mcpEnabled) throw createError({ statusCode: 404, message: 'MCP is unavailable' });
+  return state;
+}
+
 export async function mayUseMcp(event: H3Event, user: AuthUserState | undefined, settings: McpSettings, executor?: SettingsExecutor) {
   if (!user || user.isBanned || user.paymentPending || user.ipHold ||
       (user.reservedUntil ?? 0) > Date.now() ||
-      !staffNetwork.allows(user, getClientIP(event)) || settings.audience === 'off') return false;
+      !staffNetwork.allows(user, getClientIP(event)) || !settings.apiEnabled || settings.audience === 'off') return false;
   return settings.audience === 'members' || (
     (user.isModerator || user.isAdmin) &&
     !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired(executor))
@@ -60,9 +68,9 @@ export async function allowedMcpScopes(user: AuthUserState, scopes: readonly Mcp
 /** Bound unauthenticated work by IP without adding MCP limit hits to Torznab
  * or to the site's progressive blacklist. Authenticated calls have a separate
  * configurable account quota. */
-export async function limitMcpEntry(event: H3Event, kind: 'transport' | 'oauth' | 'large-upload') {
+export async function limitMcpEntry(event: H3Event, kind: 'transport' | 'rest' | 'oauth' | 'large-upload') {
   try {
-    const maxRequests = { transport: 600, oauth: 60, 'large-upload': 8 }[kind];
+    const maxRequests = { transport: 600, rest: 600, oauth: 60, 'large-upload': 8 }[kind];
     await rateLimit(event, { prefix: 'mcp:entry:' + kind, windowSec: 60, maxRequests });
   } catch (error) {
     const limit = error as { statusCode?: number; data?: { retryAfter?: number } };
@@ -71,30 +79,31 @@ export async function limitMcpEntry(event: H3Event, kind: 'transport' | 'oauth' 
   }
 }
 
-export function rejectMcpToken(event: H3Event, tokenPresented = false): never {
+export function rejectMcpToken(event: H3Event, tokenPresented = false, surface: ApiSurface = 'mcp'): never {
   const challenge = mcpConfig
-    ? 'Bearer resource_metadata="' + mcpConfig.metadataUrl + '"' : 'Bearer';
+    ? 'Bearer resource_metadata="' + (surface === 'rest' ? mcpConfig.restMetadataUrl : mcpConfig.metadataUrl) + '"' : 'Bearer';
   setHeader(event, 'WWW-Authenticate', challenge + (tokenPresented ? ', error="invalid_token"' : ''));
-  throw createError({ statusCode: 401, message: 'MCP authorization required' });
+  throw createError({ statusCode: 401, message: 'Integration authorization required' });
 }
 
-export async function requireMcpConnection(event: H3Event, settings: McpSettings) {
+export async function requireMcpConnection(event: H3Event, settings: McpSettings, surface: ApiSurface = 'mcp') {
   const tokenValue = /^Bearer ([A-Za-z0-9._~-]{20,256})$/i.exec(getHeader(event, 'authorization') ?? '')?.[1];
-  if (!tokenValue) rejectMcpToken(event);
+  if (!tokenValue) rejectMcpToken(event, false, surface);
   const token = await getMcpProvider().AccessToken.find(tokenValue);
+  const audience = surface === 'rest' ? mcpConfig?.restResource : mcpConfig?.resource;
   if (!token?.isValid || !token.accountId || !token.grantId || !token.clientId ||
-      !mcpConfig || token.aud !== mcpConfig.resource) rejectMcpToken(event, true);
+      !audience || token.aud !== audience) rejectMcpToken(event, true, surface);
 
   const { mcpConnections: table } = schema;
   const [connection] = await db.select().from(table).where(and(
     eq(table.id, token.grantId), eq(table.userId, token.accountId),
-    eq(table.clientId, token.clientId), gt(table.expiresAt, new Date()),
+    eq(table.clientId, token.clientId), eq(table.surface, surface), gt(table.expiresAt, new Date()),
   )).limit(1);
   const user = connection && await readAuthUser(connection.userId);
   if (!connection || !user || connection.sessionVersion !== user.sessionVersion ||
-      !await mayUseMcp(event, user, settings)) rejectMcpToken(event, true);
+      !await mayUseMcp(event, user, settings)) rejectMcpToken(event, true, surface);
   if (await isMcpAccountBlocked(connection.userId)) {
-    throw createError({ statusCode: 403, message: 'MCP access is blocked for this account' });
+    throw createError({ statusCode: 403, message: 'API REST access is blocked for this account' });
   }
   const granted = new Set(token.scope?.split(' ') ?? []);
   const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => granted.has(scope) && connection.scopes.includes(scope)));

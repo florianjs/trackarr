@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS mcp_connections
+  ADD COLUMN IF NOT EXISTS surface text NOT NULL DEFAULT 'mcp';

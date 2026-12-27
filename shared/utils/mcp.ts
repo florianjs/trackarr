@@ -28,6 +28,9 @@ export function mcpScopesForRole(scopes: readonly McpScope[], role: 'member' | '
 }
 
 export const DEFAULT_MCP_SETTINGS = {
+  apiEnabled: false,
+  mcpEnabled: false,
+  legacyImportEnabled: true,
   audience: 'off',
   scopes: ['catalog.read', 'uploads.read'],
   requestLimit: 60,
@@ -37,6 +40,9 @@ export const DEFAULT_MCP_SETTINGS = {
 } as const satisfies McpSettings;
 
 export const mcpSettingsSchema = z.strictObject({
+  apiEnabled: z.boolean().default(false),
+  mcpEnabled: z.boolean().default(false),
+  legacyImportEnabled: z.boolean().default(true),
   audience: z.enum(MCP_AUDIENCES),
   scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length).refine(
     scopes => new Set(scopes).size === scopes.length,
@@ -49,7 +55,7 @@ export const mcpSettingsSchema = z.strictObject({
 });
 
 export type McpSettings = z.infer<typeof mcpSettingsSchema>;
-export type McpSettingsView = { settings: McpSettings; revision: string; configured: boolean; endpoint: string | null };
+export type McpSettingsView = { settings: McpSettings; revision: string; configured: boolean; endpoint: string | null; restEndpoint: string | null };
 
 export function parseMcpSettings(raw: string | null): McpSettings {
   if (raw) {

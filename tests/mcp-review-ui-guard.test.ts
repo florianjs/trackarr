@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { forumCategoryUpdateValues } from '../shared/utils/mcpForum';
 
 describe('MCP review fixes', () => {
-  it('preserves an unsaved draft on the other MCP panel after a save', async () => {
-    const panel = await readFile(new URL('../app/components/admin/Mcp.vue', import.meta.url), 'utf8');
+  it('preserves an unsaved draft on the other REST API panel after a save', async () => {
+    const panel = await readFile(new URL('../app/components/admin/ApiRest.vue', import.meta.url), 'utf8');
     expect(panel).toContain("let savedPanel: 'config' | 'limits' | null = null");
     expect(panel).toContain('if (savedPanel) {');
     expect(panel).toContain('savedPanel = panel;');
@@ -21,12 +21,11 @@ describe('MCP review fixes', () => {
     ].map(path => fileURLToPath(new URL('../server/api/forum/' + path + '.ts', import.meta.url)));
     for (const path of handlers) vi.doMock(path, () => ({ default: vi.fn() }));
     try {
-      const { registerForumTools } = await import('../server/mcp/forumTools');
+      const { appendForumOperations } = await import('../server/rest/forumOperations');
       const update = vi.fn(async (_handler, _input) => ({}));
       const tools = new Map<string, (input: { topicId: string; categoryId?: string; title?: string }) => Promise<unknown>>();
-      const server = { registerTool: (name: string, _schema: unknown, handler: never) => tools.set(name, handler) };
       let canModerate = true;
-      registerForumTools(server as Parameters<typeof registerForumTools>[0],
+      appendForumOperations((name, operation) => tools.set(name, operation.run),
         scope => scope === 'forum.edit' || (canModerate && scope === 'moderation.forum'), update);
       const edit = tools.get('edit_forum_topic')!;
 

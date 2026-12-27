@@ -1,67 +1,43 @@
 import { createApp, toWebHandler, type H3Event } from 'h3';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { getClientIP } from '../utils/rateLimit';
 import { delegatedMembers, type DelegatedMember } from '../utils/delegatedRequest';
 import { getMcpScopeRole } from '../../shared/utils/mcp';
-import { assertMcpUnlocked } from './access';
+import { assertMcpUnlocked } from '../mcp/access';
 
-export interface McpActionInput {
+export interface ApiActionInput {
   method?: string;
   body?: unknown;
   params?: Record<string, string>;
   query?: Record<string, string>;
   staffScope?: string;
 }
-export type InvokeMcpAction = (handler: (event: H3Event) => unknown, input?: McpActionInput) => Promise<unknown>;
-type McpActionHooks = { beforeWrite: () => Promise<void>; onFailure: () => void };
-
-/** Use the annotations of the tools actually registered for this grant. A
- * name from a request alone cannot declare its own budget or reach the log. */
-export function trackMcpTools(server: McpServer, hooks: { started: () => void; failed: () => void }) {
-  const operations = new Map<string, 'read' | 'write'>();
-  const registerTool = ((name: string, config: { annotations?: { readOnlyHint?: boolean } }, callback: (...args: unknown[]) => unknown) => {
-    const observed = async (...args: unknown[]) => {
-      hooks.started();
-      try {
-        const result = await callback(...args);
-        if (result && typeof result === 'object' && 'isError' in result && result.isError === true) hooks.failed();
-        return result;
-      } catch (error) {
-        hooks.failed();
-        throw error;
-      }
-    };
-    const tool = Reflect.apply(server.registerTool, server, [name, config, observed]);
-    operations.set(name, config.annotations?.readOnlyHint === true ? 'read' : 'write');
-    return tool;
-  }) as McpServer['registerTool'];
-  return { tools: { registerTool }, operations };
-}
+export type RestOperationInvoker = (handler: (event: H3Event) => unknown, input?: ApiActionInput) => Promise<unknown>;
+type ApiActionHooks = { beforeWrite: () => Promise<void>; onFailure: () => void };
 
 /** Invoke a statically registered handler on a local H3 event. The tool has
  * no URL or header parameter. Site permissions, schemas, quotas and audit
  * logging stay inside the existing handler. */
-export function createMcpActionInvoker(
+export function createApiActionInvoker(
   event: H3Event,
   connection: { id: string; userId: string; sessionVersion: number },
   hasScope: (scope: string) => boolean,
-  hooks: McpActionHooks,
-): InvokeMcpAction {
+  hooks: ApiActionHooks,
+): RestOperationInvoker {
   const ip = getClientIP(event);
   return async (handler, input = {}) => {
     await assertMcpUnlocked();
     let role: DelegatedMember['role'] = 'member';
     if (input.staffScope) {
-      if (!hasScope(input.staffScope)) throw createError({ statusCode: 403, message: 'MCP permission required' });
+      if (!hasScope(input.staffScope)) throw createError({ statusCode: 403, message: 'API permission required' });
       role = getMcpScopeRole(input.staffScope);
     }
     const { users } = schema;
     const [profile] = await db.select({
       username: users.username, uploaded: users.uploaded, downloaded: users.downloaded,
     }).from(users).where(eq(users.id, connection.userId)).limit(1);
-    if (!profile) throw createError({ statusCode: 401, message: 'MCP account is unavailable' });
+    if (!profile) throw createError({ statusCode: 401, message: 'API account is unavailable' });
     const target = new URL('http://trackarr.internal/');
     for (const [name, value] of Object.entries(input.query ?? {})) target.searchParams.set(name, value);
     const method = input.method ?? 'GET';
@@ -106,8 +82,4 @@ export function createMcpActionInvoker(
     if (response.status === 204) return null;
     return response.json();
   };
-}
-
-export function mcpText(value: unknown) {
-  return { content: [{ type: 'text' as const, text: JSON.stringify(value) }] };
 }

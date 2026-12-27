@@ -80,6 +80,7 @@ export interface McpActivityEntry {
   connectionId: string;
   userId: string;
   clientId: string;
+  surface?: 'mcp' | 'rest';
   kind: McpActivityKind;
   outcome: McpActivityOutcome;
   tool?: string;
@@ -91,6 +92,7 @@ interface StoredMcpLog {
   at: number;
   userId: string;
   clientId: string;
+  surface?: 'mcp' | 'rest';
   kind: McpActivityKind;
   outcome: McpActivityOutcome;
   tool?: string;
@@ -118,7 +120,7 @@ export async function recordMcpActivity(entry: McpActivityEntry): Promise<void> 
   const durationMs = safeDuration(entry.durationMs);
   const stored: StoredMcpLog = {
     at: Date.now(), userId: entry.userId, clientId: entry.clientId,
-    kind: entry.kind, outcome: entry.outcome, ...(entry.tool ? { tool: entry.tool.slice(0, 100) } : {}), durationMs,
+    surface: entry.surface ?? 'mcp', kind: entry.kind, outcome: entry.outcome, ...(entry.tool ? { tool: entry.tool.slice(0, 100) } : {}), durationMs,
   };
   try {
     // Capture the Redis generation before checking PostgreSQL. If panic has
@@ -181,6 +183,7 @@ export async function getMcpActivityLogs(limit = 50, offset = 0) {
             !['read', 'write', 'other'].includes(parsed.kind ?? '') || !['ok', 'error', 'limited'].includes(parsed.outcome ?? '')) return [];
         return [{
           at: new Date(at).toISOString(), userId: parsed.userId, clientId: parsed.clientId,
+          surface: parsed.surface === 'rest' ? 'rest' as const : 'mcp' as const,
           kind: parsed.kind as McpActivityKind, outcome: parsed.outcome as McpActivityOutcome,
           ...(typeof parsed.tool === 'string' ? { tool: parsed.tool } : {}), durationMs: safeDuration(Number(parsed.durationMs)),
         }];

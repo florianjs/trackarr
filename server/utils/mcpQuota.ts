@@ -16,7 +16,7 @@ function quotaKey(userId: string, windowSeconds: number, now: number, segment: '
 }
 
 /**
- * A separate, strict MCP budget. Redis is deliberately required here. Serving
+ * The shared REST, MCP and legacy import budget. Redis is deliberately required here. Serving
  * an unbounded agent while the shared counter is unreachable defeats the
  * administrator's configured ceiling.
  */
@@ -40,11 +40,11 @@ export async function consumeMcpQuota(
       String(secondsRemaining)
     );
   } catch {
-    throw createError({ statusCode: 503, message: 'MCP request limit is temporarily unavailable' });
+    throw createError({ statusCode: 503, message: 'API request limit is temporarily unavailable' });
   }
 
   if (!Array.isArray(result) || !Number.isInteger(result[0]) || !Number.isInteger(result[1]) || !Number.isInteger(result[2])) {
-    throw createError({ statusCode: 503, message: 'MCP request limit is temporarily unavailable' });
+    throw createError({ statusCode: 503, message: 'API request limit is temporarily unavailable' });
   }
 
   const [allowed, remaining, ttl] = result;
@@ -53,7 +53,7 @@ export async function consumeMcpQuota(
     setHeader(event, 'Retry-After', retryAfter);
     throw createError({
       statusCode: 429,
-      message: 'MCP request limit reached',
+      message: 'API request limit reached',
       data: { retryAfter },
     });
   }

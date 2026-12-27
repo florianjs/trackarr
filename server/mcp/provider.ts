@@ -1,8 +1,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import Provider, { errors, interactionPolicy } from 'oidc-provider';
 import { MCP_CONNECTION_SECONDS, MCP_COOKIE_PATH, mcpConfig } from './config';
-import { McpOAuthAdapter } from './adapter';
+import { McpOAuthAdapter, queryExecutor } from './adapter';
 import { MCP_SCOPES } from '../../shared/utils/mcp';
+import { readMcpSettings } from '../utils/mcpSettings';
 
 let provider: Provider | undefined;
 
@@ -65,9 +66,11 @@ export function getMcpProvider() {
         enabled: true,
         defaultResource: () => config.resource,
         useGrantedResource: () => true,
-        getResourceServerInfo: (_ctx, resource) => {
-          if (resource !== config.resource) throw new errors.InvalidTarget();
-          return { scope: MCP_SCOPES.join(' '), audience: config.resource, accessTokenFormat: 'opaque' };
+        getResourceServerInfo: async (_ctx, resource) => {
+          const settings = await readMcpSettings(queryExecutor());
+          if (!settings.apiEnabled || (resource !== config.restResource &&
+              (resource !== config.resource || !settings.mcpEnabled))) throw new errors.InvalidTarget();
+          return { scope: MCP_SCOPES.join(' '), audience: resource, accessTokenFormat: 'opaque' };
         },
       },
     },
