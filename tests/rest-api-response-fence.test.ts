@@ -30,7 +30,10 @@ vi.mock('../server/mcp/access', () => ({
 
 vi.mock('../server/rest/session', () => ({
   createApiSession: () => ({
-    operations: new Map([['search_catalog', { resourceOnly: false }]]),
+    operations: new Map([
+      ['search_catalog', { resourceOnly: false }],
+      ['get_release', { resourceOnly: false }],
+    ]),
     reserve: state.reserve,
     execute: state.execute,
     fail: vi.fn(),
@@ -84,6 +87,24 @@ describe('REST response fence', () => {
     const endpoint = await handler();
 
     await expect(endpoint(event())).rejects.toMatchObject({ statusCode: 423 });
+    expect(state.finish).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['unlocked', 404],
+    ['locked', 423],
+    ['restored', 401],
+  ])('checks Panic Mode before reporting a missing release when %s', async (mode, statusCode) => {
+    state.execute.mockResolvedValue(null);
+    state.finish.mockImplementation(async () => {
+      if (mode === 'locked') state.lock = true;
+      if (mode === 'restored') state.generation = 'after-panic';
+    });
+    const path = 'releases/' + 'a'.repeat(40);
+    const endpoint = await handler(path);
+
+    await expect(endpoint(event(path))).rejects.toMatchObject({ statusCode });
+    expect(state.reserve).toHaveBeenCalledWith('get_release');
     expect(state.finish).toHaveBeenCalledOnce();
   });
 

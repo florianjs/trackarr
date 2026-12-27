@@ -61,19 +61,18 @@ export default defineEventHandler(async event => {
 
   const request = route(event, path);
   const operation = request && api.operations.get(request.name);
-  if (!request || !operation || operation.resourceOnly && path.startsWith('actions/')) throw createError({ statusCode: 404, message: 'API operation unavailable' });
 
-  let data: unknown;
   try {
+    if (!request || !operation || operation.resourceOnly && path.startsWith('actions/')) throw createError({ statusCode: 404, message: 'API operation unavailable' });
     await api.reserve(request.name);
-    data = await api.execute(operation, await request.input());
+    const data = await api.execute(operation, await request.input());
     if (event.method === 'GET' && data === null) throw createError({ statusCode: 404, message: 'Release not found' });
+    return { data };
   } catch (error) {
     api.fail(error);
     throw error;
   } finally {
     await api.finish();
+    await verifyResponse();
   }
-  await verifyResponse();
-  return { data };
 });

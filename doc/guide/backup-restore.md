@@ -202,23 +202,30 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
      --exclude-table-data=public.mcp_activity_logs --exclude-table-data=public.mcp_activity_stats \
      -U "$POSTGRES_USER" "$POSTGRES_DB"' \
   | gzip > /var/backups/trackarr/manual.sql.gz
+```
 
-# Restore
-docker compose -f docker-compose.prod.yml stop app tracker
-docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d postgres \
-     -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
-gunzip -c /var/backups/trackarr/manual.sql.gz \
-  | docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -1 -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-# Clear REST connections and activity before bringing the app back.
-docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-  < scripts/db-reset-rest-api.sql
-# The superuser loaded the dump and owns the tables: give them to the app's
-# role (on an install that never ran this script, it also does the role split)
-sudo ./scripts/db-split-role.sh
-docker compose -f docker-compose.prod.yml up -d
+For a standalone installation, run the restore block together in Bash. If the import, REST reset or ownership transfer fails, keep the app and tracker stopped until the restore succeeds.
+
+```bash
+(
+  set -euo pipefail
+  cd /opt/trackarr
+  gzip -t /var/backups/trackarr/manual.sql.gz
+  docker compose -f docker-compose.prod.yml stop app tracker
+  docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres \
+       -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
+  gunzip -c /var/backups/trackarr/manual.sql.gz \
+    | docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -1 -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+  # Clear REST connections and activity before bringing the app back.
+  docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < scripts/db-reset-rest-api.sql
+  # Give the restored tables to the application role.
+  sudo ./scripts/db-split-role.sh
+  docker compose -f docker-compose.prod.yml up -d
+)
 ```
 
 The single quotes matter: `$POSTGRES_PASSWORD` is read inside the database container, from its own environment. Never put the password itself on a command line (`PGPASSWORD=secret docker ...`, `-e PGPASSWORD=secret`): every user of the server can read the command lines of running programs.
