@@ -11,8 +11,8 @@
     "file": "Die gesamte Datei zu Beginn der Übertragung zählen",
     "intro": "Trackarr-Intro einmal pro Tab abspielen",
     "play": "Abspielen",
-    "amount": "{percent} % · {size} angerechnet",
-    "maximum": "{percent} % · bis zu {size}",
+    "amount": "Erhöht deinen Download um {size}",
+    "maximum": "Erhöht deinen Download um bis zu {size}",
     "skip": "Intro überspringen",
     "connecting": "Verbindung zu Seedern…",
     "seek": "Spulen",
@@ -26,6 +26,21 @@
     "low": "Deine Ratio ist zu niedrig.",
     "failed": "Wiedergabe nicht verfügbar. Prüfe die Seeder und versuche es erneut.",
     "demo": "Nur dieser Film ist in der Demo abspielbar. Lege ALMA-ESO.mkv auf die Seedbox. Halte den persönlichen Torrent geheim.",
-    "seed": "Film hinzufügen und meine .torrent-Datei herunterladen"
+    "seed": "Film hinzufügen und meine .torrent-Datei herunterladen",
+    "piecesHint": "Nur was du ansiehst oder vorlädst, zählt.",
+    "fileHint": "Die ganze Datei zählt, sobald du die Wiedergabe startest.",
+    "files": "Dateien",
+    "pause": "Pause",
+    "replay": "Noch einmal abspielen",
+    "back": "10 Sekunden zurück",
+    "forward": "10 Sekunden vor",
+    "volume": "Lautstärke",
+    "mute": "Stummschalten",
+    "unmute": "Ton einschalten",
+    "fullscreen": "Vollbild",
+    "exitFullscreen": "Vollbild beenden",
+    "floating": "Schwebendes Fenster",
+    "off": "Aus",
+    "track": "Spur {number}"
   }
 }

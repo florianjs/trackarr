@@ -4,7 +4,11 @@
       <Icon name="ph:arrow-left" class="rtl:-scale-x-100" aria-hidden="true" />{{ t('torrents.detail.backToIndex') }}
     </NuxtLink>
 
-    <div v-if="torrent.banner" class="panorama">
+    <!-- The screen takes the place of the banner, once its code has arrived -->
+    <LazyMediaPlayer v-if="playerOpen && torrent.playerEnabled" :key="torrent.infoHash" :hash="torrent.infoHash" @vue:mounted="playerReady = true"
+      :poster="torrent.poster ? `/uploads/${torrent.poster}` : undefined"
+      :banner="torrent.banner ? `/uploads/${torrent.banner}` : undefined" />
+    <div v-if="torrent.banner && !(playerOpen && playerReady)" class="panorama">
       <img :src="`/uploads/${torrent.banner}`" alt=""
       class="w-full h-full object-cover" />
     </div>
@@ -90,8 +94,6 @@
         <strong class="font-semibold text-text-primary">{{ t('torrents.detail.download') }}</strong>
       </FeatureHint>
     </header>
-
-    <LazyMediaPlayer v-if="playerOpen && torrent.playerEnabled" :key="torrent.infoHash" :hash="torrent.infoHash" />
 
     <ReleaseVersions v-if="torrent.versions?.length" :key="torrent.infoHash" :versions="torrent.versions"
       :current="{infoHash:torrent.infoHash,name:torrent.name,size:torrent.size,createdAt:torrent.createdAt,
@@ -390,6 +392,7 @@ useHead({ title: () => torrent.value?.name ?? '' });
 
 const { user } = useUserSession();
 const playerOpen = ref(route.query.player === '1');
+const playerReady = ref(false);
 const downloadHint = ref<{ dismiss: () => void } | null>(null);
 const isStaff = computed(() => Boolean(user.value?.isAdmin || user.value?.isModerator));
 const canEdit = computed(() => Boolean(user.value && (torrent.value?.uploaderId === user.value.id || isStaff.value)));

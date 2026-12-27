@@ -11,8 +11,8 @@
     "file": "Contar el archivo entero al iniciar la transmisión",
     "intro": "Mostrar la intro de Trackarr una vez por pestaña",
     "play": "Reproducir",
-    "amount": "{percent} % · se cuentan {size}",
-    "maximum": "{percent} % · hasta {size}",
+    "amount": "Suma {size} a tu total descargado",
+    "maximum": "Suma hasta {size} a tu total descargado",
     "skip": "Saltar intro",
     "connecting": "Conectando con seeders…",
     "seek": "Buscar posición",
@@ -26,6 +26,21 @@
     "low": "Tu ratio es inferior al mínimo.",
     "failed": "Reproducción no disponible. Comprueba los seeders e inténtalo de nuevo.",
     "demo": "Solo se puede reproducir esta película en la demo. Coloca ALMA-ESO.mkv en tu seedbox. Mantén privado el torrent personalizado.",
-    "seed": "Añadir la película y descargar mi .torrent"
+    "seed": "Añadir la película y descargar mi .torrent",
+    "piecesHint": "Solo cuenta lo que ves o se precarga.",
+    "fileHint": "El archivo entero cuenta en cuanto empiezas a reproducir.",
+    "files": "Archivos",
+    "pause": "Pausa",
+    "replay": "Volver a reproducir",
+    "back": "Retroceder 10 segundos",
+    "forward": "Avanzar 10 segundos",
+    "volume": "Volumen",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "fullscreen": "Pantalla completa",
+    "exitFullscreen": "Salir de pantalla completa",
+    "floating": "Ventana flotante",
+    "off": "Desactivados",
+    "track": "Pista {number}"
   }
 }

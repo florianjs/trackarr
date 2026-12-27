@@ -11,8 +11,8 @@
     "file": "开始传输时计算整个所选文件",
     "intro": "每个标签页播放一次 Trackarr 片头",
     "play": "播放",
-    "amount": "{percent}% · 计入 {size}",
-    "maximum": "{percent}% · 最多 {size}",
+    "amount": "将为你的下载总量增加 {size}",
+    "maximum": "最多为你的下载总量增加 {size}",
     "skip": "跳过片头",
     "connecting": "正在连接做种者…",
     "seek": "跳转",
@@ -26,6 +26,21 @@
     "low": "分享率低于最低要求。",
     "failed": "播放失败。请检查做种者并重试。",
     "demo": "演示站只能播放此影片。请先将 ALMA-ESO.mkv 放到种子盒中。请勿分享个人种子。",
-    "seed": "添加影片并下载我的 .torrent"
+    "seed": "添加影片并下载我的 .torrent",
+    "piecesHint": "仅计算你观看或预加载的部分。",
+    "fileHint": "一开始播放即计算整个文件。",
+    "files": "文件",
+    "pause": "暂停",
+    "replay": "重新播放",
+    "back": "后退 10 秒",
+    "forward": "前进 10 秒",
+    "volume": "音量",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "fullscreen": "全屏",
+    "exitFullscreen": "退出全屏",
+    "floating": "浮动窗口",
+    "off": "关闭",
+    "track": "音轨 {number}"
   }
 }
