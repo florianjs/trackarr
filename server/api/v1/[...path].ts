@@ -4,6 +4,7 @@ import { MAX_TORRENT_BYTES } from '../../../shared/utils/release/crossSeed';
 import { MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../../shared/utils/release/uploadLimits';
 import { limitMcpEntry, requireRestAvailable, requireMcpConnection } from '../../mcp/access';
 import { createApiSession } from '../../rest/session';
+import { REST_DOCUMENTATION } from '../../../shared/utils/integrationDocs';
 
 const actionsPath = /^actions\/([a-z][a-z0-9_]{0,99})$/;
 const releasePath = /^releases\/([a-fA-F0-9]{40})(\/download-link)?$/;
@@ -92,6 +93,7 @@ export default defineEventHandler(async event => {
   if (event.method === 'GET' && (!path || path === 'actions')) {
     return {
       version: 1,
+      documentation: REST_DOCUMENTATION,
       actions: [...api.operations].filter(([, operation]) => !operation.resourceOnly).map(([name, { kind, description, inputSchema }]) => ({
         name, kind, description, inputSchema: z.toJSONSchema(inputSchema, { io: 'input' }),
       })),

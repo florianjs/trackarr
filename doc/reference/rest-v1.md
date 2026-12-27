@@ -21,7 +21,10 @@ Before importing the OpenAPI file into a tool, replace every occurrence of `http
 
 ### Discover actions
 
-The discovery response has `version: 1` and an `actions` array. Each entry contains `name`, `kind` (`read` or `write`), `description` and `inputSchema` (JSON Schema). This is the machine-readable input contract for the effective grant, including defaults and bounds. Server-side checks can also enforce combinations of fields, resource visibility and business rules.
+The discovery response has `version: 1`, a `documentation` object and an
+`actions` array. Use the `reference`, `authentication` and `openapi` links in
+`documentation` to find the official integration contract. Clients can also
+find the human-readable reference in the OAuth protected resource metadata. Each entry contains `name`, `kind` (`read` or `write`), `description` and `inputSchema` (JSON Schema). This is the machine-readable input contract for the effective grant, including defaults and bounds. Server-side checks can also enforce combinations of fields, resource visibility and business rules.
 
 For an action with no parameters, send `{}`. Fields are defined by the action schema. An action can accept POST and still be a read. Results use the operation’s payload beneath a common envelope:
 

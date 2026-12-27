@@ -28,6 +28,7 @@ paths:
                 properties:
                   resource: { type: string, format: uri }
                   resource_name: { type: string }
+                  resource_documentation: { type: string, format: uri }
                   authorization_servers:
                     type: array
                     items: { type: string, format: uri }
@@ -472,9 +473,16 @@ components:
         application/json:
           schema:
             type: object
-            required: [version, actions]
+            required: [version, documentation, actions]
             properties:
               version: { const: 1 }
+              documentation:
+                type: object
+                required: [reference, authentication, openapi]
+                properties:
+                  reference: { type: string, format: uri }
+                  authentication: { type: string, format: uri }
+                  openapi: { type: string, format: uri }
               actions:
                 type: array
                 items:

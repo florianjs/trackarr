@@ -48,7 +48,11 @@ Sonarr, Radarr and Lidarr can also add Trackarr directly: **Settings → Indexer
 
 ## API Key
 
-The API key (`tk_` followed by 40 hex characters) is only for Torznab apps. It is created the first time you open the Integrations page.
+Trackarr creates the `tk_` API key the first time you open **Integrations**. Torznab
+clients use this key to search and download. When an administrator allows
+[legacy imports](./rest.md#keep-existing-import-scripts), the same key can also
+authorize uploads according to the member’s permissions. For a separate,
+revocable import authorization, use the [CLI with OAuth](./rest-cli.md).
 
 - **Regenerate key** on the Integrations page rotates it: apps using the old key stop working, your passkey and downloaded `.torrent` files are untouched
 - The API key keeps the passkey out of app settings and logs, but it is **not a separate identity**: `.torrent` files downloaded with it carry the passkey. If the key leaks, regenerate it **and** reset your passkey at the bottom of the Integrations page (then re-download your active torrents)

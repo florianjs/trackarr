@@ -4,6 +4,8 @@ import { z } from 'zod';
 import pkg from '../../../package.json';
 import { limitMcpEntry, requireMcpAvailable, requireMcpConnection } from '../../mcp/access';
 import { createApiSession } from '../../rest/session';
+import { TRACKARR_DOCS } from '../../../shared/utils/integrationDocs';
+import { MCP_INSTRUCTIONS, registerDocumentation } from '../../mcp/documentation';
 
 const MAX_ACTION_BODY = 512 * 1024;
 const MAX_UPLOAD_BODY = 8 * 1024 * 1024;
@@ -40,7 +42,11 @@ export default defineEventHandler(async event => {
   try {
     if (call.success) await api.reserve(call.data.params.name);
     const handler = createMcpHandler(() => {
-      const server = new McpServer({ name: 'Trackarr', version: pkg.version });
+      const server = new McpServer(
+        { name: 'Trackarr', version: pkg.version, websiteUrl: TRACKARR_DOCS },
+        { instructions: MCP_INSTRUCTIONS },
+      );
+      registerDocumentation(server);
       for (const [name, operation] of api.operations) {
         const { description, inputSchema, annotations } = operation;
         server.registerTool(name, { description, inputSchema, annotations },

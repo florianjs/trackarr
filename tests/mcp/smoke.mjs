@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import bencode from 'bencode';
 import sharp from 'sharp';
 import { runUploadCliSmoke } from './upload-cli.mjs';
+import { MCP_DOCS, REST_DOCUMENTATION, TRACKARR_DOCS } from '../../shared/utils/integrationDocs.ts';
 
 // No listener is required. The test stops at the client's OAuth redirect.
 export const MCP_TEST_CALLBACK = 'http://127.0.0.1:44997/callback';
@@ -141,6 +142,9 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.equal((await anonymous('/.well-known/oauth-protected-resource/mcp')).status, 404);
   const restDiscovery = await json(await anonymous(restDiscoveryPath));
   assert.equal(restDiscovery.resource, base + '/api/v1');
+  assert.equal(restDiscovery.resource_documentation, REST_DOCUMENTATION.reference);
+  const issuer = await json(await anonymous('/.well-known/oauth-authorization-server/mcp/oauth'));
+  assert.equal(issuer.service_documentation, REST_DOCUMENTATION.authentication);
   assert.equal((await anonymous(restActions)).headers.get('www-authenticate'),
     'Bearer resource_metadata="' + base + restDiscoveryPath + '"');
   assert.equal((await apiRequest(restActions, apiKey)).status, 401);
@@ -158,14 +162,29 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.notEqual(renewed.refresh_token, initialToken.refresh_token);
   const restToken = renewed.access_token;
   const restListing = await json(await apiRequest(restActions, restToken));
+  assert.deepEqual(restListing.documentation, REST_DOCUMENTATION);
   assert.deepEqual(restListing.actions.map(action => [action.name, action.kind]),
     [['get_my_profile', 'read'], ['edit_my_profile', 'write']]);
   assert.ok(restListing.actions.every(action => action.inputSchema.type === 'object'));
   await configure({ mcpEnabled: true });
   const discovery = await json(await anonymous('/.well-known/oauth-protected-resource/mcp'));
   assert.equal(discovery.resource, base + '/mcp');
+  assert.equal(discovery.resource_documentation, MCP_DOCS);
 
   const { access_token: readToken } = await connect(base, member, ['account.read']);
+  const introduction = await rpcResult(await rpc(base, readToken, 'initialize', {
+    protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'Trackarr smoke', version: '1' },
+  }));
+  assert.equal(introduction.serverInfo.websiteUrl, TRACKARR_DOCS);
+  for (const link of Object.values(REST_DOCUMENTATION)) {
+    assert.ok(introduction.instructions.includes(link), 'MCP advertises official REST documentation');
+  }
+  const { resources } = await rpcResult(await rpc(base, readToken, 'resources/list'));
+  const documentation = resources.find(resource => resource.name === 'trackarr-documentation');
+  assert.ok(documentation);
+  const { contents } = await rpcResult(await rpc(base, readToken, 'resources/read', { uri: documentation.uri }));
+  assert.ok(contents[0].text.includes(MCP_DOCS));
+  assert.ok(contents[0].text.includes(REST_DOCUMENTATION.openapi));
   const listing = await rpcResult(await rpc(base, readToken, 'tools/list'));
   assert.deepEqual(listing.tools.map(({ name }) => name), ['get_my_profile']);
 

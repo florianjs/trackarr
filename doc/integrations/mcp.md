@@ -28,6 +28,18 @@ See [API authentication](./rest-auth.md) for the shared issuer, token lifecycle 
 
 Add the Trackarr address ending in `/mcp` to the agent and use its pre-registered OAuth client option. The redirect URI must match the one displayed by the client. The browser asks the member to sign in, choose the requested permissions, and return to the agent. Client-managed registration and API keys are outside the current integration.
 
+## Documentation for agents
+
+The MCP server identifies the official Trackarr documentation when a client
+connects. It also exposes a **Trackarr documentation** resource that clients
+can read at `trackarr://documentation`. The resource links to the official
+guides for helping members, setting up MCP and building third-party clients.
+
+If you are building an HTTP client, start with the [REST API reference](../reference/rest-v1.md),
+its OpenAPI description and the [OAuth setup guide](./rest-auth.md). Register a
+REST OAuth connection for your application and use `GET /api/v1/actions` to
+discover the operations granted on that instance.
+
 ## Permissions and limits
 
 - **Browse the catalogue** lets an agent search and open approved, active releases. **View my uploads** also includes the member's own active releases awaiting approval.

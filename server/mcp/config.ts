@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { REST_AUTH_DOCS } from '../../shared/utils/integrationDocs';
 import { readOptionalSecret } from '../utils/secrets';
 import { CLI_IMPORT_SCOPES, MCP_SCOPES } from '../../shared/utils/mcp';
 
@@ -86,6 +87,7 @@ export function oauthMetadata() {
   const { issuer } = mcpConfig;
   return {
     issuer,
+    service_documentation: REST_AUTH_DOCS,
     authorization_endpoint: issuer + '/auth',
     token_endpoint: issuer + '/token',
     revocation_endpoint: issuer + '/token/revocation',
