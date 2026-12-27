@@ -107,6 +107,12 @@ useHead({ title: () => t('rewards.title') });
 @media(prefers-reduced-motion:no-preference) { .reward:hover img { transform:translateY(-3px) } }
 .reward h2 { font:600 19px/1.2 var(--display,var(--font-heading)); margin-bottom:6px; flex:1 }
 .reward .btn { justify-content:center; width:100% }
+@media(max-width:600px) {
+  .collection { grid-template-columns:repeat(auto-fill,minmax(min(138px,100%),1fr)); gap:10px }
+  .reward { padding:16px 12px }
+  .reward img { width:68px; height:68px; margin-bottom:12px }
+  .reward h2 { font-size:16px }
+}
 .meter { height:4px; background:rgb(var(--ink)/.1); border-radius:4px; overflow:hidden }
 .meter div { background:var(--gem); height:100% }
 .mystery { --gem:var(--tone); justify-content:center; min-height:250px; border-style:dashed }

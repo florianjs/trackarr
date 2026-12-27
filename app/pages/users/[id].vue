@@ -148,7 +148,7 @@
                 <th class="px-4 py-3">{{ t('common.name') }}</th>
                 <th class="px-4 py-3 text-end">{{ t('common.size') }}</th>
                 <th class="px-4 py-3 text-center">{{ t('users.profile.seedersLeechers') }}</th>
-                <th class="px-4 py-3 text-end">{{ t('users.profile.uploadedAt') }}</th>
+                <th class="hidden sm:table-cell px-4 py-3 text-end">{{ t('users.profile.uploadedAt') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -160,18 +160,18 @@
                 <td class="px-4 py-3">
                   <NuxtLink
                     :to="`/torrents/${torrent.infoHash}`"
-                    class="text-sm font-medium text-text-primary hover:text-white transition-colors line-clamp-1"
+                    class="text-sm font-medium text-text-primary hover:text-white transition-colors line-clamp-2 sm:line-clamp-1 [overflow-wrap:anywhere]"
                   >
                     {{ torrent.name }}
                   </NuxtLink>
                   <div class="text-xs text-text-muted">
-                    {{ torrent.category?.name || t('users.profile.uncategorized') }}
+                    {{ torrent.category?.name || t('users.profile.uncategorized') }}<span class="sm:hidden"> · {{ formatAge(torrent.createdAt) }}</span>
                   </div>
                 </td>
-                <td class="px-4 py-3 text-end text-sm text-text-secondary">
+                <td class="px-2 sm:px-4 py-3 text-end text-sm text-text-secondary whitespace-nowrap">
                   {{ formatSize(torrent.size) }}
                 </td>
-                <td class="px-4 py-3 text-center">
+                <td class="px-2 sm:px-4 py-3 text-center whitespace-nowrap">
                   <span class="text-green-400 text-sm">{{
                     torrent.stats.seeders
                   }}</span>
@@ -180,7 +180,7 @@
                     torrent.stats.leechers
                   }}</span>
                 </td>
-                <td class="px-4 py-3 text-end text-sm text-text-muted">
+                <td class="hidden sm:table-cell px-4 py-3 text-end text-sm text-text-muted">
                   {{ formatAge(torrent.createdAt) }}
                 </td>
               </tr>

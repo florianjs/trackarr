@@ -28,7 +28,7 @@
             <button
               v-if="field.key === 'apiKey'"
               type="button"
-              class="p-2 btn-ghost rounded shrink-0"
+              class="tap p-2 btn-ghost rounded shrink-0"
               :title="revealed ? t('integrations.hide') : t('integrations.show')"
               :aria-label="revealed ? t('integrations.hide') : t('integrations.show')"
               :disabled="!apiKey"
@@ -38,7 +38,7 @@
             </button>
             <button
               type="button"
-              class="p-2 btn-ghost rounded shrink-0"
+              class="tap p-2 btn-ghost rounded shrink-0"
               :title="copiedKey === field.key ? t('integrations.copied') : t('integrations.copy')"
               :aria-label="t('integrations.copy')"
               :disabled="!field.value"

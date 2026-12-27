@@ -37,7 +37,7 @@
           </span>
           <button
             @click="deleteTag(tag.id)"
-            class="opacity-0 group-hover:opacity-100 text-error hover:text-error/80 transition-opacity"
+            class="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-error hover:text-error/80 transition-opacity"
           >
             <Icon name="ph:x-bold" class="w-3 h-3" />
           </button>

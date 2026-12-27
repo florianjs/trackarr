@@ -3,13 +3,13 @@
     <MemberHeading icon="ph:storefront-duotone" :title="t('bonus.shop.title')" :subtitle="unitName ? t('bonus.shop.subtitleCustom', { unit: unitName }) : t('bonus.shop.subtitle')">
       <NuxtLink v-if="branding?.trophiesEnabled" to="/trophies?tab=shop" class="btn btn-secondary"><Icon name="ph:trophy" />{{ t('rewards.title') }} ↗</NuxtLink>
       <div class="flex items-center gap-6">
-        <div class="text-end">
+        <div class="sm:text-end">
           <p class="text-xs font-bold text-text-muted">
             {{ t('bonus.shop.seedingNow') }}
           </p>
           <p class="text-2xl font-bold text-text-primary">{{ me?.seedingNow ?? 0 }}</p>
         </div>
-        <div class="text-end">
+        <div class="sm:text-end">
           <p class="text-xs font-bold text-text-muted">
             {{ t('bonus.shop.balance') }}
           </p>
@@ -47,11 +47,12 @@
               <button v-for="type in filters" :key="type" class="btn" :class="filter===type?'btn-primary':'btn-secondary'"
                 :aria-pressed="filter===type" @click="filter=type">{{ t(type==='all'?'common.all':type==='owned'?'bonus.shop.inventory':'bonus.admin.types.'+type) }}</button>
             </div>
-            <div v-if="visible.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div v-if="visible.length" ref="cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
               <div
-                v-for="item in visible"
+                v-for="item in visible.slice(0, shown)"
                 :key="item.id"
+                tabindex="-1"
                 class="flex flex-col justify-between gap-3 member-row rounded-xl border border-border bg-bg-tertiary/50"
               >
                 <div>
@@ -90,6 +91,9 @@
               </div>
             </div>
             <p v-else class="text-xs text-text-muted">{{ t('bonus.shop.noItems') }}</p>
+            <button v-if="visible.length > shown" type="button" class="btn btn-secondary w-full mt-4" @click="showMore">
+              {{ t('safeguards.mod.more') }} <span class="num opacity-75">{{ shown }} / {{ visible.length }}</span>
+            </button>
           </div>
         </div>
 
@@ -273,6 +277,19 @@ function txLabel(type: string): string {
 }
 
 const filter = ref<string>('all');
+// A full catalogue is over a hundred cards: the balance history below stays reachable
+const PAGE_SIZE = 24;
+const shown = ref(PAGE_SIZE);
+watch(filter, () => (shown.value = PAGE_SIZE));
+const cards = ref<HTMLElement | null>(null);
+// The new cards come before the button, which goes away on the last page:
+// continue from the first of them for keyboard and screen reader users
+async function showMore() {
+  const first = shown.value;
+  shown.value += PAGE_SIZE;
+  await nextTick();
+  (cards.value?.children[first] as HTMLElement | undefined)?.focus({ preventScroll: true });
+}
 const filters = computed(() => ['all', ...cosmeticTypes.filter(k => items.value.some(i => i.type === k)), 'owned']);
 function owned(item: ShopItem) {
   return me.value?.inventory?.find(c => c.type === item.type && c.variant === item.value);

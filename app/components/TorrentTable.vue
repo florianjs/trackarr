@@ -273,6 +273,10 @@ td.stat .iconify { display:none }
   /* Side by side, so the row keeps the height of its picture */
   .actions div { flex-wrap:wrap; width:68px }
   .actions .remove { height:26px }
+  @media(pointer:coarse) {
+    .actions div { width:76px }
+    .actions .remove { width:36px; height:36px }
+  }
   .identity bdi { font-size:13px }
   .category { margin-inline-end:2px }
   .category .iconify { display:none }

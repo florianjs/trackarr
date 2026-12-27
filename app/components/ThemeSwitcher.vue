@@ -4,7 +4,7 @@
       v-for="option in options"
       :key="option.value"
       type="button"
-      class="p-1 rounded-sm transition-colors"
+      class="tap p-1 rounded-sm transition-colors"
       :class="preference === option.value ? 'bg-bg-hover text-text-primary' : 'text-text-muted hover:text-text-primary'"
       :aria-pressed="preference === option.value"
       :title="t(option.label)"
