@@ -13,6 +13,13 @@
 
 </div>
 
+> [!IMPORTANT]
+> **Trackarr is independent.** We are not, and never will be, affiliated with any tracker running in production. The project sponsors no tracker, and accepts no sponsorship from trackers.
+>
+> This project is for educational purposes, and we support projects that stay within the law. You are responsible for your own tracker and for what is shared on it.
+>
+> Before you start one, take the time to choose your hosting provider and domain registrar carefully: read their terms of use, and check the laws that apply to you and to them.
+
 ## Install
 
 On a Linux server, with `example.com`, `announce.example.com` and `monitoring.example.com` already pointing to it:
