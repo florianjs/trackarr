@@ -2,12 +2,12 @@
   <Teleport to="body">
     <div
       v-if="isOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-bg-primary/80 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-bg-primary/80 backdrop-blur-sm"
       @click.self="close"
     >
-      <div class="card w-full max-w-md">
+      <div class="card w-full max-w-md max-h-full overflow-y-auto">
         <div class="card-header">
-          <div class="flex items-center justify-between">
+          <div class="flex w-full items-center justify-between gap-3">
             <div class="flex items-center gap-2">
               <Icon name="ph:flag-bold" class="text-error" />
               <h3
@@ -22,7 +22,7 @@
             </div>
             <button
               @click="close"
-              class="text-text-muted hover:text-text-primary"
+              class="tap text-text-muted hover:text-text-primary"
               :aria-label="t('common.close')"
             >
               <Icon name="ph:x-bold" />

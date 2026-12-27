@@ -26,7 +26,7 @@
           <div v-if="user?.isAdmin" class="flex gap-1 shrink-0">
           <button
             type="button"
-            class="p-1.5 rounded btn-ghost"
+            class="tap p-1.5 rounded btn-ghost"
             :title="t('forum.index.editCategory')"
             :aria-label="t('forum.index.editCategory')"
             @click="openEditModal(category)"
@@ -35,7 +35,7 @@
           </button>
           <button
             type="button"
-            class="p-1.5 rounded text-text-muted hover:text-danger hover:bg-danger/10"
+            class="tap p-1.5 rounded text-text-muted hover:text-danger hover:bg-danger/10"
             :title="t('forum.index.deleteCategory')"
             :aria-label="t('forum.index.deleteCategory')"
             @click="confirmDelete(category)"

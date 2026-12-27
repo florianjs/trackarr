@@ -16,8 +16,13 @@
         </button>
       </div>
     </div>
-    <div v-if="groups.length" class="facets">
-      <div v-for="group in groups" :key="group.id" class="flex gap-2 items-center flex-wrap">
+    <button v-if="groups.length" type="button" class="facets-toggle" :aria-expanded="showFacets" aria-controls="version-facets" @click="showFacets=!showFacets">
+      <Icon name="ph:sliders-horizontal" aria-hidden="true" />{{ t('torrents.list.filters') }}
+      <span v-if="active.length" class="text-free truncate">{{ active.join(' · ') }}</span>
+      <Icon :name="showFacets?'ph:caret-up':'ph:caret-down'" class="ms-auto" aria-hidden="true" />
+    </button>
+    <div v-if="groups.length" id="version-facets" class="facets" :class="{open:showFacets}">
+      <div v-for="group in groups" :key="group.id" class="facet">
         <small>{{ group.label }}</small>
         <button v-for="value in group.values" :key="value" class="chip" :aria-pressed="selected[group.id]===value"
           @click="selected[group.id]=selected[group.id]===value?'':value">{{ value }}</button>
@@ -65,7 +70,10 @@ function orderBy(key:SortKey) {
 }
 const selected = reactive({quality:'', languages:'', audio:'', codec:'', source:''});
 const keys = Object.keys(selected) as (keyof typeof selected)[];
-const filtered = computed(() => keys.some(key=>!!selected[key]));
+const active = computed(() => keys.map(key=>selected[key]).filter(Boolean));
+const filtered = computed(() => active.value.length>0);
+// Narrow cards only: the filters would push the versions a full screen down
+const showFacets = ref(false);
 function reset() { for (const key of keys) selected[key]=''; }
 const rows = computed(() => [props.current,...props.versions].map(row=>{
   const {resolution, ...rest} = releaseFeatures(row.name);
@@ -100,6 +108,8 @@ const visible = computed(()=>rows.value.filter(row=>keys.every(key=>!selected[ke
   .sorts button { min-height:40px; padding-inline:4px }
 }
 .facets { padding:16px 22px; display:grid; gap:9px; justify-items:start }
+.facet { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.facets-toggle { display:none }
 .facets small { width:80px; color:rgb(var(--ink-2)) }
 .chip,article div:first-child > div span { font-size:12px; font-weight:600; padding:3px 8px; border-radius:6px; background:rgb(var(--ink)/.07) }
 .chip { border:1px solid rgb(var(--line)); padding:5px 12px; border-radius:24px }
@@ -110,4 +120,10 @@ article.current { border-inline-start:3px solid rgb(var(--free)) }
 .metrics { display:grid; grid-template-columns:95px 66px 66px auto; align-items:center; gap:8px; font-size:14px }
 small { font-size:13px; font-weight:500; margin-inline-end:6px }
 @container(max-width:740px) { article { grid-template-columns:minmax(0,1fr); padding:14px } .metrics { grid-template-columns:auto auto auto auto; font-size:12px } .facets { padding:14px } }
+@container(max-width:610px) {
+  .facets-toggle { display:flex; align-items:center; gap:8px; width:100%; min-height:46px; padding:0 14px; font-size:14px; font-weight:500; color:rgb(var(--ink-2)) }
+  .facets { padding-top:4px }
+  .facets:not(.open) { display:none }
+  .chip { min-height:36px }
+}
 </style>

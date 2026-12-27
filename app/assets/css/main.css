@@ -341,3 +341,15 @@
 .member-page .member-action:hover { background:var(--wash); color:var(--tone) }
 .member-page .member-action.danger:hover { color:rgb(var(--danger)); background:rgb(var(--danger)/.12) }
 .member-page :is(.member-row,.card-header) a:hover { color:var(--tone) }
+
+/* Touch screens */
+@media (pointer:coarse) {
+  /* iOS Safari zooms the page when a field under 16px gets the focus. Important:
+     fields set their size with utilities and scoped rules all over the app. */
+  :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),textarea,select,[contenteditable=true]) {
+    font-size:max(16px,1rem) !important;
+  }
+  /* Icon buttons: big enough for a finger. The negative margin keeps the line height.
+     No specificity, so that utilities such as lg:hidden still apply. */
+  :where(.tap) { display:inline-grid; place-items:center; min-width:40px; min-height:40px; margin-block:-8px }
+}

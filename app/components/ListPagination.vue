@@ -51,4 +51,5 @@ button[aria-current] { background:color-mix(in srgb,var(--tone) 15%,transparent)
   .pager { gap:2px }
   button { min-width:27px; padding:0 3px }
 }
+@media(pointer:coarse) { .pager button { min-width:36px; height:40px } }
 </style>

@@ -338,4 +338,7 @@ textarea.forum-editor-input {
 .description-preview:not(.forum-prose) :deep(li) {
   margin-bottom: 0.25rem;
 }
+@media (pointer: coarse) {
+  .toolbar-btn { min-width: 36px; min-height: 36px; }
+}
 </style>
