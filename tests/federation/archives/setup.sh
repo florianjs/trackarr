@@ -34,7 +34,7 @@ case "$6 $7" in
     fi ;;
   '-e TARGET_DB='*)
     database=${7#TARGET_DB=}
-    [[ $database == postgres || $database == postgres_restore_test ]]
+    [[ $database == postgres || $database =~ ^trackarr_restore_[0-9]+_[0-9]+_[0-9]+$ ]]
     shift 12
     runuser -u postgres -- psql -v ON_ERROR_STOP=1 -d "$database" "$@" ;;
   'app tar') tar -cf - uploads ;;

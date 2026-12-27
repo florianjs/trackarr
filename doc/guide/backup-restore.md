@@ -211,7 +211,7 @@ The scripts only wrap these commands. The service is called `postgres`, every co
 )
 ```
 
-For a standalone installation, take a safety backup and run the entire restore block in Bash. It checks the archive and tests the import in a scratch database before stopping Trackarr. If the import, REST reset or ownership transfer fails, keep the app and tracker stopped until the restore succeeds.
+For a standalone installation, run the entire restore block in Bash. It checks the archive, tests the import in a scratch database, and uses the backup script to save the current database in a separate timestamped archive before stopping Trackarr. If the import, REST reset or ownership transfer fails, keep the app and tracker stopped until the restore succeeds.
 
 ```bash
 (
@@ -225,6 +225,7 @@ For a standalone installation, take a safety backup and run the entire restore b
     exit 1
   fi
   sudo ./scripts/restore.sh --verify "$backup"
+  sudo env BACKUP_RETENTION_DAYS=0 ./scripts/backup.sh
 
   docker compose -f docker-compose.prod.yml stop app tracker
   docker compose -f docker-compose.prod.yml exec -T postgres sh -c \

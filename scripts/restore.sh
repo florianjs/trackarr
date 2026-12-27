@@ -203,7 +203,7 @@ fi
 
 # shellcheck disable=SC2016  # expanded by the shell inside the container
 DB_NAME=$("${COMPOSE[@]}" exec -T postgres sh -c 'printf %s "$POSTGRES_DB"')
-[[ $DB_NAME =~ ^[A-Za-z0-9_]+$ ]] || die "Unexpected database name: '$DB_NAME'"
+[[ $DB_NAME =~ ^[A-Za-z0-9_]+$ && ${#DB_NAME} -le 63 ]] || die "Unexpected database name: '$DB_NAME'"
 
 # The role the app connects with: DB_USER of .env (a name, not a secret).
 # Empty when it is the superuser itself (install from before the role split).
@@ -226,21 +226,26 @@ fi
 # --verify: a real restore, next to the live database
 # =============================================================================
 if [[ $VERIFY == true ]]; then
-    SCRATCH="${DB_NAME}_restore_test"
+    # PostgreSQL truncates identifiers past 63 bytes. Use a short name and
+    # only clean up a database that this verification actually created.
+    SCRATCH="trackarr_restore_$$_${RANDOM}_${RANDOM}"
+    [[ $SCRATCH != "$DB_NAME" && ${#SCRATCH} -le 63 ]] || die "Invalid scratch database name"
     drop_scratch() {
-        db_psql postgres -q <<< "DROP DATABASE IF EXISTS \"$SCRATCH\" WITH (FORCE);" > /dev/null 2>&1 || true
+        db_psql postgres -q <<< "DROP DATABASE IF EXISTS \"$SCRATCH\" WITH (FORCE);" > /dev/null
     }
-    trap drop_scratch EXIT
+    db_psql postgres -q <<< "CREATE DATABASE \"$SCRATCH\";" \
+        || die "Could not create the scratch database $SCRATCH"
+    trap 'drop_scratch || true' EXIT
 
-    recreate_database "$SCRATCH" || die "Could not create the scratch database $SCRATCH"
     load_backup "$SCRATCH" || die "The backup does NOT restore: see the error above. Make a new backup now."
     TABLES=$(count_rows "$SCRATCH" "information_schema.tables WHERE table_schema = 'public'")
     USERS=$(count_rows "$SCRATCH" users)
     TORRENTS=$(count_rows "$SCRATCH" torrents)
-    drop_scratch
+    drop_scratch || die "Could not remove the scratch database $SCRATCH"
     trap - EXIT
 
     [[ $TABLES =~ ^[0-9]+$ && $TABLES -gt 0 ]] || die "The backup restores to an EMPTY database: make a new backup now."
+    [[ $USERS =~ ^[0-9]+$ && $TORRENTS =~ ^[0-9]+$ ]] || die "The restored database is missing Trackarr tables."
     log_success "The backup restores: $TABLES tables, $USERS users, $TORRENTS torrents"
     log_info "The live database '$DB_NAME' was not touched; the scratch copy is gone"
     echo ""
