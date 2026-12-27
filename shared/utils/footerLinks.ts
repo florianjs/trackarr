@@ -1,3 +1,5 @@
+import { TRACKARR_REPOSITORY } from './integrationDocs';
+
 /**
  * Footer links configured by admins (icon + label + URL).
  * Shared between app (editor, rendering) and server (validation).
@@ -59,7 +61,7 @@ export const MAX_FOOTER_ICON_SIZE = 32;
 
 export const DEFAULT_FOOTER_LINKS: FooterLink[] = [
   { icon: 'ph:globe', label: 'Website', url: 'https://florianargaud.com/' },
-  { icon: 'ph:github-logo', label: 'GitHub', url: 'https://github.com/florianjs/trackarr' },
+  { icon: 'ph:github-logo', label: 'GitHub', url: TRACKARR_REPOSITORY },
   { icon: 'ph:discord-logo', label: 'Discord', url: 'https://discord.gg/bbbkCPkdRk' },
 ];
 

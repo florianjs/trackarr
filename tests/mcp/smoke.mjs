@@ -270,6 +270,9 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   const postFile = (path, token, body) => fetch(base + path, {
     method: 'POST', headers: { authorization: 'Bearer ' + token }, body,
   });
+  const ungrantedImport = uploadForm(' unauthorized import');
+  ungrantedImport.set('seedImport', 'true');
+  assert.equal((await postFile('/api/v1/uploads', uploadToken, ungrantedImport)).status, 403);
   const { data: legacyUpload } = await json(await postFile('/api/torrents', apiKey, uploadForm(' legacy')));
   const screenshot = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#2a7b86' } }).webp().toBuffer();
   const restForm = uploadForm(' REST');

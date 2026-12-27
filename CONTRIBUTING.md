@@ -41,6 +41,21 @@ cd tracker && cargo test        # Tracker
 3. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(upload): accept empty descriptions`.
 4. Open the pull request and describe what changes for users.
 
+## Set the project links for a fork
+
+`homepage` and `repository.url` in the root `package.json` identify the
+documentation site and source repository. The web app, OAuth metadata, MCP,
+CLI and documentation site use these links from the build. Keep the upstream
+values for a tracker that uses upstream documentation. For a fork with its
+own documentation, set the public HTTPS URLs in the package fields before
+building. Keep the docs
+site’s deployment path in the homepage and serve the same integration pages
+and OpenAPI path.
+
+The standalone shell installer runs before checkout. A fork can provide its
+repository and documentation URLs through the installer’s `REPO_URL` and
+`DOCS_URL` environment variables.
+
 ## Translate
 
 Strings live in `i18n/locales/<code>/*.json` (en, fr, es, de, it, zh, ja, ru, ar). To add a language:

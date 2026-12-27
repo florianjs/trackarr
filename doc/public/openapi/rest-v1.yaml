@@ -194,7 +194,7 @@ paths:
                       description: Optional repeated WebP files of up to 1 MiB each.
                       items: { type: string, format: binary, contentMediaType: image/webp }
                     tagIds: { type: string, description: JSON array of at most 20 tag UUIDs. }
-                    seedImport: { type: string, enum: ['true', 'false'], description: Restore a sanitized private export. }
+                    seedImport: { type: string, enum: ['true', 'false'], description: Restore a sanitized private export. Requires import.prepare. }
             encoding:
               torrent: { contentType: application/x-bittorrent }
               screenshot: { contentType: image/webp }
@@ -211,7 +211,7 @@ paths:
                       type: array
                       maxItems: 12
                       items: { type: string, contentEncoding: base64, contentMediaType: image/webp }
-                    seedImport: { type: boolean, default: false }
+                    seedImport: { type: boolean, default: false, description: Requires import.prepare when true. }
                     tagIds:
                       type: array
                       maxItems: 20

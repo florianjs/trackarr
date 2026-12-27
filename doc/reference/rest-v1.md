@@ -103,7 +103,8 @@ pending release if the site permits access. Never share configuration responses
 or downloaded personal torrent files in logs.
 
 On publication, send `seedImport: true` in JSON or the literal `true` in
-multipart when restoring a sanitized private export. This mode checks the
+multipart when restoring a sanitized private export. This mode requires
+`import.prepare` together with `uploads.create`, checks the
 export format and excludes screenshots. With the `import.metadata` scope,
 `tmdbPosterKind` may be `movie` or `tv` when `tmdbId` is set and a poster was
 selected. Bulk publication consumes the normal write quota.

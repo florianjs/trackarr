@@ -19,7 +19,8 @@ REPO_URL="${REPO_URL:-https://github.com/florianjs/trackarr.git}"
 # Empty: the latest release. "main" is the development version.
 BRANCH="${BRANCH:-}"
 LOG_FILE="${LOG_FILE:-/var/log/trackarr-install.log}"
-DOCS_URL="https://florianjs.github.io/trackarr"
+DOCS_URL="${DOCS_URL:-https://florianjs.github.io/trackarr}"
+DOCS_URL="${DOCS_URL%/}"
 
 # Domain configuration (asked for if not set)
 DOMAIN="${DOMAIN:-}"
@@ -1514,6 +1515,7 @@ Environment variables:
                       panel (kept on re-runs); otherwise updates over SSH
   INSTALL_DIR         Installation directory (default: /opt/trackarr)
   REPO_URL            Git repository URL
+  DOCS_URL            Documentation URL printed by the installer
   BRANCH              Git branch or tag to install (default: the latest
                       release; main is the development version)
   LOG_FILE            Detailed log (default: /var/log/trackarr-install.log)

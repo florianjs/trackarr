@@ -73,6 +73,9 @@ export function appendReleaseOperations(
         torrentBase64, screenshotsBase64, categoryId, name, description, tagIds,
         imdbId, tmdbId, tvdbId, versionOf, seedImport, tmdbPosterKind,
       }) {
+        if (seedImport && !hasScope('import.prepare')) {
+          throw createError({ statusCode: 403, message: 'Import preparation permission required to restore an export' });
+        }
         if (tmdbPosterKind && (!seedImport || !hasScope('import.metadata'))) {
           throw createError({ statusCode: 403, message: 'Import metadata permission required for an imported poster' });
         }

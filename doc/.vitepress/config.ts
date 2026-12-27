@@ -1,4 +1,7 @@
 import { defineConfig } from 'vitepress'
+import { TRACKARR_DOCS, TRACKARR_REPOSITORY } from '../../shared/utils/integrationDocs'
+
+const docsBase = new URL(TRACKARR_DOCS).pathname.replace(/\/+$/, '') + '/'
 
 const adminPages = 'admin|roles|invitations|canary-signing|moderation|maintenance|warrant-canary|federation|appearance|plugins|staff-vpn|paid-registration|safeguards'
 
@@ -15,12 +18,12 @@ function section(text: string, pages: Record<string, string>, collapsed = false)
 export default defineConfig({
   title: 'Trackarr',
   description: 'Guides for running, managing and using a private BitTorrent tracker with Trackarr.',
-  base: '/trackarr/',
+  base: docsBase,
   appearance: { initialValue: 'dark' },
   ignoreDeadLinks: [/^http:\/\/localhost/],
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/trackarr/kraken.svg' }],
-    ['link', { rel: 'preload', as: 'font', href: '/trackarr/fonts/space-grotesk.woff2', type: 'font/woff2', crossorigin: '' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: docsBase + 'kraken.svg' }],
+    ['link', { rel: 'preload', as: 'font', href: docsBase + 'fonts/space-grotesk.woff2', type: 'font/woff2', crossorigin: '' }],
   ],
   vite: {
     plugins: [(await import('@tailwindcss/vite')).default()],
@@ -109,7 +112,7 @@ export default defineConfig({
       }),
     ],
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/florianjs/trackarr' },
+      { icon: 'github', link: TRACKARR_REPOSITORY },
       { icon: 'discord', link: 'https://discord.gg/bbbkCPkdRk' },
     ],
     footer: { message: 'Trackarr · MIT License' },

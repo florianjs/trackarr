@@ -3,6 +3,11 @@
   "version": "2.5.5",
   "type": "module",
   "private": true,
+  "homepage": "https://florianjs.github.io/trackarr/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/florianjs/trackarr.git"
+  },
   "scripts": {
     "prebuild": "node scripts/build-cli.mjs",
     "build:cli": "node scripts/build-cli.mjs",
