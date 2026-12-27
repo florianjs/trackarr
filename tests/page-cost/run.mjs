@@ -56,6 +56,7 @@ const env = {
   NUXT_SESSION_COOKIE_SECURE: 'false', TRUSTED_PROXIES: '127.0.0.1',
   NUXT_APP_SECRET: secret(), IP_HASH_SECRET: secret(), ADMIN_API_KEY: secret(),
   ...(restSmoke && {
+    DB_POOL_MAX: '1',
     MCP_ORIGIN: base, MCP_OAUTH_COOKIE_KEY: secret(),
     MCP_OAUTH_CLIENTS: JSON.stringify([{ id: 'mcp-smoke', name: 'CI REST client', redirectUris: [MCP_TEST_CALLBACK] }]),
   }),

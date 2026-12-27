@@ -25,6 +25,9 @@ it.skipIf(!databaseUrl)('revokes a connection after refresh-token replay and fen
         key text primary key, model text not null, payload jsonb not null,
         grant_id text, session_uid text, expires_at timestamptz not null, consumed_at timestamptz
       )`;
+      await tx`create table panic_state (id text primary key, is_encrypted boolean not null)`;
+      await tx`insert into panic_state values ('singleton', false)`;
+      await tx`create table settings (key text primary key, value text not null, updated_at timestamptz not null default now())`;
       await tx`create table mcp_connections (
         id text primary key, user_id text not null, client_id text not null,
         surface text not null, scopes jsonb not null, session_version integer not null,
@@ -38,7 +41,7 @@ it.skipIf(!databaseUrl)('revokes a connection after refresh-token replay and fen
 
     vi.resetModules();
     closeDatabase = (await import('../server/db')).closeDatabase;
-    const { McpOAuthAdapter } = await import('../server/mcp/adapter');
+    const { McpOAuthAdapter, runMcpOAuthRequest } = await import('../server/mcp/adapter');
     const refresh = new McpOAuthAdapter('RefreshToken');
     const access = new McpOAuthAdapter('AccessToken');
 
@@ -67,6 +70,21 @@ it.skipIf(!databaseUrl)('revokes a connection after refresh-token replay and fen
     await refresh.revokeByGrantId(providerReplayGrant);
     const [providerReplayConnection] = await control`select count(*)::int as count from ${control(schemaName)}.mcp_connections where id = ${providerReplayGrant}`;
     expect(providerReplayConnection.count).toBe(0);
+
+    await control`insert into ${control(schemaName)}.settings values ('mcp_panic_generation', 'before')`;
+    const interaction = new McpOAuthAdapter('Interaction');
+    await runMcpOAuthRequest('before', () => interaction.upsert('interaction-before-' + suffix, {} as never));
+    await control`update ${control(schemaName)}.settings set value = 'after' where key = 'mcp_panic_generation'`;
+    await expect(runMcpOAuthRequest('before', () => interaction.upsert('interaction-after-' + suffix, {} as never)))
+      .rejects.toMatchObject({ name: 'InvalidGrant' });
+    const [staleInteraction] = await control`select count(*)::int as count from ${control(schemaName)}.mcp_oauth_records where model = 'Interaction'`;
+    expect(staleInteraction.count).toBe(1);
+
+    await control`update ${control(schemaName)}.panic_state set is_encrypted = true`;
+    await expect(runMcpOAuthRequest('after', () => interaction.upsert('interaction-locked-' + suffix, {} as never)))
+      .rejects.toMatchObject({ name: 'InvalidGrant' });
+    const [lockedInteraction] = await control`select count(*)::int as count from ${control(schemaName)}.mcp_oauth_records where model = 'Interaction'`;
+    expect(lockedInteraction.count).toBe(1);
   } finally {
     await closeDatabase?.();
     await control`drop schema if exists ${control(schemaName)} cascade`;

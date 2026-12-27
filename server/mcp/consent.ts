@@ -8,7 +8,7 @@ import { PANIC_LOCK_ID } from '../utils/panic';
 import { requireAuthSession, type AuthUserState } from '../utils/adminAuth';
 import { MCP_SCOPES } from '../../shared/utils/mcp';
 import { collectExpiredMcpOAuthRecords, runMcpOAuthWithin } from './adapter';
-import { allowedMcpScopes, mayUseMcp, requireRestAvailable } from './access';
+import { allowedMcpScopes, captureMcpPanicGeneration, mayUseMcp, requireRestAvailable } from './access';
 import { MCP_CONNECTION_SECONDS, mcpRequestId } from './config';
 import { getMcpProvider } from './provider';
 import { isMcpAccountBlocked } from '../utils/mcpActivity';
@@ -57,6 +57,7 @@ export async function inspectMcpConsent(event: H3Event, request: string, executo
 }
 
 export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpConsentSchema>) {
+  const panicGeneration = await captureMcpPanicGeneration();
   await inspectMcpConsent(event, input.request);
   if (input.approve) await collectExpiredMcpOAuthRecords();
   return db.transaction(async tx => {
@@ -110,6 +111,6 @@ export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpCo
         consent: { grantId },
       });
       return { redirect };
-    });
+    }, panicGeneration);
   });
 }

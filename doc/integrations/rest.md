@@ -35,7 +35,8 @@ days. It records the client, operation class and outcome. It excludes request
 and response bodies, IP addresses and tokens.
 
 Panic mode revokes REST OAuth connections and deletes the REST activity
-counters and journal in the same PostgreSQL transaction. Members authorize
+counters and journal in the same PostgreSQL transaction. The database enforces
+this cleanup when a rollback keeps the migrated database. Members authorize
 their applications again after restoration.
 
 ## Make your first requests

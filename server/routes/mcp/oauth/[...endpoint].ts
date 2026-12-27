@@ -1,10 +1,12 @@
 import { fromNodeMiddleware, useBase } from 'h3';
-import { limitMcpEntry, requireRestAvailable } from '../../../mcp/access';
+import { captureMcpPanicGeneration, limitMcpEntry, requireRestAvailable } from '../../../mcp/access';
 import { MCP_ISSUER_PATH } from '../../../mcp/config';
 import { getMcpProvider } from '../../../mcp/provider';
+import { runMcpOAuthRequest } from '../../../mcp/adapter';
 
 export default defineEventHandler(async event => {
   await limitMcpEntry(event, 'oauth');
+  const panicGeneration = await captureMcpPanicGeneration();
   const { config } = await requireRestAvailable(event);
   const path = event.path.split('?')[0]!.slice(MCP_ISSUER_PATH.length);
   const authorization = event.method === 'GET' && /^\/auth(?:\/[A-Za-z0-9_-]{20,128})?$/.test(path);
@@ -25,5 +27,7 @@ export default defineEventHandler(async event => {
   // headers to set secure cookies and build the mounted resume URL.
   event.node.req.headers['x-forwarded-proto'] = new URL(config.origin).protocol.slice(0, -1);
   event.node.req.headers['x-forwarded-host'] = config.host;
-  return useBase(MCP_ISSUER_PATH, fromNodeMiddleware(getMcpProvider().callback()))(event);
+  return runMcpOAuthRequest(panicGeneration, () =>
+    useBase(MCP_ISSUER_PATH, fromNodeMiddleware(getMcpProvider().callback()))(event)
+  );
 });

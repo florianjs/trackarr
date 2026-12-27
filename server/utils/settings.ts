@@ -63,6 +63,7 @@ export const SETTINGS_KEYS = {
   PAGE_TITLE_SUFFIX: 'page_title_suffix',
   WELCOME_MESSAGE: 'welcome_message',
   SITE_RULES: 'site_rules',
+  MCP_PANIC_GENERATION: 'mcp_panic_generation',
   ANNOUNCEMENT_VERSION: 'announcement_version',
   ANNOUNCEMENT_ENABLED: 'announcement_enabled',
   ANNOUNCEMENT_MESSAGE: 'announcement_message',

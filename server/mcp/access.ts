@@ -4,7 +4,7 @@ import { db, schema } from '../db';
 import { readAuthUser, type AuthUserState } from '../utils/adminAuth';
 import { getClientIP, rateLimit } from '../utils/rateLimit';
 import { staffNetwork } from '../utils/staffNetwork';
-import { isStaffTwoFactorRequired } from '../utils/settings';
+import { getSettingFresh, isStaffTwoFactorRequired, SETTINGS_KEYS } from '../utils/settings';
 import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
 import { mcpScopesForRole, type McpScope, type McpSettings } from '../../shared/utils/mcp';
 import { readMcpSettings } from '../utils/mcpSettings';
@@ -14,6 +14,11 @@ import { isMcpAccountBlocked } from '../utils/mcpActivity';
 import type { SettingsExecutor } from '../utils/settings';
 
 export type ApiSurface = 'rest';
+
+/** Snapshot at OAuth ingress. Adapter writes compare it under the panic lock. */
+export async function captureMcpPanicGeneration(executor: SettingsExecutor = db) {
+  return getSettingFresh(SETTINGS_KEYS.MCP_PANIC_GENERATION, executor);
+}
 
 export function checkMcpHost(event: H3Event) {
   const requestOrigin = getHeader(event, 'origin');

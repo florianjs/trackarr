@@ -150,7 +150,7 @@ export async function getMcpActivityLogs(limit = 50, offset = 0) {
 }
 
 export async function isMcpAccountBlocked(userId: string, executor: SettingsExecutor = db) {
-  const [blocked] = await db.select({ userId: schema.mcpBlockedAccounts.userId })
+  const [blocked] = await executor.select({ userId: schema.mcpBlockedAccounts.userId })
     .from(schema.mcpBlockedAccounts).where(eq(schema.mcpBlockedAccounts.userId, userId)).limit(1);
   return Boolean(blocked);
 }
