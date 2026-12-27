@@ -60,7 +60,7 @@ export const MAX_FOOTER_ICON_SIZE = 32;
 export const DEFAULT_FOOTER_LINKS: FooterLink[] = [
   { icon: 'ph:globe', label: 'Website', url: 'https://florianargaud.com/' },
   { icon: 'ph:github-logo', label: 'GitHub', url: 'https://github.com/florianjs/trackarr' },
-  { icon: 'ph:discord-logo', label: 'Discord', url: 'https://discord.gg/bbbkCPkdRk' },
+  { icon: 'ph:discord-logo', label: 'Discord', url: 'https://discord.gg/pC5J6aPmsU' },
 ];
 
 function isSafeUrl(url: string): boolean {

@@ -105,7 +105,7 @@ export default defineConfig({
     ],
     socialLinks: [
       { icon: 'github', link: 'https://github.com/florianjs/trackarr' },
-      { icon: 'discord', link: 'https://discord.gg/bbbkCPkdRk' },
+      { icon: 'discord', link: 'https://discord.gg/pC5J6aPmsU' },
     ],
     footer: { message: 'Trackarr · MIT License' },
     search: { provider: 'local' },

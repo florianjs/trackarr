@@ -62,7 +62,7 @@ Ready to discuss your project?
 
 **Email:** [contact@florianargaud.com](mailto:contact@florianargaud.com)
 
-**Discord:** [Join Community](https://discord.gg/GRFu35djvz)
+**Discord:** [Join Community](https://discord.gg/pC5J6aPmsU)
 
 **Website:** [argaudflorian.com](https://argaudflorian.com/)
 
