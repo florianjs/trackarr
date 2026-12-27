@@ -72,7 +72,7 @@ The [mixed HTTPS tests](https://github.com/florianjs/trackarr/blob/main/tests/lo
 
 ## One CPU core, the full stack {#one-core}
 
-On 27 December 2026 the upcoming 3.0 ran on **a single vCPU** of a small x86 VPS: Caddy, Nuxt, PgBouncer, PostgreSQL, Redis and the tracker together, with **40 announces per second** in the background.
+On 27 December 2026 version 2.6 ran on **a single vCPU** of a small x86 VPS: Caddy, Nuxt, PgBouncer, PostgreSQL, Redis and the tracker together, with **40 announces per second** in the background.
 
 | Open tabs | CPU used | Web request p95 | Page p95 | Service memory |
 | ---: | ---: | ---: | ---: | ---: |
@@ -82,10 +82,10 @@ On 27 December 2026 the upcoming 3.0 ran on **a single vCPU** of a small x86 VPS
 
 Every web request and announce succeeded. Between 60 and 180 tabs, 60 more tabs cost about 0.1 core. An earlier build saturated the core at 300 tabs, with a p95 above 10 seconds, so do not extend this line further.
 
-::: details Test conditions, and 3.0 against 2.5.5
+::: details Test conditions, and 2.6 against 2.5.5
 Each run lasted 75 seconds after a 75-second warm-up: four runs at 120 tabs, two at 60 and at 180. Memory excludes the operating system and file caches. The catalogue was small (4,000 torrents, 2,000 members) and the visitors were already signed in: sign-ins cost much more.
 
-Version 2.5.5 ran at the same time on another core, and the two cores were swapped between runs. At 120 tabs, 3.0 used 3% more CPU in total (0 to 6% depending on the run), with similar response times. Part of it is that 3.0 checks in the database, on each request, whether a feature is still turned on. At 180 tabs the difference was 6 and 13%, over two runs only.
+Version 2.5.5 ran at the same time on another core, and the two cores were swapped between runs. At 120 tabs, 2.6 used 3% more CPU in total (0 to 6% depending on the run), with similar response times. Part of it is that 2.6 checks in the database, on each request, whether a feature is still turned on. At 180 tabs the difference was 6 and 13%, over two runs only.
 :::
 
 ## Announce traffic {#one-million-resident-peers-21-december-2026}

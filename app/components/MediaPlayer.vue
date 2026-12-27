@@ -19,7 +19,7 @@
     </div>
 
     <template v-else-if="session">
-      <video ref="video" class="screen" playsinline :src="src" :aria-label="title" @click="tap" @dblclick="fullscreen"
+      <video ref="video" class="screen" playsinline :src="src || undefined" :aria-label="title" @click="tap" @dblclick="fullscreen"
         @error="failed" @timeupdate="updateTime" @progress="updateTime" @loadedmetadata="ready" @waiting="waiting = true"
         @playing="playing" @canplay="waiting = false" @pause="paused = true" @ended="finished = true"
         @webkitbeginfullscreen="nativeCaptions(true)" @webkitendfullscreen="nativeCaptions(false)">
@@ -95,6 +95,7 @@
 
 <script setup lang="ts">
 import { readMediaCues } from '~/utils/mediaCues';
+import { feedSource, feedType, feedVideo } from '~/utils/mediaFeed';
 import { isAudioFile, mediaClock, mediaFileLabel, mediaTrackLabel } from '~/utils/mediaLabels';
 import type { MediaTrack, PlayerMenu, Playback } from '~~/shared/utils/mediaPlayer';
 
@@ -121,6 +122,7 @@ const video = ref<HTMLVideoElement>();
 const src = ref('');
 const controller = new AbortController();
 let streamNumber = 0;
+let feeding: AbortController | undefined;
 
 // Tracks
 const audio = ref<number>();
@@ -394,8 +396,29 @@ function reload(at = position.value, force = false) {
   if (sub.value != null) params.set('sub', String(sub.value));
   const base = `/api/media/${current.id}?${params}&mode=`;
   captionUrl.value = subtitle.value && !subtitle.value.bitmap ? base + 'captions' : '';
-  src.value = base + (converted.value ? 'convert' : 'original');
-  nextTick(() => video.value?.play().catch(() => { paused.value = true; waiting.value = false; }));
+  feeding?.abort();
+  feeding = undefined;
+  const Source = converted.value ? feedSource() : undefined;
+  if (!Source && video.value) video.value.disableRemotePlayback = false;
+  src.value = Source ? '' : base + (converted.value ? 'convert' : 'original');
+  nextTick(() => {
+    if (Source && video.value) {
+      feeding = new AbortController();
+      const type = feedType(!sound.value, current.audio.length > 0);
+      src.value = feedVideo(new Source(), video.value, base + 'convert', type, feeding.signal, failed);
+      return nextTick(play);
+    }
+    play();
+  });
+}
+
+function play() {
+  video.value?.play().catch(e => {
+    // A new stream replaced this one before it could start
+    if ((e as Error).name === 'AbortError') return;
+    paused.value = true;
+    waiting.value = false;
+  });
 }
 
 function ready() {
@@ -404,7 +427,7 @@ function ready() {
     if (position.value) el.currentTime = position.value;
     if (Number.isFinite(el.duration)) nativeLength.value = el.duration;
   }
-  canCast.value = !!el.remote?.prompt;
+  canCast.value = !!el.remote?.prompt && !el.disableRemotePlayback;
   canFloat.value = document.pictureInPictureEnabled === true;
 }
 
@@ -423,6 +446,8 @@ function stop() {
   session.value = undefined;
   opening.value?.pause();
   video.value?.pause();
+  feeding?.abort();
+  feeding = undefined;
   src.value = '';
   captionUrl.value = '';
   open.value = '';
