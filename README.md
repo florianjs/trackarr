@@ -13,6 +13,13 @@
 
 </div>
 
+> [!IMPORTANT]
+> **Trackarr is independent.** We are not, and never will be, affiliated with any tracker running in production.
+>
+> This project is for educational purposes, and we support projects that stay within the law. You are responsible for your own tracker and for what is shared on it.
+>
+> Before you start one, take the time to choose your hosting provider and domain registrar carefully: read their terms of use, and check the laws that apply to you and to them.
+
 ## Install
 
 On a Linux server, with `example.com`, `announce.example.com` and `monitoring.example.com` already pointing to it:
@@ -184,6 +191,12 @@ Thanks to all our contributors! Sorted by number of commits.
 
 <!-- CONTRIBUTORS:END -->
 
+## Sponsors
+
+Trackarr is free and open source, and we are open to sponsors. Your support helps with the costs of the project, such as the VPS and servers we rent to test installations, updates and performance under load.
+
+[Sponsor on GitHub](https://github.com/sponsors/florianjs), or [talk to us on Discord](https://discord.gg/bbbkCPkdRk) to help in another way, for example with server time or hosting credit.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), by [Florian ARGAUD](https://florianargaud.com)
