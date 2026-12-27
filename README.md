@@ -9,7 +9,7 @@
 
 <br>
 
-[![Live demo](https://img.shields.io/badge/Live_demo-93e8d1?style=for-the-badge)](https://trackarr.florianargaud.com/) [![Documentation](https://img.shields.io/badge/Documentation-0b1a33?style=for-the-badge)](https://florianjs.github.io/trackarr/) [![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/bbbkCPkdRk) [![Latest release](https://img.shields.io/github/v/release/florianjs/trackarr?style=for-the-badge&label=Release&labelColor=0b1a33&color=5b3f8c)](https://github.com/florianjs/trackarr/releases/latest)
+[![Live demo](https://img.shields.io/badge/Live_demo-93e8d1?style=for-the-badge)](https://trackarr.florianargaud.com/) [![Documentation](https://img.shields.io/badge/Documentation-0b1a33?style=for-the-badge)](https://florianjs.github.io/trackarr/) [![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/pC5J6aPmsU) [![Latest release](https://img.shields.io/github/v/release/florianjs/trackarr?style=for-the-badge&label=Release&labelColor=0b1a33&color=5b3f8c)](https://github.com/florianjs/trackarr/releases/latest)
 
 </div>
 
@@ -195,7 +195,7 @@ Thanks to all our contributors! Sorted by number of commits.
 
 Trackarr is free and open source, and we are open to sponsors. Your support helps with the costs of the project, such as the VPS and servers we rent to test installations, updates and performance under load.
 
-[Sponsor on GitHub](https://github.com/sponsors/florianjs), or [talk to us on Discord](https://discord.gg/bbbkCPkdRk) to help in another way, for example with server time or hosting credit.
+[Sponsor on GitHub](https://github.com/sponsors/florianjs), or [talk to us on Discord](https://discord.gg/pC5J6aPmsU) to help in another way, for example with server time or hosting credit.
 
 ## License
 

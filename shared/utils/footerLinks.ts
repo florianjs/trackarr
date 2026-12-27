@@ -57,11 +57,27 @@ export const DEFAULT_FOOTER_ICON_SIZE = 18;
 export const MIN_FOOTER_ICON_SIZE = 12;
 export const MAX_FOOTER_ICON_SIZE = 32;
 
+const TRACKARR_DISCORD_INVITE = 'https://discord.gg/pC5J6aPmsU';
+
+/** Earlier default invites, now expired */
+const EXPIRED_DISCORD_INVITES = ['https://discord.gg/bbbkCPkdRk', 'https://discord.gg/GRFu35djvz'];
+
 export const DEFAULT_FOOTER_LINKS: FooterLink[] = [
   { icon: 'ph:globe', label: 'Website', url: 'https://florianargaud.com/' },
   { icon: 'ph:github-logo', label: 'GitHub', url: 'https://github.com/florianjs/trackarr' },
-  { icon: 'ph:discord-logo', label: 'Discord', url: 'https://discord.gg/bbbkCPkdRk' },
+  { icon: 'ph:discord-logo', label: 'Discord', url: TRACKARR_DISCORD_INVITE },
 ];
+
+/**
+ * Stored links that still carry an expired default invite get the current one.
+ * Saving the footer stores the whole list, defaults included, so a site that
+ * saved it once would otherwise keep a dead link. Other links are untouched.
+ */
+export function refreshExpiredInvites(links: FooterLink[]): FooterLink[] {
+  return links.map((link) =>
+    EXPIRED_DISCORD_INVITES.includes(link.url) ? { ...link, url: TRACKARR_DISCORD_INVITE } : link
+  );
+}
 
 function isSafeUrl(url: string): boolean {
   try {
