@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-5">
     <div class="card">
       <div class="card-header">
         <div class="flex items-center gap-2">
@@ -80,7 +80,10 @@
         </div>
         <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
       </div>
-      <div class="card-header mt-4 border-t border-border">
+    </div>
+
+    <div class="card">
+      <div class="card-header">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <Icon name="ph:arrows-clockwise" />
