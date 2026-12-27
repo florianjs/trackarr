@@ -107,6 +107,7 @@ export async function retryPanicRedisPurge(): Promise<boolean> {
       ...progress,
       ...(progress.trackerAbuseBefore === undefined && state?.encrypted && encryptedAt !== undefined && { trackerAbuseBefore: encryptedAt }),
       ...(progress.torznabBlocksBefore === undefined && state?.encrypted && encryptedAt !== undefined && { torznabBlocksBefore: encryptedAt }),
+      ...(progress.securityAlertsBefore === undefined && state?.encrypted && encryptedAt !== undefined && { securityAlertsBefore: encryptedAt }),
     };
     const result = await purgePanicRedisData(effectiveProgress);
     if (result.complete) await deleteSetting(key, tx);
@@ -449,6 +450,7 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
       fixedKeysPurged: false,
       trackerAbuseBefore: redisCutoff,
       torznabBlocksBefore: redisCutoff,
+      securityAlertsBefore: redisCutoff,
     }), tx);
 
     // Agent grants and outstanding OAuth exchanges cannot survive a panic run.

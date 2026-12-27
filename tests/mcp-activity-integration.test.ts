@@ -76,7 +76,12 @@ it.skipIf(!databaseUrl || !redisUrl)('fences late MCP activity writes without ho
     const deletionQueued = Promise.withResolvers<void>();
     const releaseDeletion = Promise.withResolvers<void>();
     const deletionFinished = Promise.withResolvers<unknown>();
-    const lateDeletion = vi.spyOn(cache, 'eval').mockImplementationOnce(async (...args) => {
+    let deletionStarted = false;
+    const lateDeletion = vi.spyOn(cache, 'eval').mockImplementation(async (...args) => {
+      // Generation installation also uses EVAL, but only the fixed-key
+      // deletion touches multiple Redis keys.
+      if (Number(args[1]) === 1) return evalNormally(...args);
+      deletionStarted = true;
       deletionQueued.resolve();
       await releaseDeletion.promise;
       try {
@@ -91,7 +96,7 @@ it.skipIf(!databaseUrl || !redisUrl)('fences late MCP activity writes without ho
     try {
       const cleanup = purgePanicRedisData(undefined, 500);
       await Promise.race([deletionQueued.promise, cleanup]);
-      expect(lateDeletion).toHaveBeenCalledOnce();
+      expect(deletionStarted).toBe(true);
       expect((await cleanup).complete).toBe(false);
       await cache.set('mcp:activity:stats', 'new generation fixture', 'EX', 60);
       releaseDeletion.resolve();

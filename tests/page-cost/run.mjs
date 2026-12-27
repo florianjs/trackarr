@@ -131,13 +131,20 @@ if (restSmoke) {
   }
   // An interrupted cleanup on an unlocked site retains its original cutoff.
   const cutoff = Date.now();
-  const progress = JSON.stringify({ cursor: '0', fixedKeysPurged: false, trackerAbuseBefore: cutoff, torznabBlocksBefore: cutoff });
+  const progress = JSON.stringify({
+    cursor: '0', fixedKeysPurged: false,
+    trackerAbuseBefore: cutoff, torznabBlocksBefore: cutoff, securityAlertsBefore: cutoff,
+  });
   sql(`insert into settings (key, value) values ('panic_redis_purge_pending', '${progress}')`);
   redisCommand('SET', activityKey, 'synthetic');
   const torznabBlocks = 'ot:torznab:blocked';
   redisCommand('HSET', torznabBlocks,
     'old-fixture', JSON.stringify({ blockedAt: cutoff - 1 }),
     'new-fixture', JSON.stringify({ blockedAt: cutoff + 1 }));
+  const alertInbox = 'ot:security:alerts';
+  const oldAlert = JSON.stringify({ timestamp: new Date(cutoff - 1).toISOString(), title: 'Old fixture' });
+  const newAlert = JSON.stringify({ timestamp: new Date(cutoff + 1).toISOString(), title: 'New fixture' });
+  redisCommand('LPUSH', alertInbox, oldAlert, newAlert);
   const cleanup = JSON.parse(await admin.call('POST', '/api/admin/panic/redis-purge', {}));
   if (cleanup.redisPurgePending || redisCommand('EXISTS', activityKey) !== '0') {
     throw new Error('The admin could not resume a pending purge on the restored site');
@@ -145,6 +152,9 @@ if (restSmoke) {
   if (redisCommand('HEXISTS', torznabBlocks, 'old-fixture') !== '0' ||
       redisCommand('HEXISTS', torznabBlocks, 'new-fixture') !== '1') {
     throw new Error('A pending purge must preserve the newer Torznab block');
+  }
+  if (redisCommand('LPOS', alertInbox, oldAlert) !== '' || !/^\d+$/.test(redisCommand('LPOS', alertInbox, newAlert))) {
+    throw new Error('A pending purge must preserve the newer security alert');
   }
   process.exit(0);
 }

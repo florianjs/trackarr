@@ -37,7 +37,8 @@ and response bodies, IP addresses and tokens.
 Panic mode revokes REST OAuth connections and clears their activity data. If
 Redis cleanup remains pending after recovery, **Administration → Security →
 Panic mode** can resume it. REST activity recording and its journal stay paused
-until cleanup finishes.
+until cleanup finishes. A resumed purge keeps tracker abuse events, Torznab
+blocks and security alerts created after panic mode began.
 
 ## Make your first requests
 

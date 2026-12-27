@@ -35,10 +35,15 @@ describe('panic Redis purge deadline', () => {
     redis.time.mockResolvedValue(['1750000000', '0']);
     redis.info.mockResolvedValue('run_id:' + 'a'.repeat(40) + '\r\n');
     redis.set.mockResolvedValue('OK');
-    redis.eval.mockResolvedValue(1);
     const prefix = process.env.REDIS_KEY_PREFIX || 'ot:';
-    redis.scan.mockResolvedValueOnce(['17', [prefix + 'artwork:poster', prefix + 'keep']])
-      .mockImplementationOnce(() => new Promise(() => {}));
+    let scans = 0;
+    redis.eval.mockImplementation((script: string) => {
+      if (!script.includes("redis.call('SCAN'")) return Promise.resolve(1);
+      scans++;
+      return scans === 1
+        ? Promise.resolve([0, '17', [prefix + 'artwork:poster', prefix + 'keep']])
+        : new Promise(() => {});
+    });
     const { purgePanicRedisData, readPanicPurgeProgress } = await import('../server/utils/panicPurge');
     const pending = purgePanicRedisData(readPanicPurgeProgress('true'), 20);
     await vi.advanceTimersByTimeAsync(20);
@@ -48,14 +53,18 @@ describe('panic Redis purge deadline', () => {
       complete: false,
       progress: { cursor: '17', fixedKeysPurged: true, runId: 'a'.repeat(40) },
     });
-    expect(redis.eval.mock.calls[1]).toContain('artwork:poster');
-    expect(redis.eval.mock.calls[1]).not.toContain('keep');
+    const artworkErase = redis.eval.mock.calls.find(call => call.includes('artwork:poster'));
+    expect(artworkErase).toBeDefined();
+    expect(artworkErase).not.toContain('keep');
 
-    redis.scan.mockResolvedValueOnce(['0', [prefix + 'mcp:activity:user:fixture']]);
+    redis.eval.mockImplementation((script: string) => {
+      if (!script.includes("redis.call('SCAN'")) return Promise.resolve(1);
+      return Promise.resolve([0, '0', [prefix + 'mcp:activity:user:fixture']]);
+    });
     const second = await purgePanicRedisData(readPanicPurgeProgress(JSON.stringify(first.progress)), 20);
     expect(second.complete).toBe(true);
-    expect(redis.scan.mock.calls.map(call => call[0])).toEqual(['0', '17', '17']);
-    expect(redis.eval.mock.calls[2]).toContain('mcp:activity:user:fixture');
+    expect(redis.eval.mock.calls.filter(([script]) => script.includes("redis.call('SCAN'"))).toHaveLength(3);
+    expect(redis.eval.mock.calls.find(call => call.includes('mcp:activity:user:fixture'))).toBeDefined();
   });
 
   it('leaves progress untouched when the Redis run identity cannot be verified', async () => {
@@ -77,11 +86,13 @@ describe('panic Redis purge deadline', () => {
       fixedKeysPurged: false,
       trackerAbuseBefore: 1_700_000_000_000,
       torznabBlocksBefore: 1_700_000_000_000,
+      securityAlertsBefore: 1_700_000_000_000,
     }))).toMatchObject({
       cursor: '0',
       fixedKeysPurged: false,
       trackerAbuseBefore: 1_700_000_000_000,
       torznabBlocksBefore: 1_700_000_000_000,
+      securityAlertsBefore: 1_700_000_000_000,
     });
   });
 
@@ -89,8 +100,8 @@ describe('panic Redis purge deadline', () => {
     redis.time.mockResolvedValue(['1750000000', '0']);
     redis.info.mockResolvedValue('run_id:' + 'b'.repeat(40) + '\r\n');
     redis.set.mockResolvedValue('OK');
-    redis.eval.mockResolvedValue(1);
-    redis.scan.mockResolvedValue(['0', []]);
+    redis.eval.mockImplementation((script: string) =>
+      Promise.resolve(script.includes("redis.call('SCAN'") ? [0, '0', []] : 1));
     const { purgePanicRedisData } = await import('../server/utils/panicPurge');
     const result = await purgePanicRedisData(
       {
@@ -99,15 +110,16 @@ describe('panic Redis purge deadline', () => {
         runId: 'a'.repeat(40),
         trackerAbuseBefore: 1_700_000_000_000,
         torznabBlocksBefore: 1_700_000_000_000,
+        securityAlertsBefore: 1_700_000_000_000,
       },
     );
     expect(result.complete).toBe(true);
-    expect(redis.scan.mock.calls[0]?.[0]).toBe('0');
-    expect(redis.eval.mock.calls[0]).toContain('mcp:activity:journal-index');
+    expect(redis.eval.mock.calls.find(call => call.includes('mcp:activity:journal-index'))).toBeDefined();
     expect(result.progress).toMatchObject({
       runId: 'b'.repeat(40),
       trackerAbuseBefore: 1_700_000_000_000,
       torznabBlocksBefore: 1_700_000_000_000,
+      securityAlertsBefore: 1_700_000_000_000,
     });
   });
 
@@ -115,26 +127,33 @@ describe('panic Redis purge deadline', () => {
     redis.time.mockResolvedValue(['1750000000', '0']);
     redis.info.mockResolvedValue('run_id:' + 'a'.repeat(40) + '\r\n');
     redis.set.mockResolvedValue('OK');
-    redis.eval.mockResolvedValue(1);
-    redis.scan.mockResolvedValue(['0', []]);
-    const { purgePanicRedisData, TRACKER_ABUSE_EVENTS_KEY, TORZNAB_BLOCKS_KEY } = await import('../server/utils/panicPurge');
+    redis.eval.mockImplementation((script: string) =>
+      Promise.resolve(script.includes("redis.call('SCAN'") ? [0, '0', []] : 1));
+    const { purgePanicRedisData, TRACKER_ABUSE_EVENTS_KEY, TORZNAB_BLOCKS_KEY, SECURITY_ALERTS_KEY } = await import('../server/utils/panicPurge');
 
     await expect(purgePanicRedisData({
       cursor: '0',
       fixedKeysPurged: false,
       trackerAbuseBefore: 1_700_000_000_000,
       torznabBlocksBefore: 1_700_000_000_000,
+      securityAlertsBefore: 1_700_000_000_000,
     }))
       .resolves.toMatchObject({ complete: true });
     // The fixed-key deletion leaves fresh decisions alone. The two atomic
     // scripts receive the persistent millisecond cutoffs instead.
-    expect(redis.eval.mock.calls[0]).not.toContain(TRACKER_ABUSE_EVENTS_KEY);
-    expect(redis.eval.mock.calls[0]).not.toContain(TORZNAB_BLOCKS_KEY);
+    const fixedErase = redis.eval.mock.calls.find(call => call.includes('mcp:activity:journal-index'));
+    expect(fixedErase).not.toContain(TRACKER_ABUSE_EVENTS_KEY);
+    expect(fixedErase).not.toContain(TORZNAB_BLOCKS_KEY);
+    expect(fixedErase).not.toContain(SECURITY_ALERTS_KEY);
     const trackerTrim = redis.eval.mock.calls.find(call => call.includes(TRACKER_ABUSE_EVENTS_KEY));
     const blockTrim = redis.eval.mock.calls.find(call => call.includes(TORZNAB_BLOCKS_KEY));
     expect(trackerTrim?.[0]).toContain('LRANGE');
     expect(trackerTrim).toContain(1_700_000_000_000);
     expect(blockTrim?.[0]).toContain('HGETALL');
     expect(blockTrim).toContain(1_700_000_000_000);
+    const alertTrim = redis.eval.mock.calls.find(call => call.includes(SECURITY_ALERTS_KEY));
+    expect(alertTrim?.[0]).toContain('LRANGE');
+    expect(alertTrim?.[0]).toContain("alert.timestamp");
+    expect(alertTrim).toContain(new Date(1_700_000_000_000).toISOString());
   });
 });
