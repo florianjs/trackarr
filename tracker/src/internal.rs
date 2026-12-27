@@ -4,6 +4,7 @@
 //! - `GET /health`                  liveness, no auth
 //! - `GET /metrics`                 Prometheus text, no auth (aggregates only)
 //! - `GET /internal/status`         bearer token
+//! - `GET /internal/media/{hash}`   bearer token; opt-in BitTorrent pieces
 //! - `GET /internal/swarms/{hash}`  bearer token; peers with hashed IPs only
 
 use std::sync::Arc;
@@ -33,6 +34,7 @@ pub fn router(state: Arc<InternalState>) -> Router {
     let app = Router::new()
         .route("/health", get(health))
         .route("/metrics", get(metrics))
+        .route("/internal/media/{hash}", get(crate::media::read))
         .route("/internal/status", get(status))
         .route("/internal/swarms/{hash}", get(swarm));
     #[cfg(feature = "announce-timing")]
@@ -48,7 +50,7 @@ async fn read_timings(State(state): State<Arc<InternalState>>, headers: HeaderMa
     Json(crate::timing::drain()).into_response()
 }
 
-fn authorized(state: &InternalState, headers: &HeaderMap) -> Result<(), StatusCode> {
+pub(crate) fn authorized(state: &InternalState, headers: &HeaderMap) -> Result<(), StatusCode> {
     let Some(token) = &state.token else {
         return Err(StatusCode::NOT_FOUND);
     };

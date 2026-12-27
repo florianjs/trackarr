@@ -1,0 +1,31 @@
+{
+  "media": {
+    "title": "媒体播放器",
+    "enable": "允许在种子详情页播放",
+    "hint": "服务器会校验做种者提供的分块，并用 FFmpeg 转换不兼容的格式。这会占用带宽和 CPU。全站免费下载优先。",
+    "rate": "计入分享率的下载比例",
+    "normal": "全额 (100%)",
+    "reduced": "部分",
+    "free": "不影响分享率",
+    "pieces": "每次播放中每个分块只计算一次，包括缓冲",
+    "file": "开始传输时计算整个所选文件",
+    "intro": "每个标签页播放一次 Trackarr 片头",
+    "play": "播放",
+    "amount": "{percent}% · 计入 {size}",
+    "maximum": "{percent}% · 最多 {size}",
+    "skip": "跳过片头",
+    "connecting": "正在连接做种者…",
+    "seek": "跳转",
+    "audio": "音轨",
+    "subtitles": "字幕",
+    "cast": "投屏",
+    "stop": "停止",
+    "castError": "无法投屏。请尝试投放浏览器标签页。",
+    "captionError": "无法加载字幕。",
+    "empty": "没有可播放的文件。",
+    "low": "分享率低于最低要求。",
+    "failed": "播放失败。请检查做种者并重试。",
+    "demo": "演示站只能播放此影片。请先将 ALMA-ESO.mkv 放到种子盒中。请勿分享个人种子。",
+    "seed": "添加影片并下载我的 .torrent"
+  }
+}

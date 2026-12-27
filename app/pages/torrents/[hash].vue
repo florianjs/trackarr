@@ -59,6 +59,9 @@
         <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary" @click="downloadHint?.dismiss()">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
         </TorrentDownload>
+        <button v-if="torrent.playerEnabled" class="btn btn-secondary" :aria-expanded="playerOpen" @click="playerOpen = !playerOpen">
+          <Icon :name="playerOpen ? 'ph:x' : 'ph:play-fill'" />{{ t(playerOpen ? 'common.close' : 'media.title') }}
+        </button>
         <WatchToggle class="btn btn-secondary" type="torrent" :target="torrent.infoHash" labelled />
         <NuxtLink v-if="torrent.isApproved" :to="{path:'/upload',query:{version:torrent.infoHash}}" class="btn btn-secondary">
           <Icon name="ph:stack-plus" />{{ t('torrents.detail.addVersion') }}
@@ -87,6 +90,8 @@
         <strong class="font-semibold text-text-primary">{{ t('torrents.detail.download') }}</strong>
       </FeatureHint>
     </header>
+
+    <LazyMediaPlayer v-if="playerOpen && torrent.playerEnabled" :key="torrent.infoHash" :hash="torrent.infoHash" />
 
     <ReleaseVersions v-if="torrent.versions?.length" :key="torrent.infoHash" :versions="torrent.versions"
       :current="{infoHash:torrent.infoHash,name:torrent.name,size:torrent.size,createdAt:torrent.createdAt,
@@ -343,6 +348,7 @@ interface TorrentDetail {
   description: string | null;
   uploaderId: string | null;
   federated: boolean;
+  playerEnabled: boolean;
   strictHold: boolean;
   uploader: { id: string; username: string } | null;
   categoryId: string | null;
@@ -383,6 +389,7 @@ if (error.value || !torrent.value) {
 useHead({ title: () => torrent.value?.name ?? '' });
 
 const { user } = useUserSession();
+const playerOpen = ref(route.query.player === '1');
 const downloadHint = ref<{ dismiss: () => void } | null>(null);
 const isStaff = computed(() => Boolean(user.value?.isAdmin || user.value?.isModerator));
 const canEdit = computed(() => Boolean(user.value && (torrent.value?.uploaderId === user.value.id || isStaff.value)));

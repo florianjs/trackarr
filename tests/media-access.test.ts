@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import demo from '../server/media/demo.json';
+import { mediaMenu, Player } from '../server/media/session';
+
+const auth = vi.hoisted(() => vi.fn());
+const setting = vi.hoisted(() => vi.fn());
+const free = vi.hoisted(() => vi.fn());
+const results = vi.hoisted(() => vi.fn());
+const member = vi.hoisted(() => vi.fn());
+
+vi.mock('../server/utils/adminAuth', () => ({ requireAuthSession: auth, readAuthUser: member }));
+vi.mock('../server/utils/settings', () => ({
+  SETTINGS_KEYS: { MEDIA_PLAYER: 'media_player' },
+  getSettingFresh: setting, getMinRatio: () => 1, getFreeleechState: free,
+}));
+vi.mock('../server/utils/schemas', () => ({ validateParam: () => demo.hash, infoHashSchema: {} }));
+vi.mock('../server/db', () => ({
+  schema: { torrents: {}, users: {} },
+  db: {
+    select: () => ({ from: () => ({ where: results }) }),
+    query: { panicState: { findFirst: async () => ({ isEncrypted: false }) } },
+  },
+}));
+
+const event = {} as never;
+const policy = { enabled: true, percent: 50, billing: 'pieces', intro: false };
+const listing = { isActive: true, isApproved: true, uploaderId: 'owner', torrentData: Buffer.from(demo.torrent, 'base64') };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal('createError', (args: object) => Object.assign(new Error(), args));
+  auth.mockResolvedValue({ user: { id: 'alice' } });
+  member.mockResolvedValue({ sessionVersion: 1 });
+  setting.mockResolvedValue(JSON.stringify(policy));
+  free.mockResolvedValue({ active: false });
+  results.mockResolvedValue([listing]);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it('requires membership and an enabled player before reading torrent data', async () => {
+  auth.mockRejectedValueOnce(new Error('signed out'));
+  await expect(mediaMenu(event)).rejects.toThrow('signed out');
+  setting.mockResolvedValue(null);
+  await expect(mediaMenu(event)).rejects.toMatchObject({ statusCode: 404 });
+  expect(results).not.toHaveBeenCalled();
+});
+
+it('refuses withdrawn, unapproved and missing releases', async () => {
+  for (const patch of [{ isActive: false }, { isApproved: false }, { torrentData: null }]) {
+    results.mockResolvedValueOnce([{ ...listing, ...patch }]);
+    await expect(mediaMenu(event)).rejects.toMatchObject({ statusCode: 404 });
+  }
+});
+
+it('enforces minimum ratio and respects freeleech and the uploader exemption', async () => {
+  results.mockResolvedValueOnce([listing]).mockResolvedValueOnce([{ up: 1, down: 10 }]);
+  await expect(mediaMenu(event)).rejects.toMatchObject({ statusCode: 403 });
+  free.mockResolvedValueOnce({ active: true });
+  expect((await mediaMenu(event)).policy.percent).toBe(0);
+  auth.mockResolvedValueOnce({ user: { id: 'owner' } });
+  expect((await mediaMenu(event)).policy.percent).toBe(50);
+  setting.mockResolvedValue(JSON.stringify({ ...policy, percent: 0 }));
+  expect((await mediaMenu(event)).policy.percent).toBe(0);
+});
+
+it('binds playback to its member and stops a revoked session', async () => {
+  free.mockResolvedValue({ active: true });
+  const { userId, source, policy } = await mediaMenu(event);
+  const player = new Player(userId, source, source.files[0]!, policy, 1);
+  try {
+    vi.stubGlobal('getRouterParam', () => player.id);
+    auth.mockResolvedValueOnce({ user: { id: 'someone-else' } });
+    await expect(Player.get(event)).rejects.toMatchObject({ statusCode: 404 });
+    results.mockResolvedValue([{ active: true, approved: true }]);
+    expect(await Player.get(event)).toBe(player);
+    member.mockResolvedValueOnce({ sessionVersion: 2 });
+    await expect(Player.get(event)).rejects.toMatchObject({ statusCode: 404 });
+    expect(player.lifetime.signal.aborted).toBe(true);
+  } finally { player.close(); }
+});

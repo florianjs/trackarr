@@ -39,7 +39,13 @@
 
       <div v-if="branding?.demoMode && user" class="flex items-center justify-center gap-2 px-4 py-2 text-sm text-accent bg-accent/10">
         <Icon name="ph:info-bold" class="shrink-0" aria-hidden="true" />
-        <span>{{ shoutboxPage ? t('common.demoChat') : t('common.demoDownloads') }}</span>
+        <span>
+          {{ shoutboxPage ? t('common.demoChat') : t('common.demoDownloads') }}
+          <NuxtLink v-if="branding.demoFilm && route.path !== '/torrents/' + branding.demoFilm"
+            :to="'/torrents/' + branding.demoFilm + '?player=1'" class="inline-flex items-center gap-1 font-medium underline underline-offset-2">
+            <Icon name="ph:play-fill" aria-hidden="true" />{{ t('media.title') }} · ALMA
+          </NuxtLink>
+        </span>
       </div>
       <ShellNotices v-if="user" :key="user.id" :quiet="admin" @freeleech="freeleechState = $event" />
       <ClientOnly>
@@ -169,6 +175,7 @@ const { data: branding } = await useSharedFetch<{
   artworkCreditsVisible?: boolean;
   trophiesEnabled?: boolean;
   demoMode?: boolean;
+  demoFilm?: string;
   shoutboxEnabled?: boolean;
   canaryValidUntil?: string | null;
 }>('/api/branding');
