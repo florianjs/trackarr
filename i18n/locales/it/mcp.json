@@ -1,0 +1,118 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "Documentazione dell’API REST"
+    },
+    "api": {
+      "title": "API REST",
+      "description": "Accesso versionato per strumenti di terze parti.",
+      "endpoint": "Endpoint API REST",
+      "status": {
+        "label": "Abilita API REST",
+        "description": "Il tracker rifiuta nuove richieste REST quando l’accesso è disabilitato."
+      },
+      "audience": {
+        "label": "Chi può autorizzare gli strumenti",
+        "description": "Scegli chi può autorizzare i client API REST.",
+        "off": "Disabilitato",
+        "staff": "Solo staff",
+        "members": "Membri e staff"
+      },
+      "capabilities": {
+        "label": "Funzioni disponibili",
+        "description": "Gli strumenti possono ricevere solo le funzioni abilitate qui."
+      },
+      "rateLimit": {
+        "label": "Limite richieste API REST",
+        "description": "Le applicazioni autorizzate condividono il limite di richieste di questo account. Torznab ha una quota separata.",
+        "requests": "Richieste totali",
+        "requestsDescription": "Totale delle richieste dei client autorizzati per questo account."
+      },
+      "logging": "Registra le richieste API",
+      "loggingDescription": "Mantiene un registro limitato delle richieste API autenticate per un massimo di sette giorni.",
+      "saved": "Impostazioni API REST salvate",
+      "saveFailed": "Impossibile salvare le impostazioni API REST",
+      "unavailable": "Le impostazioni API REST non sono disponibili",
+      "needsConfiguration": "Configura l'indirizzo del server e i client OAuth prima di abilitare l'API REST.",
+      "conflict": "Le impostazioni sono cambiate. Ricaricale prima di salvare."
+    },
+    "member": {
+      "description": "Trova l’indirizzo dell’API REST e gestisci le applicazioni autorizzate.",
+      "restUrl": "Indirizzo API REST",
+      "connections": "Applicazioni connesse",
+      "connectionsTitle": "Applicazioni connesse",
+      "empty": "Nessuna applicazione è connessa al tuo account.",
+      "unavailable": "L’accesso alle applicazioni non è disponibile per il tuo account.",
+      "loadFailed": "Impossibile caricare le connessioni delle applicazioni",
+      "lastUsed": "Ultimo utilizzo {date}",
+      "revoke": "Disconnetti",
+      "revokeConfirm": "Scollegare questa applicazione dall’API?",
+      "revoked": "Applicazione disconnessa",
+      "revokeFailed": "Impossibile disconnettere l’applicazione"
+    },
+    "consent": {
+      "restTitle": "Connetti un'applicazione",
+      "subtitle": "Scegli quali informazioni può leggere questa applicazione. Puoi revocare la connessione, che dura fino a 30 giorni.",
+      "client": "{name} chiede di accedere al tuo account su {site}.",
+      "access": "Accesso richiesto",
+      "approve": "Consenti accesso",
+      "decline": "Rifiuta",
+      "invalid": "Questa richiesta di connessione non è più valida.",
+      "failed": "Impossibile completare questa richiesta di connessione.",
+      "sessionChanged": "La sessione è cambiata. Controlla di nuovo le autorizzazioni prima di continuare.",
+      "unavailable": "Nessuno dei permessi richiesti è disponibile per questo account."
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Sfoglia il catalogo",
+          "description": "Cerca release e leggi i loro dettagli pubblici sul tracker."
+        },
+        "download": {
+          "label": "Aprire i link di download"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "Vedi i miei invii",
+          "description": "Leggi lo stato delle release che hai pubblicato."
+        }
+      }
+    },
+    "groups": {
+      "releases": "Pubblicazioni"
+    },
+    "activity": {
+      "stats": "Statistiche delle integrazioni",
+      "accounts": "Account",
+      "journal": "Registro delle richieste",
+      "search": "Cerca account",
+      "find": "Cerca",
+      "unavailable": "L’attività delle integrazioni non è temporaneamente disponibile.",
+      "lastRequest": "Ultima richiesta",
+      "blocked": "Bloccato",
+      "unblock": "Sblocca",
+      "block": "Blocca",
+      "noAccounts": "Nessun account di integrazione corrispondente.",
+      "retention": "Il registro mostra fino a 1000 richieste degli ultimi sette giorni.",
+      "noLogs": "Il registro è vuoto. Attiva la registrazione nelle impostazioni per salvare le nuove richieste.",
+      "date": "Data",
+      "client": "Client",
+      "operation": "Operazione",
+      "result": "Risultato",
+      "previous": "Precedente",
+      "next": "Successiva",
+      "confirmBlock": "Bloccare l’accesso alle integrazioni di {name}? Le connessioni esistenti saranno rifiutate.",
+      "confirmUnblock": "Ripristinare l’accesso alle integrazioni di {name}?",
+      "kind": {
+        "read": "Letture",
+        "other": "Altre richieste"
+      },
+      "outcome": {
+        "ok": "Accettata",
+        "error": "Non riuscita",
+        "limited": "Limite raggiunto"
+      }
+    }
+  }
+}

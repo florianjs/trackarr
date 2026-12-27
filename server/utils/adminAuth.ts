@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { users } from '../db/schema';
 import { checkSession, type SessionCheck } from './sessionRules';
-import { isStaffTwoFactorRequired } from './settings';
+import { isStaffTwoFactorRequired, type SettingsExecutor } from './settings';
 import { TWO_FACTOR_SETUP_REQUIRED, staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
 
 export const authUserColumns = {
@@ -24,7 +24,11 @@ export const authUserColumns = {
 const authUserQuery = db.select(authUserColumns).from(users)
   .where(eq(users.id, sql.placeholder('userId'))).limit(1).prepare('auth_user');
 
-export async function readAuthUser(userId: string) {
+export async function readAuthUser(userId: string, executor: SettingsExecutor = db) {
+  if (executor !== db) {
+    const [user] = await executor.select(authUserColumns).from(users).where(eq(users.id, userId)).limit(1);
+    return user;
+  }
   const [user] = await authUserQuery.execute({ userId });
   return user;
 }
@@ -69,15 +73,15 @@ export function sessionRejection(check: SessionCheck) {
  */
 export async function requireAuthSession(
   event: H3Event,
-  options: { allowPaymentPending?: boolean; allowIpHold?: boolean } = {}
+  options: { allowPaymentPending?: boolean; allowIpHold?: boolean; executor?: SettingsExecutor } = {}
 ) {
   const session = await requireUserSession(event);
 
   // Roles come from the DB, never from the cookie: a demoted admin keeps an
   // old sealed cookie with isAdmin=true. Reuse the middleware lookup if done.
-  let dbUser = event.context.authUser as AuthUserState | undefined;
+  let dbUser = options.executor ? undefined : event.context.authUser as AuthUserState | undefined;
 
-  if (!dbUser) dbUser = await readAuthUser(session.user.id);
+  if (!dbUser) dbUser = await readAuthUser(session.user.id, options.executor);
 
   // Banned, or revoked by a session_version bump (ban, sign out everywhere)
   const check = checkSession(session.sessionVersion, dbUser);
@@ -104,7 +108,7 @@ export async function requireAuthSession(
   const staffSuspended = staffNeedsTwoFactor(
     dbUser,
     dbUser.totpEnabled,
-    await isStaffTwoFactorRequired()
+    await isStaffTwoFactorRequired(options.executor)
   );
 
   event.context.authUser = dbUser;

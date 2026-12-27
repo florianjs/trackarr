@@ -63,6 +63,9 @@ export const SETTINGS_KEYS = {
   PAGE_TITLE_SUFFIX: 'page_title_suffix',
   WELCOME_MESSAGE: 'welcome_message',
   SITE_RULES: 'site_rules',
+  // A failed panic Redis purge is retried explicitly. This contains no
+  // member data and remains readable while the database is encrypted.
+  PANIC_REDIS_PURGE_PENDING: 'panic_redis_purge_pending',
   ANNOUNCEMENT_VERSION: 'announcement_version',
   ANNOUNCEMENT_ENABLED: 'announcement_enabled',
   ANNOUNCEMENT_MESSAGE: 'announcement_message',
@@ -388,8 +391,8 @@ export async function setDescriptionPolicy(policy: DescriptionPolicy): Promise<v
  * the staff tools. Off by default: on, it would lock every existing staff
  * member out of them until they set it up.
  */
-export async function isStaffTwoFactorRequired(): Promise<boolean> {
-  return (await getSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED)) === 'true';
+export async function isStaffTwoFactorRequired(executor: SettingsExecutor = db): Promise<boolean> {
+  return (await getSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED, executor)) === 'true';
 }
 
 export async function setStaffTwoFactorRequired(required: boolean): Promise<void> {

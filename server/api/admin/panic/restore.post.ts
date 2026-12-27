@@ -40,6 +40,7 @@ import { protectSitePlugins } from '../../../utils/sitePlugins';
 import { NewerPanicData, refuseNewerPanicData } from '../../../utils/panicNewer';
 import { invalidateBannedIps } from '../../../utils/bannedIps';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../../../tracker/client';
+import { retryPanicRedisPurge } from '../../../utils/panicRun';
 
 const bodySchema = z.object({
   panicPassword: z.string().min(1).max(256),
@@ -123,6 +124,11 @@ export default defineEventHandler(async (event) => {
       message: 'Invalid panic password',
     });
   }
+
+  // If the post-encryption Redis purge failed, retry it under the shared panic
+  // lock before any restore can commit. A Redis outage must never prevent
+  // recovery. The durable marker remains when this attempt fails.
+  const redisPurged = await retryPanicRedisPurge();
 
   // Legacy scheme (shared IV stored in panic_state, key derived from the
   // stored hash) is still decrypted so instances encrypted before the fix
@@ -512,5 +518,6 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     message: 'Database restored successfully',
+    redisPurged,
   };
 });

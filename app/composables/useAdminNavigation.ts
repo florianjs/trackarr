@@ -1,3 +1,10 @@
+export const apiRestAdminTabs = [
+  { id: 'config', label: 'mcp.api.title', icon: 'ph:gear' },
+  { id: 'limits', label: 'mcp.api.rateLimit.label', icon: 'ph:speedometer' },
+  { id: 'accounts', label: 'mcp.activity.accounts', icon: 'ph:users' },
+  { id: 'logs', label: 'mcp.activity.journal', icon: 'ph:list-bullets' },
+] as const;
+
 // The sidebar, page headings and command palette share the same destinations.
 export function useAdminNavigation() {
   const { t } = useI18n();
@@ -79,6 +86,7 @@ export function useAdminNavigation() {
     ],
     '/admin/integrations': [
       section('metadata', 'enrichment.metadata.title', 'database', ['enrichment.tmdb.title', 'enrichment.posters', 'enrichment.banners', 'enrichment.rateLimit']),
+      section('api', 'mcp.api.title', 'brackets-curly', ['mcp.api.audience.label', 'mcp.api.capabilities.label', 'mcp.api.rateLimit.label']),
     ],
   };
   const tabs = computed(() => sections[current.value?.to ?? ''] ?? []);
@@ -96,6 +104,11 @@ export function useAdminNavigation() {
       return { key: to, to, label: t(tab.label), icon: tab.icon, meta: t(item.label),
         keywords: [tab.id, ...tab.terms.map(key => t(key)), tab.id === 'protection' ? '2FA' : ''].join(' ') };
     }),
+    ...(item.to === '/admin/integrations' ? apiRestAdminTabs.map(tab => {
+      const to = item.to + '?section=api&tab=' + tab.id;
+      return { key: to, to, label: t(tab.label), icon: tab.icon, meta: t('mcp.api.title'),
+        keywords: ['API REST', tab.id, t(tab.label)].join(' ') };
+    }) : []),
   ]));
   return { active, groups, current, tabs, selected, destinations };
 }

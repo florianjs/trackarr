@@ -1,0 +1,274 @@
+openapi: 3.1.1
+info:
+  title: Trackarr REST API
+  version: '1'
+  description: |
+    Read-only REST API for Trackarr catalogue integrations. GET /api/v1/actions
+    describes the effective operations and their input schemas.
+servers:
+  - url: https://tracker.example
+    description: Replace this origin and the OAuth flow URLs before importing the file.
+security:
+  - restOAuth: []
+paths:
+  /.well-known/oauth-protected-resource/api/v1:
+    get:
+      operationId: restResourceMetadata
+      summary: Discover the OAuth issuer for REST
+      security: []
+      responses:
+        '200':
+          description: RFC 9728 metadata for the REST resource.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resource, authorization_servers, bearer_methods_supported, scopes_supported]
+                properties:
+                  resource: { type: string, format: uri }
+                  resource_name: { type: string }
+                  resource_documentation: { type: string, format: uri }
+                  authorization_servers:
+                    type: array
+                    items: { type: string, format: uri }
+                  bearer_methods_supported:
+                    type: array
+                    items: { const: header }
+                  scopes_supported:
+                    type: array
+                    items: { type: string }
+  /api/v1:
+    get:
+      operationId: restIndex
+      summary: Discover actions available to this connection
+      responses:
+        '200': { $ref: '#/components/responses/Actions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/actions:
+    get:
+      operationId: listActions
+      summary: Discover operations, kinds and JSON input schemas
+      responses:
+        '200': { $ref: '#/components/responses/Actions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/actions/{name}:
+    post:
+      operationId: runAction
+      summary: Execute an authorized read action
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z][a-z0-9_]{0,99}$' }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Input matching the action's inputSchema. Use an empty object when the action takes no arguments.
+      responses:
+        '200':
+          description: Action-specific result in a data envelope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: {} }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/releases:
+    get:
+      operationId: searchCatalogue
+      summary: Search approved active releases
+      security:
+        - restOAuth: [catalog.read]
+      parameters:
+        - name: query
+          in: query
+          required: true
+          description: Release name terms or a v1 info hash.
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200': { $ref: '#/components/responses/ReleaseList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/releases/{hash}:
+    get:
+      operationId: getRelease
+      summary: Retrieve one approved active release
+      security:
+        - restOAuth: [catalog.read]
+      parameters:
+        - $ref: '#/components/parameters/Hash'
+      responses:
+        '200': { $ref: '#/components/responses/Release' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/releases/{hash}/download-link:
+    get:
+      operationId: getBrowserDownloadLink
+      summary: Retrieve a member browser download link
+      security:
+        - restOAuth: [catalog.download]
+      parameters:
+        - $ref: '#/components/parameters/Hash'
+      responses:
+        '200':
+          description: Release summary with a download URL requiring a member browser session.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Release'
+                      - type: object
+                        required: [downloadUrl]
+                        properties:
+                          downloadUrl: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/uploads:
+    get:
+      operationId: listOwnUploads
+      summary: List the member's active uploads, including pending releases
+      security:
+        - restOAuth: [uploads.read]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200': { $ref: '#/components/responses/ReleaseList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    restOAuth:
+      type: oauth2
+      description: |
+        Use Authorization Code with PKCE S256 and the absolute REST resource
+        URL. Read the protected-resource metadata to discover the issuer.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://tracker.example/mcp/oauth/auth
+          tokenUrl: https://tracker.example/mcp/oauth/token
+          scopes:
+            catalog.read: Search approved catalogue releases
+            catalog.download: Request signed-in browser download links
+            uploads.read: List the member's uploads
+  parameters:
+    Hash:
+      name: hash
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-fA-F0-9]{40}$' }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 25, default: 10 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, maximum: 500, default: 0 }
+  schemas:
+    Release:
+      type: object
+      required: [infoHash, name, size, createdAt, status, url]
+      properties:
+        infoHash: { type: string, pattern: '^[a-f0-9]{40}$' }
+        name: { type: string }
+        size: { type: integer, minimum: 0 }
+        category: { type: [string, 'null'] }
+        imdbId: { type: [string, 'null'] }
+        tmdbId: { type: [integer, 'null'] }
+        tvdbId: { type: [integer, 'null'] }
+        versionGroup: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        status: { type: string, enum: [published, pending] }
+        url: { type: string, format: uri }
+    Actions:
+      type: object
+      required: [version, documentation, actions]
+      properties:
+        version: { const: 1 }
+        documentation:
+          type: object
+          required: [reference, authentication, openapi]
+          properties:
+            reference: { type: string, format: uri }
+            authentication: { type: string, format: uri }
+            openapi: { type: string, format: uri }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [name, kind, description, inputSchema]
+            properties:
+              name: { type: string }
+              kind: { type: string, enum: [read] }
+              description: { type: string }
+              inputSchema: { type: object }
+    Error:
+      type: object
+      properties:
+        statusCode: { type: integer }
+        statusMessage: { type: string }
+        message: { type: string }
+        data: {}
+  responses:
+    Actions:
+      description: Available API operations.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Actions' }
+    Release:
+      description: Release summary.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Release' }
+    ReleaseList:
+      description: Release summaries.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: array
+                items: { $ref: '#/components/schemas/Release' }
+    Unauthorized:
+      description: Missing, expired or unsuitable REST token.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+    Limited:
+      description: Request limit reached.
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+    Error:
+      description: Error response.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

@@ -21,15 +21,17 @@ import {
   adminActions,
   uploads,
   torrentScreenshots,
+  mcpConnections,
+  mcpOAuthRecords,
 } from '../db/schema';
 import { encryptField, encryptJson, encryptList, encrypt, PANIC_LOCK_ID } from './panic';
 import { generateDataKey, sealDataKey } from './panicEnvelope';
-import { purgePanicRedisData } from './panicPurge';
+import { purgePanicRedisData, readPanicPurgeProgress } from './panicPurge';
 import { advanceArtworkCacheEpoch } from './artworkCache';
 import { protectFederation } from './panicFederation';
 import { protectSitePlugins } from './sitePlugins';
 import { invalidateBannedIps } from './bannedIps';
-import { SETTINGS_KEYS, deleteSetting, forgetSetting } from './settings';
+import { SETTINGS_KEYS, deleteSetting, forgetSetting, getSettingFresh, setSetting } from './settings';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../tracker/client';
 
 /** How the data key of a run can be found again on restore */
@@ -77,6 +79,33 @@ export function withPanicLock<T>(fn: (tx: PanicTx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`);
     return fn(tx);
+  });
+}
+
+/** Retry removal of privacy-sensitive Redis data after panic mode. The marker
+ * contains no member data and lets a restored site surface a failed purge. */
+export async function retryPanicRedisPurge(): Promise<boolean> {
+  const key = SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING;
+  return db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+    const [lock] = await tx.execute<{ acquired: boolean }>(
+      sql`select pg_try_advisory_xact_lock(${PANIC_LOCK_ID}, 1) as acquired`,
+    );
+    if (!lock?.acquired) return false;
+    const [state] = await tx.select({ encrypted: panicState.isEncrypted }).from(panicState).limit(1);
+    const pending = await getSettingFresh(key, tx);
+    if (pending === null) return true;
+    // Once restored, tracker abuse events may be newly queued and not yet
+    // delivered. They survive a delayed retry. A locked tracker still purges
+    // them with the rest of the original panic cleanup.
+    const result = await purgePanicRedisData(
+      readPanicPurgeProgress(pending),
+      undefined,
+      { includeTrackerAbuseEvents: state?.encrypted === true },
+    );
+    if (result.complete) await deleteSetting(key, tx);
+    else await setSetting(key, JSON.stringify(result.progress), tx);
+    return result.complete;
   });
 }
 
@@ -406,6 +435,13 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
     // happened must not outlive the emergency. In the same transaction, so
     // that an encrypted site never keeps one. Publishing it again is a choice.
     await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY, tx);
+    // This marker commits with the encrypted state. A crash or Redis outage
+    // immediately after commit is therefore visible and retried on restore.
+    await setSetting(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, 'true', tx);
+
+    // Agent grants and outstanding OAuth exchanges cannot survive a panic run.
+    await tx.delete(mcpConnections);
+    await tx.delete(mcpOAuthRecords);
 
     // A remote trigger works once: its token is spent with this run
     if (run.envelope) await tx.delete(panicRemote);
@@ -422,14 +458,11 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
   invalidateBannedIps();
 
   // After the commit: logs keyed by passkey or holding IPs are deleted, not
-  // encrypted. A Redis failure must not hide that the database is encrypted.
-  try {
-    await purgePanicRedisData();
-  } catch (err) {
-    console.error('[Panic] Redis logs not purged:', err);
-  }
+  // encrypted. The shared lock makes a concurrent restore either perform its
+  // own cleanup first or wait for this bounded attempt to finish.
+  if (!await retryPanicRedisPurge()) console.warn('[Panic] Redis cleanup is pending');
 
-  return 'encrypted';
+  return outcome;
 }
 
 /**

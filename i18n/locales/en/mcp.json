@@ -1,0 +1,118 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "REST API documentation"
+    },
+    "api": {
+      "title": "REST API",
+      "description": "Versioned access for third-party tools.",
+      "endpoint": "REST API endpoint",
+      "status": {
+        "label": "Enable REST API",
+        "description": "The tracker refuses new REST calls when access is disabled."
+      },
+      "audience": {
+        "label": "Who can authorize tools",
+        "description": "Choose who can authorize REST API clients.",
+        "off": "Disabled",
+        "staff": "Staff only",
+        "members": "Members and staff"
+      },
+      "capabilities": {
+        "label": "Available capabilities",
+        "description": "Tools can only receive capabilities enabled here."
+      },
+      "rateLimit": {
+        "label": "REST API request limit",
+        "description": "Authorized API applications share this account limit. Torznab has its own quota.",
+        "requests": "Total requests",
+        "requestsDescription": "Total requests across this account’s authorized clients."
+      },
+      "logging": "Log API requests",
+      "loggingDescription": "Keep a bounded log of authenticated API requests for up to 7 days.",
+      "saved": "REST API settings saved",
+      "saveFailed": "Could not save REST API settings",
+      "unavailable": "REST API settings are unavailable",
+      "needsConfiguration": "Configure the server origin and OAuth clients before enabling the REST API.",
+      "conflict": "The settings changed. Reload them before saving."
+    },
+    "member": {
+      "description": "Find the REST endpoint and manage applications you have authorized.",
+      "restUrl": "REST API address",
+      "connections": "Connected applications",
+      "connectionsTitle": "Connected applications",
+      "empty": "No application is connected to your account.",
+      "unavailable": "Application access is not available for your account.",
+      "loadFailed": "Could not load your application connections",
+      "lastUsed": "Last used {date}",
+      "revoke": "Disconnect",
+      "revokeConfirm": "Disconnect this app from the API?",
+      "revoked": "Application disconnected",
+      "revokeFailed": "Could not disconnect this application"
+    },
+    "consent": {
+      "restTitle": "Connect an application",
+      "subtitle": "Choose which information this application can read. You can revoke this connection, which lasts up to 30 days.",
+      "client": "{name} requests access to your account on {site}.",
+      "access": "Requested access",
+      "approve": "Allow access",
+      "decline": "Decline",
+      "invalid": "This connection request is no longer valid.",
+      "failed": "Could not finish this connection request.",
+      "sessionChanged": "Your session changed. Review the permissions again before continuing.",
+      "unavailable": "None of the requested permissions is available for this account."
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Browse the catalogue",
+          "description": "Search releases and read their public tracker details."
+        },
+        "download": {
+          "label": "Open tracker download links"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "View my uploads",
+          "description": "Read the state of releases you have uploaded."
+        }
+      }
+    },
+    "groups": {
+      "releases": "Releases"
+    },
+    "activity": {
+      "stats": "Integration statistics",
+      "accounts": "Accounts",
+      "journal": "Request log",
+      "search": "Search accounts",
+      "find": "Search",
+      "unavailable": "Integration activity is temporarily unavailable.",
+      "lastRequest": "Last request",
+      "blocked": "Blocked",
+      "unblock": "Unblock",
+      "block": "Block",
+      "noAccounts": "No integration accounts match.",
+      "retention": "The log shows up to 1,000 requests from the last 7 days.",
+      "noLogs": "The log is empty. Enable request logging in configuration to collect new entries.",
+      "date": "Date",
+      "client": "Client",
+      "operation": "Operation",
+      "result": "Result",
+      "previous": "Previous",
+      "next": "Next",
+      "confirmBlock": "Block integration access for {name}? Existing connections will be denied.",
+      "confirmUnblock": "Restore integration access for {name}?",
+      "kind": {
+        "read": "Reads",
+        "other": "Other requests"
+      },
+      "outcome": {
+        "ok": "Accepted",
+        "error": "Failed",
+        "limited": "Rate limit reached"
+      }
+    }
+  }
+}
