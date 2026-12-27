@@ -31,6 +31,7 @@ it.skipIf(!databaseUrl || !redisUrl)('fences late MCP activity writes without ho
       await tx`create schema ${tx(schemaName)}`;
       await tx`select set_config('search_path', ${schemaName}, true)`;
       await tx`create table panic_state (id text primary key, is_encrypted boolean not null)`;
+      await tx`create table settings (key text primary key)`;
       await tx`create table mcp_connections (id text primary key, user_id text not null)`;
       await tx`insert into mcp_connections values ('connection', 'member')`;
     });
@@ -67,6 +68,39 @@ it.skipIf(!databaseUrl || !redisUrl)('fences late MCP activity writes without ho
     }
     expect(await cache.exists('mcp:activity:stats', 'mcp:activity:journal-index')).toBe(0);
     expect(await cache.get('mcp:activity:journal-entry:' + journalId)).toBeNull();
+
+    await control`insert into ${control(schemaName)}.settings values ('panic_redis_purge_pending')`;
+    await recordMcpActivity(record);
+    expect(await cache.exists('mcp:activity:stats')).toBe(0);
+
+    const deletionQueued = Promise.withResolvers<void>();
+    const releaseDeletion = Promise.withResolvers<void>();
+    const deletionFinished = Promise.withResolvers<unknown>();
+    const lateDeletion = vi.spyOn(cache, 'eval').mockImplementationOnce(async (...args) => {
+      deletionQueued.resolve();
+      await releaseDeletion.promise;
+      try {
+        const result = await evalNormally(...args);
+        deletionFinished.resolve(result);
+        return result;
+      } catch (error) {
+        deletionFinished.reject(error);
+        throw error;
+      }
+    });
+    try {
+      const cleanup = purgePanicRedisData(undefined, 500);
+      await Promise.race([deletionQueued.promise, cleanup]);
+      expect(lateDeletion).toHaveBeenCalledOnce();
+      expect((await cleanup).complete).toBe(false);
+      await cache.set('mcp:activity:stats', 'new generation fixture', 'EX', 60);
+      releaseDeletion.resolve();
+      expect(await deletionFinished.promise).toBe(-1);
+      expect(await cache.get('mcp:activity:stats')).toBe('new generation fixture');
+    } finally {
+      releaseDeletion.resolve();
+      lateDeletion.mockRestore();
+    }
   } finally {
     await closeDatabase?.();
     cache.disconnect();

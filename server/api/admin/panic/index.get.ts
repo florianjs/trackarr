@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
   return {
     isEncrypted: state?.isEncrypted ?? false,
     encryptedAt: state?.encryptedAt ?? null,
-    redisPurgePending: redisPurgePending === 'true',
+    redisPurgePending: redisPurgePending !== null,
     remote: { armed: Boolean(remote), armedAt: remote?.armedAt ?? null },
     watchdog: publicWatchdog(watchdog),
   };

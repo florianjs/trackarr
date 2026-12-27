@@ -107,7 +107,7 @@ sql("insert into settings (key, value) values ('registration_open', 'true') on c
 const members = [];
 for (let i = 0; i < (restSmoke ? 1 : 4); i++) members.push(await new Member().register('member' + i));
 if (restSmoke) {
-  await runRestSmoke(base, admin.cookie, members[0].cookie);
+  await runRestSmoke(base, admin.cookie, members[0].cookie, env.DATABASE_URL);
   const encryption = JSON.parse(await admin.call('POST', '/api/admin/panic/encrypt', {
     confirm: 'ENCRYPT_ALL_DATA', panicPassword,
   }));
@@ -122,6 +122,13 @@ if (restSmoke) {
   const pending = sql("select count(*) from settings where key = 'panic_redis_purge_pending'");
   if (!restoration.redisPurged || pending !== '0' || redisCommand('EXISTS', activityKey) !== '0') {
     throw new Error('Restore did not retry the pending panic Redis cleanup');
+  }
+  // An interrupted cleanup can also leave the marker on an unlocked site.
+  sql("insert into settings (key, value) values ('panic_redis_purge_pending', 'true')");
+  redisCommand('SET', activityKey, 'synthetic');
+  const cleanup = JSON.parse(await admin.call('POST', '/api/admin/panic/redis-purge', {}));
+  if (cleanup.redisPurgePending || redisCommand('EXISTS', activityKey) !== '0') {
+    throw new Error('The admin could not resume a pending purge on the restored site');
   }
   process.exit(0);
 }

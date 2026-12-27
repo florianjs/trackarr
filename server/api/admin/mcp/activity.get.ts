@@ -4,6 +4,7 @@ import { getMcpActivityLogs, getMcpActivityStats, listMcpAccounts } from '../../
 import { validateQuery } from '../../../utils/schemas';
 import { db, schema } from '../../../db';
 import { inArray } from 'drizzle-orm';
+import { getSettingFresh, SETTINGS_KEYS } from '../../../utils/settings';
 
 const querySchema = z.object({
   panel: z.enum(['config', 'accounts', 'logs']).default('config'),
@@ -15,9 +16,10 @@ const querySchema = z.object({
 export default defineEventHandler(async event => {
   await requireAdminSession(event);
   const query = validateQuery(event, querySchema);
+  const cleanupPending = await getSettingFresh(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING) !== null;
   const [stats, rawLogs, accounts] = await Promise.all([
-    query.panel === 'config' ? getMcpActivityStats() : null,
-    query.panel === 'logs' ? getMcpActivityLogs(query.limit, query.offset) : [],
+    query.panel === 'config' && !cleanupPending ? getMcpActivityStats() : null,
+    query.panel === 'logs' && !cleanupPending ? getMcpActivityLogs(query.limit, query.offset) : [],
     query.panel === 'accounts' ? listMcpAccounts(query.limit, query.offset, query.search) : [],
   ]);
   const ids = [...new Set(rawLogs.map(log => log.userId))];

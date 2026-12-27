@@ -31,32 +31,89 @@ export const PANIC_PURGED_KEYS = [
   'security:alerts', // admin alert inbox: IPs, user agents
   'tracker:abuse_events', // raw IPs, user ids, info hashes (tracker service)
 ];
-export const PANIC_PURGED_PATTERNS = [
-  'torznab:user:logs:*', // per passkey request logs
-  'mcp:activity:user:*',
-  'mcp:activity:journal-entry:*',
-  'artwork:*', // provider metadata, images, negative matches and previews
+const panicPurgedPrefixes = [
+  'torznab:user:logs:', // per passkey request logs
+  'mcp:activity:user:',
+  'mcp:activity:journal-entry:',
+  'artwork:', // provider metadata, images, negative matches and previews
 ];
 
-/** Returns the number of keys deleted */
-export async function purgePanicRedisData(deadlineMs = PURGE_DEADLINE_MS): Promise<number> {
-  const deadline = Date.now() + deadlineMs;
-  // Fence writes admitted before panic before removing any activity keys.
-  // MCP telemetry does not hold a PostgreSQL lock while waiting for Redis.
-  await boundedPurge(() => redis.set(MCP_ACTIVITY_GENERATION, randomUUID()), deadline);
-  let deleted = await boundedPurge(() => redis.del(...PANIC_PURGED_KEYS), deadline);
+export interface PanicPurgeProgress {
+  cursor: string;
+  fixedKeysPurged: boolean;
+  runId?: string;
+}
 
-  // SCAN patterns are not prefixed by ioredis, the keys it returns are
-  // prefixed while DEL prefixes again: add and strip the prefix ourselves
-  const keyPrefix = process.env.REDIS_KEY_PREFIX || 'ot:';
-  for (const pattern of PANIC_PURGED_PATTERNS) {
-    let cursor = '0';
+export function readPanicPurgeProgress(value: string): PanicPurgeProgress {
+  try {
+    const saved = JSON.parse(value) as Partial<PanicPurgeProgress> | null;
+    if (typeof saved?.cursor === 'string' && /^\d+$/.test(saved.cursor) && saved.fixedKeysPurged === true) {
+      return {
+        cursor: saved.cursor, fixedKeysPurged: true,
+        ...(typeof saved.runId === 'string' && /^[a-f0-9]{40}$/.test(saved.runId) && { runId: saved.runId }),
+      };
+    }
+  } catch { /* Start again if there is no usable cursor. */ }
+  return { cursor: '0', fixedKeysPurged: false };
+}
+
+// Redis may execute a request after the caller's timeout. Compare the
+// generation and deadline on Redis itself before a deletion can take effect.
+const deleteBeforeDeadline = `
+  if redis.call('GET', KEYS[1]) ~= ARGV[1] then return -1 end
+  local now = redis.call('TIME')
+  if tonumber(now[1]) * 1000 + math.floor(tonumber(now[2]) / 1000) >= tonumber(ARGV[2]) then
+    return -1
+  end
+  return redis.call('DEL', unpack(KEYS, 2))
+`;
+
+/** Run one bounded pass and return the last cursor whose deletions completed. */
+export async function purgePanicRedisData(
+  progress: PanicPurgeProgress = { cursor: '0', fixedKeysPurged: false },
+  deadlineMs = PURGE_DEADLINE_MS,
+): Promise<{ complete: boolean; progress: PanicPurgeProgress }> {
+  const deadline = Date.now() + deadlineMs;
+  const generation = randomUUID();
+  try {
+    const [seconds, microseconds] = await boundedPurge(() => redis.time(), deadline);
+    const redisDeadline = Number(seconds) * 1000 + Math.floor(Number(microseconds) / 1000)
+      + Math.max(0, deadline - Date.now());
+    const info = await boundedPurge(() => redis.info('server'), deadline).catch(() => '');
+    const runId = /^run_id:([a-f0-9]{40})\r?$/m.exec(info ?? '')?.[1];
+    if (runId && progress.runId && runId !== progress.runId) {
+      // SCAN cursors belong to one Redis process. Start a new traversal after
+      // a restart or failover, when some acknowledged deletions may be absent.
+      progress = { cursor: '0', fixedKeysPurged: false };
+    }
+    const server = runId ?? progress.runId;
+    const cursorContext = server ? { runId: server } : {};
+    await boundedPurge(() => redis.set(MCP_ACTIVITY_GENERATION, generation), deadline);
+    const erase = async (keys: string[]) => {
+      const deleted = await boundedPurge(() =>
+        redis.eval(deleteBeforeDeadline, keys.length + 1, MCP_ACTIVITY_GENERATION, ...keys, generation, redisDeadline),
+      deadline);
+      if (deleted === -1) throw new Error('Panic Redis purge expired');
+    };
+
+    if (!progress.fixedKeysPurged) {
+      await erase(PANIC_PURGED_KEYS);
+      progress = { cursor: '0', fixedKeysPurged: true, ...cursorContext };
+    }
+
+    // Visit the instance's namespace once. Advance only after every deletion
+    // for the current page is acknowledged, so retries cannot skip that page.
+    const keyPrefix = process.env.REDIS_KEY_PREFIX || 'ot:';
+    const match = keyPrefix.replace(/[\\*?\[\]]/g, '\\$&') + '*';
     do {
-      const [next, keys] = await boundedPurge(() => redis.scan(cursor, 'MATCH', `${keyPrefix}${pattern}`, 'COUNT', 500), deadline);
-      cursor = next;
-      const unprefixed = keys.map((k) => (k.startsWith(keyPrefix) ? k.slice(keyPrefix.length) : k));
-      if (unprefixed.length > 0) deleted += await boundedPurge(() => redis.del(...unprefixed), deadline);
-    } while (cursor !== '0');
+      const [cursor, keys] = await boundedPurge(() => redis.scan(progress.cursor, 'MATCH', match, 'COUNT', 500), deadline);
+      const expired = keys.filter(key => key.startsWith(keyPrefix)).map(key => key.slice(keyPrefix.length))
+        .filter(key => panicPurgedPrefixes.some(prefix => key.startsWith(prefix)));
+      for (let i = 0; i < expired.length; i += 500) await erase(expired.slice(i, i + 500));
+      progress = { cursor, fixedKeysPurged: true, ...cursorContext };
+    } while (progress.cursor !== '0');
+    return { complete: true, progress };
+  } catch {
+    return { complete: false, progress };
   }
-  return deleted;
 }

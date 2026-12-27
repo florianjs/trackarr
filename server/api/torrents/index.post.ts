@@ -3,7 +3,7 @@ import { MAX_TORRENT_BYTES, prepareSeed } from '../../../shared/utils/release/cr
 import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../../shared/utils/release/uploadLimits';
 import { isDemoMode } from '../../utils/demo';
 import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
-import { inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { PANIC_LOCK_ID } from '../../utils/panic';
 import { MAX_MULTIPART_BODY_BYTES } from '../../utils/requestGuards';
 import { memberImage } from '../../utils/memberImage';
@@ -17,6 +17,7 @@ import { parseMediaIds } from '../../../shared/utils/mediaIds';
 import { awardUploadBonus } from '../../utils/bonus';
 import { recordApprovedUpload } from '../../utils/quests';
 import { requireUploader } from '../../utils/uploaderAuth';
+import { delegatedMembers } from '../../utils/delegatedRequest';
 import type { H3Event, MultiPartData } from 'h3';
 
 // Room for a full MediaInfo report (upload assistant)
@@ -264,6 +265,17 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     const [state] = await tx.select().from(schema.panicState).limit(1);
     if (state?.isEncrypted) throw createError({ statusCode: 503, message: 'Uploads are disabled while the site is locked' });
+    const delegated = delegatedMembers.get(event);
+    if (delegated) {
+      // Artwork can take long enough for an OAuth connection to be revoked,
+      // including a complete lock and restore cycle.
+      const { mcpConnections } = schema;
+      const [connection] = await tx.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
+        eq(mcpConnections.id, delegated.connectionId), eq(mcpConnections.userId, user.id),
+        eq(mcpConnections.sessionVersion, delegated.session.sessionVersion), gt(mcpConnections.expiresAt, new Date()),
+      )).limit(1).for('share');
+      if (!connection) throw createError({ statusCode: 401, message: 'OAuth connection was revoked or expired' });
+    }
     if (canBypassModeration) await lockRoleRules(tx);
     let versionGroup: string | null = null;
     if (versionOf) {

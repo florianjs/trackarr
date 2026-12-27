@@ -16,7 +16,21 @@
         v-if="redisPurgePending"
         class="p-3 bg-warning/10 border border-warning/30 rounded mb-4 text-warning text-sm"
       >
-        {{ t('admin.panic.redisPurgePending') }}
+        <p>{{ t(isEncrypted ? 'admin.panic.redisPurgePendingLocked' : 'admin.panic.redisPurgePendingUnlocked') }}</p>
+        <template v-if="!isEncrypted">
+          <p class="mt-2 text-text-muted">{{ t('admin.panic.redisPurgeScope') }}</p>
+          <p v-if="redisPurgeError" class="mt-2 text-error">{{ redisPurgeError }}</p>
+          <button
+            type="button"
+            class="btn btn-secondary mt-3 text-xs"
+            :disabled="redisPurgeLoading"
+            @click="retryRedisPurge"
+          >
+            <Icon v-if="redisPurgeLoading" name="ph:circle-notch" class="animate-spin" />
+            <Icon v-else name="ph:arrows-clockwise" />
+            {{ t('admin.panic.redisPurgeRetry') }}
+          </button>
+        </template>
       </div>
 
       <!-- Not Encrypted State -->
@@ -27,7 +41,7 @@
 
         <button
           @click="showConfirmModal = true"
-          :disabled="loading"
+          :disabled="loading || redisPurgeLoading"
           class="w-full bg-error text-paper text-sm font-bold py-3 rounded hover:bg-error/90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2"
         >
           <Icon name="ph:lock-simple" />
@@ -54,7 +68,7 @@
 
         <button
           @click="showRestoreModal = true"
-          :disabled="loading"
+          :disabled="loading || redisPurgeLoading"
           class="w-full bg-success text-paper text-sm font-bold py-3 rounded hover:bg-success/90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2"
         >
           <Icon name="ph:lock-open" />
@@ -209,6 +223,8 @@ const { t } = useI18n();
 const isEncrypted = ref(false);
 const encryptedAt = ref<string | null>(null);
 const redisPurgePending = ref(false);
+const redisPurgeLoading = ref(false);
+const redisPurgeError = ref('');
 const loading = ref(false);
 const showConfirmModal = ref(false);
 const showRestoreModal = ref(false);
@@ -274,6 +290,24 @@ async function restoreDatabase() {
     error.value = err.data?.message || t('admin.panic.restoreFailed');
   } finally {
     loading.value = false;
+  }
+}
+
+async function retryRedisPurge() {
+  if (!await requestConfirmation(t('admin.panic.redisPurgeConfirm'))) return;
+
+  redisPurgeLoading.value = true;
+  redisPurgeError.value = '';
+  try {
+    const result = await $fetch<{ redisPurgePending: boolean }>('/api/admin/panic/redis-purge', {
+      method: 'POST',
+      body: {},
+    });
+    redisPurgePending.value = result.redisPurgePending;
+  } catch (err: any) {
+    redisPurgeError.value = err.data?.message || t('admin.panic.redisPurgeFailed');
+  } finally {
+    redisPurgeLoading.value = false;
   }
 }
 </script>

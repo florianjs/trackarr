@@ -102,7 +102,7 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     message: 'Database encrypted. Use panic password to restore.',
-    redisPurgePending: await getSettingFresh(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING) === 'true',
+    redisPurgePending: await getSettingFresh(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING) !== null,
     encryptedAt: new Date().toISOString(),
   };
 });

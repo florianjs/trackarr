@@ -40,7 +40,6 @@ import { protectSitePlugins } from '../../../utils/sitePlugins';
 import { NewerPanicData, refuseNewerPanicData } from '../../../utils/panicNewer';
 import { invalidateBannedIps } from '../../../utils/bannedIps';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../../../tracker/client';
-import { getSettingFresh, SETTINGS_KEYS } from '../../../utils/settings';
 import { retryPanicRedisPurge } from '../../../utils/panicRun';
 
 const bodySchema = z.object({
@@ -129,12 +128,7 @@ export default defineEventHandler(async (event) => {
   // If the post-encryption Redis purge failed, retry it under the shared panic
   // lock before any restore can commit. A Redis outage must never prevent
   // recovery. The durable marker remains when this attempt fails.
-  const redisPurged = await db.transaction(async tx => {
-    await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
-    const [state] = await tx.select({ encrypted: panicState.isEncrypted }).from(panicState).limit(1);
-    if (!state?.encrypted || await getSettingFresh(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, tx) !== 'true') return true;
-    return retryPanicRedisPurge(tx);
-  });
+  const redisPurged = await retryPanicRedisPurge();
 
   // Legacy scheme (shared IV stored in panic_state, key derived from the
   // stored hash) is still decrypted so instances encrypted before the fix

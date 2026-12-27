@@ -54,7 +54,13 @@ type StoredConnection = {
   accessExpiresAt: number;
   refreshToken?: string;
   refreshPendingAt?: number;
+  refreshId?: string;
   reauthRequired?: boolean;
+};
+
+type RefreshLock = {
+  assertOwned(): Promise<void>;
+  release(): Promise<void>;
 };
 
 type OAuthEndpoints = {
@@ -164,7 +170,16 @@ async function discover(base: string): Promise<OAuthEndpoints> {
   };
 }
 
+/** The stable profile pointer, kept for compatibility with existing CLI files. */
 function connectionPath(key: string) { return join(configDirectory(), `oauth-${key}.json`); }
+
+function connectionStatePath(key: string, connectionId: string) {
+  return join(configDirectory(), `oauth-${key}-${connectionId}.json`);
+}
+
+function revokedConnectionPath(key: string, connectionId: string) {
+  return join(configDirectory(), `oauth-${key}-${connectionId}.revoked`);
+}
 
 function lockPath(key: string) { return join(configDirectory(), `.refresh-${key}.lock`); }
 
@@ -176,33 +191,119 @@ async function ensureDirectory() {
   await mkdir(configDirectory(), { recursive: true, mode: 0o700 });
 }
 
-async function loadConnection(key: string, origin: string): Promise<StoredConnection | undefined> {
+type StoredProfile = { connectionId: string };
+
+function validProfile(value: unknown): value is StoredProfile {
+  return Boolean(value) && typeof value === 'object' && typeof (value as StoredProfile).connectionId === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test((value as StoredProfile).connectionId);
+}
+
+async function readStoredJson(path: string) {
+  return JSON.parse(await readFile(path, 'utf8')) as unknown;
+}
+
+async function isRevoked(key: string, connectionId: string) {
   try {
-    const raw = JSON.parse(await readFile(connectionPath(key), 'utf8')) as unknown;
-    if (!validStored(raw, origin)) throw new Error();
-    return raw;
+    await readFile(revokedConnectionPath(key, connectionId));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw cliError('saved OAuth connection cannot be read');
+  }
+}
+
+async function activeConnectionId(key: string, origin: string) {
+  try {
+    const profile = await readStoredJson(connectionPath(key));
+    if (validStored(profile, origin)) return profile.connectionId;
+    if (validProfile(profile)) return profile.connectionId;
+    throw new Error();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw cliError('saved OAuth connection cannot be read');
   }
 }
 
-async function saveConnection(key: string, connection: StoredConnection) {
-  await ensureDirectory();
-  const destination = connectionPath(key);
-  const temporary = `${destination}.${process.pid}.${Date.now()}.tmp`;
+async function profileUsesInlineState(key: string, origin: string) {
   try {
-    await writeFile(temporary, JSON.stringify(connection) + '\n', { mode: 0o600, flag: 'wx' });
-    await rename(temporary, destination);
+    return validStored(await readStoredJson(connectionPath(key)), origin);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw cliError('saved OAuth connection cannot be read');
+  }
+}
+
+async function loadConnection(key: string, origin: string): Promise<StoredConnection | undefined> {
+  try {
+    const profile = await readStoredJson(connectionPath(key));
+    if (validStored(profile, origin)) return profile;
+    if (!validProfile(profile) || await isRevoked(key, profile.connectionId)) return undefined;
+    const connection = await readStoredJson(connectionStatePath(key, profile.connectionId));
+    if (!validStored(connection, origin) || connection.connectionId !== profile.connectionId) throw new Error();
+    return connection;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw cliError('saved OAuth connection cannot be read');
+  }
+}
+
+async function loadConnectionForLogout(key: string, origin: string): Promise<StoredConnection | undefined> {
+  try {
+    const profile = await readStoredJson(connectionPath(key));
+    if (validStored(profile, origin)) return profile;
+    if (!validProfile(profile)) throw new Error();
+    const connection = await readStoredJson(connectionStatePath(key, profile.connectionId));
+    if (!validStored(connection, origin) || connection.connectionId !== profile.connectionId) throw new Error();
+    return connection;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw cliError('saved OAuth connection cannot be read');
+  }
+}
+
+async function writeJson(path: string, value: unknown) {
+  await ensureDirectory();
+  const temporary = `${path}.${process.pid}.${Date.now()}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, JSON.stringify(value) + '\n', { mode: 0o600, flag: 'wx' });
+    await rename(temporary, path);
   } finally {
     await unlink(temporary).catch(() => {});
   }
 }
 
-async function removeConnection(key: string) {
-  await unlink(connectionPath(key)).catch(error => {
+async function saveConnectionState(key: string, connection: StoredConnection) {
+  if (!connection.connectionId) throw cliError('saved OAuth connection is missing its identifier');
+  await writeJson(connectionStatePath(key, connection.connectionId), connection);
+}
+
+async function activateConnection(key: string, connection: StoredConnection) {
+  if (!connection.connectionId) throw cliError('saved OAuth connection is missing its identifier');
+  await saveConnectionState(key, connection);
+  await writeJson(connectionPath(key), { connectionId: connection.connectionId });
+}
+
+async function revokeConnectionState(key: string, connectionId: string) {
+  await ensureDirectory();
+  await writeFile(revokedConnectionPath(key, connectionId), '', { mode: 0o600, flag: 'wx' }).catch(error => {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  });
+  await unlink(connectionStatePath(key, connectionId)).catch(error => {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   });
+}
+
+async function discardConnectionState(key: string, connectionId: string | undefined) {
+  if (!connectionId) return;
+  await unlink(connectionStatePath(key, connectionId)).catch(() => {});
+}
+
+async function cleanupConnectionFiles(key: string, connectionId: string | undefined) {
+  if (!connectionId) return;
+  await Promise.all([
+    discardConnectionState(key, connectionId),
+    unlink(revokedConnectionPath(key, connectionId)).catch(() => {}),
+  ]);
 }
 
 function validStored(value: unknown, origin: string): value is StoredConnection {
@@ -213,27 +314,93 @@ function validStored(value: unknown, origin: string): value is StoredConnection 
     typeof token.accessExpiresAt === 'number' && Number.isSafeInteger(token.accessExpiresAt) && token.accessExpiresAt > 0 &&
     (token.refreshToken === undefined || typeof token.refreshToken === 'string') &&
     (token.refreshPendingAt === undefined || (Number.isSafeInteger(token.refreshPendingAt) && token.refreshPendingAt > 0)) &&
+    (token.refreshId === undefined || typeof token.refreshId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token.refreshId)) &&
     (token.reauthRequired === undefined || typeof token.reauthRequired === 'boolean') &&
     (token.connectionId === undefined || typeof token.connectionId === 'string' &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token.connectionId));
 }
 
-async function acquireRefreshLock(key: string) {
+function lockOwnerRecord(ownerId: string, timestamp: number) {
+  return `${ownerId} ${timestamp}\n`;
+}
+
+function lockTimestamp(raw: string) {
+  const stamp = Number(raw.trim().split(/\s+/)[1]);
+  return Number.isSafeInteger(stamp) && stamp >= 0 ? stamp : undefined;
+}
+
+async function writeLockRecord(handle: Awaited<ReturnType<typeof open>>, ownerId: string, timestamp: number) {
+  await handle.truncate(0);
+  await handle.write(lockOwnerRecord(ownerId, timestamp), 0, 'utf8');
+}
+
+function ownedLock(handle: Awaited<ReturnType<typeof open>>, lock: string, ownerId: string): RefreshLock {
+  return {
+    async assertOwned() {
+      const current = await readFile(lock, 'utf8').catch(() => undefined);
+      if (!current?.startsWith(ownerId + ' ')) {
+        throw cliError('another upload process replaced this OAuth connection lock');
+      }
+    },
+    async release() {
+      try {
+        // Write through the opened inode. If a stale recovery replaced the pathname,
+        // this only marks the displaced lock as released and cannot remove its replacement.
+        await writeLockRecord(handle, ownerId, 0);
+      } finally {
+        await handle.close().catch(() => {});
+      }
+    },
+  };
+}
+
+async function createLock(lock: string, ownerId: string, staleContents?: string) {
+  const replace = staleContents !== undefined;
+  const temporary = replace ? `${lock}.${process.pid}.${ownerId}.tmp` : lock;
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    handle = await open(temporary, 'wx', 0o600);
+    await writeLockRecord(handle, ownerId, Date.now());
+    if (replace) {
+      // Recheck the observed inode contents immediately before replacement.
+      // A contender that already replaced the stale lock wins this round.
+      if (await readFile(lock, 'utf8') !== staleContents) {
+        const error = new Error('stale lock changed') as NodeJS.ErrnoException;
+        error.code = 'EAGAIN';
+        throw error;
+      }
+      await rename(temporary, lock);
+      // Let contenders that observed the same abandoned lease finish their claim.
+      // A displaced claimant retries and cannot enter its critical section.
+      await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
+    }
+    const owned = ownedLock(handle, lock, ownerId);
+    await owned.assertOwned();
+    return owned;
+  } catch (error) {
+    await handle?.close().catch(() => {});
+    if (replace) await unlink(temporary).catch(() => {});
+    throw error;
+  }
+}
+
+async function acquireRefreshLock(key: string): Promise<RefreshLock> {
   await ensureDirectory();
   const lock = lockPath(key);
   for (let attempt = 0; attempt < LOCK_WAIT_ATTEMPTS; attempt++) {
     try {
-      const handle = await open(lock, 'wx', 0o600);
-      await handle.writeFile(`${process.pid} ${Date.now()}\n`);
-      await handle.close();
-      return async () => { await unlink(lock).catch(() => {}); };
+      return await createLock(lock, randomUUID());
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw cliError('cannot coordinate OAuth token refresh');
       try {
         const raw = await readFile(lock, 'utf8');
-        const stamp = Number(raw.trim().split(/\s+/)[1]);
-        const lastChange = Number.isFinite(stamp) ? stamp : (await stat(lock)).mtimeMs;
-        if (Date.now() - lastChange > LOCK_STALE_MS) await unlink(lock);
+        const stamp = lockTimestamp(raw);
+        const lastChange = stamp === undefined ? (await stat(lock)).mtimeMs : stamp;
+        if (Date.now() - lastChange > LOCK_STALE_MS) {
+          // Atomic replacement avoids deleting a fresh lock that another contender created.
+          return await createLock(lock, randomUUID(), raw);
+        }
       } catch { /* Another process may have released the lock. */ }
       await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
     }
@@ -269,11 +436,26 @@ function changedConnection() {
   return cliError('the saved OAuth connection changed during this CLI run. Start a new CLI run to use the replacement login');
 }
 
+async function currentRefreshConnection(
+  lock: RefreshLock, key: string, origin: string, connectionId: string | undefined, refreshId: string,
+ ) {
+  await lock.assertOwned();
+  if (!connectionId || await activeConnectionId(key, origin) !== connectionId || await isRevoked(key, connectionId)) {
+    throw changedConnection();
+  }
+  const current = await loadConnection(key, origin);
+  if (!current || current.connectionId !== connectionId || current.refreshId !== refreshId) {
+    throw changedConnection();
+  }
+  return current;
+}
+
 async function stableConnection(key: string, origin: string) {
   const saved = await loadConnection(key, origin);
   if (!saved || !requiresReauthentication(saved)) return saved;
-  const release = await acquireRefreshLock(key);
+  const lock = await acquireRefreshLock(key);
   try {
+    await lock.assertOwned();
     const latest = await loadConnection(key, origin);
     if (!latest) return undefined;
     if (requiresReauthentication(latest)) {
@@ -281,26 +463,27 @@ async function stableConnection(key: string, origin: string) {
     }
     return latest;
   } finally {
-    await release();
+    await lock.release();
   }
 }
 
 async function identifiedConnection(key: string, origin: string) {
   const stable = await stableConnection(key, origin);
-  if (!stable || stable.connectionId) return stable;
-  const release = await acquireRefreshLock(key);
+  if (!stable || (stable.connectionId && !await profileUsesInlineState(key, origin))) return stable;
+  const lock = await acquireRefreshLock(key);
   try {
+    await lock.assertOwned();
     const current = await loadConnection(key, origin);
     if (!current) return undefined;
     if (requiresReauthentication(current)) {
       throw cliError('authorization requires auth login before this profile can be used');
     }
-    if (current.connectionId) return current;
-    const identified = { ...current, connectionId: randomUUID() };
-    await saveConnection(key, identified);
+    const identified = { ...current, connectionId: current.connectionId ?? randomUUID() };
+    await lock.assertOwned();
+    await activateConnection(key, identified);
     return identified;
   } finally {
-    await release();
+    await lock.release();
   }
 }
 
@@ -321,6 +504,23 @@ async function requestToken(endpoint: string, values: Record<string, string>) {
   }
   const body = await response.json().catch(() => null) as Record<string, unknown> | null;
   return { response, body };
+}
+
+async function discardReplacedRefresh(
+  endpoints: OAuthEndpoints, key: string, connectionId: string | undefined, body: Record<string, unknown> | null,
+ ) {
+  if (!connectionId || typeof body?.refresh_token !== 'string') return;
+  const [active, revoked] = await Promise.all([
+    activeConnectionId(key, endpoints.origin).catch(() => undefined),
+    isRevoked(key, connectionId).catch(() => false),
+  ]);
+  if (active === connectionId && !revoked) return;
+  await discardConnectionState(key, connectionId);
+  if (endpoints.revocationEndpoint) {
+    await requestToken(endpoints.revocationEndpoint, {
+      client_id: CLIENT_ID, token: body.refresh_token, token_type_hint: 'refresh_token',
+    }).catch(() => undefined);
+  }
 }
 
 function safeDeviceAuthorization(value: unknown, endpoints: OAuthEndpoints) {
@@ -372,25 +572,31 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
   token.resource = endpoints.resource;
   token.scopes = requestedScopes.filter(scope => scope !== 'offline_access');
   const key = connectionKey(endpoints.origin, cleanProfile);
-  const release = await acquireRefreshLock(key);
+  const lock = await acquireRefreshLock(key);
   try {
+    await lock.assertOwned();
+    const replacedConnectionId = await activeConnectionId(key, endpoints.origin);
     const previous = await loadConnection(key, endpoints.origin);
-    await saveConnection(key, { ...token, connectionId: randomUUID() });
+    await lock.assertOwned();
+    const connection = { ...token, connectionId: randomUUID() };
+    await activateConnection(key, connection);
+    await cleanupConnectionFiles(key, replacedConnectionId ?? previous?.connectionId);
     if (previous?.refreshToken && endpoints.revocationEndpoint) {
       await requestToken(endpoints.revocationEndpoint, {
         client_id: CLIENT_ID, token: previous.refreshToken, token_type_hint: 'refresh_token',
       }).catch(() => undefined);
     }
   } finally {
-    await release();
+    await lock.release();
   }
 }
 
 async function refresh(endpoints: OAuthEndpoints, profile: string, existing: StoredConnection) {
   if (!existing.refreshToken) throw cliError('authorization expired. Run with auth login to reconnect');
   const key = connectionKey(endpoints.origin, profile);
-  const release = await acquireRefreshLock(key);
+  const lock = await acquireRefreshLock(key);
   try {
+    await lock.assertOwned();
     const latest = await loadConnection(key, endpoints.origin);
     if (!latest) throw cliError('authorization expired. Run with auth login to reconnect');
     if (latest.connectionId !== existing.connectionId) throw changedConnection();
@@ -398,7 +604,9 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
       throw cliError('the previous token refresh has an unknown outcome. Run with auth login to reconnect');
     }
     if (latest.accessExpiresAt > Date.now() + REFRESH_EARLY_MS) return latest;
-    await saveConnection(key, { ...latest, refreshPendingAt: Date.now() });
+    const refreshId = randomUUID();
+    await lock.assertOwned();
+    await saveConnectionState(key, { ...latest, refreshPendingAt: Date.now(), refreshId });
     let response: Response;
     let body: Record<string, unknown> | null;
     try {
@@ -408,27 +616,39 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
     } catch {
       throw cliError('token refresh outcome is unknown. Run with auth login to reconnect');
     }
+    let current: StoredConnection;
+    try {
+      current = await currentRefreshConnection(lock, key, endpoints.origin, latest.connectionId, refreshId);
+    } catch (error) {
+      await discardReplacedRefresh(endpoints, key, latest.connectionId, body);
+      throw error;
+    }
     if (!response.ok) {
       const code = typeof body?.error === 'string' ? body.error : undefined;
       if (code === 'invalid_grant') {
-        await saveConnection(key, { ...latest, reauthRequired: true });
+        await saveConnectionState(key, { ...current, refreshPendingAt: undefined, refreshId: undefined, reauthRequired: true });
         throw cliError('authorization expired. Run with auth login to reconnect');
       }
       if (response.status === 429 || response.status >= 500) {
-        await saveConnection(key, latest);
+        await saveConnectionState(key, { ...current, refreshPendingAt: undefined, refreshId: undefined });
       } else {
-        await saveConnection(key, { ...latest, reauthRequired: true });
+        await saveConnectionState(key, { ...current, refreshPendingAt: undefined, refreshId: undefined, reauthRequired: true });
       }
       throw cliError(`token refresh returned HTTP ${response.status}`);
     }
-    const updated = validateToken(body, latest);
+    const updated = validateToken(body, current);
     updated.origin = endpoints.origin;
     updated.resource = endpoints.resource;
-    updated.scopes = latest.scopes;
-    await saveConnection(key, updated);
+    updated.scopes = current.scopes;
+    await saveConnectionState(key, updated);
+    if (await activeConnectionId(key, endpoints.origin) !== updated.connectionId ||
+        await isRevoked(key, updated.connectionId!)) {
+      await discardReplacedRefresh(endpoints, key, updated.connectionId, body);
+      throw changedConnection();
+    }
     return updated;
   } finally {
-    await release();
+    await lock.release();
   }
 }
 
@@ -468,13 +688,21 @@ export async function logoutCli(base: string, profile: string) {
   const origin = normalOrigin(base);
   const cleanProfile = profileName(profile);
   const key = connectionKey(origin, cleanProfile);
-  const release = await acquireRefreshLock(key);
+  const lock = await acquireRefreshLock(key);
   let saved: StoredConnection | undefined;
   try {
-    saved = await loadConnection(key, origin);
-    await removeConnection(key);
+    await lock.assertOwned();
+    saved = await loadConnectionForLogout(key, origin);
+    if (!saved) return;
+    if (!saved.connectionId || await profileUsesInlineState(key, origin)) {
+      saved = { ...saved, connectionId: saved.connectionId ?? randomUUID() };
+      await lock.assertOwned();
+      await activateConnection(key, saved);
+    }
+    await lock.assertOwned();
+    await revokeConnectionState(key, saved.connectionId);
   } finally {
-    await release();
+    await lock.release();
   }
   if (!saved) return;
   const endpoints = await discover(base).catch(() => undefined);
@@ -491,4 +719,4 @@ export async function logoutCli(base: string, profile: string) {
   }
 }
 
-export const __oauth = { normalOrigin, connectionKey, configDirectory, safeDeviceAuthorization, validateToken };
+export const __oauth = { normalOrigin, connectionKey, connectionStatePath, configDirectory, safeDeviceAuthorization, validateToken };

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import bencode from 'bencode';
+import postgres from 'postgres';
 import sharp from 'sharp';
 import { runUploadCliSmoke } from './upload-cli.mjs';
 import { REST_DOCUMENTATION } from '../../shared/utils/integrationDocs.ts';
+import { PANIC_LOCK_ID } from '../../server/utils/panic.ts';
 
 // No listener is required. The test stops at the client's OAuth redirect.
 export const MCP_TEST_CALLBACK = 'http://127.0.0.1:44997/callback';
@@ -117,7 +119,42 @@ async function checkMultipartLimit(base, uploadToken) {
   assert.equal(nearLimit.data.created, true, 'An exact-limit multipart upload should survive internal delegation');
 }
 
-export async function runRestSmoke(base, adminSession, memberSession) {
+async function revokeDuringPublication(databaseUrl, connectionId, sendUpload) {
+  assert.equal(new URL(databaseUrl).hostname, '127.0.0.1');
+  const control = postgres(databaseUrl, { max: 1 });
+  let response;
+  try {
+    await control.begin(async tx => {
+      // Make the scoped upload reach its final transaction, then revoke the
+      // grant under the lock shared by publication and panic mode.
+      await tx`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`;
+      response = sendUpload();
+      void response.catch(() => {});
+      for (let attempt = 0; attempt < 100; attempt++) {
+        await tx`select pg_stat_clear_snapshot()`;
+        const [waiting] = await tx`
+          select exists (
+            select 1 from pg_stat_activity
+            where datname = current_database() and wait_event = 'advisory'
+              and query like '%pg_advisory_xact_lock_shared%'
+          ) as ready
+        `;
+        if (waiting.ready) {
+          await tx`delete from mcp_connections where id = ${connectionId}`;
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      throw new Error('The publication did not reach its write transaction');
+    });
+    assert.equal((await response).status, 401, 'Revocation before commit must stop the publication');
+  } finally {
+    await response?.catch(() => {});
+    await control.end();
+  }
+}
+
+export async function runRestSmoke(base, adminSession, memberSession, databaseUrl) {
   assert.equal(new URL(base).hostname, '127.0.0.1');
   const admin = browser(base, adminSession);
   const member = browser(base, memberSession);
@@ -216,7 +253,22 @@ export async function runRestSmoke(base, adminSession, memberSession) {
   assert.equal((await legacy()).status, 200);
   await configure({ apiEnabled: true });
   const { connections } = await json(await member('/api/mcp/connections'));
+  const uploadConnection = databaseUrl
+    ? connections.find(({ scopes }) => scopes.includes('uploads.create'))
+    : undefined;
+  if (databaseUrl) {
+    assert.ok(uploadConnection);
+    const pendingName = 'Revoked publication ' + randomBytes(6).toString('hex') + '.txt';
+    const pendingTorrent = bencode.encode({
+      info: { name: pendingName, private: 1, length: Buffer.byteLength(pendingName),
+        'piece length': 16384, pieces: createHash('sha1').update(pendingName).digest() },
+    });
+    const form = new FormData();
+    form.set('torrent', new Blob([pendingTorrent]), pendingName + '.torrent');
+    await revokeDuringPublication(databaseUrl, uploadConnection.id, () => apiRequest('/api/v1/uploads', uploadToken, form));
+  }
   for (const { id } of connections) {
+    if (id === uploadConnection?.id) continue;
     assert.equal((await member('/api/mcp/connections/' + id, { method: 'DELETE' })).status, 204);
   }
   assert.equal((await apiRequest(restActions, uploadToken)).status, 401);

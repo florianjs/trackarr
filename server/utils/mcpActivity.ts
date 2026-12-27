@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { escapeLike } from './validation';
-import type { SettingsExecutor } from './settings';
+import { SETTINGS_KEYS, type SettingsExecutor } from './settings';
 import { MCP_ACTIVITY_GENERATION } from '../redis/mcpActivity';
 
 const KEYS = {
@@ -154,10 +154,11 @@ export async function recordMcpActivity(entry: McpActivityEntry): Promise<void> 
       // later generation change rejects any delayed Redis write from this call.
       const generation = await activityGeneration(deadline, isActive);
       if (!generation) return;
-      const { mcpConnections, panicState } = schema;
+      const { mcpConnections, panicState, settings } = schema;
       const [connection] = await boundedActivity(db.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
         eq(mcpConnections.id, entry.connectionId), eq(mcpConnections.userId, entry.userId),
         notExists(db.select({ id: panicState.id }).from(panicState).where(eq(panicState.isEncrypted, true))),
+        notExists(db.select({ key: settings.key }).from(settings).where(eq(settings.key, SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING))),
       )).limit(1), deadline, deactivate);
       if (!connection || !isActive()) return;
 

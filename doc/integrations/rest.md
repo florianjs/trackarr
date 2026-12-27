@@ -26,6 +26,8 @@ Separate per-IP and native route limits still apply. A search can return zero re
 
 Use the statistics, accounts and journal tabs in **REST API** to inspect OAuth activity and block accounts. The optional journal caps entries at 1,000 across seven days and identifies the client, the surface, and the outcome. It excludes request bodies, response bodies, IP addresses and tokens. Legacy import calls contribute to the quota when applicable. The activity views cover OAuth calls.
 
+Panic mode revokes REST OAuth connections and clears activity data from Redis. If that cleanup is still pending after the tracker is restored, use **Administration → Security → Panic mode** to resume it. REST activity recording and its journal stay paused until cleanup finishes. The retry also clears affected tracker logs and artwork caches.
+
 ## Make your first requests
 
 Use the [OAuth walkthrough](./rest-auth.md) to obtain an access token for the resource `https://tracker.example/api/v1`. The examples assume `TRACKARR_ORIGIN` contains your tracker’s origin and `TRACKARR_ACCESS_TOKEN` comes from your client’s credential store.

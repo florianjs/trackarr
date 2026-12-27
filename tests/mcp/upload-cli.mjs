@@ -163,9 +163,12 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     const profileName = (await readdir(opts.env.TRACKARR_CONFIG_DIR)).find(name => /^oauth-[a-f0-9]+\.json$/.test(name));
     assert.ok(profileName);
     const profilePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName);
-    const beforeRefresh = JSON.parse(await readFile(profilePath, 'utf8'));
+    const profile = JSON.parse(await readFile(profilePath, 'utf8'));
+    assert.deepEqual(Object.keys(profile), ['connectionId']);
+    const statePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName.replace(/\.json$/, '-' + profile.connectionId + '.json'));
+    const beforeRefresh = JSON.parse(await readFile(statePath, 'utf8'));
     // Simulate expiry on disk without waiting for the real ten-minute lifetime.
-    await writeFile(profilePath, JSON.stringify({ ...beforeRefresh, accessExpiresAt: 1 }));
+    await writeFile(statePath, JSON.stringify({ ...beforeRefresh, accessExpiresAt: 1 }));
 
     const source = join(dir, 'cli-smoke.txt');
     const output = join(dir, 'exports');
@@ -177,7 +180,8 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
       bundledCli, source, ...common, '--yes', '--non-interactive', '--screens', '0', '--out', output,
     ], opts);
     assert.match(publication.stdout, /Published:/);
-    const afterRefresh = JSON.parse(await readFile(profilePath, 'utf8'));
+    assert.deepEqual(JSON.parse(await readFile(profilePath, 'utf8')), profile);
+    const afterRefresh = JSON.parse(await readFile(statePath, 'utf8'));
     assert.ok(afterRefresh.accessToken !== beforeRefresh.accessToken, 'CLI replaced the expired access token');
     assert.ok(afterRefresh.refreshToken !== beforeRefresh.refreshToken, 'CLI saved the rotated refresh token');
     const archive = (await readdir(output)).find(name => name.endsWith('.torrent'));
