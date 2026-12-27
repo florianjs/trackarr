@@ -35,10 +35,11 @@ export function createApiSession(
     await writeBudget;
   }
 
-  const invoke = createApiActionInvoker(event, connection, scope => scopes.includes(scope), {
-    beforeWrite,
-    onFailure: () => { outcome = 'error'; },
-  });
+  function fail(error?: unknown) {
+    outcome = (error as { statusCode?: number } | undefined)?.statusCode === 429 ? 'limited' : 'error';
+  }
+
+  const invoke = createApiActionInvoker(event, connection, scope => scopes.includes(scope), { beforeWrite });
   const operations = createRestOperations(scopes, connection.userId, origin, invoke);
 
   return {
@@ -56,13 +57,11 @@ export function createApiSession(
       try {
         return await operation.run(input);
       } catch (error) {
-        outcome = 'error';
+        fail(error);
         throw error;
       }
     },
-    fail(error?: unknown) {
-      outcome = (error as { statusCode?: number } | undefined)?.statusCode === 429 ? 'limited' : 'error';
-    },
+    fail,
     async finish() {
       if (!active) return;
       await recordMcpActivity({

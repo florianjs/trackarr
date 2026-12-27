@@ -14,7 +14,7 @@ export interface ApiActionInput {
   staffScope?: string;
 }
 export type RestOperationInvoker = (handler: (event: H3Event) => unknown, input?: ApiActionInput) => Promise<unknown>;
-type ApiActionHooks = { beforeWrite: () => Promise<void>; onFailure: () => void };
+type ApiActionHooks = { beforeWrite: () => Promise<void> };
 
 /** Invoke a statically registered handler on a local H3 event. The tool has
  * no URL or header parameter. Site permissions, schemas, quotas and audit
@@ -72,11 +72,14 @@ export function createApiActionInvoker(
     });
     const response = await toWebHandler(app)(new Request(target, { method, headers, body }));
     if (!response.ok) {
-      hooks.onFailure();
-      const error = await response.json().catch(() => null) as { message?: string } | null;
+      const error = await response.json().catch(() => null) as { message?: string; data?: { retryAfter?: number } } | null;
+      const retryAfter = error?.data?.retryAfter;
+      const limited = response.status === 429 && typeof retryAfter === 'number' && Number.isSafeInteger(retryAfter) && retryAfter > 0;
+      if (limited) setHeader(event, 'Retry-After', retryAfter);
       throw createError({
         statusCode: response.status,
         message: response.status < 500 && error?.message ? error.message : 'Trackarr could not complete this action',
+        ...(limited && { data: { retryAfter } }),
       });
     }
     if (response.status === 204) return null;

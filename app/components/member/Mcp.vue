@@ -8,7 +8,7 @@
     </div>
     <div class="card-body space-y-4">
       <template v-if="data">
-        <p v-if="data.available" class="text-sm text-text-secondary">{{ t('mcp.member.description') }}</p>
+        <p v-if="endpoints.length" class="text-sm text-text-secondary">{{ t('mcp.member.description') }}</p>
         <div v-for="endpoint in endpoints" :key="endpoint.surface" class="space-y-1">
           <label :for="'integration-endpoint-' + endpoint.surface" class="text-xs text-text-muted">{{ t(endpoint.label) }}</label>
           <div class="flex flex-wrap items-center gap-2">
@@ -53,7 +53,7 @@ import type { McpScope } from '~~/shared/utils/mcp';
 
 type Endpoint = { surface: 'rest' | 'mcp'; url: string; label: string };
 type Connection = { id: string; clientName: string; surface: Endpoint['surface']; scopes: McpScope[]; createdAt: string; lastUsedAt: string | null };
-type Connections = { available: boolean; url: string | null; restUrl: string | null; connections: Connection[] };
+type Connections = { url: string | null; restUrl: string | null; connections: Connection[] };
 
 const { t, locale } = useI18n();
 const notifications = useNotificationStore();

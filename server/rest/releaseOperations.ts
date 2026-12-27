@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_TORRENT_BYTES } from '../../shared/utils/release/crossSeed';
+import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../shared/utils/release/uploadLimits';
 import upload from '../api/torrents/index.post';
 import edit from '../api/torrents/[hash]/index.patch';
 import updateTags from '../api/torrents/[hash]/tags.put';
@@ -17,7 +18,7 @@ const hash = z
   .transform((value) => value.toLowerCase());
 const page = z.number().int().min(1).max(100).default(1);
 const limit = z.number().int().min(1).max(25).default(10);
-const tags = z.array(z.uuid()).max(10).default([]);
+const replacementTags = z.array(z.uuid()).max(10);
 const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
@@ -31,6 +32,16 @@ function publicValue(value: unknown): unknown {
   );
 }
 
+function decodeUploadFile(encoded: string, limit: number, label: string) {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length % 4 === 1) {
+    throw createError({ statusCode: 400, message: `Invalid base64 ${label} data` });
+  }
+  const bytes = Uint8Array.from(Buffer.from(encoded, 'base64'));
+  if (!bytes.length) throw createError({ statusCode: 400, message: `Empty ${label} data` });
+  if (bytes.length > limit) throw createError({ statusCode: 413, message: `${label} exceeds the allowed size` });
+  return bytes;
+}
+
 export function appendReleaseOperations(
   add: AddRestOperation,
   hasScope: (scope: string) => boolean,
@@ -38,7 +49,7 @@ export function appendReleaseOperations(
 ) {
   if (hasScope('uploads.create'))
     add('upload_release', {
-      description: 'Upload one private BitTorrent v1 .torrent supplied as base64.',
+      description: 'Upload one BitTorrent v1 .torrent, with optional WebP screenshots supplied as base64.',
       inputSchema: z.strictObject({
         torrentBase64: z
           .string()
@@ -47,29 +58,23 @@ export function appendReleaseOperations(
         categoryId: z.uuid().optional(),
         name: z.string().trim().min(1).max(255).optional(),
         description: z.string().max(50_000).optional(),
-        tagIds: tags,
+        tagIds: z.array(z.uuid()).max(MAX_UPLOAD_TAGS).default([]),
+        screenshotsBase64: z.array(z.string().min(1).max(Math.ceil(MAX_SCREENSHOT_BYTES * 4 / 3) + 8))
+          .max(MAX_UPLOAD_SCREENSHOTS).default([]),
         imdbId: z.string().max(200).optional(),
         tmdbId: z.union([z.string().max(200), z.number()]).optional(),
         tvdbId: z.union([z.string().max(200), z.number()]).optional(),
         versionOf: hash.optional(),
       }),
       annotations: write,
-      async run({ torrentBase64, categoryId, name, description, tagIds, imdbId, tmdbId, tvdbId, versionOf }) {
-        let bytes: Buffer;
-        try {
-          if (!/^[A-Za-z0-9+/]*={0,2}$/.test(torrentBase64) || torrentBase64.length % 4 === 1) throw new Error();
-          bytes = Buffer.from(torrentBase64, 'base64');
-        } catch {
-          throw createError({ statusCode: 400, message: 'Invalid base64 torrent data' });
-        }
-        if (!bytes.length || bytes.length > MAX_TORRENT_BYTES)
-          throw createError({ statusCode: 413, message: 'Torrent exceeds the allowed size' });
+      async run({ torrentBase64, screenshotsBase64, categoryId, name, description, tagIds, imdbId, tmdbId, tvdbId, versionOf }) {
+        const torrent = decodeUploadFile(torrentBase64, MAX_TORRENT_BYTES, 'torrent');
         const form = new FormData();
-        const torrentBytes = bytes.buffer.slice(
-          bytes.byteOffset,
-          bytes.byteOffset + bytes.byteLength,
-        ) as ArrayBuffer;
-        form.set('torrent', new Blob([torrentBytes], { type: 'application/x-bittorrent' }), 'release.torrent');
+        form.set('torrent', new Blob([torrent], { type: 'application/x-bittorrent' }), 'release.torrent');
+        for (const screenshot of screenshotsBase64) {
+          const image = decodeUploadFile(screenshot, MAX_SCREENSHOT_BYTES, 'screenshot');
+          form.append('screenshot', new Blob([image], { type: 'image/webp' }), 'screenshot.webp');
+        }
         if (categoryId) form.set('categoryId', categoryId);
         if (name) form.set('name', name);
         if (description !== undefined) form.set('description', description);
@@ -112,7 +117,7 @@ export function appendReleaseOperations(
     });
     add('set_my_release_tags', {
       description: 'Replace tags of a release owned by the authenticated account.',
-      inputSchema: z.strictObject({ infoHash: hash, tagIds: tags }),
+      inputSchema: z.strictObject({ infoHash: hash, tagIds: replacementTags }),
       annotations: write,
       run: async ({ infoHash, tagIds }) =>
         publicValue(await invoke(updateTags, { method: 'PUT', params: { hash: infoHash }, body: { tagIds } })),

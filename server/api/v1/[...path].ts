@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { readMultipartFormData, type H3Event } from 'h3';
 import { MAX_TORRENT_BYTES } from '../../../shared/utils/release/crossSeed';
+import { MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../../shared/utils/release/uploadLimits';
 import { limitMcpEntry, requireRestAvailable, requireMcpConnection } from '../../mcp/access';
 import { createApiSession } from '../../rest/session';
 
@@ -35,20 +36,31 @@ async function readUpload(event: H3Event) {
     return await readBody(event);
   }
   await limitMcpEntry(event, 'large-upload');
-  const input: Record<string, unknown> = {};
+  const screenshotsBase64: string[] = [];
+  const input: Record<string, unknown> = { screenshotsBase64 };
   for (const part of (await readMultipartFormData(event)) ?? []) {
-    if (part.name === 'torrent' && part.filename) {
+    const { name, filename, data } = part;
+    if (name === 'screenshot' && filename) {
+      if (screenshotsBase64.length >= MAX_UPLOAD_SCREENSHOTS || data.length > MAX_SCREENSHOT_BYTES) {
+        throw createError({ statusCode: 413, message: 'Screenshot limit exceeded' });
+      }
+      screenshotsBase64.push(data.toString('base64'));
+    } else if (name === 'torrent' && filename) {
       if ('torrentBase64' in input) throw createError({ statusCode: 400, message: 'Send one torrent file' });
-      if (part.data.length > MAX_TORRENT_BYTES) throw createError({ statusCode: 413, message: 'Torrent exceeds the allowed size' });
-      input.torrentBase64 = part.data.toString('base64');
-    } else if (part.name === 'tagIds' && !part.filename) {
+      if (data.length > MAX_TORRENT_BYTES) throw createError({ statusCode: 413, message: 'Torrent exceeds the allowed size' });
+      input.torrentBase64 = data.toString('base64');
+    } else if (name && !filename && (name === 'tagIds' || uploadFields.some(field => field === name))) {
+      if (Object.hasOwn(input, name)) throw createError({ statusCode: 400, message: 'Duplicate upload field' });
+      const value = data.toString('utf8');
+      if (name !== 'tagIds') {
+        input[name] = value;
+        continue;
+      }
       try {
-        input.tagIds = JSON.parse(part.data.toString('utf8'));
+        input.tagIds = JSON.parse(value);
       } catch {
         throw createError({ statusCode: 400, message: 'tagIds must be a JSON array' });
       }
-    } else if (uploadFields.some(field => field === part.name) && !part.filename) {
-      input[part.name!] = part.data.toString('utf8');
     } else {
       throw createError({ statusCode: 400, message: 'Unknown upload field' });
     }
@@ -81,7 +93,10 @@ export default defineEventHandler(async event => {
     await api.reserve(request.name);
     const data = await api.execute(operation, await request.input());
     if (event.method === 'GET' && data === null) throw createError({ statusCode: 404, message: 'Release not found' });
-    if (path === 'uploads' && event.method === 'POST') setResponseStatus(event, 201);
+    if (request.name === 'upload_release' && path === 'uploads' &&
+        data && typeof data === 'object' && 'created' in data && data.created === true) {
+      setResponseStatus(event, 201);
+    }
     return { data };
   } catch (error) {
     api.fail(error);

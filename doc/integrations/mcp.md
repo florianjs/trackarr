@@ -24,6 +24,8 @@ This example registers a local public client.
 ]
 ```
 
+See [API authentication](./rest-auth.md) for the shared issuer, token lifecycle and client registration. Use `/mcp` as the resource for this connection.
+
 Add the Trackarr address ending in `/mcp` to the agent and use its pre-registered OAuth client option. The redirect URI must match the one displayed by the client. The browser asks the member to sign in, choose the requested permissions, and return to the agent. Client-managed registration and API keys are outside the current integration.
 
 ## Permissions and limits
@@ -32,7 +34,7 @@ Add the Trackarr address ending in `/mcp` to the agent and use its pre-registere
 - Separate permissions cover release uploads, edits, comments and watchlists, the forum, private messages, shoutbox, profile, moderation and selected tracker settings. The tracker administrator enables the available permissions and the member chooses which ones to grant to each client. Publishing, sending and editing capabilities are optional.
 - Each action calls the relevant Trackarr handler, including its normal account, role, content and ownership checks. Tools which act as a member retain that level of access even for a staff account. Moderation and administration each require an eligible role and the relevant grant on the connection.
 - The administrator can restrict access to staff or allow members and staff. Staff restrictions, account status and the current API policy are evaluated on every request.
-- Each account shares its API quota across REST applications, MCP agents and enabled legacy imports. The default is 60 total requests and up to 20 write operations in a 60-second window. A write consumes both budgets. The window, total limit and write limit are configurable separately from Torznab. A rate-limited request returns HTTP 429 with `Retry-After`. The account limit requires Redis. OAuth endpoints also use separate per-IP counters.
+- Each account shares its API quota across REST applications, MCP agents and enabled legacy imports. The default is 60 total requests and up to 20 write operations in a 60-second window. A write consumes both budgets. The window, total limit and write limit are configurable separately from Torznab. The shared quota returns HTTP 429 with `Retry-After`. Also handle tool errors returned inside a successful HTTP response, including validation and native route failures. The account limit requires Redis. OAuth endpoints also use separate per-IP counters.
 - The REST API administration page includes activity statistics, account usage and account blocking. A blocked account cannot use existing REST or MCP OAuth connections or create new ones. The optional journal records authenticated request types and outcomes for up to seven days, capped at 1,000 entries. Request bodies, responses, tokens and IP addresses are excluded from the journal.
 - Connections are valid for up to 30 days and can be revoked individually. Signing out everywhere invalidates the account's existing grants. The emergency lock clears MCP grants and authorizations.
 - Search results contain member-supplied names and catalogue metadata. The separate download-link permission opens the normal authenticated browser download. Uploads accept a private BitTorrent v1 `.torrent` supplied as base64.

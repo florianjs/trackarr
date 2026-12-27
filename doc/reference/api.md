@@ -1,6 +1,11 @@
 # API Reference
 
-Trackarr exposes several API endpoints for tracker operations and frontend interactions.
+Trackarr exposes several interfaces for tracker operations and integrations.
+
+- [REST API v1](./rest-v1.md) is the versioned OAuth API for third-party tools.
+- [REST API integration](../integrations/rest.md) covers setup, usage and existing upload scripts.
+- [Torznab](../integrations/torznab.md) serves indexers such as Prowlarr. [MCP](../integrations/mcp.md) presents Trackarr’s authorized operations to agents.
+- This page describes the BitTorrent tracker protocol and selected routes used by the web application.
 
 ## Tracker Endpoints
 
@@ -48,91 +53,26 @@ d5:filesd20:{info_hash}d8:completei10e10:downloadedi50e10:incompletei5eeee
 
 Only HTTP is served (by the `trackarr-tracker` service): there is no UDP or WebSocket tracker.
 
-## REST API
+## Web application routes
 
-### Authentication
+These routes use the site session. The [legacy upload CLI](../integrations/rest.md#keep-existing-import-scripts) also authenticates to selected routes with its member key.
 
-All authenticated endpoints require a valid session cookie.
+| Request | Purpose |
+| --- | --- |
+| `GET /api/torrents` | Browse the catalogue as a signed-in member. Filters include `search` and `categoryId`. Use `page` (default 1), `limit` (default 20, maximum 100), `sortBy` and `order` for pagination and ordering. |
+| `GET /api/torrents/{hash}` | Retrieve the detail page’s data by v1 info hash. |
+| `GET /api/torrents/{hash}/download` | Retrieve the personalized torrent. It includes the member’s announce passkey. |
+| `GET /api/auth/status` | Check the current web session and registration state. |
+| `GET /api/users/{id}` | Read a profile subject to its visibility settings. |
 
-### Torrents
+Web requests have per-route and per-IP limits. For example, the standard upload
+route uses a mutation preset of 10 requests per minute. Tracker announces and
+scrapes use the tracker service’s limits. See [REST API quotas](../integrations/rest.md#quotas-and-activity)
+for the shared account limits of REST and MCP.
 
-#### List Torrents
+## Web application error responses
 
-```
-GET /api/torrents
-```
-
-Query parameters:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `page` | integer | Page number (default: 1) |
-| `limit` | integer | Items per page (default: 25, max: 100) |
-| `sort` | string | Sort field: `created`, `seeders`, `leechers`, `size` |
-| `order` | string | Sort order: `asc`, `desc` |
-| `category` | string | Filter by category slug |
-| `search` | string | Full-text search query |
-
-#### Get Torrent
-
-```
-GET /api/torrents/{id}
-```
-
-#### Download Torrent
-
-```
-GET /api/torrents/{id}/download
-```
-
-Returns the `.torrent` file with the user's passkey embedded.
-
-### User
-
-#### Get Current User
-
-```
-GET /api/user/me
-```
-
-#### Get User Stats
-
-```
-GET /api/user/{id}/stats
-```
-
-## Rate Limits
-
-All API endpoints are rate-limited:
-
-| Endpoint Type | Limit | Window |
-|---------------|-------|--------|
-| Read operations | 100 | 1 minute |
-| Write operations | 10 | 1 minute |
-| Authentication | 5 | 5 minutes |
-| Tracker announces | 200 | 1 minute |
-
-Exceeding limits returns `429 Too Many Requests`.
-
-## Error Responses
-
-All errors follow this format:
-
-```json
-{
-  "error": {
-    "code": "RATE_LIMITED",
-    "message": "Too many requests. Please try again later."
-  }
-}
-```
-
-Common error codes:
-
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `UNAUTHORIZED` | 401 | Not authenticated |
-| `FORBIDDEN` | 403 | Not authorized for this action |
-| `NOT_FOUND` | 404 | Resource not found |
-| `RATE_LIMITED` | 429 | Too many requests |
-| `INTERNAL_ERROR` | 500 | Server error |
+Check the HTTP status first. Trackarr can return a JSON envelope with
+`statusCode`, `statusMessage`, `message` and optional `data`. The shape of
+`data` depends on the route. For versioned client behavior, see
+[REST API v1 errors](./rest-v1.md#status-and-errors).

@@ -1,5 +1,6 @@
 import { batchPoster } from '../../utils/tmdb';
 import { MAX_TORRENT_BYTES, prepareSeed } from '../../../shared/utils/release/crossSeed';
+import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../../shared/utils/release/uploadLimits';
 import { isDemoMode } from '../../utils/demo';
 import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
 import { inArray, sql } from 'drizzle-orm';
@@ -20,7 +21,7 @@ import { requireUploader } from '../../utils/uploaderAuth';
 // Room for a full MediaInfo report (upload assistant)
 const MAX_DESCRIPTION_LENGTH = 50000;
 const MAX_NAME_LENGTH = 255;
-const tagIdsSchema = z.array(z.uuid()).max(20);
+const tagIdsSchema = z.array(z.uuid()).max(MAX_UPLOAD_TAGS);
 
 export default defineEventHandler(async (event) => {
   // Signed-in user, or API key for the upload CLI
@@ -88,8 +89,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const captures = formData.filter(f => f.name === 'screenshot');
-  if (file.data.length > MAX_TORRENT_BYTES || captures.length > 12 ||
-      captures.some(f => f.data.length > 1024 ** 2)) {
+  if (file.data.length > MAX_TORRENT_BYTES || captures.length > MAX_UPLOAD_SCREENSHOTS ||
+      captures.some(f => f.data.length > MAX_SCREENSHOT_BYTES)) {
     throw createError({ statusCode: 413, message: 'Maximum 5 MB per torrent and 12 screenshots of 1 MB each' });
   }
 
@@ -206,6 +207,7 @@ export default defineEventHandler(async (event) => {
     // be another user's pending torrent (description, uploader, status)
     return {
       success: true,
+      created: false,
       message: 'Torrent already exists',
       data: {
         id: existing.id,
@@ -339,6 +341,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     success: true,
+    created: true,
     message:
       (canBypassModeration
         ? 'Torrent created successfully.'

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import bencode from 'bencode';
+import sharp from 'sharp';
 
 // No listener is required. The test stops at the client's OAuth redirect.
 export const MCP_TEST_CALLBACK = 'http://127.0.0.1:44997/callback';
@@ -37,7 +39,7 @@ function redirect(response) {
   return response.headers.get('location');
 }
 
-async function connect(base, member, selected, path = '/mcp', requested = ['account.read', 'account.edit', 'admin.tracker.read']) {
+async function connect(base, member, selected, path = '/mcp', requested = ['account.read', 'account.edit', 'admin.tracker.read'], staff = false) {
   const proof = secret();
   const state = secret();
   const resource = base + path;
@@ -52,7 +54,7 @@ async function connect(base, member, selected, path = '/mcp', requested = ['acco
   assert.ok(request);
   assert.equal(new URL(redirect(await member(start)), base).pathname, '/integrations/mcp/consent');
   const details = await json(await member('/api/mcp/consent?request=' + request));
-  assert.deepEqual(details.scopes, requested.filter(scope => !scope.startsWith('admin.')));
+  assert.deepEqual(details.scopes, requested.filter(scope => scope !== 'offline_access' && (staff || !scope.startsWith('admin.'))));
   assert.equal(details.surface, path === '/mcp' ? 'mcp' : 'rest');
   const { redirect: resume } = await json(await member('/api/mcp/consent', {
     method: 'POST', body: { request, scopes: selected, approve: true },
@@ -60,6 +62,7 @@ async function connect(base, member, selected, path = '/mcp', requested = ['acco
   const callback = new URL(redirect(await member(resume)));
   assert.equal(callback.origin + callback.pathname, MCP_TEST_CALLBACK);
   assert.equal(callback.searchParams.get('state'), state);
+  assert.equal(callback.searchParams.get('iss'), base + '/mcp/oauth');
   const code = callback.searchParams.get('code');
   assert.ok(code);
   const token = await json(await member('/mcp/oauth/token', {
@@ -70,7 +73,7 @@ async function connect(base, member, selected, path = '/mcp', requested = ['acco
     }),
   }));
   assert.ok(token.access_token);
-  return token.access_token;
+  return token;
 }
 
 async function rpc(base, token, method, params = {}) {
@@ -140,7 +143,19 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.equal((await anonymous(restActions)).headers.get('www-authenticate'),
     'Bearer resource_metadata="' + base + restDiscoveryPath + '"');
   assert.equal((await apiRequest(restActions, apiKey)).status, 401);
-  const restToken = await connect(base, member, ['account.read', 'account.edit'], '/api/v1');
+  const initialToken = await connect(base, member, ['account.read', 'account.edit'], '/api/v1',
+    ['account.read', 'account.edit', 'admin.tracker.read', 'offline_access']);
+  assert.ok(initialToken.refresh_token);
+  const renewed = await json(await member('/mcp/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: clientId, grant_type: 'refresh_token', resource: base + '/api/v1',
+      refresh_token: initialToken.refresh_token,
+    }),
+  }));
+  assert.ok(renewed.refresh_token);
+  assert.notEqual(renewed.refresh_token, initialToken.refresh_token);
+  const restToken = renewed.access_token;
   const restListing = await json(await apiRequest(restActions, restToken));
   assert.deepEqual(restListing.actions.map(action => [action.name, action.kind]),
     [['get_my_profile', 'read'], ['edit_my_profile', 'write']]);
@@ -149,11 +164,11 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   const discovery = await json(await anonymous('/.well-known/oauth-protected-resource/mcp'));
   assert.equal(discovery.resource, base + '/mcp');
 
-  const readToken = await connect(base, member, ['account.read']);
+  const { access_token: readToken } = await connect(base, member, ['account.read']);
   const listing = await rpcResult(await rpc(base, readToken, 'tools/list'));
   assert.deepEqual(listing.tools.map(({ name }) => name), ['get_my_profile']);
 
-  const token = await connect(base, member, ['account.read', 'account.edit']);
+  const { access_token: token } = await connect(base, member, ['account.read', 'account.edit']);
   const write = bio => rpc(base, token, 'tools/call', {
     name: 'edit_my_profile', arguments: { bio, privateProfile: false },
   });
@@ -201,6 +216,14 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   const state = await json(await admin(settingsPath));
   assert.equal(state.settings.mcpEnabled, false);
   await configure({ apiEnabled: true, mcpEnabled: true });
+  const revoked = await member('/mcp/oauth/token/revocation', {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: clientId, token: renewed.refresh_token, token_type_hint: 'refresh_token',
+    }),
+  });
+  assert.equal(revoked.status, 200);
+  assert.equal((await apiRequest(restActions, restToken)).status, 401);
   const { connections } = await json(await member('/api/mcp/connections'));
   for (const { id } of connections) {
     assert.equal((await member('/api/mcp/connections/' + id, { method: 'DELETE' })).status, 204);
@@ -223,12 +246,26 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   }
   const uploadScopes = ['uploads.read', 'uploads.create'];
   await configure({ scopes: uploadScopes, writeLimit: 10 });
-  const uploadToken = await connect(base, member, uploadScopes, '/api/v1', uploadScopes);
+  const { access_token: uploadToken } = await connect(base, member, uploadScopes, '/api/v1', uploadScopes);
   const postFile = (path, token, body) => fetch(base + path, {
     method: 'POST', headers: { authorization: 'Bearer ' + token }, body,
   });
   const { data: legacyUpload } = await json(await postFile('/api/torrents', apiKey, uploadForm(' legacy')));
-  const { data: restUpload } = await json(await postFile('/api/v1/uploads', uploadToken, uploadForm(' REST')), 201);
+  const screenshot = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#2a7b86' } }).webp().toBuffer();
+  const restForm = uploadForm(' REST');
+  restForm.set('tagIds', JSON.stringify(Array.from({ length: 20 }, () => randomUUID())));
+  restForm.append('screenshot', new Blob([screenshot], { type: 'image/webp' }), 'fixture.webp');
+  const { data: restUpload } = await json(await postFile('/api/v1/uploads', uploadToken, restForm), 201);
+  assert.equal(restUpload.created, true);
+  const details = await json(await member('/api/torrents/' + restUpload.data.infoHash));
+  assert.match(details.description, /\[img\]\/uploads\/shot-/);
+  const { data: duplicate } = await json(await postFile('/api/v1/uploads', uploadToken, uploadForm(' REST')));
+  assert.equal(duplicate.created, false);
+  assert.equal(duplicate.data.id, restUpload.data.id);
+  const invalidForm = uploadForm(' invalid');
+  invalidForm.set('name', 'First name');
+  invalidForm.append('name', 'Second name');
+  assert.equal((await postFile('/api/v1/uploads', uploadToken, invalidForm)).status, 400);
   const { data: uploaded } = await json(await apiRequest('/api/v1/uploads?limit=10', uploadToken));
   const hashes = [legacyUpload.infoHash, restUpload.data.infoHash];
   assert.ok(hashes.every(hash => uploaded.some(release => release.infoHash === hash)));
@@ -241,5 +278,29 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.match(download.headers.get('content-type'), /application\/x-bittorrent/);
   const downloaded = bencode.decode(new Uint8Array(await download.arrayBuffer()));
   assert.equal(createHash('sha1').update(bencode.encode(downloaded.info)).digest('hex'), legacyUpload.infoHash);
-  console.log('REST + MCP smoke passed: OAuth audiences, shared operation and write quotas, legacy and REST uploads, exact cross-seed lookup, personal download, blocking and revocation.');
+  const { access_token: mcpUploadToken } = await connect(base, member, ['uploads.create'], '/mcp', ['uploads.create']);
+  const torrent = await uploadForm(' MCP').get('torrent').arrayBuffer();
+  const published = await rpcResult(await rpc(base, mcpUploadToken, 'tools/call', {
+    name: 'upload_release', arguments: {
+      torrentBase64: Buffer.from(torrent).toString('base64'),
+      screenshotsBase64: [screenshot.toString('base64')],
+    },
+  }));
+  const mcpUpload = JSON.parse(published.content[0].text);
+  assert.equal(mcpUpload.created, true);
+  const mcpDetails = await json(await member('/api/torrents/' + mcpUpload.data.infoHash));
+  assert.match(mcpDetails.description, /\[img\]\/uploads\/shot-/);
+
+  // Every documented operation is discoverable with the full admin grant.
+  const reference = await readFile(new URL('../../doc/reference/rest-v1.md', import.meta.url), 'utf8');
+  const rows = [...reference.matchAll(/^\| `([a-z][a-z0-9_]+)` \| `([a-z.]+)` \| (Read|Write) \|/gm)];
+  const allScopes = [...new Set(rows.map(row => row[2]))];
+  await configure({ scopes: allScopes });
+  const { access_token: adminToken } = await connect(base, admin, allScopes, '/api/v1', allScopes, true);
+  const documented = rows.map(([, name, , kind]) => [name, kind.toLowerCase()]).sort();
+  const { actions } = await json(await apiRequest(restActions, adminToken));
+  const tagSchema = actions.find(action => action.name === 'set_my_release_tags')?.inputSchema;
+  assert.ok(tagSchema?.required.includes('tagIds'), 'A tag update must explicitly allow removal');
+  assert.deepEqual(actions.map(({ name, kind }) => [name, kind]).sort(), documented);
+  console.log('REST + MCP smoke passed: OAuth audiences, refresh and revocation, shared quotas, legacy and REST uploads, cross-seed lookup, personal download and documented actions.');
 }

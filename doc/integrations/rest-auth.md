@@ -1,0 +1,109 @@
+# Authenticate an API client
+
+REST API v1 uses OAuth 2.0 Authorization Code with PKCE S256. An operator registers an application, and each member authorizes that application in their browser. The client then calls the API with an opaque Bearer token.
+
+## Register a client
+
+These settings are common to REST and [MCP](./mcp.md). Pass them to the Trackarr app process. The Compose files forward these environment variables. Restart the app after editing its environment.
+
+| Variable | Value |
+| --- | --- |
+| `MCP_ORIGIN` | Exact public origin, for example `https://tracker.example`. Include the port if it is nonstandard. Omit a path and trailing slash. The proxy must preserve the public Host header. Plain HTTP is accepted for loopback development only. |
+| `MCP_OAUTH_COOKIE_KEY` | Dedicated random secret of at least 32 characters. Keep it identical across app replicas. |
+| `MCP_OAUTH_CLIENTS` | JSON array of 1–16 clients with distinct `id` values. Each client has a display `name` and 1–4 exact `redirectUris`. Use HTTPS for deployed callbacks. HTTP loopback callbacks are supported for local clients. |
+
+Example value of `MCP_OAUTH_CLIENTS` for a native public client:
+
+```json
+[
+  {
+    "id": "local-tool",
+    "name": "Local tool",
+    "redirectUris": ["http://127.0.0.1:44997/callback"]
+  }
+]
+```
+
+A confidential client can set a `secret` of at least 24 characters. It authenticates to the token and revocation endpoints using `client_secret_basic` by default, or `client_secret_post` if registered with that `tokenAuthMethod`. A public client uses `client_id` and PKCE without a client secret. Keep confidential credentials in backend storage. A client secret identifies the application and does not replace the member’s authorization.
+
+Register clients on the tracker you are connecting to. There is no dynamic registration, client-credentials grant or password grant. Enable the [REST API and its permissions](./rest.md#set-up-the-instance) before starting authorization. Use a server-side or native HTTP client for the protected requests. The browser handles the member’s session and consent.
+
+## Discover the endpoints
+
+For a tracker at `https://tracker.example`:
+
+| Item | Value |
+| --- | --- |
+| REST resource | `https://tracker.example/api/v1` |
+| REST resource metadata | `GET /.well-known/oauth-protected-resource/api/v1` |
+| OAuth authorization server metadata | `GET /.well-known/oauth-authorization-server/mcp/oauth` |
+| OAuth issuer | `https://tracker.example/mcp/oauth` |
+| Authorization endpoint | `GET /mcp/oauth/auth` |
+| Token endpoint | `POST /mcp/oauth/token` |
+| Token revocation endpoint | `POST /mcp/oauth/token/revocation` |
+| MCP resource | `https://tracker.example/mcp` |
+
+Read the protected-resource metadata and follow its `authorization_servers` entry. The issuer metadata declares the authorization, token and revocation endpoints. A 401 from the REST resource also advertises its metadata URL in the `WWW-Authenticate` Bearer challenge. Validate the resource and issuer against the configured tracker origin. Pin the exact origin in your client.
+
+The `/mcp/oauth` issuer serves both integrations. A token issued for `/mcp` is refused by `/api/v1`, and the reverse is also true. Obtain a grant for each resource separately. [OAuth protected-resource metadata (RFC 9728)](https://www.rfc-editor.org/rfc/rfc9728.html) · [Resource indicators (RFC 8707)](https://www.rfc-editor.org/rfc/rfc8707.html)
+
+## Walk through authorization
+
+Use your OAuth library to implement these steps. The request examples use the public client registered above.
+
+### 1. Send the member to the authorization endpoint
+
+Generate a fresh random `state` and a fresh PKCE `code_verifier`. Keep both in the client until the callback. Derive `code_challenge` as the unpadded base64url encoding of the SHA-256 digest of the verifier. Send these parameters as a URL-encoded query:
+
+| Parameter | Example or rule |
+| --- | --- |
+| `response_type` | `code` |
+| `client_id` | `local-tool` |
+| `redirect_uri` | `http://127.0.0.1:44997/callback` exactly as registered |
+| `resource` | `https://tracker.example/api/v1` |
+| `scope` | `catalog.read uploads.read offline_access` as one space-separated value. Request `offline_access` for background refresh. |
+| `state` | Fresh random value tied to this authorization |
+| `code_challenge` | The computed S256 challenge |
+| `code_challenge_method` | `S256` |
+
+The member signs in on Trackarr and selects which requested permissions to grant. The API can expose fewer permissions than the application requested. The tracker intersects the grant with administrator settings, role and instance restrictions. A refused request can return `error=access_denied`. [Proof Key for Code Exchange (RFC 7636)](https://www.rfc-editor.org/rfc/rfc7636.html)
+
+### 2. Exchange the code
+
+Validate `state` and the response issuer (`iss`) against the authorization you started. Exchange the single-use code promptly. It expires after 90 seconds.
+
+```sh
+curl --fail-with-body --silent --show-error \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode 'client_id=local-tool' \
+  --data-urlencode 'redirect_uri=http://127.0.0.1:44997/callback' \
+  --data-urlencode "resource=${TRACKARR_ORIGIN}/api/v1" \
+  --data-urlencode "code=${TRACKARR_AUTHORIZATION_CODE}" \
+  --data-urlencode "code_verifier=${TRACKARR_PKCE_VERIFIER}" \
+  "${TRACKARR_ORIGIN}/mcp/oauth/token"
+```
+
+The token endpoint returns OAuth JSON with `access_token`, `token_type`, and `expires_in`, plus `refresh_token` when issued. Store tokens in the client’s secure credential store. Avoid printing the token response in automated jobs. Do not send tokens in query strings. The access token lasts up to ten minutes.
+
+### 3. Use the connection
+
+Send `Authorization: Bearer <access-token>` to the exact resource origin. Start with `GET /api/v1/actions` to see the actions the member can currently perform through this connection. Permissions can change after consent.
+
+The application calls only its resource endpoints with the token. The member signs in and approves on the tracker origin. The application does not need the member’s password, browser cookie, `tk_` key, or announce passkey.
+
+## Refresh, revoke and reconnect
+
+When a refresh token is available, post `grant_type=refresh_token`, `client_id`, `refresh_token` and the original `resource` to the same token endpoint as form fields:
+
+```sh
+curl --fail-with-body --silent --show-error \
+  --data-urlencode 'grant_type=refresh_token' \
+  --data-urlencode 'client_id=local-tool' \
+  --data-urlencode "refresh_token=${TRACKARR_REFRESH_TOKEN}" \
+  --data-urlencode "resource=${TRACKARR_ORIGIN}/api/v1" \
+  "${TRACKARR_ORIGIN}/mcp/oauth/token"
+```
+
+Persist the replacement refresh token when returned. Serialize refreshes for a connection so workers do not reuse a rotated token. On an expired or revoked grant, start authorization again. A connection has a 30-day maximum lifetime and there are up to ten active application connections per member.
+
+A member can disconnect the application in **Integrations → Connected applications**. An OAuth client can request token revocation at `/mcp/oauth/token/revocation` using a form with `token`, its client authentication, and optionally `token_type_hint`. Delete local tokens when disconnecting. Signing out everywhere, an account restriction or emergency locking can invalidate access. Administrators can block an account’s REST and MCP access from the REST API accounts tab.
