@@ -20,9 +20,7 @@ Open **Torrents** and search by title. Check the category, size and number of **
 
 ## Watch or listen in the browser
 
-When the [media player](./admin.md#enable-the-media-player) is enabled, open it next to **Download**. Select the file and check the amount that will count toward your ratio before you press **Play**. Some sites count the entire file at the start. On others, buffering counts along with what you watch.
-
-Choose an audio track or subtitles when available. For converted video, use the timeline below the picture to jump beyond the buffered part. **Cast** opens the browser's remote playback chooser where supported. If your device cannot access a signed-in stream, try casting the browser tab instead.
+Some sites let you play a release without downloading it first. Open the [media player](./media-player.md#play-a-release) next to **Download**, pick the file and check the amount that will count toward your ratio before you press **Play**. Some sites count the entire file at the start. On others, buffering counts along with what you watch.
 
 ## Keep a watchlist
 

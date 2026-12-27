@@ -80,6 +80,21 @@ Private messages, forum, shoutbox, comments and bounties.
 
 <br>
 
+<a href="https://florianjs.github.io/trackarr/guide/media-player">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="doc/public/player-intro.webp">
+    <img src="doc/public/player-intro.gif" width="100%" alt="Trackarr intro: a lighthouse under a full moon, with the arms of the Kraken rising from the sea.">
+  </picture>
+</a>
+
+<h3>🍿 Press play</h3>
+
+Watch or listen on the torrent page, streamed from the seeders without downloading first. Choose audio tracks and subtitles, jump anywhere, or cast to another screen. Staff decide what playback costs in ratio, from nothing to the full amount. [How it works](https://florianjs.github.io/trackarr/guide/media-player)
+
+<img src="doc/public/screens/player.webp" width="100%" alt="Media player on a torrent page, with its controls over the picture and subtitles on">
+
+<br>
+
 <img src="doc/public/readme/staff.webp" width="100%" alt="For staff: your rules, your lighthouse">
 
 <a href="doc/public/screens/admin.webp"><img src="doc/public/screens/admin.webp" width="100%" alt="Admin dashboard with tracker activity and the moderation queue"></a>
