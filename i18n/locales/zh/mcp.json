@@ -1,0 +1,69 @@
+{
+  "mcp": {
+    "admin": {
+      "title": "MCP 访问",
+      "description": "允许已批准的代理使用每位成员自己的权限进行连接。",
+      "audience": {
+        "label": "可连接的对象",
+        "description": "选择访问对象前，MCP 保持禁用。",
+        "off": "已禁用",
+        "staff": "仅团队",
+        "members": "成员和团队"
+      },
+      "capabilities": {
+        "label": "可用功能",
+        "description": "成员只能授权此处已启用的功能。"
+      },
+      "rateLimit": {
+        "label": "MCP 请求限制",
+        "description": "同一账户的所有智能体共享此限额。此限额独立于 Torznab。",
+        "requests": "请求",
+        "per": "每",
+        "seconds": "秒"
+      },
+      "saved": "MCP 设置已保存",
+      "saveFailed": "无法保存 MCP 设置",
+      "unavailable": "MCP 设置不可用",
+      "needsConfiguration": "请配置服务器地址和 OAuth 客户端以启用 MCP。",
+      "conflict": "设置已更改。请重新加载后再保存。"
+    },
+    "member": {
+      "title": "AI 代理",
+      "description": "将此地址添加到兼容的代理。Trackarr 会打开以便你选择其访问权限。",
+      "url": "MCP 服务器地址",
+      "connections": "已连接的代理",
+      "empty": "没有代理连接到你的账户。",
+      "unavailable": "你的账户无法使用 MCP 访问。",
+      "loadFailed": "无法加载代理连接",
+      "lastUsed": "上次使用 {date}",
+      "revoke": "断开连接",
+      "revokeConfirm": "断开此代理吗？它将无法再访问你的账户。",
+      "revoked": "代理已断开",
+      "revokeFailed": "无法断开此代理"
+    },
+    "consent": {
+      "title": "连接 AI 代理",
+      "subtitle": "选择此代理可访问你账户中的哪些内容。 此连接最长有效 30 天，你可以随时撤销。",
+      "client": "{name} 请求连接到你的 Trackarr 账户。",
+      "access": "请求的访问权限",
+      "approve": "允许访问",
+      "decline": "拒绝",
+      "invalid": "此连接请求已失效。",
+      "failed": "无法完成此连接请求。"
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "浏览目录",
+          "description": "搜索发布内容并读取其公开的 tracker 详情。"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "查看我的发布",
+          "description": "读取你已发布内容的状态。"
+        }
+      }
+    }
+  }
+}

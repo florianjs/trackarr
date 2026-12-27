@@ -1,0 +1,73 @@
+import { createHash } from 'node:crypto';
+import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
+import { db, schema } from '../db';
+
+const records = schema.mcpOAuthRecords;
+const live = () => gt(records.expiresAt, new Date());
+const keyFor = (model: string, id: string) => createHash('sha256').update(model + ':' + id).digest('hex');
+
+/** oidc-provider owns the state machine. Persistence makes each code
+ * single-use across app processes and keeps bearer values out of the store. */
+export class McpOAuthAdapter implements Adapter {
+  constructor(private readonly model: string) {}
+
+  async upsert(id: string, payload: AdapterPayload, expiresIn = 3600) {
+    const { jti: _identifier, consumed: _consumed, ...fields } = payload;
+    const values = {
+      model: this.model,
+      payload: this.model === 'Session' ? { ...fields, cookie: id } : fields,
+      grantId: payload.grantId ?? null,
+      sessionUid: this.model === 'Session' ? payload.uid : null,
+      expiresAt: new Date(Date.now() + expiresIn * 1000),
+    };
+    await db.insert(records).values({ ...values, key: keyFor(this.model, id) })
+      .onConflictDoUpdate({ target: records.key, set: values });
+  }
+
+  async find(id: string): Promise<AdapterPayload | undefined> {
+    const [row] = await db.select().from(records)
+      .where(and(eq(records.key, keyFor(this.model, id)), live())).limit(1);
+    return row && {
+      ...row.payload,
+      jti: id,
+      ...(row.consumedAt && { consumed: Math.floor(row.consumedAt.getTime() / 1000) }),
+    };
+  }
+
+  async findByUid(uid: string): Promise<AdapterPayload | undefined> {
+    const [row] = await db.select().from(records)
+      .where(and(eq(records.model, 'Session'), eq(records.sessionUid, uid), live())).limit(1);
+    // Session.findByUid needs the cookie identifier to update the same record.
+    return row && { ...row.payload, jti: row.payload.cookie as string };
+  }
+
+  async findByUserCode() {
+    // Device authorization is disabled for this provider.
+    return undefined;
+  }
+
+  async consume(id: string) {
+    const [updated] = await db.update(records).set({ consumedAt: new Date() })
+      .where(and(eq(records.key, keyFor(this.model, id)), live(), isNull(records.consumedAt)))
+      .returning({ key: records.key });
+    if (!updated) throw new errors.InvalidGrant('The authorization has expired or was already used');
+  }
+
+  async destroy(id: string) {
+    await db.delete(records).where(eq(records.key, keyFor(this.model, id)));
+    if (this.model === 'Grant') await db.delete(schema.mcpConnections).where(eq(schema.mcpConnections.id, id));
+  }
+
+  async revokeByGrantId(grantId: string) {
+    await db.delete(records).where(and(eq(records.model, this.model), eq(records.grantId, grantId)));
+  }
+}
+
+export async function collectExpiredMcpOAuthRecords() {
+  const cutoff = new Date();
+  await Promise.all([
+    db.delete(records).where(lt(records.expiresAt, cutoff)),
+    db.delete(schema.mcpConnections).where(lt(schema.mcpConnections.expiresAt, cutoff)),
+  ]);
+}

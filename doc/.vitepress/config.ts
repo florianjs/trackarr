@@ -96,6 +96,7 @@ export default defineConfig({
       }, true),
       section('Reference & help', {
         '/integrations/torznab': 'Torznab integration',
+        '/integrations/mcp': 'MCP integration',
         '/reference/api': 'API',
         '/reference/env': 'Environment variables',
         troubleshooting: 'Troubleshooting',

@@ -1,0 +1,91 @@
+import { and, eq, gt, sql } from 'drizzle-orm';
+import type { H3Event } from 'h3';
+import { errors } from 'oidc-provider';
+import { z } from 'zod';
+import { db, schema } from '../db';
+import { PANIC_LOCK_ID } from '../utils/panic';
+import { requireAuthSession, type AuthUserState } from '../utils/adminAuth';
+import { MCP_SCOPES } from '../../shared/utils/mcp';
+import { collectExpiredMcpOAuthRecords } from './adapter';
+import { mayUseMcp, requireMcpAvailable } from './access';
+import { MCP_CONNECTION_SECONDS, mcpRequestId } from './config';
+import { getMcpProvider } from './provider';
+
+export const mcpConsentSchema = z.strictObject({
+  request: mcpRequestId,
+  scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length),
+  approve: z.boolean(),
+});
+
+export async function inspectMcpConsent(event: H3Event, request: string) {
+  const { config, settings } = await requireMcpAvailable(event);
+  const session = await requireAuthSession(event);
+  if (!await mayUseMcp(event, event.context.authUser as AuthUserState, settings)) {
+    throw createError({ statusCode: 403, message: 'MCP access is unavailable for this account' });
+  }
+
+  const provider = getMcpProvider();
+  const interaction = await provider.interactionDetails(event.node.req, event.node.res)
+    .catch(error => {
+      if (!(error instanceof errors.SessionNotFound)) throw error;
+      throw createError({ statusCode: 410, message: 'MCP authorization expired' });
+    });
+  if (interaction.uid !== request || interaction.result) {
+    throw createError({ statusCode: 410, message: 'MCP authorization expired' });
+  }
+  const client = config.clients.find(entry => entry.id === interaction.params.client_id);
+  if (!client) throw createError({ statusCode: 400, message: 'Unknown MCP client' });
+  const requested = new Set(String(interaction.params.scope ?? '').split(/\s+/));
+  const scopes = settings.scopes.filter(scope => requested.has(scope));
+  return { provider, config, interaction, client, scopes, requested, session };
+}
+
+export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpConsentSchema>) {
+  await inspectMcpConsent(event, input.request);
+  if (input.approve) await collectExpiredMcpOAuthRecords();
+  return db.transaction(async tx => {
+    // Order approval against panic and other submits for the same interaction.
+    // The provider saves its own interaction using a separate database query.
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.request}, 82214))`);
+    const { provider, config, client, scopes, requested, session } = await inspectMcpConsent(event, input.request);
+    const chosen = [...new Set(input.scopes)];
+    if (input.approve && (!chosen.length || chosen.some(scope => !scopes.includes(scope)))) {
+      throw createError({ statusCode: 400, message: 'Choose at least one requested MCP permission' });
+    }
+
+    if (!input.approve) {
+      const redirect = await provider.interactionResult(event.node.req, event.node.res, {
+        error: 'access_denied',
+        error_description: 'The member declined the request',
+      });
+      return { redirect };
+    }
+
+    const { mcpConnections: table } = schema;
+    const userId = session.user.id;
+    const sessionVersion = session.sessionVersion ?? 0;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 82215))`);
+    const active = await tx.select({ id: table.id }).from(table).where(and(
+      eq(table.userId, userId), eq(table.sessionVersion, sessionVersion),
+      gt(table.expiresAt, new Date()),
+    )).limit(10);
+    if (active.length >= 10) throw createError({ statusCode: 409, message: 'Revoke an MCP connection before adding another' });
+
+    const grant = new provider.Grant({ clientId: client.id, accountId: userId });
+    grant.addResourceScope(config.resource, chosen);
+    grant.rejectResourceScope(config.resource, MCP_SCOPES.filter(scope => requested.has(scope) && !chosen.includes(scope)));
+    if (requested.has('offline_access')) grant.addOIDCScope('offline_access');
+    const grantId = await grant.save();
+    await tx.insert(table).values({
+      id: grantId, userId, clientId: client.id, scopes: chosen,
+      sessionVersion,
+      expiresAt: new Date(Date.now() + MCP_CONNECTION_SECONDS * 1000),
+    });
+    const redirect = await provider.interactionResult(event.node.req, event.node.res, {
+      login: { accountId: userId, remember: false },
+      consent: { grantId },
+    });
+    return { redirect };
+  });
+}

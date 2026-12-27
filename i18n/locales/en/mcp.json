@@ -1,0 +1,69 @@
+{
+  "mcp": {
+    "admin": {
+      "title": "MCP access",
+      "description": "Let approved agents connect with each member's own permissions.",
+      "audience": {
+        "label": "Who can connect",
+        "description": "MCP stays disabled until you choose an audience.",
+        "off": "Disabled",
+        "staff": "Staff only",
+        "members": "Members and staff"
+      },
+      "capabilities": {
+        "label": "Available capabilities",
+        "description": "Members can only approve capabilities enabled here."
+      },
+      "rateLimit": {
+        "label": "MCP request limit",
+        "description": "Each account shares this limit across its agents. The Torznab quota is separate.",
+        "requests": "requests",
+        "per": "per",
+        "seconds": "seconds"
+      },
+      "saved": "MCP settings saved",
+      "saveFailed": "Could not save MCP settings",
+      "unavailable": "MCP settings are unavailable",
+      "needsConfiguration": "Configure the server origin and OAuth clients to make MCP available.",
+      "conflict": "The settings changed. Reload them before saving."
+    },
+    "member": {
+      "title": "AI agents",
+      "description": "Add this address to a compatible agent. It opens Trackarr so you can choose its access.",
+      "url": "MCP server address",
+      "connections": "Connected agents",
+      "empty": "No agent is connected to your account.",
+      "unavailable": "MCP access is not available for your account.",
+      "loadFailed": "Could not load your agent connections",
+      "lastUsed": "Last used {date}",
+      "revoke": "Disconnect",
+      "revokeConfirm": "Disconnect this agent? It will no longer access your account.",
+      "revoked": "Agent disconnected",
+      "revokeFailed": "Could not disconnect this agent"
+    },
+    "consent": {
+      "title": "Connect an AI agent",
+      "subtitle": "Choose what this agent can access on your account. You can revoke this connection, which lasts up to 30 days.",
+      "client": "{name} is asking to connect to your Trackarr account.",
+      "access": "Requested access",
+      "approve": "Allow access",
+      "decline": "Decline",
+      "invalid": "This connection request is no longer valid.",
+      "failed": "Could not finish this connection request."
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Browse the catalogue",
+          "description": "Search releases and read their public tracker details."
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "View my uploads",
+          "description": "Read the state of releases you have uploaded."
+        }
+      }
+    }
+  }
+}

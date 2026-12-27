@@ -95,6 +95,8 @@
       </div>
     </div>
 
+    <MemberMcp class="mt-6" />
+
     <!-- Passkey reset: the way out of a leaked API key or .torrent file -->
     <div class="card mt-6 border-danger/40">
       <div class="card-header">

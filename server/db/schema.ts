@@ -653,6 +653,31 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+export const mcpOAuthRecords = pgTable('mcp_oauth_records', {
+  key: text('key').primaryKey(),
+  model: text('model').notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+  grantId: text('grant_id'),
+  sessionUid: text('session_uid'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+}, table => [
+  index('mcp_oauth_records_grant_idx').on(table.grantId),
+  index('mcp_oauth_records_session_idx').on(table.sessionUid),
+  index('mcp_oauth_records_expiry_idx').on(table.expiresAt),
+]);
+
+export const mcpConnections = pgTable('mcp_connections', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  clientId: text('client_id').notNull(),
+  scopes: jsonb('scopes').$type<string[]>().notNull(),
+  sessionVersion: integer('session_version').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+}, table => [index('mcp_connections_owner_idx').on(table.userId, table.expiresAt)]);
+
 // ============================================================================
 // Panic State (Emergency database encryption status)
 // ============================================================================

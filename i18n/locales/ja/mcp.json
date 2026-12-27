@@ -1,0 +1,69 @@
+{
+  "mcp": {
+    "admin": {
+      "title": "MCP アクセス",
+      "description": "承認済みエージェントが、各メンバー固有の権限で接続できるようにします。",
+      "audience": {
+        "label": "接続できる人",
+        "description": "対象を選ぶまで MCP は無効のままです。",
+        "off": "無効",
+        "staff": "スタッフのみ",
+        "members": "メンバーとスタッフ"
+      },
+      "capabilities": {
+        "label": "利用可能な機能",
+        "description": "メンバーが許可できるのは、ここで有効にした機能だけです。"
+      },
+      "rateLimit": {
+        "label": "MCP リクエスト上限",
+        "description": "この上限はアカウントごとに適用され、すべてのエージェントで共有されます。Torznab の上限とは別です。",
+        "requests": "リクエスト",
+        "per": "ごと",
+        "seconds": "秒"
+      },
+      "saved": "MCP 設定を保存しました",
+      "saveFailed": "MCP 設定を保存できませんでした",
+      "unavailable": "MCP 設定は利用できません",
+      "needsConfiguration": "MCP を利用するには、サーバーのアドレスと OAuth クライアントを設定してください。",
+      "conflict": "設定が変更されました。保存する前に再読み込みしてください。"
+    },
+    "member": {
+      "title": "AI エージェント",
+      "description": "このアドレスを対応エージェントに追加してください。Trackarr が開き、アクセスを選べます。",
+      "url": "MCP サーバーアドレス",
+      "connections": "接続中のエージェント",
+      "empty": "アカウントに接続中のエージェントはありません。",
+      "unavailable": "このアカウントでは MCP アクセスを利用できません。",
+      "loadFailed": "エージェント接続を読み込めませんでした",
+      "lastUsed": "最終使用 {date}",
+      "revoke": "切断",
+      "revokeConfirm": "このエージェントを切断しますか？アカウントへアクセスできなくなります。",
+      "revoked": "エージェントを切断しました",
+      "revokeFailed": "エージェントを切断できませんでした"
+    },
+    "consent": {
+      "title": "AI エージェントを接続",
+      "subtitle": "このエージェントがアカウントでアクセスできる内容を選んでください。 接続の有効期間は最長30日で、いつでも取り消せます。",
+      "client": "{name} が Trackarr アカウントへの接続を求めています。",
+      "access": "要求されたアクセス",
+      "approve": "アクセスを許可",
+      "decline": "拒否",
+      "invalid": "この接続リクエストは無効になりました。",
+      "failed": "この接続リクエストを完了できませんでした。"
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "カタログを閲覧",
+          "description": "リリースを検索し、公開トラッカー詳細を読み取ります。"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "自分のアップロードを表示",
+          "description": "公開したリリースの状態を読み取ります。"
+        }
+      }
+    }
+  }
+}

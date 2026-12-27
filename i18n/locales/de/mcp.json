@@ -1,0 +1,69 @@
+{
+  "mcp": {
+    "admin": {
+      "title": "MCP-Zugriff",
+      "description": "Erlaube zugelassenen Agenten, sich mit den Rechten jedes Mitglieds zu verbinden.",
+      "audience": {
+        "label": "Wer sich verbinden darf",
+        "description": "MCP bleibt deaktiviert, bis du eine Zielgruppe auswählst.",
+        "off": "Deaktiviert",
+        "staff": "Nur Team",
+        "members": "Mitglieder und Team"
+      },
+      "capabilities": {
+        "label": "Verfügbare Funktionen",
+        "description": "Mitglieder können nur hier aktivierte Funktionen freigeben."
+      },
+      "rateLimit": {
+        "label": "MCP-Anfragelimit",
+        "description": "Das Limit gilt pro Konto und für alle seine Agenten zusammen. Es ist unabhängig von Torznab.",
+        "requests": "Anfragen",
+        "per": "pro",
+        "seconds": "Sekunden"
+      },
+      "saved": "MCP-Einstellungen gespeichert",
+      "saveFailed": "MCP-Einstellungen konnten nicht gespeichert werden",
+      "unavailable": "MCP-Einstellungen sind nicht verfügbar",
+      "needsConfiguration": "Konfiguriere die Serveradresse und die OAuth-Clients, um MCP bereitzustellen.",
+      "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu."
+    },
+    "member": {
+      "title": "KI-Agenten",
+      "description": "Füge diese Adresse zu einem kompatiblen Agenten hinzu. Trackarr öffnet sich, damit du seine Zugriffe auswählst.",
+      "url": "MCP-Serveradresse",
+      "connections": "Verbundene Agenten",
+      "empty": "Kein Agent ist mit deinem Konto verbunden.",
+      "unavailable": "MCP-Zugriff ist für dein Konto nicht verfügbar.",
+      "loadFailed": "Agentenverbindungen konnten nicht geladen werden",
+      "lastUsed": "Zuletzt verwendet {date}",
+      "revoke": "Trennen",
+      "revokeConfirm": "Diesen Agenten trennen? Er kann nicht mehr auf dein Konto zugreifen.",
+      "revoked": "Agent getrennt",
+      "revokeFailed": "Agent konnte nicht getrennt werden"
+    },
+    "consent": {
+      "title": "KI-Agenten verbinden",
+      "subtitle": "Wähle, worauf dieser Agent in deinem Konto zugreifen darf. Du kannst diese Verbindung widerrufen. Sie gilt höchstens 30 Tage.",
+      "client": "{name} möchte sich mit deinem Trackarr-Konto verbinden.",
+      "access": "Angeforderter Zugriff",
+      "approve": "Zugriff erlauben",
+      "decline": "Ablehnen",
+      "invalid": "Diese Verbindungsanfrage ist nicht mehr gültig.",
+      "failed": "Diese Verbindungsanfrage konnte nicht abgeschlossen werden."
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Katalog durchsuchen",
+          "description": "Releases suchen und ihre öffentlichen Tracker-Details lesen."
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "Meine Uploads ansehen",
+          "description": "Den Status deiner veröffentlichten Releases lesen."
+        }
+      }
+    }
+  }
+}

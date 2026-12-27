@@ -1,0 +1,69 @@
+{
+  "mcp": {
+    "admin": {
+      "title": "Acceso MCP",
+      "description": "Permite que agentes aprobados se conecten con los permisos propios de cada miembro.",
+      "audience": {
+        "label": "Quién puede conectarse",
+        "description": "MCP permanece desactivado hasta que elijas una audiencia.",
+        "off": "Desactivado",
+        "staff": "Solo equipo",
+        "members": "Miembros y equipo"
+      },
+      "capabilities": {
+        "label": "Funciones disponibles",
+        "description": "Los miembros solo pueden autorizar las funciones activadas aquí."
+      },
+      "rateLimit": {
+        "label": "Límite de solicitudes MCP",
+        "description": "La cuota se aplica a cada cuenta y se comparte entre sus agentes. Es independiente de Torznab.",
+        "requests": "solicitudes",
+        "per": "por",
+        "seconds": "segundos"
+      },
+      "saved": "Ajustes MCP guardados",
+      "saveFailed": "No se pudieron guardar los ajustes MCP",
+      "unavailable": "Los ajustes MCP no están disponibles",
+      "needsConfiguration": "Configura el origen del servidor y los clientes OAuth para habilitar MCP.",
+      "conflict": "La configuración ha cambiado. Vuelve a cargarla antes de guardar."
+    },
+    "member": {
+      "title": "Agentes de IA",
+      "description": "Añade esta dirección a un agente compatible. Trackarr se abrirá para elegir sus accesos.",
+      "url": "Dirección del servidor MCP",
+      "connections": "Agentes conectados",
+      "empty": "No hay agentes conectados a tu cuenta.",
+      "unavailable": "El acceso MCP no está disponible para tu cuenta.",
+      "loadFailed": "No se pudieron cargar las conexiones de agentes",
+      "lastUsed": "Último uso {date}",
+      "revoke": "Desconectar",
+      "revokeConfirm": "¿Desconectar este agente? Ya no accederá a tu cuenta.",
+      "revoked": "Agente desconectado",
+      "revokeFailed": "No se pudo desconectar el agente"
+    },
+    "consent": {
+      "title": "Conectar un agente de IA",
+      "subtitle": "Elige a qué puede acceder este agente en tu cuenta. Puedes revocar esta conexión, que dura hasta 30 días.",
+      "client": "{name} solicita conectarse a tu cuenta de Trackarr.",
+      "access": "Acceso solicitado",
+      "approve": "Permitir acceso",
+      "decline": "Rechazar",
+      "invalid": "Esta solicitud de conexión ya no es válida.",
+      "failed": "No se pudo completar esta solicitud de conexión."
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Explorar el catálogo",
+          "description": "Buscar releases y leer sus detalles públicos en el tracker."
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "Ver mis envíos",
+          "description": "Leer el estado de las releases que has publicado."
+        }
+      }
+    }
+  }
+}

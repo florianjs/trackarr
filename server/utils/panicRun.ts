@@ -21,6 +21,8 @@ import {
   adminActions,
   uploads,
   torrentScreenshots,
+  mcpConnections,
+  mcpOAuthRecords,
 } from '../db/schema';
 import { encryptField, encryptJson, encryptList, encrypt, PANIC_LOCK_ID } from './panic';
 import { generateDataKey, sealDataKey } from './panicEnvelope';
@@ -406,6 +408,10 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
     // happened must not outlive the emergency. In the same transaction, so
     // that an encrypted site never keeps one. Publishing it again is a choice.
     await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY, tx);
+
+    // Agent grants and outstanding OAuth exchanges cannot survive a panic run.
+    await tx.delete(mcpConnections);
+    await tx.delete(mcpOAuthRecords);
 
     // A remote trigger works once: its token is spent with this run
     if (run.envelope) await tx.delete(panicRemote);

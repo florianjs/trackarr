@@ -1,0 +1,95 @@
+import { and, eq, gt, or, isNull, lt } from 'drizzle-orm';
+import type { H3Event } from 'h3';
+import { db, schema } from '../db';
+import { readAuthUser, type AuthUserState } from '../utils/adminAuth';
+import { getClientIP, rateLimit } from '../utils/rateLimit';
+import { staffNetwork } from '../utils/staffNetwork';
+import { isStaffTwoFactorRequired } from '../utils/settings';
+import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
+import { type McpScope, type McpSettings } from '../../shared/utils/mcp';
+import { readMcpSettings } from '../utils/mcpSettings';
+import { mcpConfig } from './config';
+import { getMcpProvider } from './provider';
+
+export function checkMcpHost(event: H3Event) {
+  const requestOrigin = getHeader(event, 'origin');
+  if (!mcpConfig || getHeader(event, 'host')?.toLowerCase() !== mcpConfig.host ||
+      (requestOrigin !== undefined && requestOrigin !== mcpConfig.origin)) {
+    throw createError({ statusCode: 403, message: 'MCP origin refused' });
+  }
+}
+
+export async function assertMcpUnlocked() {
+  const [state] = await db.select({ locked: schema.panicState.isEncrypted }).from(schema.panicState).limit(1);
+  if (state?.locked) throw createError({ statusCode: 423, message: 'MCP is unavailable while Trackarr is locked' });
+}
+
+export async function requireMcpAvailable(event: H3Event) {
+  if (!mcpConfig) throw createError({ statusCode: 404, message: 'MCP is unavailable' });
+  checkMcpHost(event);
+  const settings = await readMcpSettings();
+  if (settings.audience === 'off' || !settings.scopes.length) {
+    throw createError({ statusCode: 404, message: 'MCP is unavailable' });
+  }
+  await assertMcpUnlocked();
+  return { config: mcpConfig, settings };
+}
+
+export async function mayUseMcp(event: H3Event, user: AuthUserState | undefined, settings: McpSettings) {
+  if (!user || user.isBanned || user.paymentPending || user.ipHold ||
+      (user.reservedUntil ?? 0) > Date.now() ||
+      !staffNetwork.allows(user, getClientIP(event)) || settings.audience === 'off') return false;
+  return settings.audience === 'members' || (
+    (user.isModerator || user.isAdmin) &&
+    !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired())
+  );
+}
+
+/** Bound unauthenticated work by IP without adding MCP limit hits to Torznab
+ * or to the site's progressive blacklist. Authenticated calls have a separate
+ * configurable account quota. */
+export async function limitMcpEntry(event: H3Event, kind: 'transport' | 'oauth') {
+  try {
+    await rateLimit(event, { prefix: 'mcp:entry:' + kind, windowSec: 60, maxRequests: kind === 'transport' ? 600 : 60 });
+  } catch (error) {
+    const limit = error as { statusCode?: number; data?: { retryAfter?: number } };
+    if (limit.statusCode === 429) setHeader(event, 'Retry-After', limit.data?.retryAfter ?? 60);
+    throw error;
+  }
+}
+
+export function rejectMcpToken(event: H3Event, tokenPresented = false): never {
+  const challenge = mcpConfig
+    ? 'Bearer resource_metadata="' + mcpConfig.metadataUrl + '"' : 'Bearer';
+  setHeader(event, 'WWW-Authenticate', challenge + (tokenPresented ? ', error="invalid_token"' : ''));
+  throw createError({ statusCode: 401, message: 'MCP authorization required' });
+}
+
+export async function requireMcpConnection(event: H3Event, settings: McpSettings) {
+  const tokenValue = /^Bearer ([A-Za-z0-9._~-]{20,256})$/i.exec(getHeader(event, 'authorization') ?? '')?.[1];
+  if (!tokenValue) rejectMcpToken(event);
+  const token = await getMcpProvider().AccessToken.find(tokenValue);
+  if (!token?.isValid || !token.accountId || !token.grantId || !token.clientId ||
+      !mcpConfig || token.aud !== mcpConfig.resource) rejectMcpToken(event, true);
+
+  const { mcpConnections: table } = schema;
+  const [connection] = await db.select().from(table).where(and(
+    eq(table.id, token.grantId), eq(table.userId, token.accountId),
+    eq(table.clientId, token.clientId), gt(table.expiresAt, new Date()),
+  )).limit(1);
+  const user = connection && await readAuthUser(connection.userId);
+  if (!connection || connection.sessionVersion !== user?.sessionVersion ||
+      !await mayUseMcp(event, user, settings)) rejectMcpToken(event, true);
+  const granted = new Set(token.scope?.split(' ') ?? []);
+  const scopes = settings.scopes.filter((scope: McpScope) => granted.has(scope) && connection.scopes.includes(scope));
+  return { connection, scopes };
+}
+
+export async function recordMcpUse(id: string) {
+  const { mcpConnections: table } = schema;
+  const now = new Date();
+  await db.update(table).set({ lastUsedAt: now }).where(and(
+    eq(table.id, id),
+    or(isNull(table.lastUsedAt), lt(table.lastUsedAt, new Date(now.getTime() - 60000))),
+  ));
+}
