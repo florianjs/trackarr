@@ -25,7 +25,7 @@ export function guardedMigrations(names) {
 
 /** Fresh installs reach these hooks only after Drizzle creates their tables. */
 export async function applyAfterPushHooks(sql) {
-  for (const file of ['federation-hooks.sql', '0059_artwork_hold_on_removal.sql']) {
+  for (const file of ['federation-hooks.sql', '0059_artwork_hold_on_removal.sql', '0066_mcp_panic_cleanup.sql']) {
     await sql.unsafe(await readFile(join(MIGRATIONS_DIR, file), 'utf8'));
   }
 }
