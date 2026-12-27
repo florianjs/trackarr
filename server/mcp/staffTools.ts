@@ -9,7 +9,7 @@ import { mcpText, type InvokeMcpAction } from './actions';
 const view = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
-export function registerStaffTools(server: McpServer, hasScope: (scope: string) => boolean, invoke: InvokeMcpAction) {
+export function registerStaffTools(server: Pick<McpServer, 'registerTool'>, hasScope: (scope: string) => boolean, invoke: InvokeMcpAction) {
   if (hasScope('admin.tracker.read')) {
     server.registerTool('get_tracker_settings', {
       description: 'Read the tracker’s site configuration and public branding options as an administrator.',

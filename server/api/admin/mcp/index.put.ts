@@ -35,8 +35,10 @@ export default defineEventHandler(async event => {
       audience: next.audience,
       scopeCount: next.scopes.length,
       requestLimit: next.requestLimit,
+      writeLimit: next.writeLimit,
       windowSeconds: next.windowSeconds,
+      enableLogging: next.enableLogging,
     },
   });
-  return { settings: next, revision: mcpSettingsRevision(next), configured: !!mcpConfig };
+  return { settings: next, revision: mcpSettingsRevision(next), configured: !!mcpConfig, endpoint: mcpConfig?.resource ?? null };
 });

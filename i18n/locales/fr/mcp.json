@@ -17,15 +17,20 @@
       "rateLimit": {
         "label": "Limite des requêtes MCP",
         "description": "Le quota s’applique à chaque compte, tous ses agents confondus. Il est indépendant de Torznab.",
-        "requests": "requêtes",
+        "requests": "Requêtes totales",
         "per": "par",
-        "seconds": "secondes"
+        "seconds": "secondes",
+        "requestsDescription": "Toutes les connexions d’un compte partagent cette limite, lectures et écritures comprises.",
+        "writes": "Actions d’écriture",
+        "writesDescription": "Limite supplémentaire pour les actions qui modifient le tracker."
       },
       "needsConfiguration": "Configurez l’adresse et les clients OAuth du serveur pour rendre le MCP disponible.",
       "conflict": "Les réglages ont changé. Rechargez-les avant d’enregistrer.",
       "saved": "Réglages MCP enregistrés",
       "saveFailed": "Impossible d’enregistrer les réglages MCP",
-      "unavailable": "Les réglages MCP sont indisponibles"
+      "unavailable": "Les réglages MCP sont indisponibles",
+      "logging": "Journaliser les requêtes MCP",
+      "loggingDescription": "Conserve un journal limité des requêtes authentifiées pendant sept jours au maximum."
     },
     "member": {
       "title": "Agents IA",
@@ -165,6 +170,39 @@
       "moderation": "Modération",
       "administration": "Administration"
     },
-    "nav": "MCP"
+    "nav": "MCP",
+    "activity": {
+      "stats": "Statistiques MCP",
+      "accounts": "Comptes",
+      "journal": "Journal des requêtes",
+      "search": "Rechercher des comptes",
+      "find": "Rechercher",
+      "unavailable": "L’activité MCP est temporairement indisponible.",
+      "lastRequest": "Dernière requête",
+      "blocked": "Bloqué",
+      "unblock": "Débloquer",
+      "block": "Bloquer",
+      "noAccounts": "Aucun compte MCP ne correspond.",
+      "retention": "Le journal affiche jusqu’à 1 000 requêtes des sept derniers jours.",
+      "noLogs": "Le journal est vide. Activez la journalisation dans la configuration pour recueillir les prochaines requêtes.",
+      "date": "Date",
+      "client": "Client",
+      "operation": "Opération",
+      "result": "Résultat",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "confirmBlock": "Bloquer l’accès MCP de {name} ? Ses connexions existantes seront refusées.",
+      "confirmUnblock": "Rétablir l’accès MCP de {name} ?",
+      "kind": {
+        "read": "Lectures",
+        "write": "Écritures",
+        "other": "Autres requêtes"
+      },
+      "outcome": {
+        "ok": "Acceptée",
+        "error": "En échec",
+        "limited": "Quota atteint"
+      }
+    }
   }
 }

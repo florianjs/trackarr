@@ -42,7 +42,7 @@ const readAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldH
 /** Registers actions that preserve the Trackarr route handlers as the single
  * source of validation, rights, rate limiting, moderation and audit rules. */
 export function registerReleaseTools(
-  server: McpServer,
+  server: Pick<McpServer, 'registerTool'>,
   hasScope: (scope: string) => boolean,
   invoke: McpRouteInvoker,
 ) {

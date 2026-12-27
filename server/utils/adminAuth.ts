@@ -6,6 +6,7 @@ import { checkSession, type SessionCheck } from './sessionRules';
 import { isStaffTwoFactorRequired } from './settings';
 import { TWO_FACTOR_SETUP_REQUIRED, staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
 import { delegatedMembers } from './delegatedRequest';
+import { requireStaffNetwork } from './staffNetwork';
 
 export const authUserColumns = {
   reservedUntil: users.reservedUntil,
@@ -87,6 +88,7 @@ export async function requireAuthSession(
     if (!delegated) await clearUserSession(event);
     throw sessionRejection(check);
   }
+  if (delegated) requireStaffNetwork(dbUser, delegated.ip);
 
   if (dbUser.reservedUntil && dbUser.reservedUntil > Date.now()) throw createError({ statusCode: 423, message: 'Account reserved' });
 

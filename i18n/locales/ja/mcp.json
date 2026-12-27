@@ -17,15 +17,20 @@
       "rateLimit": {
         "label": "MCP リクエスト上限",
         "description": "この上限はアカウントごとに適用され、すべてのエージェントで共有されます。Torznab の上限とは別です。",
-        "requests": "リクエスト",
+        "requests": "総リクエスト数",
         "per": "ごと",
-        "seconds": "秒"
+        "seconds": "秒",
+        "requestsDescription": "同じアカウントの接続で共有する上限です。読み取りと書き込みが含まれます。",
+        "writes": "書き込み操作",
+        "writesDescription": "トラッカーを変更する操作に適用する追加の上限です。"
       },
       "saved": "MCP 設定を保存しました",
       "saveFailed": "MCP 設定を保存できませんでした",
       "unavailable": "MCP 設定は利用できません",
       "needsConfiguration": "MCP を利用するには、サーバーのアドレスと OAuth クライアントを設定してください。",
-      "conflict": "設定が変更されました。保存する前に再読み込みしてください。"
+      "conflict": "設定が変更されました。保存する前に再読み込みしてください。",
+      "logging": "MCP リクエストを記録する",
+      "loggingDescription": "認証済みリクエストを最大7日間、件数を制限して記録します。"
     },
     "member": {
       "title": "AI エージェント",
@@ -165,6 +170,39 @@
       "moderation": "モデレーション",
       "administration": "管理"
     },
-    "nav": "MCP"
+    "nav": "MCP",
+    "activity": {
+      "stats": "MCP の統計",
+      "accounts": "アカウント",
+      "journal": "リクエストログ",
+      "search": "アカウントを検索",
+      "find": "検索",
+      "unavailable": "MCP のアクティビティは一時的に利用できません。",
+      "lastRequest": "最後のリクエスト",
+      "blocked": "ブロック中",
+      "unblock": "ブロック解除",
+      "block": "ブロック",
+      "noAccounts": "該当する MCP アカウントがありません。",
+      "retention": "過去7日間のリクエストを最大1000件表示します。",
+      "noLogs": "ログは空です。新しいリクエストを記録するには設定でログを有効にしてください。",
+      "date": "日時",
+      "client": "クライアント",
+      "operation": "操作",
+      "result": "結果",
+      "previous": "前へ",
+      "next": "次へ",
+      "confirmBlock": "{name} の MCP アクセスをブロックしますか？既存の接続は拒否されます。",
+      "confirmUnblock": "{name} の MCP アクセスを復元しますか？",
+      "kind": {
+        "read": "読み取り",
+        "write": "書き込み",
+        "other": "その他のリクエスト"
+      },
+      "outcome": {
+        "ok": "受理",
+        "error": "失敗",
+        "limited": "上限に到達"
+      }
+    }
   }
 }

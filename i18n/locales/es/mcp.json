@@ -17,15 +17,20 @@
       "rateLimit": {
         "label": "Límite de solicitudes MCP",
         "description": "La cuota se aplica a cada cuenta y se comparte entre sus agentes. Es independiente de Torznab.",
-        "requests": "solicitudes",
+        "requests": "Solicitudes totales",
         "per": "por",
-        "seconds": "segundos"
+        "seconds": "segundos",
+        "requestsDescription": "Compartido por todas las conexiones de la cuenta, incluidas lecturas y escrituras.",
+        "writes": "Acciones de escritura",
+        "writesDescription": "Límite adicional para las acciones que modifican el tracker."
       },
       "saved": "Ajustes MCP guardados",
       "saveFailed": "No se pudieron guardar los ajustes MCP",
       "unavailable": "Los ajustes MCP no están disponibles",
       "needsConfiguration": "Configura el origen del servidor y los clientes OAuth para habilitar MCP.",
-      "conflict": "La configuración ha cambiado. Vuelve a cargarla antes de guardar."
+      "conflict": "La configuración ha cambiado. Vuelve a cargarla antes de guardar.",
+      "logging": "Registrar solicitudes MCP",
+      "loggingDescription": "Conserva un registro limitado de solicitudes autenticadas durante un máximo de siete días."
     },
     "member": {
       "title": "Agentes de IA",
@@ -165,6 +170,39 @@
       "moderation": "Moderación",
       "administration": "Administración"
     },
-    "nav": "MCP"
+    "nav": "MCP",
+    "activity": {
+      "stats": "Estadísticas de MCP",
+      "accounts": "Cuentas",
+      "journal": "Registro de solicitudes",
+      "search": "Buscar cuentas",
+      "find": "Buscar",
+      "unavailable": "La actividad de MCP no está disponible temporalmente.",
+      "lastRequest": "Última solicitud",
+      "blocked": "Bloqueado",
+      "unblock": "Desbloquear",
+      "block": "Bloquear",
+      "noAccounts": "No se encontraron cuentas MCP.",
+      "retention": "El registro muestra hasta 1000 solicitudes de los últimos siete días.",
+      "noLogs": "El registro está vacío. Activa el registro en la configuración para guardar nuevas solicitudes.",
+      "date": "Fecha",
+      "client": "Cliente",
+      "operation": "Operación",
+      "result": "Resultado",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "confirmBlock": "¿Bloquear el acceso MCP de {name}? Se denegarán las conexiones existentes.",
+      "confirmUnblock": "¿Restablecer el acceso MCP de {name}?",
+      "kind": {
+        "read": "Lecturas",
+        "write": "Escrituras",
+        "other": "Otras solicitudes"
+      },
+      "outcome": {
+        "ok": "Aceptada",
+        "error": "Fallida",
+        "limited": "Límite alcanzado"
+      }
+    }
   }
 }

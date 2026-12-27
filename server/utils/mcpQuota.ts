@@ -10,9 +10,9 @@ if count > tonumber(ARGV[1]) then return { 0, 0, ttl } end
 return { 1, tonumber(ARGV[1]) - count, ttl }
 `;
 
-function quotaKey(userId: string, windowSeconds: number, now: number) {
+function quotaKey(userId: string, windowSeconds: number, now: number, segment: 'tool' | 'write' = 'tool') {
   const window = Math.floor(now / (windowSeconds * 1000));
-  return `mcp:tool:${windowSeconds}:${window}:${userId}`;
+  return `mcp:${segment}:${windowSeconds}:${window}:${userId}`;
 }
 
 /**
@@ -24,9 +24,10 @@ export async function consumeMcpQuota(
   event: H3Event,
   userId: string,
   settings: Pick<McpSettings, 'requestLimit' | 'windowSeconds'>,
-  now = Date.now()
+  now = Date.now(),
+  segment: 'tool' | 'write' = 'tool',
 ): Promise<number> {
-  const key = quotaKey(userId, settings.windowSeconds, now);
+  const key = quotaKey(userId, settings.windowSeconds, now, segment);
   const windowMs = settings.windowSeconds * 1000;
   const secondsRemaining = Math.ceil((windowMs - now % windowMs) / 1000);
   let result: unknown;

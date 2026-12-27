@@ -17,15 +17,20 @@
       "rateLimit": {
         "label": "MCP-Anfragelimit",
         "description": "Das Limit gilt pro Konto und für alle seine Agenten zusammen. Es ist unabhängig von Torznab.",
-        "requests": "Anfragen",
+        "requests": "Alle Anfragen",
         "per": "pro",
-        "seconds": "Sekunden"
+        "seconds": "Sekunden",
+        "requestsDescription": "Alle Verbindungen eines Kontos teilen das Limit für Lese- und Schreibanfragen.",
+        "writes": "Schreibaktionen",
+        "writesDescription": "Zusätzliches Limit für Aktionen, die den Tracker ändern."
       },
       "saved": "MCP-Einstellungen gespeichert",
       "saveFailed": "MCP-Einstellungen konnten nicht gespeichert werden",
       "unavailable": "MCP-Einstellungen sind nicht verfügbar",
       "needsConfiguration": "Konfiguriere die Serveradresse und die OAuth-Clients, um MCP bereitzustellen.",
-      "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu."
+      "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu.",
+      "logging": "MCP-Anfragen protokollieren",
+      "loggingDescription": "Speichert authentifizierte Anfragen bis zu sieben Tage in einem begrenzten Protokoll."
     },
     "member": {
       "title": "KI-Agenten",
@@ -165,6 +170,39 @@
       "moderation": "Moderation",
       "administration": "Verwaltung"
     },
-    "nav": "MCP"
+    "nav": "MCP",
+    "activity": {
+      "stats": "MCP-Statistiken",
+      "accounts": "Konten",
+      "journal": "Anfrageprotokoll",
+      "search": "Konten suchen",
+      "find": "Suchen",
+      "unavailable": "Die MCP-Aktivität ist vorübergehend nicht verfügbar.",
+      "lastRequest": "Letzte Anfrage",
+      "blocked": "Gesperrt",
+      "unblock": "Entsperren",
+      "block": "Sperren",
+      "noAccounts": "Keine passenden MCP-Konten.",
+      "retention": "Das Protokoll zeigt bis zu 1.000 Anfragen der letzten sieben Tage.",
+      "noLogs": "Das Protokoll ist leer. Aktiviere die Protokollierung in der Konfiguration.",
+      "date": "Datum",
+      "client": "Client",
+      "operation": "Vorgang",
+      "result": "Ergebnis",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "confirmBlock": "MCP-Zugriff für {name} sperren? Bestehende Verbindungen werden abgewiesen.",
+      "confirmUnblock": "MCP-Zugriff für {name} wiederherstellen?",
+      "kind": {
+        "read": "Lesezugriffe",
+        "write": "Schreibzugriffe",
+        "other": "Andere Anfragen"
+      },
+      "outcome": {
+        "ok": "Angenommen",
+        "error": "Fehlgeschlagen",
+        "limited": "Limit erreicht"
+      }
+    }
   }
 }

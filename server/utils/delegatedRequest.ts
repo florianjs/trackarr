@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3';
 
 export interface DelegatedMember {
+  connectionId: string;
   session: {
     id: string;
     user: { id: string; username: string; isAdmin: boolean; isModerator: boolean; uploaded: number; downloaded: number };

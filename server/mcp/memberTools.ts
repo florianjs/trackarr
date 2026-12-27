@@ -21,7 +21,7 @@ const pageNumber = z.number().int().min(1).max(100).default(1);
 const message = z.string().trim().min(1).max(10000);
 
 export function registerMemberTools(
-  server: McpServer,
+  server: Pick<McpServer, 'registerTool'>,
   hasScope: (scope: string) => boolean,
   invoke: InvokeMcpAction,
   userId: string,
@@ -44,14 +44,7 @@ export function registerMemberTools(
     server.registerTool('edit_my_profile', {
       description: 'Update the connected member’s biography and profile visibility. Existing cosmetic selections are preserved.',
       inputSchema: z.strictObject({ bio: z.string().trim().max(300), privateProfile: z.boolean() }), annotations: write,
-    }, async ({ bio, privateProfile }) => {
-      const table = schema.memberPreferences;
-      const [current] = await db.select({ titleId: table.titleId, frameId: table.frameId })
-        .from(table).where(eq(table.userId, userId)).limit(1);
-      return mcpText(await invoke(updateProfile, {
-        method: 'PUT', body: { bio, privateProfile, titleId: current?.titleId ?? null, frameId: current?.frameId ?? null },
-      }));
-    });
+    }, async body => mcpText(await invoke(updateProfile, { method: 'PUT', body })));
   }
   if (hasScope('community.report')) {
     server.registerTool('report_content', {

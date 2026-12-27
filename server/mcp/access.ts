@@ -10,6 +10,8 @@ import { mcpScopesForRole, type McpScope, type McpSettings } from '../../shared/
 import { readMcpSettings } from '../utils/mcpSettings';
 import { mcpConfig } from './config';
 import { getMcpProvider } from './provider';
+import { isMcpAccountBlocked } from '../utils/mcpActivity';
+import { isDemoMode } from '../utils/demo';
 
 export function checkMcpHost(event: H3Event) {
   const requestOrigin = getHeader(event, 'origin');
@@ -46,6 +48,7 @@ export async function mayUseMcp(event: H3Event, user: AuthUserState | undefined,
 }
 
 export async function allowedMcpScopes(user: AuthUserState, scopes: readonly McpScope[]) {
+  if (isDemoMode()) scopes = scopes.filter(scope => !scope.startsWith('shoutbox.'));
   if ((!user.isAdmin && !user.isModerator) ||
       staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired())) {
     return mcpScopesForRole(scopes, 'member');
@@ -89,6 +92,9 @@ export async function requireMcpConnection(event: H3Event, settings: McpSettings
   const user = connection && await readAuthUser(connection.userId);
   if (!connection || !user || connection.sessionVersion !== user.sessionVersion ||
       !await mayUseMcp(event, user, settings)) rejectMcpToken(event, true);
+  if (await isMcpAccountBlocked(connection.userId)) {
+    throw createError({ statusCode: 403, message: 'MCP access is blocked for this account' });
+  }
   const granted = new Set(token.scope?.split(' ') ?? []);
   const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => granted.has(scope) && connection.scopes.includes(scope)));
   return { connection, scopes };

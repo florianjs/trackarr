@@ -16,7 +16,7 @@
       <AdminTorznabStats :stats="data?.stats" :loading="pending" />
       <AdminTorznabConfig :config="data?.config" :loading="pending" @update="handleConfigUpdate" />
     </div>
-    <AdminTorznabRateLimiting v-show="selected === 'limits'" :config="data?.config" :loading="pending" @update="handleConfigUpdate" />
+    <AdminTorznabRateLimiting v-show="selected === 'limits'" :config="data?.config" :loading="pending" :save-updates="handleConfigUpdate" />
     <AdminTorznabUsers v-if="selected === 'users'" />
     <AdminTorznabLogs v-if="selected === 'logs'" />
     <AdminTorznabBlacklist v-if="selected === 'blacklist'" />

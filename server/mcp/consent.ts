@@ -10,6 +10,7 @@ import { collectExpiredMcpOAuthRecords } from './adapter';
 import { allowedMcpScopes, mayUseMcp, requireMcpAvailable } from './access';
 import { MCP_CONNECTION_SECONDS, mcpRequestId } from './config';
 import { getMcpProvider } from './provider';
+import { isMcpAccountBlocked } from '../utils/mcpActivity';
 
 export const mcpConsentSchema = z.strictObject({
   request: mcpRequestId,
@@ -21,7 +22,7 @@ export async function inspectMcpConsent(event: H3Event, request: string) {
   const { config, settings } = await requireMcpAvailable(event);
   const session = await requireAuthSession(event);
   const user = event.context.authUser as AuthUserState;
-  if (!await mayUseMcp(event, user, settings)) {
+  if (!await mayUseMcp(event, user, settings) || await isMcpAccountBlocked(session.user.id)) {
     throw createError({ statusCode: 403, message: 'MCP access is unavailable for this account' });
   }
 

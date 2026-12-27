@@ -17,15 +17,20 @@
       "rateLimit": {
         "label": "Limite richieste MCP",
         "description": "Il limite vale per ogni account ed è condiviso da tutti i suoi agenti. È indipendente da Torznab.",
-        "requests": "richieste",
+        "requests": "Richieste totali",
         "per": "per",
-        "seconds": "secondi"
+        "seconds": "secondi",
+        "requestsDescription": "Limite condiviso dalle connessioni di un account per letture e scritture.",
+        "writes": "Azioni di scrittura",
+        "writesDescription": "Limite aggiuntivo per le azioni che modificano il tracker."
       },
       "saved": "Impostazioni MCP salvate",
       "saveFailed": "Impossibile salvare le impostazioni MCP",
       "unavailable": "Le impostazioni MCP non sono disponibili",
       "needsConfiguration": "Configura l’indirizzo del server e i client OAuth per rendere disponibile MCP.",
-      "conflict": "Le impostazioni sono cambiate. Ricaricale prima di salvare."
+      "conflict": "Le impostazioni sono cambiate. Ricaricale prima di salvare.",
+      "logging": "Registra le richieste MCP",
+      "loggingDescription": "Conserva un registro limitato delle richieste autenticate per un massimo di sette giorni."
     },
     "member": {
       "title": "Agenti IA",
@@ -165,6 +170,39 @@
       "moderation": "Moderazione",
       "administration": "Amministrazione"
     },
-    "nav": "MCP"
+    "nav": "MCP",
+    "activity": {
+      "stats": "Statistiche MCP",
+      "accounts": "Account",
+      "journal": "Registro delle richieste",
+      "search": "Cerca account",
+      "find": "Cerca",
+      "unavailable": "L’attività MCP non è temporaneamente disponibile.",
+      "lastRequest": "Ultima richiesta",
+      "blocked": "Bloccato",
+      "unblock": "Sblocca",
+      "block": "Blocca",
+      "noAccounts": "Nessun account MCP corrispondente.",
+      "retention": "Il registro mostra fino a 1000 richieste degli ultimi sette giorni.",
+      "noLogs": "Il registro è vuoto. Attiva la registrazione nelle impostazioni per salvare le nuove richieste.",
+      "date": "Data",
+      "client": "Client",
+      "operation": "Operazione",
+      "result": "Risultato",
+      "previous": "Precedente",
+      "next": "Successiva",
+      "confirmBlock": "Bloccare l’accesso MCP di {name}? Le connessioni esistenti saranno rifiutate.",
+      "confirmUnblock": "Ripristinare l’accesso MCP di {name}?",
+      "kind": {
+        "read": "Letture",
+        "write": "Scritture",
+        "other": "Altre richieste"
+      },
+      "outcome": {
+        "ok": "Accettata",
+        "error": "Non riuscita",
+        "limited": "Limite raggiunto"
+      }
+    }
   }
 }

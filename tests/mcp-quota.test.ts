@@ -40,4 +40,14 @@ describe('MCP quota', () => {
     const { consumeMcpQuota } = await import('../server/utils/mcpQuota');
     await expect(consumeMcpQuota(event, 'member', settings)).rejects.toMatchObject({ statusCode: 503 });
   });
+
+  it('charges writes to an independent ceiling without replacing the total budget', async () => {
+    redis.eval.mockResolvedValueOnce([1, 1, 22]).mockResolvedValueOnce([0, 0, 22]);
+    const { consumeMcpQuota } = await import('../server/utils/mcpQuota');
+    await expect(consumeMcpQuota(event, 'member', settings, 98_200)).resolves.toBe(1);
+    await expect(consumeMcpQuota(event, 'member', { ...settings, requestLimit: 1 }, 98_200, 'write'))
+      .rejects.toMatchObject({ statusCode: 429 });
+    expect(redis.eval).toHaveBeenNthCalledWith(1, expect.any(String), 1, 'mcp:tool:60:1:member', '2', '22');
+    expect(redis.eval).toHaveBeenNthCalledWith(2, expect.any(String), 1, 'mcp:write:60:1:member', '1', '22');
+  });
 });

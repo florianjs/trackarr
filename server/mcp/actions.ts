@@ -1,4 +1,5 @@
 import { createApp, toWebHandler, type H3Event } from 'h3';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { getClientIP } from '../utils/rateLimit';
@@ -14,6 +15,19 @@ export interface McpActionInput {
   staffScope?: string;
 }
 export type InvokeMcpAction = (handler: (event: H3Event) => unknown, input?: McpActionInput) => Promise<unknown>;
+type McpActionHooks = { beforeWrite: () => Promise<void>; onFailure: () => void };
+
+/** Use the annotations of the tools actually registered for this grant. A
+ * name from a request alone cannot declare its own budget or reach the log. */
+export function trackMcpTools(server: McpServer) {
+  const operations = new Map<string, 'read' | 'write'>();
+  const registerTool = ((name: string, config: { annotations?: { readOnlyHint?: boolean } }, ...args: unknown[]) => {
+    const tool = Reflect.apply(server.registerTool, server, [name, config, ...args]);
+    operations.set(name, config.annotations?.readOnlyHint === true ? 'read' : 'write');
+    return tool;
+  }) as McpServer['registerTool'];
+  return { tools: { registerTool }, operations };
+}
 
 /** Invoke a statically registered handler on a local H3 event. The tool has
  * no URL or header parameter. Site permissions, schemas, quotas and audit
@@ -22,6 +36,7 @@ export function createMcpActionInvoker(
   event: H3Event,
   connection: { id: string; userId: string; sessionVersion: number },
   hasScope: (scope: string) => boolean,
+  hooks: McpActionHooks,
 ): InvokeMcpAction {
   const ip = getClientIP(event);
   return async (handler, input = {}) => {
@@ -39,6 +54,7 @@ export function createMcpActionInvoker(
     const target = new URL('http://trackarr.internal/');
     for (const [name, value] of Object.entries(input.query ?? {})) target.searchParams.set(name, value);
     const method = input.method ?? 'GET';
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) await hooks.beforeWrite();
     const headers = new Headers();
     let body: BodyInit | undefined;
     if (input.body instanceof FormData) {
@@ -55,6 +71,7 @@ export function createMcpActionInvoker(
     const app = createApp();
     app.use(actionEvent => {
       delegatedMembers.set(actionEvent, {
+        connectionId: connection.id,
         ip, role,
         session: {
           id: 'mcp:' + connection.id,
@@ -68,6 +85,7 @@ export function createMcpActionInvoker(
     });
     const response = await toWebHandler(app)(new Request(target, { method, headers, body }));
     if (!response.ok) {
+      hooks.onFailure();
       const error = await response.json().catch(() => null) as { message?: string } | null;
       throw createError({
         statusCode: response.status,

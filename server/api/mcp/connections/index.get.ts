@@ -4,13 +4,14 @@ import { mayUseMcp } from '../../../mcp/access';
 import { mcpConfig } from '../../../mcp/config';
 import { requireAuthSession, type AuthUserState } from '../../../utils/adminAuth';
 import { readMcpSettings } from '../../../utils/mcpSettings';
+import { isMcpAccountBlocked } from '../../../utils/mcpActivity';
 
 export default defineEventHandler(async event => {
   const session = await requireAuthSession(event);
   const { mcpConnections: table } = schema;
   const settings = await readMcpSettings();
   const available = !!mcpConfig && settings.scopes.length > 0 &&
-    await mayUseMcp(event, event.context.authUser as AuthUserState, settings);
+    await mayUseMcp(event, event.context.authUser as AuthUserState, settings) && !await isMcpAccountBlocked(session.user.id);
   const rows = await db.select({
     id: table.id, clientId: table.clientId, scopes: table.scopes,
     createdAt: table.createdAt, lastUsedAt: table.lastUsedAt,

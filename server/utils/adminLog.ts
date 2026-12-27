@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import type { H3Event } from 'h3';
+import { delegatedMembers } from './delegatedRequest';
 import { db, schema } from '../db';
 import { getClientIPOptions, resolveClientIP } from './clientIp';
 import { hashIP } from './crypto';
@@ -237,7 +238,7 @@ function requestIpHash(event: H3Event | null | undefined): string | null {
   try {
     const req = event?.node?.req;
     if (!req) return null;
-    const ip = resolveClientIP(
+    const ip = (event && delegatedMembers.get(event)?.ip) ?? resolveClientIP(
       { remoteAddress: req.socket?.remoteAddress, headers: req.headers ?? {} },
       getClientIPOptions()
     );
@@ -257,7 +258,12 @@ export async function logAdminAction(
   entry: AdminLogEntry
 ): Promise<void> {
   try {
-    await db.insert(schema.adminActions).values(buildAdminLogRow(actor, entry, requestIpHash(event)));
+    const delegated = event && delegatedMembers.get(event);
+    const action = delegated ? {
+      ...entry,
+      metadata: { ...entry.metadata, mcpConnectionId: delegated.connectionId },
+    } : entry;
+    await db.insert(schema.adminActions).values(buildAdminLogRow(actor, action, requestIpHash(event)));
   } catch (err) {
     console.error(`[Audit] Action "${entry.action}" was not recorded:`, (err as Error).message);
   }

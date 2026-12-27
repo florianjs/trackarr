@@ -4,6 +4,7 @@
  */
 
 import { equippedStyles } from './cosmetics';
+import { isDemoMode } from './demo';
 import { memberStyles } from './trophies';
 import { canViewProfileSection } from './profilePrivacy';
 import type { H3Event } from 'h3';
@@ -29,7 +30,7 @@ export const SHOUT_PAGE_SIZE = 50;
 
 /** Disabled shoutbox: members get a 404, as if it did not exist */
 export async function requireShoutboxEnabled(): Promise<void> {
-  if (!(await isShoutboxEnabled())) {
+  if (isDemoMode() || !(await isShoutboxEnabled())) {
     throw createError({ statusCode: 404, message: 'Shoutbox is disabled' });
   }
 }

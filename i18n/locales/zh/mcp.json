@@ -17,15 +17,20 @@
       "rateLimit": {
         "label": "MCP 请求限制",
         "description": "同一账户的所有智能体共享此限额。此限额独立于 Torznab。",
-        "requests": "请求",
+        "requests": "请求总数",
         "per": "每",
-        "seconds": "秒"
+        "seconds": "秒",
+        "requestsDescription": "同一账户的所有连接共享此限额，包括读取和写入。",
+        "writes": "写入操作",
+        "writesDescription": "用于修改站点的操作还受此限额约束。"
       },
       "saved": "MCP 设置已保存",
       "saveFailed": "无法保存 MCP 设置",
       "unavailable": "MCP 设置不可用",
       "needsConfiguration": "请配置服务器地址和 OAuth 客户端以启用 MCP。",
-      "conflict": "设置已更改。请重新加载后再保存。"
+      "conflict": "设置已更改。请重新加载后再保存。",
+      "logging": "记录 MCP 请求",
+      "loggingDescription": "身份验证后的请求最多保留七天，日志条数有限。"
     },
     "member": {
       "title": "AI 代理",
@@ -165,6 +170,39 @@
       "moderation": "审核",
       "administration": "管理"
     },
-    "nav": "MCP"
+    "nav": "MCP",
+    "activity": {
+      "stats": "MCP 统计",
+      "accounts": "账户",
+      "journal": "请求日志",
+      "search": "搜索账户",
+      "find": "搜索",
+      "unavailable": "MCP 活动暂时不可用。",
+      "lastRequest": "最后一次请求",
+      "blocked": "已阻止",
+      "unblock": "解除阻止",
+      "block": "阻止",
+      "noAccounts": "未找到匹配的 MCP 账户。",
+      "retention": "日志显示最近七天内的最多 1000 条请求。",
+      "noLogs": "日志为空。请在配置中启用日志记录以保存新请求。",
+      "date": "日期",
+      "client": "客户端",
+      "operation": "操作",
+      "result": "结果",
+      "previous": "上一页",
+      "next": "下一页",
+      "confirmBlock": "阻止 {name} 的 MCP 访问吗？现有连接将被拒绝。",
+      "confirmUnblock": "恢复 {name} 的 MCP 访问吗？",
+      "kind": {
+        "read": "读取",
+        "write": "写入",
+        "other": "其他请求"
+      },
+      "outcome": {
+        "ok": "已接受",
+        "error": "失败",
+        "limited": "已达到限额"
+      }
+    }
   }
 }

@@ -31,7 +31,9 @@ export const DEFAULT_MCP_SETTINGS = {
   audience: 'off',
   scopes: ['catalog.read', 'uploads.read'],
   requestLimit: 60,
+  writeLimit: 20,
   windowSeconds: 60,
+  enableLogging: false,
 } as const satisfies McpSettings;
 
 export const mcpSettingsSchema = z.strictObject({
@@ -41,11 +43,13 @@ export const mcpSettingsSchema = z.strictObject({
     'Scopes must be unique'
   ),
   requestLimit: z.number().int().min(1).max(1000),
+  writeLimit: z.number().int().min(1).max(500).default(20),
   windowSeconds: z.number().int().min(10).max(3600),
+  enableLogging: z.boolean().default(false),
 });
 
 export type McpSettings = z.infer<typeof mcpSettingsSchema>;
-export type McpSettingsView = { settings: McpSettings; revision: string; configured: boolean };
+export type McpSettingsView = { settings: McpSettings; revision: string; configured: boolean; endpoint: string | null };
 
 export function parseMcpSettings(raw: string | null): McpSettings {
   if (raw) {

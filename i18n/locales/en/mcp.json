@@ -17,15 +17,20 @@
       "rateLimit": {
         "label": "MCP request limit",
         "description": "Each account shares this limit across its agents. The Torznab quota is separate.",
-        "requests": "requests",
+        "requests": "Total requests",
         "per": "per",
-        "seconds": "seconds"
+        "seconds": "seconds",
+        "requestsDescription": "Shared by a member’s connections, including reads and writes.",
+        "writes": "Write actions",
+        "writesDescription": "Additional limit on actions that change the tracker."
       },
       "saved": "MCP settings saved",
       "saveFailed": "Could not save MCP settings",
       "unavailable": "MCP settings are unavailable",
       "needsConfiguration": "Configure the server origin and OAuth clients to make MCP available.",
-      "conflict": "The settings changed. Reload them before saving."
+      "conflict": "The settings changed. Reload them before saving.",
+      "logging": "Log MCP requests",
+      "loggingDescription": "Keep a bounded log of authenticated requests for up to 7 days."
     },
     "member": {
       "title": "AI agents",
@@ -165,6 +170,39 @@
       "moderation": "Moderation",
       "administration": "Administration"
     },
-    "nav": "MCP"
+    "nav": "MCP",
+    "activity": {
+      "stats": "MCP statistics",
+      "accounts": "Accounts",
+      "journal": "Request log",
+      "search": "Search accounts",
+      "find": "Search",
+      "unavailable": "MCP activity is temporarily unavailable.",
+      "lastRequest": "Last request",
+      "blocked": "Blocked",
+      "unblock": "Unblock",
+      "block": "Block",
+      "noAccounts": "No MCP accounts match.",
+      "retention": "The log shows up to 1,000 requests from the last 7 days.",
+      "noLogs": "The log is empty. Enable request logging in configuration to collect new entries.",
+      "date": "Date",
+      "client": "Client",
+      "operation": "Operation",
+      "result": "Result",
+      "previous": "Previous",
+      "next": "Next",
+      "confirmBlock": "Block MCP access for {name}? Existing connections will be denied.",
+      "confirmUnblock": "Restore MCP access for {name}?",
+      "kind": {
+        "read": "Reads",
+        "write": "Writes",
+        "other": "Other requests"
+      },
+      "outcome": {
+        "ok": "Accepted",
+        "error": "Failed",
+        "limited": "Rate limit reached"
+      }
+    }
   }
 }

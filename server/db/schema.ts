@@ -678,6 +678,14 @@ export const mcpConnections = pgTable('mcp_connections', {
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
 }, table => [index('mcp_connections_owner_idx').on(table.userId, table.expiresAt)]);
 
+/** Administrator-held MCP suspension. The user keeps their account and can
+ * still use the site. MCP checks this row before every tool call. */
+export const mcpBlockedAccounts = pgTable('mcp_blocked_accounts', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  blockedAt: timestamp('blocked_at', { withTimezone: true }).defaultNow().notNull(),
+  blockedBy: text('blocked_by').references(() => users.id, { onDelete: 'set null' }),
+});
+
 // ============================================================================
 // Panic State (Emergency database encryption status)
 // ============================================================================

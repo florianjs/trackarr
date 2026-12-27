@@ -6,6 +6,12 @@ export const torznabAdminTabs = [
   { id: 'blacklist', label: 'admin.torznabBlacklist.title', icon: 'ph:prohibit' },
 ] as const;
 
+export const mcpAdminTabs = [
+  { id: 'config', label: 'mcp.admin.title', icon: 'ph:gear' },
+  { id: 'limits', label: 'mcp.admin.rateLimit.label', icon: 'ph:speedometer' },
+  { id: 'accounts', label: 'mcp.activity.accounts', icon: 'ph:users' },
+  { id: 'logs', label: 'mcp.activity.journal', icon: 'ph:list-bullets' },
+] as const;
 
 // The sidebar, page headings and command palette share the same destinations.
 export function useAdminNavigation() {
@@ -80,9 +86,9 @@ export function useAdminNavigation() {
       section('texts', 'appearance.tabs.texts', 'translate'),
     ],
     '/admin/integrations': [
+      section('torznab', 'admin.nav.torznab.label', 'plugs', ['admin.torznabConfig.title', 'admin.torznabRateLimit.title', 'admin.torznabUsers.title']),
       section('metadata', 'enrichment.metadata.title', 'database', ['enrichment.tmdb.title', 'enrichment.posters', 'enrichment.banners', 'enrichment.rateLimit']),
       section('mcp', 'mcp.nav', 'robot', ['mcp.admin.audience.label', 'mcp.admin.capabilities.label', 'mcp.admin.rateLimit.label']),
-      section('torznab', 'admin.nav.torznab.label', 'plugs', ['admin.torznabConfig.title', 'admin.torznabRateLimit.title', 'admin.torznabUsers.title']),
     ],
   };
   const tabs = computed(() => sections[current.value?.to ?? ''] ?? []);
@@ -104,6 +110,11 @@ export function useAdminNavigation() {
       const to = item.to + '?section=torznab&tab=' + tab.id;
       return { key: to, to, label: t(tab.label), icon: tab.icon, meta: t('admin.nav.torznab.label'),
         keywords: ['Torznab', tab.id, t(tab.label)].join(' ') };
+    }) : []),
+    ...(item.to === '/admin/integrations' ? mcpAdminTabs.map(tab => {
+      const to = item.to + '?section=mcp&tab=' + tab.id;
+      return { key: to, to, label: t(tab.label), icon: tab.icon, meta: t('mcp.nav'),
+        keywords: ['MCP', tab.id, t(tab.label)].join(' ') };
     }) : []),
   ]));
   return { active, groups, current, tabs, selected, destinations };

@@ -44,7 +44,7 @@ const mutation = { readOnlyHint: false, destructiveHint: false, openWorldHint: f
  * role checks, content filtering, rate limiting and audit behaviour.
  */
 export function registerForumTools(
-  server: McpServer,
+  server: Pick<McpServer, 'registerTool'>,
   hasScope: (scope: string) => boolean,
   invoke: Invoke,
 ) {

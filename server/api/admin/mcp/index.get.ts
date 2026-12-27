@@ -6,5 +6,5 @@ import { mcpConfig } from '../../../mcp/config';
 export default defineEventHandler(async event => {
   await requireAdminSession(event);
   const settings = await readMcpSettings();
-  return { settings, revision: mcpSettingsRevision(settings), configured: !!mcpConfig };
+  return { settings, revision: mcpSettingsRevision(settings), configured: !!mcpConfig, endpoint: mcpConfig?.resource ?? null };
 });
