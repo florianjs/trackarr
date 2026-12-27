@@ -45,7 +45,7 @@
             <button
               v-if="canEditTopic"
               type="button"
-              class="p-1 rounded text-text-muted hover:text-text-primary"
+              class="tap [@media(pointer:coarse)]:-mx-2 align-middle p-1 rounded text-text-muted hover:text-text-primary"
               :title="t('forum.topic.editTopic')"
               :aria-label="t('forum.topic.editTopic')"
               @click="startTopicEdit"

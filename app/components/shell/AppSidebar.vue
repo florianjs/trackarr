@@ -2,7 +2,7 @@
   <!-- Mobile backdrop -->
   <div
     v-if="open"
-    class="fixed inset-0 z-40 bg-scrim/50 lg:hidden"
+    class="fixed inset-0 z-40 bg-scrim/50 touch-none lg:hidden"
     aria-hidden="true"
     @click="emit('close')"
   />
@@ -52,7 +52,7 @@
       </button>
       <button
         type="button"
-        class="ms-auto p-1.5 rounded btn-ghost lg:hidden"
+        class="tap ms-auto p-1.5 rounded btn-ghost lg:hidden"
         :aria-label="t('shell.menu.close')"
         @click="emit('close')"
       >
@@ -61,10 +61,10 @@
     </div>
 
     <!-- Navigation -->
-    <nav class="flex-1 overflow-y-auto px-2 py-3 space-y-5">
+    <nav class="flex-1 overflow-y-auto overscroll-contain px-2 py-3 space-y-5">
       <div v-for="group in visibleGroups" :key="group.id">
         <p v-if="group.text" class="px-2 mb-1 text-xs text-text-muted">{{ group.text }}</p>
-        <ul :class="admin ? undefined : 'space-y-1.5'">
+        <ul :class="admin ? undefined : 'space-y-1.5 [@media(pointer:coarse)]:space-y-0'">
           <li v-for="item in group.items" :key="item.id" :data-edit="preview ? 'nav:' + item.id : undefined">
             <ShellMenuLink
               :item="item"
@@ -169,6 +169,7 @@ function isActive(item: MenuItem): boolean {
   .compact .unread { position:absolute; top:0; inset-inline-end:0; min-width:15px; height:15px; padding:0 3px; font-size:10px }
 }
 
+@media(pointer:coarse) and (max-width:1023px) { nav li a { min-height:44px } }
 .admin-sidebar .brand { height:66px; padding-inline:13px }
 .admin-mark { color:var(--site-tone); font-size:26px; display:flex }
 .admin-label { color:var(--site-tone); background:rgb(var(--free)/.1); padding:3px 7px; border-radius:6px; font-size:12px; line-height:1.4; font-weight:600 }

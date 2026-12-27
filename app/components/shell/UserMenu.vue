@@ -46,7 +46,7 @@
             <code class="num text-xs text-text-secondary truncate flex-1">{{ passkey ?? '…' }}</code>
             <button
               type="button"
-              class="p-1 rounded btn-ghost shrink-0"
+              class="tap p-1 rounded btn-ghost shrink-0"
               :disabled="!passkey"
               :title="copied ? t('shell.user.copied') : t('shell.user.copy')"
               :aria-label="t('shell.user.copy')"

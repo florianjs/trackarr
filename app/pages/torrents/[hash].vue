@@ -169,7 +169,7 @@
                 <button
                   v-if="comment.author"
                   type="button"
-                  class="ms-auto p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                  class="tap ms-auto p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                   :title="t('replies.replyTo', { name: comment.author.username })"
                   :aria-label="t('replies.replyTo', { name: comment.author.username })"
                   @click="startReply(comment.id, comment.author.username)"
@@ -179,7 +179,7 @@
                 <button
                   v-if="canEditComment(comment)"
                   type="button"
-                  class="p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  class="tap p-1 rounded text-text-muted hover:text-text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                   :title="t('common.edit')"
                   :aria-label="t('common.edit')"
                   @click="startCommentEdit(comment)"
@@ -189,7 +189,7 @@
                 <button
                   v-if="canDeleteComment(comment)"
                   type="button"
-                  class="p-1 rounded text-text-muted hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  class="tap p-1 rounded text-text-muted hover:text-danger opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                   :title="t('common.delete')"
                   :aria-label="t('common.delete')"
                   @click="deleteComment(comment.id)"
@@ -242,7 +242,7 @@
               <dt class="text-xs text-text-muted">{{ t('torrents.detail.infoHash') }}</dt>
               <dd class="flex items-center gap-2 mt-0.5">
                 <code class="num text-xs text-text-secondary break-all">{{ torrent.infoHash }}</code>
-                <button type="button" class="p-1 rounded btn-ghost shrink-0" :title="copied ? t('shell.user.copied') : t('torrents.detail.copyHash')" :aria-label="t('torrents.detail.copyHash')" @click="copyHash">
+                <button type="button" class="tap p-1 rounded btn-ghost shrink-0" :title="copied ? t('shell.user.copied') : t('torrents.detail.copyHash')" :aria-label="t('torrents.detail.copyHash')" @click="copyHash">
                   <Icon :name="copied ? 'ph:check' : 'ph:copy'" class="block text-sm" />
                 </button>
               </dd>

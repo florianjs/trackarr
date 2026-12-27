@@ -93,7 +93,7 @@
           <button
             v-if="thread.other"
             type="button"
-            class="p-1.5 rounded btn-ghost"
+            class="tap p-1.5 rounded btn-ghost"
             :title="thread.iBlocked ? t('messages.unblock') : t('messages.block')"
             :aria-label="thread.iBlocked ? t('messages.unblock') : t('messages.block')"
             @click="toggleBlock"
@@ -102,7 +102,7 @@
           </button>
           <button
             type="button"
-            class="p-1.5 rounded btn-ghost"
+            class="tap p-1.5 rounded btn-ghost"
             :title="t('messages.hide')"
             :aria-label="t('messages.hide')"
             @click="hideConversation"

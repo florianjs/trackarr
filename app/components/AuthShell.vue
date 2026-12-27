@@ -90,7 +90,7 @@ if (!props.contained) {
 // Props let the admin page preview a design before saving it
 const layout = computed(() => props.layout ?? appearance.value.login.layout);
 const image = computed(() => (props.image !== undefined ? props.image : appearance.value.login.image));
-const frame = computed(() => ['auth-shell', props.contained ? 'h-full' : 'min-h-screen']);
+const frame = computed(() => (props.contained ? 'h-full' : 'min-h-screen'));
 // Rendered with v-html: branding fields are sanitized rich text from the
 // server; the translated fallback is plain text an admin can override, so
 // it is escaped
@@ -99,12 +99,3 @@ const escapeHtml = (text: string) =>
 const title = computed(() => branding.value?.authTitle || branding.value?.siteName || 'TRACKARR');
 const subtitle = computed(() => branding.value?.authSubtitle || escapeHtml(t('auth.defaultSubtitle')));
 </script>
-
-<style scoped>
-@media (pointer: coarse) {
-  /* iOS Safari zooms when a smaller text field receives focus. */
-  .auth-shell :deep(input:where([type='text'], [type='email'], [type='password'], [type='tel'])) {
-    font-size: max(16px, 1rem);
-  }
-}
-</style>

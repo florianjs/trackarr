@@ -17,7 +17,7 @@
     >
       <button
         type="button"
-        class="p-1.5 -ms-1.5 rounded btn-ghost lg:hidden"
+        class="tap p-1.5 -ms-1.5 rounded btn-ghost lg:hidden"
         :aria-label="t('shell.menu.open')"
         :aria-controls="preview ? 'preview-sidebar' : 'app-sidebar'"
         :aria-expanded="sidebarOpen"

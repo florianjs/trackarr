@@ -385,4 +385,7 @@ onBeforeUnmount(() => {
 .wysiwyg-content .ProseMirror s {
   text-decoration: line-through;
 }
+@media (pointer: coarse) {
+  .toolbar-btn { min-width: 36px; min-height: 36px; }
+}
 </style>
