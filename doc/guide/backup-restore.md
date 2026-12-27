@@ -193,29 +193,44 @@ A standalone restore starts every service again and applies the new secrets. If 
 The scripts only wrap these commands. The service is called `postgres`, every command needs the production compose file, and `-T` is required as soon as the output is piped:
 
 ```bash
-cd /opt/trackarr
+(
+  set -euo pipefail
+  umask 077
+  cd /opt/trackarr
+  backup=/var/backups/trackarr/manual.sql.gz
+  partial=$(mktemp "$backup.XXXXXX")
+  trap 'rm -f -- "$partial"' EXIT
 
-# Backup (write the file outside /opt/trackarr)
-docker compose -f docker-compose.prod.yml exec -T postgres \
-  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump --no-owner --no-privileges \
-     --exclude-table-data=public.mcp_oauth_records --exclude-table-data=public.mcp_connections \
-     --exclude-table-data=public.mcp_activity_logs --exclude-table-data=public.mcp_activity_stats \
-     -U "$POSTGRES_USER" "$POSTGRES_DB"' \
-  | gzip > /var/backups/trackarr/manual.sql.gz
+  docker compose -f docker-compose.prod.yml exec -T postgres \
+    sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump --no-owner --no-privileges \
+       --exclude-table-data=public.mcp_oauth_records --exclude-table-data=public.mcp_connections \
+       --exclude-table-data=public.mcp_activity_logs --exclude-table-data=public.mcp_activity_stats \
+       -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+    | gzip > "$partial"
+  mv -- "$partial" "$backup"
+)
 ```
 
-For a standalone installation, run the restore block together in Bash. If the import, REST reset or ownership transfer fails, keep the app and tracker stopped until the restore succeeds.
+For a standalone installation, take a safety backup and run the entire restore block in Bash. It checks the archive and tests the import in a scratch database before stopping Trackarr. If the import, REST reset or ownership transfer fails, keep the app and tracker stopped until the restore succeeds.
 
 ```bash
 (
   set -euo pipefail
   cd /opt/trackarr
-  gzip -t /var/backups/trackarr/manual.sql.gz
+  backup=/var/backups/trackarr/manual.sql.gz
+  gzip -t "$backup"
+  sql_bytes=$(gzip -cd "$backup" | wc -c)
+  if (( sql_bytes == 0 )); then
+    printf '%s\n' "The backup contains no SQL. The database was not changed." >&2
+    exit 1
+  fi
+  sudo ./scripts/restore.sh --verify "$backup"
+
   docker compose -f docker-compose.prod.yml stop app tracker
   docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
     'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres \
        -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
-  gunzip -c /var/backups/trackarr/manual.sql.gz \
+  gunzip -c "$backup" \
     | docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
     'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -1 -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
   # Clear REST connections and activity before bringing the app back.
