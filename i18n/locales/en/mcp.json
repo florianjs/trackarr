@@ -44,26 +44,127 @@
     "consent": {
       "title": "Connect an AI agent",
       "subtitle": "Choose what this agent can access on your account. You can revoke this connection, which lasts up to 30 days.",
-      "client": "{name} is asking to connect to your Trackarr account.",
+      "client": "{name} requests access to your account on {site}.",
       "access": "Requested access",
       "approve": "Allow access",
       "decline": "Decline",
       "invalid": "This connection request is no longer valid.",
-      "failed": "Could not finish this connection request."
+      "failed": "Could not finish this connection request.",
+      "unavailable": "None of the requested permissions is available for this account."
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "Browse the catalogue",
           "description": "Search releases and read their public tracker details."
+        },
+        "comment": {
+          "label": "Comment on releases"
+        },
+        "download": {
+          "label": "Open tracker download links"
         }
       },
       "uploads": {
         "read": {
           "label": "View my uploads",
           "description": "Read the state of releases you have uploaded."
+        },
+        "create": {
+          "label": "Publish a release"
+        },
+        "edit": {
+          "label": "Edit my releases"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Read my watchlist"
+        },
+        "write": {
+          "label": "Edit my watchlist"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Read the forum"
+        },
+        "topic": {
+          "create": {
+            "label": "Create a forum topic"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Reply in the forum"
+          }
+        },
+        "edit": {
+          "label": "Edit my forum posts"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Report content"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Read my private messages"
+        },
+        "send": {
+          "label": "Send private messages"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Read the shoutbox"
+        },
+        "write": {
+          "label": "Post in the shoutbox"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Read my profile"
+        },
+        "edit": {
+          "label": "Edit my profile"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Moderate the forum"
+        },
+        "releases": {
+          "label": "Moderate releases"
+        },
+        "reports": {
+          "label": "Handle reports"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Manage forum categories"
+        },
+        "tracker": {
+          "read": {
+            "label": "Read tracker settings"
+          },
+          "write": {
+            "label": "Edit tracker content"
+          }
         }
       }
-    }
+    },
+    "groups": {
+      "releases": "Releases and watchlist",
+      "community": "Forum and reports",
+      "messages": "Messaging and shoutbox",
+      "account": "My account",
+      "moderation": "Moderation",
+      "administration": "Administration"
+    },
+    "nav": "MCP"
   }
 }

@@ -44,26 +44,127 @@
     "consent": {
       "title": "Conectar un agente de IA",
       "subtitle": "Elige a qué puede acceder este agente en tu cuenta. Puedes revocar esta conexión, que dura hasta 30 días.",
-      "client": "{name} solicita conectarse a tu cuenta de Trackarr.",
+      "client": "{name} solicita acceso a tu cuenta en {site}.",
       "access": "Acceso solicitado",
       "approve": "Permitir acceso",
       "decline": "Rechazar",
       "invalid": "Esta solicitud de conexión ya no es válida.",
-      "failed": "No se pudo completar esta solicitud de conexión."
+      "failed": "No se pudo completar esta solicitud de conexión.",
+      "unavailable": "Ninguno de los permisos solicitados está disponible para esta cuenta."
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "Explorar el catálogo",
           "description": "Buscar releases y leer sus detalles públicos en el tracker."
+        },
+        "comment": {
+          "label": "Comentar las releases"
+        },
+        "download": {
+          "label": "Abrir enlaces de descarga"
         }
       },
       "uploads": {
         "read": {
           "label": "Ver mis envíos",
           "description": "Leer el estado de las releases que has publicado."
+        },
+        "create": {
+          "label": "Publicar una release"
+        },
+        "edit": {
+          "label": "Editar mis releases"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Consultar mi lista de seguimiento"
+        },
+        "write": {
+          "label": "Editar mi lista de seguimiento"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Leer el foro"
+        },
+        "topic": {
+          "create": {
+            "label": "Crear un tema"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Responder en el foro"
+          }
+        },
+        "edit": {
+          "label": "Editar mis publicaciones del foro"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Denunciar contenido"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Leer mis mensajes privados"
+        },
+        "send": {
+          "label": "Enviar mensajes privados"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Leer el chat"
+        },
+        "write": {
+          "label": "Publicar en el chat"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Consultar mi perfil"
+        },
+        "edit": {
+          "label": "Editar mi perfil"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Moderar el foro"
+        },
+        "releases": {
+          "label": "Moderar releases"
+        },
+        "reports": {
+          "label": "Gestionar denuncias"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Gestionar categorías del foro"
+        },
+        "tracker": {
+          "read": {
+            "label": "Consultar la configuración del tracker"
+          },
+          "write": {
+            "label": "Editar los textos del tracker"
+          }
         }
       }
-    }
+    },
+    "groups": {
+      "releases": "Releases y seguimiento",
+      "community": "Foro y denuncias",
+      "messages": "Mensajería y chat",
+      "account": "Mi cuenta",
+      "moderation": "Moderación",
+      "administration": "Administración"
+    },
+    "nav": "MCP"
   }
 }

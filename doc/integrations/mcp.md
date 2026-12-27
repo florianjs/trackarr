@@ -1,6 +1,6 @@
 # MCP integration
 
-MCP is an optional, read-only interface for agents. The tracker administrator enables it under **Administration → Integrations → MCP access**. Members can use **Integrations → AI agents** to copy the endpoint and manage their connections.
+MCP is an optional interface for agents. The tracker administrator enables it under **Administration → Integrations → MCP**. Members can use **Integrations → AI agents** to copy the endpoint and manage their connections.
 
 ## Configure the server
 
@@ -29,7 +29,9 @@ Add the Trackarr address ending in `/mcp` to the agent and use its pre-registere
 ## Permissions and limits
 
 - **Browse the catalogue** lets an agent search and open approved, active releases. **View my uploads** also includes the member's own active releases awaiting approval.
+- Separate permissions cover release uploads, edits, comments and watchlists, the forum, private messages, shoutbox, profile, moderation and selected tracker settings. The tracker administrator enables the available permissions and the member chooses which ones to grant to each client. Publishing, sending and editing capabilities are optional.
+- Each action calls the relevant Trackarr handler, including its normal account, role, content and ownership checks. Tools which act as a member retain that level of access even for a staff account. Moderation and administration each require an eligible role and the relevant grant on the connection.
 - The administrator can restrict access to staff or allow members and staff. Staff restrictions, account status and the current MCP policy are evaluated on every request.
 - Each account shares its quota across all of its agents. The default is 60 requests per 60 seconds. The configured window and request limit are independent of Torznab. A limit response uses HTTP 429 with `Retry-After`. The account limit requires Redis. OAuth endpoints also use the tracker’s per-IP request protection with separate counters.
 - Connections are valid for up to 30 days and can be revoked individually. Signing out everywhere invalidates the account's existing grants. The emergency lock clears MCP grants and authorizations.
-- Search results contain member-supplied names and catalogue metadata. They do not contain personal tracker credentials or downloadable torrent files.
+- Search results contain member-supplied names and catalogue metadata. The separate download-link permission opens the normal authenticated browser download. Uploads accept a private BitTorrent v1 `.torrent` supplied as base64.

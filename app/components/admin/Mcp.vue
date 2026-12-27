@@ -29,21 +29,7 @@
         </SettingsGroup>
 
         <SettingsGroup :label="t('mcp.admin.capabilities.label')" :description="t('mcp.admin.capabilities.description')">
-          <div class="space-y-3">
-            <label v-for="scope in scopes" :key="scope" class="flex items-start gap-3 text-sm text-text-primary">
-              <input
-                v-model="draft.scopes"
-                type="checkbox"
-                :value="scope"
-                :disabled="saving"
-                class="mt-0.5 size-4 rounded border-border bg-bg-tertiary text-site-tone focus:ring-site-tone"
-              />
-              <span>
-                <span class="font-medium">{{ t(`mcp.scopes.${scope}.label`) }}</span>
-                <span class="block mt-0.5 text-xs text-text-muted">{{ t(`mcp.scopes.${scope}.description`) }}</span>
-              </span>
-            </label>
-          </div>
+          <McpScopePicker v-model="draft.scopes" :available="scopes" :disabled="saving" />
         </SettingsGroup>
 
         <SettingsGroup :label="t('mcp.admin.rateLimit.label')" :description="t('mcp.admin.rateLimit.description')">

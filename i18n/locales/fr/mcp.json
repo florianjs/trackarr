@@ -44,26 +44,127 @@
     "consent": {
       "title": "Connecter un agent IA",
       "subtitle": "Choisissez ce que cet agent peut consulter sur votre compte. Vous pourrez révoquer cette connexion, valable jusqu’à 30 jours.",
-      "client": "{name} demande à se connecter à votre compte Trackarr.",
+      "client": "{name} demande à se connecter à votre compte sur {site}.",
       "access": "Accès demandés",
       "approve": "Autoriser l’accès",
       "decline": "Refuser",
       "invalid": "Cette demande de connexion n’est plus valide.",
-      "failed": "Impossible de terminer cette demande de connexion."
+      "failed": "Impossible de terminer cette demande de connexion.",
+      "unavailable": "Aucun des accès demandés n’est disponible pour ce compte."
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "Parcourir le catalogue",
           "description": "Rechercher des releases et lire leurs détails publics sur le tracker."
+        },
+        "comment": {
+          "label": "Commenter les releases"
+        },
+        "download": {
+          "label": "Ouvrir les liens de téléchargement"
         }
       },
       "uploads": {
         "read": {
           "label": "Voir mes envois",
           "description": "Lire l’état des releases que vous avez publiées."
+        },
+        "create": {
+          "label": "Publier une release"
+        },
+        "edit": {
+          "label": "Modifier mes releases"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Consulter ma liste de suivi"
+        },
+        "write": {
+          "label": "Modifier ma liste de suivi"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Lire le forum"
+        },
+        "topic": {
+          "create": {
+            "label": "Créer un sujet"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Répondre sur le forum"
+          }
+        },
+        "edit": {
+          "label": "Modifier mes publications du forum"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Signaler un contenu"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Lire mes messages privés"
+        },
+        "send": {
+          "label": "Envoyer des messages privés"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Lire la shoutbox"
+        },
+        "write": {
+          "label": "Publier dans la shoutbox"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Consulter mon profil"
+        },
+        "edit": {
+          "label": "Modifier mon profil"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Modérer le forum"
+        },
+        "releases": {
+          "label": "Modérer les releases"
+        },
+        "reports": {
+          "label": "Traiter les signalements"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Gérer les catégories du forum"
+        },
+        "tracker": {
+          "read": {
+            "label": "Consulter la configuration du tracker"
+          },
+          "write": {
+            "label": "Modifier les textes du tracker"
+          }
         }
       }
-    }
+    },
+    "groups": {
+      "releases": "Releases et suivi",
+      "community": "Forum et signalements",
+      "messages": "Messagerie et shoutbox",
+      "account": "Mon compte",
+      "moderation": "Modération",
+      "administration": "Administration"
+    },
+    "nav": "MCP"
   }
 }

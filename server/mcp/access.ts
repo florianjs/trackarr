@@ -6,7 +6,7 @@ import { getClientIP, rateLimit } from '../utils/rateLimit';
 import { staffNetwork } from '../utils/staffNetwork';
 import { isStaffTwoFactorRequired } from '../utils/settings';
 import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
-import { type McpScope, type McpSettings } from '../../shared/utils/mcp';
+import { mcpScopesForRole, type McpScope, type McpSettings } from '../../shared/utils/mcp';
 import { readMcpSettings } from '../utils/mcpSettings';
 import { mcpConfig } from './config';
 import { getMcpProvider } from './provider';
@@ -45,12 +45,21 @@ export async function mayUseMcp(event: H3Event, user: AuthUserState | undefined,
   );
 }
 
+export async function allowedMcpScopes(user: AuthUserState, scopes: readonly McpScope[]) {
+  if ((!user.isAdmin && !user.isModerator) ||
+      staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired())) {
+    return mcpScopesForRole(scopes, 'member');
+  }
+  return mcpScopesForRole(scopes, user.isAdmin ? 'admin' : 'moderator');
+}
+
 /** Bound unauthenticated work by IP without adding MCP limit hits to Torznab
  * or to the site's progressive blacklist. Authenticated calls have a separate
  * configurable account quota. */
-export async function limitMcpEntry(event: H3Event, kind: 'transport' | 'oauth') {
+export async function limitMcpEntry(event: H3Event, kind: 'transport' | 'oauth' | 'large-upload') {
   try {
-    await rateLimit(event, { prefix: 'mcp:entry:' + kind, windowSec: 60, maxRequests: kind === 'transport' ? 600 : 60 });
+    const maxRequests = { transport: 600, oauth: 60, 'large-upload': 8 }[kind];
+    await rateLimit(event, { prefix: 'mcp:entry:' + kind, windowSec: 60, maxRequests });
   } catch (error) {
     const limit = error as { statusCode?: number; data?: { retryAfter?: number } };
     if (limit.statusCode === 429) setHeader(event, 'Retry-After', limit.data?.retryAfter ?? 60);
@@ -78,10 +87,10 @@ export async function requireMcpConnection(event: H3Event, settings: McpSettings
     eq(table.clientId, token.clientId), gt(table.expiresAt, new Date()),
   )).limit(1);
   const user = connection && await readAuthUser(connection.userId);
-  if (!connection || connection.sessionVersion !== user?.sessionVersion ||
+  if (!connection || !user || connection.sessionVersion !== user.sessionVersion ||
       !await mayUseMcp(event, user, settings)) rejectMcpToken(event, true);
   const granted = new Set(token.scope?.split(' ') ?? []);
-  const scopes = settings.scopes.filter((scope: McpScope) => granted.has(scope) && connection.scopes.includes(scope));
+  const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => granted.has(scope) && connection.scopes.includes(scope)));
   return { connection, scopes };
 }
 

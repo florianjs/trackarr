@@ -1,3 +1,12 @@
+export const torznabAdminTabs = [
+  { id: 'config', label: 'admin.torznabConfig.title', icon: 'ph:gear' },
+  { id: 'limits', label: 'admin.torznabRateLimit.title', icon: 'ph:speedometer' },
+  { id: 'users', label: 'admin.torznabUsers.title', icon: 'ph:users' },
+  { id: 'logs', label: 'admin.torznabLogs.title', icon: 'ph:list-bullets' },
+  { id: 'blacklist', label: 'admin.torznabBlacklist.title', icon: 'ph:prohibit' },
+] as const;
+
+
 // The sidebar, page headings and command palette share the same destinations.
 export function useAdminNavigation() {
   const { t } = useI18n();
@@ -30,7 +39,7 @@ export function useAdminNavigation() {
     ] },
     { label: 'admin.layout.site', items: [
       page('settings', 'sliders-horizontal'), page('branding', 'paint-brush'),
-      page('appearance', 'palette', 'appearance.nav'), page('pages', 'article', 'sitePages.nav'), page('plugins', 'puzzle-piece', 'plugins.nav'), page('integrations', 'plugs-connected', 'enrichment.nav'), page('torznab', 'plugs'),
+      page('appearance', 'palette', 'appearance.nav'), page('pages', 'article', 'sitePages.nav'), page('plugins', 'puzzle-piece', 'plugins.nav'), page('integrations', 'plugs-connected', 'enrichment.nav'),
       ...(demo.value === false ? [page('federation', 'share-network', 'federation')] : []),
       page('security', 'shield-check', 'safeguards.adminNav'),
     ] },
@@ -70,21 +79,16 @@ export function useAdminNavigation() {
       section('login', 'appearance.tabs.login', 'sign-in'),
       section('texts', 'appearance.tabs.texts', 'translate'),
     ],
-    '/admin/torznab': [
-      section('config', 'admin.torznabConfig.title', 'gear', ['admin.torznabStats.title']),
-      section('limits', 'admin.torznabRateLimit.title', 'speedometer'),
-      section('users', 'admin.torznabUsers.title', 'users'),
-      section('logs', 'admin.torznabLogs.title', 'list-bullets'),
-      section('blacklist', 'admin.torznabBlacklist.title', 'prohibit'),
-    ],
     '/admin/integrations': [
       section('metadata', 'enrichment.metadata.title', 'database', ['enrichment.tmdb.title', 'enrichment.posters', 'enrichment.banners', 'enrichment.rateLimit']),
+      section('mcp', 'mcp.nav', 'robot', ['mcp.admin.audience.label', 'mcp.admin.capabilities.label', 'mcp.admin.rateLimit.label']),
+      section('torznab', 'admin.nav.torznab.label', 'plugs', ['admin.torznabConfig.title', 'admin.torznabRateLimit.title', 'admin.torznabUsers.title']),
     ],
   };
   const tabs = computed(() => sections[current.value?.to ?? ''] ?? []);
   const selected = computed(() => (tabs.value.find(item => item.id === route.query.section) ?? tabs.value[0])?.id);
   const extraTerms: Record<string,string[]> = {
-    '/admin/integrations': ['enrichment.tmdb.title','enrichment.posters','enrichment.banners','enrichment.rateLimit'],
+    '/admin/integrations': ['enrichment.tmdb.title','enrichment.posters','enrichment.banners','enrichment.rateLimit','mcp.admin.title','admin.torznabConfig.title'],
     '/admin/users': ['admin.layout.moderators','admin.layout.admins','admin.layout.banned'],
     '/admin/roles': ['admin.layout.permissions','admin.layout.auto','admin.layout.volume'],
     '/admin/bonus': ['bonus.admin.grant','bonus.admin.types.avatar_frame','bonus.admin.types.profile_banner','bonus.admin.types.name_color'],
@@ -96,6 +100,11 @@ export function useAdminNavigation() {
       return { key: to, to, label: t(tab.label), icon: tab.icon, meta: t(item.label),
         keywords: [tab.id, ...tab.terms.map(key => t(key)), tab.id === 'protection' ? '2FA' : ''].join(' ') };
     }),
+    ...(item.to === '/admin/integrations' ? torznabAdminTabs.map(tab => {
+      const to = item.to + '?section=torznab&tab=' + tab.id;
+      return { key: to, to, label: t(tab.label), icon: tab.icon, meta: t('admin.nav.torznab.label'),
+        keywords: ['Torznab', tab.id, t(tab.label)].join(' ') };
+    }) : []),
   ]));
   return { active, groups, current, tabs, selected, destinations };
 }

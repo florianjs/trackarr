@@ -1,50 +1,59 @@
 <template>
-  <section class="member-page max-w-2xl mx-auto px-4 sm:px-6 py-8">
-    <MemberHeading class="mb-6" icon="ph:robot-duotone" :title="t('mcp.consent.title')" :subtitle="t('mcp.consent.subtitle')" />
+  <main class="min-h-screen bg-bg-primary px-4 py-8 text-text-primary sm:py-12">
+    <div class="mx-auto w-full max-w-lg space-y-5">
+      <header class="flex flex-col items-center gap-2 text-center">
+        <AuthShellLogo :branding="branding" />
+        <p class="break-words text-lg font-semibold">{{ siteName }}</p>
+        <p class="break-all text-xs text-text-muted">{{ request?.siteHost ?? fallbackHost }}</p>
+      </header>
 
-    <div class="card">
-      <div class="card-body space-y-6">
-        <template v-if="request">
-          <p class="text-sm text-text-secondary">{{ t('mcp.consent.client', { name: request.clientName }) }}</p>
-          <fieldset class="space-y-3">
-            <legend class="text-sm font-medium text-text-primary">{{ t('mcp.consent.access') }}</legend>
-            <label v-for="scope in request.scopes" :key="scope" class="flex items-start gap-3 text-sm text-text-primary">
-              <input v-model="chosenScopes" type="checkbox" :value="scope" class="mt-0.5 size-4 rounded border-border bg-bg-tertiary text-site-tone focus:ring-site-tone" />
-              <span>
-                <span class="font-medium">{{ t(`mcp.scopes.${scope}.label`) }}</span>
-                <span class="block mt-0.5 text-xs text-text-muted">{{ t(`mcp.scopes.${scope}.description`) }}</span>
-              </span>
-            </label>
-          </fieldset>
-          <p v-if="message" role="alert" class="text-sm text-error">{{ message }}</p>
-          <div class="flex flex-wrap justify-end gap-3">
-            <button type="button" class="btn btn-secondary" :disabled="submitting" @click="submit(false)">{{ t('mcp.consent.decline') }}</button>
-            <button type="button" class="btn btn-primary" :disabled="submitting || !chosenScopes.length" @click="submit(true)">
-              <Icon v-if="submitting" name="ph:circle-notch" class="animate-spin" />
-              {{ t('mcp.consent.approve') }}
-            </button>
-          </div>
-        </template>
-        <p v-else-if="error" role="alert" class="text-sm text-error">{{ t('mcp.consent.invalid') }}</p>
-        <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
-      </div>
+      <section class="card">
+        <div class="card-body space-y-4">
+          <h1 class="text-xl font-semibold">{{ t('mcp.consent.title') }}</h1>
+          <template v-if="request">
+            <p class="text-sm text-text-secondary">{{ t('mcp.consent.client', { name: request.clientName, site: siteName }) }}</p>
+            <p class="text-xs text-text-muted">{{ t('mcp.consent.subtitle') }}</p>
+            <fieldset v-if="request.scopes.length" class="space-y-2">
+              <legend class="mb-1 text-sm font-medium">{{ t('mcp.consent.access') }}</legend>
+              <McpScopePicker v-model="chosenScopes" :available="request.scopes" :disabled="submitting" />
+            </fieldset>
+            <p v-else class="text-sm text-text-secondary">{{ t('mcp.consent.unavailable') }}</p>
+            <p v-if="message" role="alert" class="text-sm text-error">{{ message }}</p>
+            <div class="flex flex-wrap justify-end gap-2">
+              <button type="button" class="btn btn-secondary" :disabled="submitting" @click="submit(false)">{{ t('mcp.consent.decline') }}</button>
+              <button v-if="request.scopes.length" type="button" class="btn btn-primary" :disabled="submitting || !chosenScopes.length" @click="submit(true)">
+                <Icon v-if="submitting" name="ph:circle-notch" class="animate-spin" />
+                {{ t('mcp.consent.approve') }}
+              </button>
+            </div>
+          </template>
+          <p v-else-if="error" role="alert" class="text-sm text-error">{{ t('mcp.consent.invalid') }}</p>
+          <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
+        </div>
+      </section>
     </div>
-  </section>
+  </main>
 </template>
 
 <script setup lang="ts">
-type Scope = 'catalog.read' | 'uploads.read';
-type ConsentRequest = { clientName: string; scopes: Scope[] };
+import { plainBrandingText, type AuthBranding } from '~/utils/authBranding';
+import type { McpScope } from '~~/shared/utils/mcp';
+
+definePageMeta({ layout: false });
+type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[] };
 
 const { t } = useI18n();
 const route = useRoute();
+const fallbackHost = useRequestURL().host;
+const { data: branding } = await useSharedFetch<AuthBranding>('/api/branding');
+const siteName = computed(() => plainBrandingText(branding.value?.siteName) || 'Trackarr');
 const requestId = computed(() => typeof route.query.request === 'string' ? route.query.request : '');
 const { data: request, error } = await useFetch<ConsentRequest>('/api/mcp/consent', {
   query: { request: requestId },
   server: false,
   watch: [requestId],
 });
-const chosenScopes = ref<Scope[]>([]);
+const chosenScopes = ref<McpScope[]>([]);
 const submitting = ref(false);
 const message = ref<string | null>(null);
 
@@ -70,5 +79,5 @@ async function submit(approve: boolean) {
   }
 }
 
-useHead({ title: () => t('mcp.consent.title') });
+useHead({ title: () => t('mcp.consent.title') + ' · ' + siteName.value });
 </script>

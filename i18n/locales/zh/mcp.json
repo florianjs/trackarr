@@ -44,26 +44,127 @@
     "consent": {
       "title": "连接 AI 代理",
       "subtitle": "选择此代理可访问你账户中的哪些内容。 此连接最长有效 30 天，你可以随时撤销。",
-      "client": "{name} 请求连接到你的 Trackarr 账户。",
+      "client": "{name} 请求访问你在 {site} 上的账户。",
       "access": "请求的访问权限",
       "approve": "允许访问",
       "decline": "拒绝",
       "invalid": "此连接请求已失效。",
-      "failed": "无法完成此连接请求。"
+      "failed": "无法完成此连接请求。",
+      "unavailable": "此账户无法使用所请求的权限。"
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "浏览目录",
           "description": "搜索发布内容并读取其公开的 tracker 详情。"
+        },
+        "comment": {
+          "label": "评论资源"
+        },
+        "download": {
+          "label": "打开下载链接"
         }
       },
       "uploads": {
         "read": {
           "label": "查看我的发布",
           "description": "读取你已发布内容的状态。"
+        },
+        "create": {
+          "label": "发布资源"
+        },
+        "edit": {
+          "label": "编辑我发布的资源"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "查看我的关注列表"
+        },
+        "write": {
+          "label": "编辑我的关注列表"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "阅读论坛"
+        },
+        "topic": {
+          "create": {
+            "label": "发布论坛主题"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "回复论坛主题"
+          }
+        },
+        "edit": {
+          "label": "编辑我在论坛的帖子"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "举报内容"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "查看我的私信"
+        },
+        "send": {
+          "label": "发送私信"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "查看聊天室"
+        },
+        "write": {
+          "label": "在聊天室发言"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "查看我的资料"
+        },
+        "edit": {
+          "label": "编辑我的资料"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "管理论坛内容"
+        },
+        "releases": {
+          "label": "审核资源"
+        },
+        "reports": {
+          "label": "处理举报"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "管理论坛分类"
+        },
+        "tracker": {
+          "read": {
+            "label": "查看站点设置"
+          },
+          "write": {
+            "label": "编辑站点文案"
+          }
         }
       }
-    }
+    },
+    "groups": {
+      "releases": "资源和关注列表",
+      "community": "论坛和举报",
+      "messages": "私信和聊天室",
+      "account": "我的账户",
+      "moderation": "审核",
+      "administration": "管理"
+    },
+    "nav": "MCP"
   }
 }

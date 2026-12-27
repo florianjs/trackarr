@@ -7,7 +7,7 @@ import { PANIC_LOCK_ID } from '../utils/panic';
 import { requireAuthSession, type AuthUserState } from '../utils/adminAuth';
 import { MCP_SCOPES } from '../../shared/utils/mcp';
 import { collectExpiredMcpOAuthRecords } from './adapter';
-import { mayUseMcp, requireMcpAvailable } from './access';
+import { allowedMcpScopes, mayUseMcp, requireMcpAvailable } from './access';
 import { MCP_CONNECTION_SECONDS, mcpRequestId } from './config';
 import { getMcpProvider } from './provider';
 
@@ -20,7 +20,8 @@ export const mcpConsentSchema = z.strictObject({
 export async function inspectMcpConsent(event: H3Event, request: string) {
   const { config, settings } = await requireMcpAvailable(event);
   const session = await requireAuthSession(event);
-  if (!await mayUseMcp(event, event.context.authUser as AuthUserState, settings)) {
+  const user = event.context.authUser as AuthUserState;
+  if (!await mayUseMcp(event, user, settings)) {
     throw createError({ statusCode: 403, message: 'MCP access is unavailable for this account' });
   }
 
@@ -36,7 +37,7 @@ export async function inspectMcpConsent(event: H3Event, request: string) {
   const client = config.clients.find(entry => entry.id === interaction.params.client_id);
   if (!client) throw createError({ statusCode: 400, message: 'Unknown MCP client' });
   const requested = new Set(String(interaction.params.scope ?? '').split(/\s+/));
-  const scopes = settings.scopes.filter(scope => requested.has(scope));
+  const scopes = await allowedMcpScopes(user, settings.scopes.filter(scope => requested.has(scope)));
   return { provider, config, interaction, client, scopes, requested, session };
 }
 

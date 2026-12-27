@@ -44,26 +44,127 @@
     "consent": {
       "title": "KI-Agenten verbinden",
       "subtitle": "Wähle, worauf dieser Agent in deinem Konto zugreifen darf. Du kannst diese Verbindung widerrufen. Sie gilt höchstens 30 Tage.",
-      "client": "{name} möchte sich mit deinem Trackarr-Konto verbinden.",
+      "client": "{name} bittet um Zugriff auf dein Konto bei {site}.",
       "access": "Angeforderter Zugriff",
       "approve": "Zugriff erlauben",
       "decline": "Ablehnen",
       "invalid": "Diese Verbindungsanfrage ist nicht mehr gültig.",
-      "failed": "Diese Verbindungsanfrage konnte nicht abgeschlossen werden."
+      "failed": "Diese Verbindungsanfrage konnte nicht abgeschlossen werden.",
+      "unavailable": "Keine der angeforderten Berechtigungen ist für dieses Konto verfügbar."
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "Katalog durchsuchen",
           "description": "Releases suchen und ihre öffentlichen Tracker-Details lesen."
+        },
+        "comment": {
+          "label": "Releases kommentieren"
+        },
+        "download": {
+          "label": "Downloadlinks öffnen"
         }
       },
       "uploads": {
         "read": {
           "label": "Meine Uploads ansehen",
           "description": "Den Status deiner veröffentlichten Releases lesen."
+        },
+        "create": {
+          "label": "Release veröffentlichen"
+        },
+        "edit": {
+          "label": "Meine Releases bearbeiten"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Meine Merkliste lesen"
+        },
+        "write": {
+          "label": "Meine Merkliste bearbeiten"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Forum lesen"
+        },
+        "topic": {
+          "create": {
+            "label": "Thema im Forum erstellen"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Im Forum antworten"
+          }
+        },
+        "edit": {
+          "label": "Meine Forumsbeiträge bearbeiten"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Inhalte melden"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Meine privaten Nachrichten lesen"
+        },
+        "send": {
+          "label": "Private Nachrichten senden"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Shoutbox lesen"
+        },
+        "write": {
+          "label": "In der Shoutbox schreiben"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Mein Profil lesen"
+        },
+        "edit": {
+          "label": "Mein Profil bearbeiten"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Forum moderieren"
+        },
+        "releases": {
+          "label": "Releases moderieren"
+        },
+        "reports": {
+          "label": "Meldungen bearbeiten"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Forumkategorien verwalten"
+        },
+        "tracker": {
+          "read": {
+            "label": "Tracker-Einstellungen lesen"
+          },
+          "write": {
+            "label": "Tracker-Texte bearbeiten"
+          }
         }
       }
-    }
+    },
+    "groups": {
+      "releases": "Releases und Merkliste",
+      "community": "Forum und Meldungen",
+      "messages": "Nachrichten und Shoutbox",
+      "account": "Mein Konto",
+      "moderation": "Moderation",
+      "administration": "Verwaltung"
+    },
+    "nav": "MCP"
   }
 }

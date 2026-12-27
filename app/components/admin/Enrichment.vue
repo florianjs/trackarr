@@ -77,10 +77,7 @@
         </div>
         <span v-else class="text-xs text-text-muted">{{ t('common.loading') }}</span>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
+      <div class="card-header border-t border-border">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <Icon name="ph:arrows-clockwise" />

@@ -5,6 +5,7 @@
  */
 
 import { redis } from '../redis/client';
+import { delegatedMembers } from './delegatedRequest';
 import { SecurityAlertType, sendSecurityAlert } from './alerts';
 import {
   getClientIPOptions,
@@ -75,6 +76,8 @@ export interface RateLimitOptions {
  * Extract client IP, honouring proxy headers only from trusted proxies
  */
 export function getClientIP(event: any): string {
+  const delegated = delegatedMembers.get(event);
+  if (delegated) return delegated.ip;
   return resolveClientIP(
     {
       remoteAddress: event.node?.req?.socket?.remoteAddress,

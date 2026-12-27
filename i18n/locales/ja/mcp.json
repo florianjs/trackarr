@@ -44,26 +44,127 @@
     "consent": {
       "title": "AI エージェントを接続",
       "subtitle": "このエージェントがアカウントでアクセスできる内容を選んでください。 接続の有効期間は最長30日で、いつでも取り消せます。",
-      "client": "{name} が Trackarr アカウントへの接続を求めています。",
+      "client": "{name} が {site} のアカウントへのアクセスを求めています。",
       "access": "要求されたアクセス",
       "approve": "アクセスを許可",
       "decline": "拒否",
       "invalid": "この接続リクエストは無効になりました。",
-      "failed": "この接続リクエストを完了できませんでした。"
+      "failed": "この接続リクエストを完了できませんでした。",
+      "unavailable": "このアカウントで利用できる権限は要求されていません。"
     },
     "scopes": {
       "catalog": {
         "read": {
           "label": "カタログを閲覧",
           "description": "リリースを検索し、公開トラッカー詳細を読み取ります。"
+        },
+        "comment": {
+          "label": "リリースにコメントする"
+        },
+        "download": {
+          "label": "ダウンロードリンクを開く"
         }
       },
       "uploads": {
         "read": {
           "label": "自分のアップロードを表示",
           "description": "公開したリリースの状態を読み取ります。"
+        },
+        "create": {
+          "label": "リリースを投稿する"
+        },
+        "edit": {
+          "label": "自分のリリースを編集する"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "ウォッチリストを読む"
+        },
+        "write": {
+          "label": "ウォッチリストを編集する"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "フォーラムを読む"
+        },
+        "topic": {
+          "create": {
+            "label": "トピックを立てる"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "フォーラムで返信する"
+          }
+        },
+        "edit": {
+          "label": "自分の投稿を編集する"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "コンテンツを通報する"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "自分の非公開メッセージを読む"
+        },
+        "send": {
+          "label": "非公開メッセージを送信する"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "チャットを読む"
+        },
+        "write": {
+          "label": "チャットに投稿する"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "自分のプロフィールを読む"
+        },
+        "edit": {
+          "label": "自分のプロフィールを編集する"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "フォーラムを管理する"
+        },
+        "releases": {
+          "label": "リリースを審査する"
+        },
+        "reports": {
+          "label": "通報を処理する"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "フォーラムのカテゴリを管理する"
+        },
+        "tracker": {
+          "read": {
+            "label": "トラッカー設定を読む"
+          },
+          "write": {
+            "label": "トラッカーの文面を編集する"
+          }
         }
       }
-    }
+    },
+    "groups": {
+      "releases": "リリースとウォッチリスト",
+      "community": "フォーラムと通報",
+      "messages": "メッセージとチャット",
+      "account": "マイアカウント",
+      "moderation": "モデレーション",
+      "administration": "管理"
+    },
+    "nav": "MCP"
   }
 }
