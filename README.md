@@ -199,4 +199,4 @@ Trackarr is free and open source, and we are open to sponsors. Your support help
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), by [Florian ARGAUD](https://florianargaud.com)
