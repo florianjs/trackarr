@@ -103,12 +103,17 @@ const quota = ref(asQuota(DEFAULT_MCP_SETTINGS));
 const saving = ref(false);
 const stale = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
+let savedPanel: 'config' | 'limits' | null = null;
 
 watch(settings, (current) => {
   if (!current || saving.value) return;
+  if (savedPanel) {
+    savedPanel = null;
+    return;
+  }
   configuration.value = asConfiguration(current.settings);
   quota.value = asQuota(current.settings);
-}, { immediate: true });
+}, { immediate: true, flush: 'sync' });
 
 watch(selected, () => { if (!stale.value) message.value = null; });
 const fields = computed(() => [
@@ -135,6 +140,7 @@ async function save(panel: 'config' | 'limits') {
   message.value = null;
   try {
     const updated = await $fetch<McpSettingsView>('/api/admin/mcp', { method: 'PUT', body: { settings: next, revision } });
+    savedPanel = panel;
     settings.value = updated;
     if (panel === 'config') configuration.value = asConfiguration(updated.settings);
     else quota.value = asQuota(updated.settings);

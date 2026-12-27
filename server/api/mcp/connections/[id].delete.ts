@@ -20,7 +20,7 @@ export default defineEventHandler(async event => {
       provider.AccessToken.revokeByGrantId(id.data),
       provider.RefreshToken.revokeByGrantId(id.data),
       provider.AuthorizationCode.revokeByGrantId(id.data),
-    ]);
+    ]).catch(error => console.warn('[MCP] OAuth cleanup deferred after connection revocation:', (error as Error).message));
   }
   return sendNoContent(event);
 });

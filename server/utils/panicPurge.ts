@@ -11,7 +11,7 @@ export const PANIC_PURGED_KEYS = [
   'torznab:logs', // passkey, IP, query, user agent per request
   'torznab:user:stats', // keyed by passkey
   'torznab:blocked', // keyed by passkey
-  'mcp:activity:journal',
+  'mcp:activity:journal-index',
   'mcp:activity:stats',
   'mcp:activity:accounts',
   'security:alerts', // admin alert inbox: IPs, user agents
@@ -20,6 +20,7 @@ export const PANIC_PURGED_KEYS = [
 export const PANIC_PURGED_PATTERNS = [
   'torznab:user:logs:*', // per passkey request logs
   'mcp:activity:user:*',
+  'mcp:activity:journal-entry:*',
   'artwork:*', // provider metadata, images, negative matches and previews
 ];
 

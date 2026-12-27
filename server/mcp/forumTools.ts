@@ -115,8 +115,9 @@ export function registerForumTools(
         categoryId: uuid.optional(),
       }).refine(input => input.title !== undefined || input.categoryId !== undefined),
       annotations: mutation,
-    }, async ({ topicId, ...body }) => result(await invoke(updateTopic, {
-      method: 'PATCH', params: { id: topicId }, body,
+    }, async ({ topicId, categoryId, ...body }) => result(await invoke(updateTopic, {
+      method: 'PATCH', params: { id: topicId }, body: { ...body, ...(categoryId !== undefined && { categoryId }) },
+      ...(categoryId !== undefined && hasScope('moderation.forum') ? { staffScope: 'moderation.forum' } : {}),
     })));
 
     server.registerTool('edit_forum_post', {

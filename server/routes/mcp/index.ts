@@ -29,10 +29,10 @@ function createMemberServer(
   scopes: readonly string[],
   connection: { id: string; userId: string; sessionVersion: number },
   origin: string,
-  hooks: Parameters<typeof createMcpActionInvoker>[3],
+  hooks: Parameters<typeof createMcpActionInvoker>[3] & { toolStarted: () => void },
 ) {
   const server = new McpServer({ name: 'Trackarr', version: pkg.version });
-  const { tools, operations } = trackMcpTools(server);
+  const { tools, operations } = trackMcpTools(server, { started: hooks.toolStarted, failed: hooks.onFailure });
   const { userId } = connection;
   const hasScope = (scope: string) => scopes.includes(scope);
   const invoke = createMcpActionInvoker(event, connection, hasScope, hooks);
@@ -101,6 +101,8 @@ export default defineEventHandler(async event => {
   let kind: McpActivityKind = 'other';
   let outcome: McpActivityOutcome = 'ok';
   let tool: string | undefined;
+  let isToolCall = false;
+  let toolStarted = false;
   const started = Date.now();
   try {
     await consumeMcpQuota(event, connection.userId, settings);
@@ -122,8 +124,10 @@ export default defineEventHandler(async event => {
         await writeBudget;
       },
       onFailure: () => { outcome = 'error'; },
+      toolStarted: () => { toolStarted = true; },
     });
     const initial = createServer();
+    isToolCall = 'method' in body && body.method === 'tools/call';
     const call = z.object({ method: z.literal('tools/call'), params: z.object({ name: z.string() }) }).safeParse(body);
     if (call.success) {
       const name = call.data.params.name;
@@ -158,8 +162,11 @@ export default defineEventHandler(async event => {
     outcome = (error as { statusCode?: number }).statusCode === 429 ? 'limited' : 'error';
     throw error;
   } finally {
+    // The SDK validates a tool call before entering its callback. Rejections
+    // there use a protocol error even when the HTTP response succeeded.
+    if (isToolCall && !toolStarted && outcome === 'ok') outcome = 'error';
     await recordMcpActivity({
-      userId: connection.userId, clientId: connection.clientId, kind, outcome, tool,
+      connectionId: connection.id, userId: connection.userId, clientId: connection.clientId, kind, outcome, tool,
       durationMs: Date.now() - started, log: settings.enableLogging,
     });
   }

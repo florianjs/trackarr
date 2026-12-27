@@ -12,6 +12,7 @@ import { mcpConfig } from './config';
 import { getMcpProvider } from './provider';
 import { isMcpAccountBlocked } from '../utils/mcpActivity';
 import { isDemoMode } from '../utils/demo';
+import type { SettingsExecutor } from '../utils/settings';
 
 export function checkMcpHost(event: H3Event) {
   const requestOrigin = getHeader(event, 'origin');
@@ -21,36 +22,36 @@ export function checkMcpHost(event: H3Event) {
   }
 }
 
-export async function assertMcpUnlocked() {
-  const [state] = await db.select({ locked: schema.panicState.isEncrypted }).from(schema.panicState).limit(1);
+export async function assertMcpUnlocked(executor: SettingsExecutor = db) {
+  const [state] = await executor.select({ locked: schema.panicState.isEncrypted }).from(schema.panicState).limit(1);
   if (state?.locked) throw createError({ statusCode: 423, message: 'MCP is unavailable while Trackarr is locked' });
 }
 
-export async function requireMcpAvailable(event: H3Event) {
+export async function requireMcpAvailable(event: H3Event, executor?: SettingsExecutor) {
   if (!mcpConfig) throw createError({ statusCode: 404, message: 'MCP is unavailable' });
   checkMcpHost(event);
-  const settings = await readMcpSettings();
+  const settings = await readMcpSettings(executor);
   if (settings.audience === 'off' || !settings.scopes.length) {
     throw createError({ statusCode: 404, message: 'MCP is unavailable' });
   }
-  await assertMcpUnlocked();
+  await assertMcpUnlocked(executor);
   return { config: mcpConfig, settings };
 }
 
-export async function mayUseMcp(event: H3Event, user: AuthUserState | undefined, settings: McpSettings) {
+export async function mayUseMcp(event: H3Event, user: AuthUserState | undefined, settings: McpSettings, executor?: SettingsExecutor) {
   if (!user || user.isBanned || user.paymentPending || user.ipHold ||
       (user.reservedUntil ?? 0) > Date.now() ||
       !staffNetwork.allows(user, getClientIP(event)) || settings.audience === 'off') return false;
   return settings.audience === 'members' || (
     (user.isModerator || user.isAdmin) &&
-    !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired())
+    !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired(executor))
   );
 }
 
-export async function allowedMcpScopes(user: AuthUserState, scopes: readonly McpScope[]) {
+export async function allowedMcpScopes(user: AuthUserState, scopes: readonly McpScope[], executor?: SettingsExecutor) {
   if (isDemoMode()) scopes = scopes.filter(scope => !scope.startsWith('shoutbox.'));
   if ((!user.isAdmin && !user.isModerator) ||
-      staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired())) {
+      staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired(executor))) {
     return mcpScopesForRole(scopes, 'member');
   }
   return mcpScopesForRole(scopes, user.isAdmin ? 'admin' : 'moderator');

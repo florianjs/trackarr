@@ -1,23 +1,50 @@
-import { and, count, desc, eq, gt, ilike, isNotNull, max, or } from 'drizzle-orm';
+import { and, count, desc, eq, gt, ilike, isNotNull, max, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { escapeLike } from './validation';
+import type { SettingsExecutor } from './settings';
+import { PANIC_LOCK_ID } from './panic';
 
 const KEYS = {
   stats: 'mcp:activity:stats',
-  logs: 'mcp:activity:journal',
+  journalIndex: 'mcp:activity:journal-index',
   accounts: 'mcp:activity:accounts',
 };
 const STATS_TTL = 30 * 24 * 60 * 60;
 const LOGS_TTL = 7 * 24 * 60 * 60;
 const MAX_LOGS = 1000;
 const userStatsKey = (userId: string) => `mcp:activity:user:${userId}`;
+const journalEntryKey = (id: string) => `mcp:activity:journal-entry:${id}`;
+
+// The index keeps opaque entry IDs. Each record expires independently, even
+// if the journal is idle or a newer entry extends the lifetime of the index.
+// Redis supplies the configured instance prefix in KEYS; retain it when
+// deleting records evicted by the global journal cap.
+const appendJournal = `
+local now = tonumber(ARGV[1])
+local ttl = tonumber(ARGV[2])
+local id = ARGV[3]
+local cap = tonumber(ARGV[4])
+redis.call('zremrangebyscore', KEYS[1], '-inf', now - ttl * 1000)
+redis.call('set', KEYS[2], ARGV[5], 'EX', ttl)
+redis.call('zadd', KEYS[1], now, id)
+local excess = redis.call('zcard', KEYS[1]) - cap
+if excess > 0 then
+  local prefix = string.sub(KEYS[2], 1, #KEYS[2] - #id)
+  for _, evicted in ipairs(redis.call('zrange', KEYS[1], 0, excess - 1)) do
+    redis.call('del', prefix .. evicted)
+  end
+  redis.call('zremrangebyrank', KEYS[1], 0, excess - 1)
+end
+redis.call('expire', KEYS[1], ttl)
+`;
 
 export type McpActivityKind = 'read' | 'write' | 'other';
 export type McpActivityOutcome = 'ok' | 'error' | 'limited';
 
 export interface McpActivityEntry {
+  connectionId: string;
   userId: string;
   clientId: string;
   kind: McpActivityKind;
@@ -61,27 +88,39 @@ export async function recordMcpActivity(entry: McpActivityEntry): Promise<void> 
     kind: entry.kind, outcome: entry.outcome, ...(entry.tool ? { tool: entry.tool.slice(0, 100) } : {}), durationMs,
   };
   try {
-    const userStats = userStatsKey(entry.userId);
-    const writes = redis.multi()
-      .hincrby(KEYS.stats, 'total', 1)
-      .hincrby(KEYS.stats, entry.kind === 'read' ? 'reads' : entry.kind === 'write' ? 'writes' : 'other', 1)
-      .hincrbyfloat(KEYS.stats, 'durationTotal', durationMs)
-      .zadd(KEYS.accounts, stored.at, entry.userId)
-      .zremrangebyscore(KEYS.accounts, '-inf', stored.at - STATS_TTL * 1000)
-      .expire(KEYS.accounts, STATS_TTL)
-      .expire(KEYS.stats, STATS_TTL)
-      .hincrby(userStats, 'requests', 1)
-      .expire(userStats, STATS_TTL);
-    if (entry.outcome === 'error') writes.hincrby(KEYS.stats, 'errors', 1);
-    if (entry.outcome === 'limited') writes.hincrby(KEYS.stats, 'limited', 1).hincrby(userStats, 'limited', 1);
-    if (entry.log) {
-      writes.zadd(KEYS.logs, stored.at, JSON.stringify({ ...stored, id: randomUUID() }))
-        .zremrangebyscore(KEYS.logs, '-inf', stored.at - LOGS_TTL * 1000)
-        .zremrangebyrank(KEYS.logs, 0, -(MAX_LOGS + 1))
-        .expire(KEYS.logs, LOGS_TTL);
-    }
-    const result = await writes.exec();
-    if (!result || result.some(([error]) => error)) throw new Error('MCP activity write failed');
+    await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+      const { panicState, mcpConnections } = schema;
+      const [state] = await tx.select({ locked: panicState.isEncrypted }).from(panicState).limit(1);
+      if (state?.locked) return;
+      // Panic deletes all connections. Even after restore, a response from
+      // before the lock must not recreate its account's telemetry.
+      const [connection] = await tx.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
+        eq(mcpConnections.id, entry.connectionId), eq(mcpConnections.userId, entry.userId),
+      )).limit(1);
+      if (!connection) return;
+
+      const userStats = userStatsKey(entry.userId);
+      const writes = redis.multi()
+        .hincrby(KEYS.stats, 'total', 1)
+        .hincrby(KEYS.stats, entry.kind === 'read' ? 'reads' : entry.kind === 'write' ? 'writes' : 'other', 1)
+        .hincrbyfloat(KEYS.stats, 'durationTotal', durationMs)
+        .zadd(KEYS.accounts, stored.at, entry.userId)
+        .zremrangebyscore(KEYS.accounts, '-inf', stored.at - STATS_TTL * 1000)
+        .expire(KEYS.accounts, STATS_TTL)
+        .expire(KEYS.stats, STATS_TTL)
+        .hincrby(userStats, 'requests', 1)
+        .expire(userStats, STATS_TTL);
+      if (entry.outcome === 'error') writes.hincrby(KEYS.stats, 'errors', 1);
+      if (entry.outcome === 'limited') writes.hincrby(KEYS.stats, 'limited', 1).hincrby(userStats, 'limited', 1);
+      if (entry.log) {
+        const id = randomUUID();
+        writes.eval(appendJournal, 2, KEYS.journalIndex, journalEntryKey(id),
+          stored.at, LOGS_TTL, id, MAX_LOGS, JSON.stringify(stored));
+      }
+      const result = await writes.exec();
+      if (!result || result.some(([error]) => error)) throw new Error('MCP activity write failed');
+    });
   } catch {
     // Activity telemetry must never change the outcome of a member action.
     console.warn('[MCP] Activity record deferred');
@@ -110,8 +149,11 @@ export async function getMcpActivityStats(): Promise<McpActivityStats> {
 
 export async function getMcpActivityLogs(limit = 50, offset = 0) {
   try {
-    const rows = await redis.zrevrangebyscore(KEYS.logs, '+inf', Date.now() - LOGS_TTL * 1000, 'LIMIT', offset, limit);
+    const ids = await redis.zrevrangebyscore(KEYS.journalIndex, '+inf', Date.now() - LOGS_TTL * 1000, 'LIMIT', offset, limit);
+    if (!ids.length) return [];
+    const rows = await redis.mget(...ids.map(journalEntryKey));
     return rows.flatMap(row => {
+      if (!row) return [];
       try {
         const parsed = JSON.parse(row) as Partial<StoredMcpLog>;
         const at = Number(parsed.at);
@@ -129,8 +171,8 @@ export async function getMcpActivityLogs(limit = 50, offset = 0) {
   }
 }
 
-export async function isMcpAccountBlocked(userId: string) {
-  const [blocked] = await db.select({ userId: schema.mcpBlockedAccounts.userId })
+export async function isMcpAccountBlocked(userId: string, executor: SettingsExecutor = db) {
+  const [blocked] = await executor.select({ userId: schema.mcpBlockedAccounts.userId })
     .from(schema.mcpBlockedAccounts).where(eq(schema.mcpBlockedAccounts.userId, userId)).limit(1);
   return Boolean(blocked);
 }

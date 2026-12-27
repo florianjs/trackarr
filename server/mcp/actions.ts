@@ -19,10 +19,21 @@ type McpActionHooks = { beforeWrite: () => Promise<void>; onFailure: () => void 
 
 /** Use the annotations of the tools actually registered for this grant. A
  * name from a request alone cannot declare its own budget or reach the log. */
-export function trackMcpTools(server: McpServer) {
+export function trackMcpTools(server: McpServer, hooks: { started: () => void; failed: () => void }) {
   const operations = new Map<string, 'read' | 'write'>();
-  const registerTool = ((name: string, config: { annotations?: { readOnlyHint?: boolean } }, ...args: unknown[]) => {
-    const tool = Reflect.apply(server.registerTool, server, [name, config, ...args]);
+  const registerTool = ((name: string, config: { annotations?: { readOnlyHint?: boolean } }, callback: (...args: unknown[]) => unknown) => {
+    const observed = async (...args: unknown[]) => {
+      hooks.started();
+      try {
+        const result = await callback(...args);
+        if (result && typeof result === 'object' && 'isError' in result && result.isError === true) hooks.failed();
+        return result;
+      } catch (error) {
+        hooks.failed();
+        throw error;
+      }
+    };
+    const tool = Reflect.apply(server.registerTool, server, [name, config, observed]);
     operations.set(name, config.annotations?.readOnlyHint === true ? 'read' : 'write');
     return tool;
   }) as McpServer['registerTool'];

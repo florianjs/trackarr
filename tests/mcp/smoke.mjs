@@ -82,14 +82,18 @@ async function rpc(base, token, method, params = {}) {
   });
 }
 
-async function rpcResult(response) {
+async function rpcMessage(response) {
   assert.equal(response.status, 200);
   const text = await response.text();
   const payload = response.headers.get('content-type')?.includes('text/event-stream')
     ? text.split('\n').find(line => line.startsWith('data: '))?.slice(6)
     : text;
   assert.ok(payload);
-  const message = JSON.parse(payload);
+  return JSON.parse(payload);
+}
+
+async function rpcResult(response) {
+  const message = await rpcMessage(response);
   assert.equal(message.error, undefined);
   assert.equal(message.result.isError, undefined);
   return message.result;
@@ -109,7 +113,7 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
       revision,
       settings: {
         audience: 'members', scopes: ['account.read', 'account.edit', 'admin.tracker.read'],
-        requestLimit: 60, writeLimit: 1, windowSeconds: 3600, enableLogging: false,
+        requestLimit: 60, writeLimit: 1, windowSeconds: 3600, enableLogging: true,
       },
     },
   }));
@@ -130,6 +134,17 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
   const profile = await rpcResult(await rpc(base, readToken, 'tools/call', { name: 'get_my_profile' }));
   assert.equal(JSON.parse(profile.content[0].text).bio, 'CI fixture profile');
+  const invalidCall = await rpcMessage(await rpc(base, readToken, 'tools/call', {
+    name: 'get_my_profile', arguments: { unexpected: true },
+  }));
+  assert.ok(invalidCall.error || invalidCall.result?.isError);
+  let recordedError = false;
+  for (let attempt = 0; attempt < 20 && !recordedError; attempt++) {
+    const { logs } = await json(await admin('/api/admin/mcp/activity?panel=logs'));
+    recordedError = logs.some(log => log.tool === 'get_my_profile' && log.outcome === 'error');
+    if (!recordedError) await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.ok(recordedError, 'log in-band MCP errors as failed requests');
 
   const { accounts } = await json(await admin('/api/admin/mcp/activity?panel=accounts'));
   assert.equal(accounts.length, 1);
