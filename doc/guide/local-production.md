@@ -72,7 +72,9 @@ docker compose -f docker-compose.local.yml --env-file .env.local-prod down
 docker compose -f docker-compose.local.yml --env-file .env.local-prod restart
 ```
 
-A restart does not apply changes made in `.env.local-prod`. Run the same command with `up -d` instead of `restart` for that. `DB_PASSWORD` is the exception: PostgreSQL keeps the old password in its volume, so [change it in the database](/guide/troubleshooting#changing-a-database-password) first, using the local Compose file and env file in those commands.
+A restart does not apply changes made in `.env.local-prod`. For app settings such as `TELEGRAM_BOT_TOKEN`, run the same command with `up -d` instead of `restart`.
+
+Do not change `DB_USER`, `DB_PASSWORD` or `DB_NAME` this way: PostgreSQL keeps the values of its first start in its volume. Editing `DATABASE_URL` or `REDIS_URL` has no effect here, the Compose file builds both from the other variables.
 
 **Open Database (PSQL):**
 
