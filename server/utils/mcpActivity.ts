@@ -1,10 +1,10 @@
-import { and, count, desc, eq, gt, ilike, isNotNull, max, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, ilike, isNotNull, max, notExists, or } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { db, schema } from '../db';
 import { redis } from '../redis/client';
 import { escapeLike } from './validation';
 import type { SettingsExecutor } from './settings';
-import { PANIC_LOCK_ID } from './panic';
+import { MCP_ACTIVITY_GENERATION } from '../redis/mcpActivity';
 
 const KEYS = {
   stats: 'mcp:activity:stats',
@@ -17,28 +17,61 @@ const MAX_LOGS = 1000;
 const userStatsKey = (userId: string) => `mcp:activity:user:${userId}`;
 const journalEntryKey = (id: string) => `mcp:activity:journal-entry:${id}`;
 
-// The index keeps opaque entry IDs. Each record expires independently, even
-// if the journal is idle or a newer entry extends the lifetime of the index.
-// Redis supplies the configured instance prefix in KEYS; retain it when
-// deleting records evicted by the global journal cap.
-const appendJournal = `
-local now = tonumber(ARGV[1])
-local ttl = tonumber(ARGV[2])
-local id = ARGV[3]
-local cap = tonumber(ARGV[4])
-redis.call('zremrangebyscore', KEYS[1], '-inf', now - ttl * 1000)
-redis.call('set', KEYS[2], ARGV[5], 'EX', ttl)
-redis.call('zadd', KEYS[1], now, id)
-local excess = redis.call('zcard', KEYS[1]) - cap
+// Update the counters and optional journal entry in one fenced Redis command.
+// The index contains opaque IDs. Each journal record has its own expiration.
+const writeActivity = `
+if redis.call('get', KEYS[1]) ~= ARGV[1] then return 0 end
+local now = tonumber(ARGV[2])
+local statsTtl = tonumber(ARGV[3])
+local account = ARGV[4]
+local kind = ARGV[5]
+local outcome = ARGV[6]
+redis.call('hincrby', KEYS[2], 'total', 1)
+redis.call('hincrby', KEYS[2], kind, 1)
+redis.call('hincrbyfloat', KEYS[2], 'durationTotal', ARGV[7])
+redis.call('zadd', KEYS[3], now, account)
+redis.call('zremrangebyscore', KEYS[3], '-inf', now - statsTtl * 1000)
+redis.call('hincrby', KEYS[4], 'requests', 1)
+if outcome == 'error' then redis.call('hincrby', KEYS[2], 'errors', 1) end
+if outcome == 'limited' then
+  redis.call('hincrby', KEYS[2], 'limited', 1)
+  redis.call('hincrby', KEYS[4], 'limited', 1)
+end
+for key = 2, 4 do redis.call('expire', KEYS[key], statsTtl) end
+if ARGV[8] == '' then return 1 end
+
+local id = ARGV[8]
+local ttl = tonumber(ARGV[9])
+local cap = tonumber(ARGV[10])
+redis.call('zremrangebyscore', KEYS[5], '-inf', now - ttl * 1000)
+redis.call('set', KEYS[6], ARGV[11], 'EX', ttl)
+redis.call('zadd', KEYS[5], now, id)
+local excess = redis.call('zcard', KEYS[5]) - cap
 if excess > 0 then
-  local prefix = string.sub(KEYS[2], 1, #KEYS[2] - #id)
-  for _, evicted in ipairs(redis.call('zrange', KEYS[1], 0, excess - 1)) do
+  local prefix = string.sub(KEYS[6], 1, #KEYS[6] - #id)
+  for _, evicted in ipairs(redis.call('zrange', KEYS[5], 0, excess - 1)) do
     redis.call('del', prefix .. evicted)
   end
-  redis.call('zremrangebyrank', KEYS[1], 0, excess - 1)
+  redis.call('zremrangebyrank', KEYS[5], 0, excess - 1)
 end
-redis.call('expire', KEYS[1], ttl)
+redis.call('expire', KEYS[5], ttl)
+return 1
 `;
+
+function boundedRedis<T>(command: Promise<T>): Promise<T> {
+  const { promise, reject } = Promise.withResolvers<T>();
+  const timer = setTimeout(() => reject(new Error('MCP activity Redis deadline exceeded')), 1000);
+  timer.unref();
+  return Promise.race([command, promise]).finally(() => clearTimeout(timer));
+}
+
+async function activityGeneration() {
+  const existing = await boundedRedis(redis.get(MCP_ACTIVITY_GENERATION));
+  if (existing) return existing;
+  const initial = randomUUID();
+  const created = await boundedRedis(redis.set(MCP_ACTIVITY_GENERATION, initial, 'NX'));
+  return created ? initial : boundedRedis(redis.get(MCP_ACTIVITY_GENERATION));
+}
 
 export type McpActivityKind = 'read' | 'write' | 'other';
 export type McpActivityOutcome = 'ok' | 'error' | 'limited';
@@ -88,39 +121,26 @@ export async function recordMcpActivity(entry: McpActivityEntry): Promise<void> 
     kind: entry.kind, outcome: entry.outcome, ...(entry.tool ? { tool: entry.tool.slice(0, 100) } : {}), durationMs,
   };
   try {
-    await db.transaction(async tx => {
-      await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
-      const { panicState, mcpConnections } = schema;
-      const [state] = await tx.select({ locked: panicState.isEncrypted }).from(panicState).limit(1);
-      if (state?.locked) return;
-      // Panic deletes all connections. Even after restore, a response from
-      // before the lock must not recreate its account's telemetry.
-      const [connection] = await tx.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
-        eq(mcpConnections.id, entry.connectionId), eq(mcpConnections.userId, entry.userId),
-      )).limit(1);
-      if (!connection) return;
+    // Capture the Redis generation before checking PostgreSQL. If panic has
+    // already purged the journal, the old connection is gone. Otherwise the
+    // later generation change rejects any delayed Redis write from this call.
+    const generation = await activityGeneration();
+    if (!generation) return;
+    const { mcpConnections, panicState } = schema;
+    const [connection] = await db.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
+      eq(mcpConnections.id, entry.connectionId), eq(mcpConnections.userId, entry.userId),
+      notExists(db.select({ id: panicState.id }).from(panicState).where(eq(panicState.isEncrypted, true))),
+    )).limit(1);
+    if (!connection) return;
 
-      const userStats = userStatsKey(entry.userId);
-      const writes = redis.multi()
-        .hincrby(KEYS.stats, 'total', 1)
-        .hincrby(KEYS.stats, entry.kind === 'read' ? 'reads' : entry.kind === 'write' ? 'writes' : 'other', 1)
-        .hincrbyfloat(KEYS.stats, 'durationTotal', durationMs)
-        .zadd(KEYS.accounts, stored.at, entry.userId)
-        .zremrangebyscore(KEYS.accounts, '-inf', stored.at - STATS_TTL * 1000)
-        .expire(KEYS.accounts, STATS_TTL)
-        .expire(KEYS.stats, STATS_TTL)
-        .hincrby(userStats, 'requests', 1)
-        .expire(userStats, STATS_TTL);
-      if (entry.outcome === 'error') writes.hincrby(KEYS.stats, 'errors', 1);
-      if (entry.outcome === 'limited') writes.hincrby(KEYS.stats, 'limited', 1).hincrby(userStats, 'limited', 1);
-      if (entry.log) {
-        const id = randomUUID();
-        writes.eval(appendJournal, 2, KEYS.journalIndex, journalEntryKey(id),
-          stored.at, LOGS_TTL, id, MAX_LOGS, JSON.stringify(stored));
-      }
-      const result = await writes.exec();
-      if (!result || result.some(([error]) => error)) throw new Error('MCP activity write failed');
-    });
+    const id = entry.log ? randomUUID() : '';
+    await boundedRedis(redis.eval(writeActivity, 6,
+      MCP_ACTIVITY_GENERATION, KEYS.stats, KEYS.accounts, userStatsKey(entry.userId),
+      KEYS.journalIndex, journalEntryKey(id),
+      generation, stored.at, STATS_TTL, entry.userId,
+      entry.kind === 'read' ? 'reads' : entry.kind === 'write' ? 'writes' : 'other',
+      entry.outcome, durationMs, id, LOGS_TTL, MAX_LOGS, JSON.stringify(stored),
+    ));
   } catch {
     // Activity telemetry must never change the outcome of a member action.
     console.warn('[MCP] Activity record deferred');

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { redis } from '../redis/client';
+import { MCP_ACTIVITY_GENERATION } from '../redis/mcpActivity';
 
 /**
  * Redis data panic mode deletes instead of encrypting: logs and inboxes
@@ -26,6 +28,9 @@ export const PANIC_PURGED_PATTERNS = [
 
 /** Returns the number of keys deleted */
 export async function purgePanicRedisData(): Promise<number> {
+  // Fence writes admitted before panic before removing any activity keys.
+  // MCP telemetry does not hold a PostgreSQL lock while waiting for Redis.
+  await redis.set(MCP_ACTIVITY_GENERATION, randomUUID());
   let deleted = await redis.del(...PANIC_PURGED_KEYS);
 
   // SCAN patterns are not prefixed by ioredis, the keys it returns are

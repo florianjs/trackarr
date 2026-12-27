@@ -13,6 +13,7 @@ import lockTopic from '../api/forum/topics/[id]/lock.put';
 import pinTopic from '../api/forum/topics/[id]/pin.put';
 import createCategory from '../api/forum/categories/index.post';
 import updateCategory from '../api/forum/categories/[id].put';
+import { forumTopicEditInvocation } from '../../shared/utils/mcpForum';
 
 type InvokeInput = {
   body?: unknown;
@@ -115,10 +116,10 @@ export function registerForumTools(
         categoryId: uuid.optional(),
       }).refine(input => input.title !== undefined || input.categoryId !== undefined),
       annotations: mutation,
-    }, async ({ topicId, categoryId, ...body }) => result(await invoke(updateTopic, {
-      method: 'PATCH', params: { id: topicId }, body: { ...body, ...(categoryId !== undefined && { categoryId }) },
-      ...(categoryId !== undefined && hasScope('moderation.forum') ? { staffScope: 'moderation.forum' } : {}),
-    })));
+    }, async ({ topicId, ...body }) => result(await invoke(
+      updateTopic,
+      forumTopicEditInvocation(topicId, body, hasScope('moderation.forum')),
+    )));
 
     server.registerTool('edit_forum_post', {
       description: 'Edit a forum post. Trackarr checks ownership and lock state.',
