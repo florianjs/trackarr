@@ -160,12 +160,16 @@ echo ""
 # database container and takes it from that container's own environment.
 # No owner and no grants in the dump: role names differ from one server to
 # the next, and restore.sh gives everything to the application role of the
-# server it restores on.
+# server it restores on. Keep the REST schema and policy, but leave out
+# client grants and short-lived activity so a backup never reinstates access.
 DB_FILE="$BACKUP_DIR/trackarr-db-${STAMP}.sql.gz${SUFFIX}"
 PARTIAL="${DB_FILE}.partial"
 # shellcheck disable=SC2016  # expanded by the shell inside the container
 "${COMPOSE[@]}" exec -T postgres sh -c \
-    'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_dump --no-owner --no-privileges \
+        --exclude-table-data=public.mcp_oauth_records --exclude-table-data=public.mcp_connections \
+        --exclude-table-data=public.mcp_activity_logs --exclude-table-data=public.mcp_activity_stats \
+        -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     | gzip -9 | seal > "$PARTIAL" \
     || die "The database dump failed: nothing was kept"
 # An empty database still dumps to a few kilobytes of schema

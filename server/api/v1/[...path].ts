@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { type H3Event } from 'h3';
-import { limitMcpEntry, requireRestAvailable, requireMcpConnection } from '../../mcp/access';
+import {
+  assertMcpUnlocked,
+  captureMcpPanicGeneration,
+  limitMcpEntry,
+  rejectMcpToken,
+  requireRestAvailable,
+  requireMcpConnection,
+} from '../../mcp/access';
 import { createApiSession } from '../../rest/session';
 import { REST_DOCUMENTATION } from '../../../shared/utils/integrationDocs';
 
@@ -31,12 +38,18 @@ function route(event: H3Event, path: string) {
 export default defineEventHandler(async event => {
   await limitMcpEntry(event, 'rest');
   const { config, settings } = await requireRestAvailable(event);
+  const panicGeneration = await captureMcpPanicGeneration();
   setHeader(event, 'Cache-Control', 'no-store');
   const { connection, scopes } = await requireMcpConnection(event, settings, 'rest');
   const api = createApiSession(event, connection, scopes, settings, config.origin, 'rest');
   const path = (getRouterParam(event, 'path') ?? '').replace(/\/$/, '');
+  const verifyResponse = async () => {
+    await assertMcpUnlocked();
+    if (await captureMcpPanicGeneration() !== panicGeneration) rejectMcpToken(event, true);
+  };
 
   if (event.method === 'GET' && (!path || path === 'actions')) {
+    await verifyResponse();
     return {
       version: 1,
       documentation: REST_DOCUMENTATION,
@@ -50,15 +63,17 @@ export default defineEventHandler(async event => {
   const operation = request && api.operations.get(request.name);
   if (!request || !operation || operation.resourceOnly && path.startsWith('actions/')) throw createError({ statusCode: 404, message: 'API operation unavailable' });
 
+  let data: unknown;
   try {
     await api.reserve(request.name);
-    const data = await api.execute(operation, await request.input());
+    data = await api.execute(operation, await request.input());
     if (event.method === 'GET' && data === null) throw createError({ statusCode: 404, message: 'Release not found' });
-    return { data };
   } catch (error) {
     api.fail(error);
     throw error;
   } finally {
     await api.finish();
   }
+  await verifyResponse();
+  return { data };
 });

@@ -37,6 +37,8 @@ sudo ./scripts/backup.sh
 
 The script dumps the database through the `postgres` service of `docker-compose.prod.yml`, as the PostgreSQL administration role (the app's own role is not involved), compresses it and writes it to `/var/backups/trackarr`, a directory only root can read, outside the repository. Files older than 14 days are removed after each successful run. The site stays up during the dump.
 
+The database backup includes REST API settings and account blocks. OAuth connections and REST activity are temporary and their rows are omitted.
+
 ```
 /var/backups/trackarr/trackarr-db-20261201-033000.sql.gz.age    the database
 /var/backups/trackarr/trackarr-env-20261201-033000.age          .env (encrypted backups only)
@@ -148,6 +150,8 @@ The script checks the file, asks you to type `restore`, makes a safety backup, s
 
 Everything written since the backup was made is lost. If the load fails, the app is left stopped on purpose: on an empty database, the first visitor to register becomes the administrator.
 
+REST clients must connect again after any database restore. The restore script clears OAuth state and REST activity before startup, including for older dumps that still contain those rows.
+
 ### On a New Server
 
 **1. Install Trackarr**
@@ -193,7 +197,10 @@ cd /opt/trackarr
 
 # Backup (write the file outside /opt/trackarr)
 docker compose -f docker-compose.prod.yml exec -T postgres \
-  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump --no-owner --no-privileges \
+     --exclude-table-data=public.mcp_oauth_records --exclude-table-data=public.mcp_connections \
+     --exclude-table-data=public.mcp_activity_logs --exclude-table-data=public.mcp_activity_stats \
+     -U "$POSTGRES_USER" "$POSTGRES_DB"' \
   | gzip > /var/backups/trackarr/manual.sql.gz
 
 # Restore
@@ -204,6 +211,10 @@ docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
 gunzip -c /var/backups/trackarr/manual.sql.gz \
   | docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
   'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -1 -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+# Clear REST connections and activity before bringing the app back.
+docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+  'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < scripts/db-reset-rest-api.sql
 # The superuser loaded the dump and owns the tables: give them to the app's
 # role (on an install that never ran this script, it also does the role split)
 sudo ./scripts/db-split-role.sh

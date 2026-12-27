@@ -37,7 +37,13 @@ and response bodies, IP addresses and tokens.
 Panic mode revokes REST OAuth connections and deletes the REST activity
 counters and journal in the same PostgreSQL transaction. The database enforces
 this cleanup when a rollback keeps the migrated database. Members authorize
-their applications again after restoration.
+their applications again after unlocking the tracker. If Panic Mode starts
+while a read is in progress, the service checks the lock and authorization
+generation again before returning the result.
+
+[Restoring a database backup](../guide/backup-restore.md#restoring) also requires
+clients to reconnect. The supported restore process clears REST connections
+and activity before restarting the app.
 
 ## Make your first requests
 

@@ -105,8 +105,11 @@ if [[ $ISOLATE == true && ( $VERIFY == true || -n $UPLOADS ) ]]; then
     die "Run --verify with the uploads archive separately before --isolated"
 fi
 ISOLATION_SQL="$SCRIPT_DIR/db-isolate-federation.sql"
-if [[ $VERIFY != true && ! -r $ISOLATION_SQL ]]; then
-    die "Missing restoration safeguards: $ISOLATION_SQL"
+REST_RESET_SQL="$SCRIPT_DIR/db-reset-rest-api.sql"
+if [[ $VERIFY != true ]]; then
+    for safeguard in "$ISOLATION_SQL" "$REST_RESET_SQL"; do
+        [[ -r $safeguard ]] || die "Missing restoration safeguard: $safeguard"
+    done
 fi
 
 # Absolute paths: the script changes directory below
@@ -249,6 +252,7 @@ fi
 # =============================================================================
 log_warn "This REPLACES the database '$DB_NAME' on this server with the backup."
 log_warn "Everything written since that backup was made is lost."
+log_warn "REST clients will need to reconnect after the restore."
 log_warn "Isolated restores and backups with federation state revoke old agreements and sessions and leave services stopped."
 if [[ $ASSUME_YES != true ]]; then
     read -rp "  Type 'restore' to continue: " answer || answer=""
@@ -291,6 +295,8 @@ else
     log_success "Database restored: $(count_rows "$DB_NAME" users) users, $(count_rows "$DB_NAME" torrents) torrents"
 fi
 
+db_psql "$DB_NAME" -q < "$REST_RESET_SQL" \
+    || die "REST authorization reset failed. Leave services stopped and inspect the restored schema."
 MODE=$(db_psql "$DB_NAME" -q -At -v isolate="$ISOLATE" < "$ISOLATION_SQL") \
     || die "Isolation failed. Leave services stopped and inspect the restored schema."
 if [[ $MODE == isolated ]]; then
