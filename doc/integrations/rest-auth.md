@@ -10,7 +10,7 @@ Pass these settings to the Trackarr app process. The Compose files forward these
 | --- | --- |
 | `MCP_ORIGIN` | Exact public origin, for example `https://tracker.example`. Include the port if it is nonstandard. Omit a path and trailing slash. The proxy must preserve the public Host header. Plain HTTP is accepted for loopback development only. |
 | `MCP_OAUTH_COOKIE_KEY` | Dedicated random secret of at least 32 characters. Keep it identical across app replicas. |
-| `MCP_OAUTH_CLIENTS` | Optional JSON array of up to 16 additional clients with distinct `id` values. Each client has a display `name` and 1–4 exact `redirectUris`. Use HTTPS for deployed callbacks. HTTP loopback callbacks are supported for local clients. |
+| `MCP_OAUTH_CLIENTS` | To connect applications, register at least one client. Set this variable to a JSON array of 1–16 clients with distinct `id` values. Each client has a display `name` and 1–4 exact `redirectUris`. Use HTTPS for deployed callbacks. HTTP loopback callbacks are supported for local clients. |
 
 Example value of `MCP_OAUTH_CLIENTS` for a native public client:
 
