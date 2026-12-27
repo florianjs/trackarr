@@ -1,5 +1,6 @@
 # Production Dockerfile for Trackarr
 FROM node:26-alpine AS base
+RUN apk add --no-cache ffmpeg
 
 ARG TRACKER_HTTP_URL
 

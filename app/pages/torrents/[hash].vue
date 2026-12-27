@@ -4,7 +4,11 @@
       <Icon name="ph:arrow-left" class="rtl:-scale-x-100" aria-hidden="true" />{{ t('torrents.detail.backToIndex') }}
     </NuxtLink>
 
-    <div v-if="torrent.banner" class="panorama">
+    <!-- The screen takes the place of the banner, once its code has arrived -->
+    <LazyMediaPlayer v-if="playerOpen && torrent.playerEnabled" :key="torrent.infoHash" :hash="torrent.infoHash" @vue:mounted="playerReady = true"
+      :poster="torrent.poster ? `/uploads/${torrent.poster}` : undefined"
+      :banner="torrent.banner ? `/uploads/${torrent.banner}` : undefined" />
+    <div v-if="torrent.banner && !(playerOpen && playerReady)" class="panorama">
       <img :src="`/uploads/${torrent.banner}`" alt=""
       class="w-full h-full object-cover" />
     </div>
@@ -59,6 +63,9 @@
         <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary" @click="downloadHint?.dismiss()">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
         </TorrentDownload>
+        <button v-if="torrent.playerEnabled" class="btn btn-secondary" :aria-expanded="playerOpen" @click="playerOpen = !playerOpen">
+          <Icon :name="playerOpen ? 'ph:x' : 'ph:play-fill'" />{{ t(playerOpen ? 'common.close' : 'media.title') }}
+        </button>
         <WatchToggle class="btn btn-secondary" type="torrent" :target="torrent.infoHash" labelled />
         <NuxtLink v-if="torrent.isApproved" :to="{path:'/upload',query:{version:torrent.infoHash}}" class="btn btn-secondary">
           <Icon name="ph:stack-plus" />{{ t('torrents.detail.addVersion') }}
@@ -343,6 +350,7 @@ interface TorrentDetail {
   description: string | null;
   uploaderId: string | null;
   federated: boolean;
+  playerEnabled: boolean;
   strictHold: boolean;
   uploader: { id: string; username: string } | null;
   categoryId: string | null;
@@ -383,6 +391,8 @@ if (error.value || !torrent.value) {
 useHead({ title: () => torrent.value?.name ?? '' });
 
 const { user } = useUserSession();
+const playerOpen = ref(route.query.player === '1');
+const playerReady = ref(false);
 const downloadHint = ref<{ dismiss: () => void } | null>(null);
 const isStaff = computed(() => Boolean(user.value?.isAdmin || user.value?.isModerator));
 const canEdit = computed(() => Boolean(user.value && (torrent.value?.uploaderId === user.value.id || isStaff.value)));

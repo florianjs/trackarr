@@ -1,4 +1,8 @@
 import { isDemoMode } from '../utils/demo';
+import { playerSettings } from '../media/policy';
+import demo from '../media/demo.json';
+import { db, schema } from '../db';
+import { eq } from 'drizzle-orm';
 import {
   getSiteName,
   getSiteLogo,
@@ -20,6 +24,13 @@ import {
 import { getBrandingPluginSettings } from '../utils/integratedPlugins';
 import { canaryExpiresAt } from '../../shared/utils/canary';
 import { sanitizeRichText } from '../utils/sanitize';
+
+async function demoFilm() {
+  if (!isDemoMode() || !(await playerSettings(false)).enabled) return;
+  const [film] = await db.select({ active: schema.torrents.isActive, approved: schema.torrents.isApproved })
+    .from(schema.torrents).where(eq(schema.torrents.infoHash, demo.hash));
+  if (film?.active && film.approved) return demo.hash;
+}
 
 /**
  * GET /api/branding
@@ -50,6 +61,7 @@ export default defineEventHandler(async () => {
   // values stored before sanitization was added are covered too.
   return {
     demoMode: isDemoMode(),
+    demoFilm: await demoFilm(),
     trophiesEnabled: plugins.trophiesEnabled,
     questsEnabled: plugins.mode !== 'off' && plugins.trophiesEnabled,
     siteName: sanitizeRichText(siteName),

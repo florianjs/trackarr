@@ -4,7 +4,7 @@
     "on": "Activé",
     "off": "Désactivé",
     "hint": "Publie chaque nouveau torrent dans votre canal Telegram, environ une minute après sa mise en ligne.",
-    "noToken": "Ajoutez le jeton de votre bot sous le nom {name} dans le fichier de configuration du serveur, puis redémarrez Trackarr.",
+    "noToken": "Ajoutez le jeton de votre bot sous le nom {name} dans le fichier de configuration du serveur. Avec Docker, recréez ensuite le conteneur de l'application avec docker compose up -d et vos options habituelles : un simple redémarrage ne suffit pas. Sans Docker, redémarrez Trackarr.",
     "channel": "Canal",
     "channelHint": "Nom d'un canal public, ou identifiant numérique d'un canal privé (il commence par -100). Le bot doit être administrateur du canal.",
     "badChannel": "Ce n'est pas un nom ou un identifiant de canal valide.",

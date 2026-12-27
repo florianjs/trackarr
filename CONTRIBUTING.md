@@ -67,3 +67,5 @@ docker compose -f docker-compose.prod.yml exec app npm run seed:demo -- --apply
 The seed adds fictional profiles, releases, comments, forum threads, bounties and the cosmetics catalogue. The accounts cannot sign in, and releases contain metadata and simulated counts only. Running it again fills gaps and keeps existing prices, disabled items and balances.
 
 Demo mode disables the shoutbox and blocks torrent downloads, including through Torznab. New accounts receive 5,000 points. Uploads and private messages stay live. Turning demo mode off leaves the seeded data in place.
+
+Administrators can [set up the optional ALMA film](doc/guide/media-player.md#test-a-demo-seedbox) to demonstrate playback. The demo player accepts only this film and defaults to free playback. The admin panel generates its private seedbox torrent.

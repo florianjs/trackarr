@@ -170,7 +170,7 @@ fn admit<T>(
 
 // Conservative admission for public unicast only. Normalize mapped IPv4
 // before both filtering and comparison. Never retain a v6 interface index.
-fn endpoint(ip: IpAddr, port: u16, seed: bool) -> Option<Endpoint> {
+pub(crate) fn endpoint(ip: IpAddr, port: u16, seed: bool) -> Option<Endpoint> {
     let ip = ip.to_canonical();
     let allowed = match ip {
         IpAddr::V4(v4) => {

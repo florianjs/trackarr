@@ -39,6 +39,7 @@ function isEmptyHtml(html: string | null): boolean {
 
 export const SETTINGS_KEYS = {
   REGISTRATION_OPEN: 'registration_open',
+  MEDIA_PLAYER: 'media_player',
   MIN_RATIO: 'min_ratio',
   STARTER_UPLOAD: 'starter_upload',
   HNR_ENABLED: 'hnr_enabled',

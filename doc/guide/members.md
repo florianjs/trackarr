@@ -18,6 +18,10 @@ Open **Torrents** and search by title. Check the category, size and number of **
 
 <Screenshot name="torrents" caption="Compare listings in the catalogue before opening a torrent." />
 
+## Watch or listen in the browser
+
+Some sites let you play a release without downloading it first. Open the [media player](./media-player.md#play-a-release) next to **Download**, pick the file and check the amount that will count toward your ratio before you press **Play**. Some sites count the entire file at the start. On others, buffering counts along with what you watch.
+
 ## Keep a watchlist
 
 If the site has paused watchlists, your saved items and subscriptions will return when the feature is enabled again.

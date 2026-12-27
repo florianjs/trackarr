@@ -21,6 +21,10 @@ The first person to register on a new installation becomes the administrator. Op
 - **Decide who handles reports.** Give each staff member their own account. [Choose a role](./roles.md) based on the work they actually do.
 - **Arrange recovery.** Agree with the server owner on who checks [monitoring](./monitoring.md), who keeps [backups](./backup-restore.md) and who can restore them.
 
+## Enable the media player
+
+Members can watch or listen to a release on its page, without downloading it first. The player starts disabled. Before you turn it on, read what it [costs in ratio](./media-player.md#choose-what-playback-costs) and what it [needs from the server](./media-player.md#check-the-server).
+
 ## Decide what to delegate
 
 | If someone needs to… | Start here |

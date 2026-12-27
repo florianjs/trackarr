@@ -6,13 +6,21 @@ A bot can post each new torrent in your Telegram channel, about a minute after i
 
 1. In Telegram, write to **@BotFather**, send `/newbot` and copy the token it gives you.
 2. Add the bot to your channel as an **administrator** that can post messages.
-3. Put the token in `.env` and restart the app:
+3. Put the token in `.env` and recreate the app container:
 
 ```bash
 cd /opt/trackarr
 sudo sed -i '/^#\? *TELEGRAM_BOT_TOKEN=/d' .env
 printf '\nTELEGRAM_BOT_TOKEN=%s\n' 'your-token' | sudo tee -a .env > /dev/null
 sudo docker compose -f docker-compose.prod.yml up -d app
+```
+
+`docker compose restart` is not enough: it keeps the old environment, so the **Post new torrents** box and the test button stay disabled.
+
+For a [local production](/guide/local-production) stack, put the token in `.env.local-prod` instead and run this from the project folder:
+
+```bash
+docker compose -f docker-compose.local.yml --env-file .env.local-prod up -d app
 ```
 
 4. In **Administration > Settings > Telegram**, enter the channel: `@name` for a public one, or its numeric ID (`-100...`) for a private one. Send a test message, then turn on **Post new torrents** and save.

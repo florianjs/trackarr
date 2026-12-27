@@ -7,6 +7,7 @@ use deadpool_postgres::Pool;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 const KEYS: &[&str] = &[
+    "media_player",
     "min_ratio",
     "freeleech_enabled",
     "freeleech_until",
@@ -21,6 +22,7 @@ const KEYS: &[&str] = &[
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
+    pub media_enabled: bool,
     pub min_ratio: f64,
     pub freeleech_enabled: bool,
     pub freeleech_until: Option<String>,
@@ -50,6 +52,10 @@ fn number(value: Option<&String>, fallback: f64) -> f64 {
 impl Settings {
     pub fn from_map(map: &HashMap<String, String>) -> Self {
         Settings {
+            media_enabled: map
+                .get("media_player")
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
+                .is_some_and(|v| v["enabled"] == true),
             min_ratio: map
                 .get("min_ratio")
                 .and_then(|v| v.trim().parse::<f64>().ok())
@@ -120,6 +126,7 @@ mod tests {
     fn defaults_match_node() {
         let s = Settings::default();
         assert_eq!(s.min_ratio, 0.0);
+        assert!(!s.media_enabled);
         assert!(!s.freeleech_enabled);
         assert!(s.bonus_enabled);
         assert_eq!(s.bonus_points_per_seed_day, 10.0);
@@ -127,6 +134,25 @@ mod tests {
         assert!(!s.hnr_enabled);
         assert_eq!(s.hnr_required_seed_time, 86400);
         assert!(s.quests_enabled);
+    }
+
+    #[test]
+    fn only_explicit_media_opt_in() {
+        for raw in [
+            "true",
+            "{}",
+            r#"{"enabled":"true"}"#,
+            r#"{"enabled":false}"#,
+        ] {
+            assert!(!settings(&[("media_player", raw)]).media_enabled);
+        }
+        assert!(
+            settings(&[(
+                "media_player",
+                r#"{"enabled":true,"billing":"pieces","percent":50,"intro":true}"#
+            )])
+            .media_enabled
+        );
     }
 
     #[test]
