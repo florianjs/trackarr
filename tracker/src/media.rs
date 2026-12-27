@@ -12,8 +12,10 @@ use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use std::{
     io::{self, ErrorKind::InvalidData},
+    net::SocketAddr,
     sync::Arc,
     time::Duration,
 };
@@ -66,19 +68,10 @@ pub async fn read(
         .filter_map(|(p, _)| endpoint(p.ip, p.port, true).map(|e| e.addr))
         .collect();
     fastrand::shuffle(&mut seeds);
-    let mut socket = None;
-    for addr in seeds.into_iter().take(4) {
-        let connect = async {
-            let mut s = TcpStream::connect(addr).await?;
-            handshake(&mut s, &hash).await?;
-            Ok::<_, io::Error>(s)
-        };
-        if let Ok(Ok(s)) = timeout(Duration::from_secs(3), connect).await {
-            socket = Some(s);
-            break;
-        }
-    }
-    let socket = socket.ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    seeds.truncate(4);
+    let socket = first_ready(seeds, &hash)
+        .await
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     let stream = futures_util::stream::try_unfold(
         (socket, range.first, permit),
         move |(mut s, i, permit)| async move {
@@ -92,6 +85,26 @@ pub async fn read(
         },
     );
     Ok(Body::from_stream(stream))
+}
+
+// Ask up to four seeds together and keep the first one ready to send.
+// Transmission only accepts new peers every 10 seconds, so a connected seed
+// gets more time than one that does not answer at all.
+async fn first_ready(seeds: Vec<SocketAddr>, hash: &Hash) -> Option<TcpStream> {
+    let mut attempts: FuturesUnordered<_> = seeds
+        .into_iter()
+        .map(|addr| async move {
+            let mut s = timeout(Duration::from_secs(3), TcpStream::connect(addr)).await??;
+            timeout(Duration::from_secs(12), handshake(&mut s, hash)).await??;
+            Ok::<_, io::Error>(s)
+        })
+        .collect();
+    while let Some(attempt) = attempts.next().await {
+        if let Ok(s) = attempt {
+            return Some(s);
+        }
+    }
+    None
 }
 
 async fn handshake(s: &mut TcpStream, hash: &Hash) -> io::Result<()> {
@@ -174,6 +187,36 @@ async fn piece(s: &mut TcpStream, index: u32, len: usize) -> io::Result<Vec<u8>>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The first seed never accepts, the second one refuses, the third one takes
+    // longer than the connection limit, like Transmission.
+    #[tokio::test]
+    async fn waits_for_the_first_seed_that_accepts() {
+        let mut seeds = Vec::new();
+        for (n, wait) in [None, Some(0), Some(3500)].into_iter().enumerate() {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            seeds.push(listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let (mut seed, _) = listener.accept().await.unwrap();
+                if n == 1 {
+                    return;
+                }
+                let mut buf = [0; 68];
+                seed.read_exact(&mut buf).await.unwrap();
+                seed.write_all(&buf).await.unwrap();
+                if let Some(wait) = wait {
+                    tokio::time::sleep(Duration::from_millis(wait)).await;
+                    seed.write_all(&[0, 0, 0, 1, 1]).await.unwrap();
+                }
+                let _ = seed.read_to_end(&mut Vec::new()).await;
+            });
+        }
+        let slow = seeds[2];
+        let ready = first_ready(seeds.clone(), &[8; 20]).await.unwrap();
+        assert_eq!(ready.peer_addr().unwrap(), slow);
+        assert!(first_ready(vec![], &[8; 20]).await.is_none());
+    }
+
     #[tokio::test]
     async fn read_out_of_order_then_reject_duplicate() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

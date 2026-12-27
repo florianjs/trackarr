@@ -139,7 +139,9 @@ export async function convert(url: string, res: ServerResponse, signal: AbortSig
   if (audio != null) args.push('-map', `0:${audio}`, '-c:a', 'aac', '-ac', '2', '-b:a', '192k');
   args.push('-movflags', '+frag_keyframe+empty_moov+default_base_moof', '-frag_duration', '1500000', '-f', 'mp4', 'pipe:1');
   // Demux subtitles during playback, never scan a whole film to extract them.
-  if (sub && !sub.bitmap) args.push('-map', `0:${sub.index}`, '-f', 'webvtt', '-flush_packets', '1', 'pipe:3');
+  // The input seek starts at an earlier keyframe. Without an output start, lines from
+  // before the seek are kept, and FFmpeg shifts every line so the first one is at zero.
+  if (sub && !sub.bitmap) args.push('-ss', '0', '-map', `0:${sub.index}`, '-f', 'webvtt', '-flush_packets', '1', 'pipe:3');
   const proc = spawn('ffmpeg', args, { env, signal, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'ignore', 'pipe'] });
   const closed = once(proc, 'close');
   if (sub && !sub.bitmap) captions(proc.stdio[3] as Readable);
