@@ -68,6 +68,7 @@
       "decline": "Decline",
       "invalid": "This connection request is no longer valid.",
       "failed": "Could not finish this connection request.",
+      "sessionChanged": "Your session changed. Review the permissions again before continuing.",
       "unavailable": "None of the requested permissions is available for this account."
     },
     "device": {

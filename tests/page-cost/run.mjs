@@ -101,12 +101,28 @@ class Member {
     return this;
   }
 }
-const admin = await new Member().register('ada', { panicPassword: 'Panic-password-123!' });
+const panicPassword = 'Panic-password-123!';
+const admin = await new Member().register('ada', { panicPassword });
 sql("insert into settings (key, value) values ('registration_open', 'true') on conflict (key) do update set value = 'true'");
 const members = [];
 for (let i = 0; i < (restSmoke ? 1 : 4); i++) members.push(await new Member().register('member' + i));
 if (restSmoke) {
   await runRestSmoke(base, admin.cookie, members[0].cookie);
+  const encryption = JSON.parse(await admin.call('POST', '/api/admin/panic/encrypt', {
+    confirm: 'ENCRYPT_ALL_DATA', panicPassword,
+  }));
+  if (encryption.redisPurgePending !== false) throw new Error('Normal panic Redis cleanup did not complete');
+  // Simulate a durable pending marker after encryption. The preceding request
+  // has already inspected the status, so the restore must read fresh state.
+  sql("insert into settings (key, value) values ('panic_redis_purge_pending', 'true') on conflict (key) do update set value = 'true'");
+  const activityKey = 'ot:mcp:activity:user:fixture';
+  const redisCommand = (...args) => docker('exec', '--env', 'REDISCLI_AUTH=cost', redis, 'redis-cli', ...args);
+  redisCommand('SET', activityKey, 'synthetic');
+  const restoration = JSON.parse(await new Member().call('POST', '/api/admin/panic/restore', { panicPassword }));
+  const pending = sql("select count(*) from settings where key = 'panic_redis_purge_pending'");
+  if (!restoration.redisPurged || pending !== '0' || redisCommand('EXISTS', activityKey) !== '0') {
+    throw new Error('Restore did not retry the pending panic Redis cleanup');
+  }
   process.exit(0);
 }
 

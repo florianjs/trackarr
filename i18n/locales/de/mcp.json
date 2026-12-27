@@ -68,6 +68,7 @@
       "decline": "Ablehnen",
       "invalid": "Diese Verbindungsanfrage ist nicht mehr gültig.",
       "failed": "Diese Verbindungsanfrage konnte nicht abgeschlossen werden.",
+      "sessionChanged": "Deine Sitzung hat sich geändert. Prüfe die Berechtigungen erneut, bevor du fortfährst.",
       "unavailable": "Keine der angeforderten Berechtigungen ist für dieses Konto verfügbar."
     },
     "device": {

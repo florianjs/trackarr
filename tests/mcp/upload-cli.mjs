@@ -51,7 +51,7 @@ async function approveDevice(base, member, url, code) {
   assert.equal(details.surface, 'rest');
   assert.deepEqual(details.scopes, importScopes);
   const consent = await member('/api/mcp/consent', {
-    method: 'POST', body: { request, scopes: importScopes, approve: true },
+    method: 'POST', body: { request, review: details.review, scopes: importScopes, approve: true },
   });
   assert.equal(consent.status, 200);
   const { redirect } = await consent.json();

@@ -64,7 +64,7 @@ Authorize first as the job’s user. In a container, mount a private writable di
 
 Use `--non-interactive` for scheduled jobs. Supply `--yes` for a publication run, or choose `--dry-run` or `--matches-only`. The import command does not start a sign-in or ask for approval in a non-interactive run. The separate `auth login` command works over SSH even without a browser on the server.
 
-The CLI refreshes access while a long job runs and saves the rotated token for that origin and profile. Keep the credentials directory private and outside Git, logs and shared volumes. Use distinct named profiles for distinct accounts on one tracker. The grant can last up to 30 days on Trackarr. If it expires or is revoked, the job reports that the profile needs authorization again. A new approval must come from the member. Reconnecting on a workstation alone does not write credentials to a job running on a separate server.
+The CLI refreshes access while a long job runs and saves the rotated token for that origin and profile. Keep the credentials directory private and outside Git, logs and shared volumes. Use distinct named profiles for distinct accounts on one tracker. A running job keeps the login it started with. If another login replaces that profile, the job stops before its next tracker request and must be restarted. The grant can last up to 30 days on Trackarr. If it expires or is revoked, the job reports that the profile needs authorization again. A new approval must come from the member. Reconnecting on a workstation alone does not write credentials to a job running on a separate server.
 
 ## Disconnect or keep an existing legacy script
 

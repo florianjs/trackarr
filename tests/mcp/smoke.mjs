@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import bencode from 'bencode';
+import sharp from 'sharp';
 import { runUploadCliSmoke } from './upload-cli.mjs';
 import { REST_DOCUMENTATION } from '../../shared/utils/integrationDocs.ts';
 
@@ -11,10 +12,12 @@ const secret = () => randomBytes(32).toString('base64url');
 
 function browser(base, session = '') {
   const cookies = new Map(session ? [[session.split('=')[0], session]] : []);
-  return async (path, { method = 'GET', body } = {}) => {
+  return async (path, { method = 'GET', body, sessionOverride } = {}) => {
     const url = new URL(path, base);
     assert.equal(url.origin, base, 'send cookies only to the fixture app');
-    const headers = { cookie: [...cookies.values()].join('; ') };
+    const requestCookies = new Map(cookies);
+    if (sessionOverride) requestCookies.set(sessionOverride.split('=')[0], sessionOverride);
+    const headers = { cookie: [...requestCookies.values()].join('; ') };
     if (body && !(body instanceof URLSearchParams)) {
       headers.origin = base;
       headers['content-type'] = 'application/json';
@@ -39,7 +42,7 @@ function redirect(response) {
   return response.headers.get('location');
 }
 
-async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'uploads.create']) {
+async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'uploads.create'], otherSession) {
   const proof = secret();
   const state = secret();
   const resource = base + '/api/v1';
@@ -53,12 +56,19 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
   const request = start.searchParams.get('open');
   assert.ok(request);
   assert.equal(new URL(redirect(await member(start)), base).pathname, '/integrations/mcp/consent');
-  const details = await json(await member('/api/mcp/consent?request=' + request));
+  const inspection = await member('/api/mcp/consent?request=' + request);
+  assert.equal(inspection.headers.get('cache-control'), 'no-store');
+  const details = await json(inspection);
   assert.deepEqual(details.scopes, requested.filter(scope => scope !== 'offline_access'));
   assert.equal(details.surface, 'rest');
-  const { redirect: resume } = await json(await member('/api/mcp/consent', {
-    method: 'POST', body: { request, scopes: selected, approve: true },
-  }));
+  const approval = {
+    method: 'POST', body: { request, review: details.review, scopes: selected, approve: true },
+  };
+  if (otherSession) {
+    const stale = await json(await member('/api/mcp/consent', { ...approval, sessionOverride: otherSession }), 409);
+    assert.equal(stale.data.code, 'consent_session_changed');
+  }
+  const { redirect: resume } = await json(await member('/api/mcp/consent', approval));
   const callback = new URL(redirect(await member(resume)));
   assert.equal(callback.origin + callback.pathname, MCP_TEST_CALLBACK);
   assert.equal(callback.searchParams.get('state'), state);
@@ -74,6 +84,37 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
   }));
   assert.ok(token.access_token);
   return token;
+}
+
+async function checkMultipartLimit(base, uploadToken) {
+  const cap = 11 * 1024 * 1024;
+  const screenshot = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#825b36' } }).webp().toBuffer();
+  const fullScreenshot = Buffer.alloc(1024 * 1024);
+  screenshot.copy(fullScreenshot);
+  const boundary = 'fixture';
+  const fileHeader = (field, filename) =>
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${filename}"\r\n\r\n`);
+  const separator = Buffer.from('\r\n');
+  const footer = Buffer.from(`--${boundary}--\r\n`);
+  const fixtureName = 'Near the upload limit ' + randomBytes(6).toString('hex') + '.txt';
+  const nearLimitTorrent = bencode.encode({
+    info: { name: fixtureName, private: 1, length: Buffer.byteLength(fixtureName),
+      'piece length': 16384, pieces: createHash('sha1').update(fixtureName).digest() },
+  });
+  const parts = [fileHeader('torrent', 'x.torrent'), nearLimitTorrent, separator];
+  const screenshotHeader = fileHeader('screenshot', 'x.webp');
+  for (let i = 0; i < 10; i++) parts.push(screenshotHeader, fullScreenshot, separator);
+  const remaining = cap - parts.reduce((bytes, part) => bytes + part.length, 0)
+    - screenshotHeader.length - separator.length - footer.length;
+  parts.push(screenshotHeader, fullScreenshot.subarray(0, remaining), separator, footer);
+  const body = Buffer.concat(parts);
+  assert.equal(body.length, cap);
+  const nearLimit = await json(await fetch(base + '/api/v1/uploads', {
+    method: 'POST', headers: {
+      authorization: 'Bearer ' + uploadToken, 'content-type': 'multipart/form-data; boundary=' + boundary,
+    }, body,
+  }), 201);
+  assert.equal(nearLimit.data.created, true, 'An exact-limit multipart upload should survive internal delegation');
 }
 
 export async function runRestSmoke(base, adminSession, memberSession) {
@@ -115,7 +156,7 @@ export async function runRestSmoke(base, adminSession, memberSession) {
     'Bearer resource_metadata="' + base + restDiscoveryPath + '"');
   assert.equal((await apiRequest(restActions, apiKey)).status, 401);
 
-  const readOnly = await connect(base, member, ['catalog.read'], ['catalog.read', 'uploads.create', 'offline_access']);
+  const readOnly = await connect(base, member, ['catalog.read'], ['catalog.read', 'uploads.create', 'offline_access'], adminSession);
   assert.ok(readOnly.refresh_token);
   const renewed = await json(await member('/mcp/oauth/token', {
     method: 'POST',
@@ -157,6 +198,8 @@ export async function runRestSmoke(base, adminSession, memberSession) {
   assert.equal(created.created, true);
   assert.ok((await json(await apiRequest('/api/v1/uploads', uploadToken))).data
     .some(entry => entry.infoHash === created.data.infoHash));
+
+  await checkMultipartLimit(base, uploadToken);
 
   await configure({ legacyImportEnabled: false });
   assert.equal((await legacy()).status, 403);

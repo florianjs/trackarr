@@ -925,6 +925,7 @@
       "encryptedAt": "Chiffrée le : {date}",
       "encryptedText": "Toutes les données sensibles sont actuellement chiffrées. Saisissez le mot de passe de panique pour rétablir l'accès.",
       "encryptedTitle": "La base de données est chiffrée",
+      "redisPurgePending": "Certains enregistrements temporaires liés à la vie privée n’ont pas pu être supprimés. La restauration réessaiera le nettoyage avant le déverrouillage de la base de données.",
       "encrypting": "Chiffrement...",
       "intro": "Chiffre immédiatement toutes les données sensibles. Cette action rend les données illisibles sans le mot de passe de panique défini lors de la première inscription.",
       "irreversible": "Cette action est irréversible sans le mot de passe de panique.",

@@ -2,6 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { redis } from '../redis/client';
 import { MCP_ACTIVITY_GENERATION } from '../redis/mcpActivity';
 
+const PURGE_DEADLINE_MS = 5000;
+
+function boundedPurge<T>(start: () => Promise<T>, deadline: number): Promise<T> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return Promise.reject(new Error('Panic Redis purge deadline exceeded'));
+  const work = start();
+  const { promise, reject } = Promise.withResolvers<T>();
+  const timer = setTimeout(() => reject(new Error('Panic Redis purge deadline exceeded')), remaining);
+  timer.unref();
+  return Promise.race([work, promise]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Redis data panic mode deletes instead of encrypting: logs and inboxes
  * holding passkeys, IPs or search queries. Nothing in them is needed to run
@@ -27,11 +39,12 @@ export const PANIC_PURGED_PATTERNS = [
 ];
 
 /** Returns the number of keys deleted */
-export async function purgePanicRedisData(): Promise<number> {
+export async function purgePanicRedisData(deadlineMs = PURGE_DEADLINE_MS): Promise<number> {
+  const deadline = Date.now() + deadlineMs;
   // Fence writes admitted before panic before removing any activity keys.
   // MCP telemetry does not hold a PostgreSQL lock while waiting for Redis.
-  await redis.set(MCP_ACTIVITY_GENERATION, randomUUID());
-  let deleted = await redis.del(...PANIC_PURGED_KEYS);
+  await boundedPurge(() => redis.set(MCP_ACTIVITY_GENERATION, randomUUID()), deadline);
+  let deleted = await boundedPurge(() => redis.del(...PANIC_PURGED_KEYS), deadline);
 
   // SCAN patterns are not prefixed by ioredis, the keys it returns are
   // prefixed while DEL prefixes again: add and strip the prefix ourselves
@@ -39,10 +52,10 @@ export async function purgePanicRedisData(): Promise<number> {
   for (const pattern of PANIC_PURGED_PATTERNS) {
     let cursor = '0';
     do {
-      const [next, keys] = await redis.scan(cursor, 'MATCH', `${keyPrefix}${pattern}`, 'COUNT', 500);
+      const [next, keys] = await boundedPurge(() => redis.scan(cursor, 'MATCH', `${keyPrefix}${pattern}`, 'COUNT', 500), deadline);
       cursor = next;
       const unprefixed = keys.map((k) => (k.startsWith(keyPrefix) ? k.slice(keyPrefix.length) : k));
-      if (unprefixed.length > 0) deleted += await redis.del(...unprefixed);
+      if (unprefixed.length > 0) deleted += await boundedPurge(() => redis.del(...unprefixed), deadline);
     } while (cursor !== '0');
   }
   return deleted;

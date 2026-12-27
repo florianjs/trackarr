@@ -68,6 +68,7 @@
       "decline": "Rechazar",
       "invalid": "Esta solicitud de conexión ya no es válida.",
       "failed": "No se pudo completar esta solicitud de conexión.",
+      "sessionChanged": "Tu sesión ha cambiado. Revisa los permisos de nuevo antes de continuar.",
       "unavailable": "Ninguno de los permisos solicitados está disponible para esta cuenta."
     },
     "device": {

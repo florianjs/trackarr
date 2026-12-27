@@ -17,13 +17,16 @@ import { parseMediaIds } from '../../../shared/utils/mediaIds';
 import { awardUploadBonus } from '../../utils/bonus';
 import { recordApprovedUpload } from '../../utils/quests';
 import { requireUploader } from '../../utils/uploaderAuth';
+import type { H3Event, MultiPartData } from 'h3';
 
 // Room for a full MediaInfo report (upload assistant)
 const MAX_DESCRIPTION_LENGTH = 50000;
 const MAX_NAME_LENGTH = 255;
 const tagIdsSchema = z.array(z.uuid()).max(MAX_UPLOAD_TAGS);
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(event => publishTorrent(event));
+
+export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartData[]) {
   // Signed-in user, or API key for the upload CLI
   const user = await requireUploader(event);
 
@@ -41,7 +44,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, message: 'Uploads are disabled while the site is locked' });
   }
 
-  const contentLength = Number(getHeader(event, 'content-length') || 0);
+  const contentLength = delegatedForm
+    ? delegatedForm.reduce((total, part) => total + part.data.length, 0)
+    : Number(getHeader(event, 'content-length') || 0);
   if (!contentLength) {
     throw createError({ statusCode: 411, message: 'Content-Length required' });
   }
@@ -49,8 +54,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 413, message: 'Upload too large (max 11MB)' });
   }
 
-  // Read multipart form data
-  const formData = await readMultipartFormData(event);
+  // REST has already parsed and bounded the external body. Its decoded
+  // parts only enter here through the registered internal upload action.
+  const formData = delegatedForm ?? await readMultipartFormData(event);
 
   if (!formData || formData.length === 0) {
     throw createError({
@@ -348,7 +354,7 @@ export default defineEventHandler(async (event) => {
         : 'Torrent uploaded and pending moderation approval.') + seedHint,
     data: { ...torrent, madePrivate: normalized.madePrivate, posterFailed: !!posterKind && !poster },
   };
-});
+}
 
 function generateMagnetLink(infoHash: string, name: string): string {
   const trackerUrl =

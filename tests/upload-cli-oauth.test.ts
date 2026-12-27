@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, unlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loginCli, logoutCli, openCliSession } from '../tools/upload-cli/oauth';
@@ -22,6 +22,14 @@ function metadata() {
       grant_types_supported: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:device_code'],
     }),
   ];
+}
+
+async function writeConnection(profile: string, connection: Record<string, unknown>) {
+  const { __oauth } = await import('../tools/upload-cli/oauth');
+  const path = join(directory!, `oauth-${__oauth.connectionKey(origin, profile)}.json`);
+  await mkdir(directory!, { recursive: true });
+  await writeFile(path, JSON.stringify(connection), { mode: 0o600 });
+  return path;
 }
 
 async function prepare() {
@@ -88,6 +96,7 @@ describe('upload CLI OAuth device flow', () => {
     const connection = JSON.parse(await readFile(join(directory!, `oauth-${__oauth.connectionKey(origin, 'seedbox')}.json`), 'utf8'));
     expect(JSON.stringify(connection)).toContain('s'.repeat(32));
     expect(JSON.stringify(connection)).not.toContain('r'.repeat(32));
+    expect(connection.connectionId).toMatch(/^[0-9a-f-]{36}$/i);
   });
 
   it('does not save a denied device authorization', async () => {
@@ -145,5 +154,65 @@ describe('upload CLI OAuth device flow', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(openCliSession(origin, 'uncertain')).rejects.toThrow('requires auth login');
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('waits for another process to finish a refresh before rejecting the saved profile', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = __oauth.connectionKey(origin, 'shared');
+    const lock = join(directory!, `.refresh-${key}.lock`);
+    await writeConnection('shared', {
+      connectionId: '11111111-1111-4111-8111-111111111111', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() - 1, refreshToken: 'r'.repeat(32), refreshPendingAt: Date.now(),
+    });
+    await writeFile(lock, `${process.pid} ${Date.now()}\\n`, { mode: 0o600 });
+    const waiting = openCliSession(origin, 'shared');
+    setTimeout(() => {
+      void writeConnection('shared', {
+        connectionId: '11111111-1111-4111-8111-111111111111', origin, resource: origin + '/api/v1', scopes: [],
+        accessToken: 'b'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 's'.repeat(32),
+      }).then(() => unlink(lock));
+    }, 10);
+    await expect(waiting).resolves.not.toBeNull();
+  });
+
+  it('does not let a replacement login change the authority of a running CLI session', async () => {
+    await prepare();
+    await writeConnection('authority', {
+      connectionId: '11111111-1111-4111-8111-111111111111', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
+    });
+    const session = await openCliSession(origin, 'authority');
+    await writeConnection('authority', {
+      connectionId: '22222222-2222-4222-8222-222222222222', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'b'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 's'.repeat(32),
+    });
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(session!.request('/api/v1/import/config')).rejects.toThrow('connection changed during this CLI run');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('recovers an unstamped stale profile lock', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = __oauth.connectionKey(origin, 'stale');
+    const lock = join(directory!, `.refresh-${key}.lock`);
+    await writeConnection('stale', {
+      connectionId: '33333333-3333-4333-8333-333333333333', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() - 1, refreshToken: 'r'.repeat(32),
+    });
+    await writeFile(lock, '', { mode: 0o600 });
+    await utimes(lock, new Date(Date.now() - 121_000), new Date(Date.now() - 121_000));
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/token')) return response({ access_token: 'b'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 's'.repeat(32) });
+      if (url.endsWith('/api/v1/actions')) return response({ version: 1, actions: [] });
+      throw new Error(`unexpected ${url}`);
+    }));
+    const session = await openCliSession(origin, 'stale');
+    await expect(session!.request('/api/v1/actions')).resolves.toMatchObject({ status: 200 });
   });
 });

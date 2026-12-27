@@ -31,7 +31,7 @@ import { advanceArtworkCacheEpoch } from './artworkCache';
 import { protectFederation } from './panicFederation';
 import { protectSitePlugins } from './sitePlugins';
 import { invalidateBannedIps } from './bannedIps';
-import { SETTINGS_KEYS, deleteSetting, forgetSetting } from './settings';
+import { SETTINGS_KEYS, deleteSetting, forgetSetting, setSetting, type SettingsExecutor } from './settings';
 import { invalidateTrackerTorrents, invalidateTrackerUsers } from '../tracker/client';
 
 /** How the data key of a run can be found again on restore */
@@ -80,6 +80,20 @@ export function withPanicLock<T>(fn: (tx: PanicTx) => Promise<T>): Promise<T> {
     await tx.execute(sql`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`);
     return fn(tx);
   });
+}
+
+/** Retry removal of privacy-sensitive Redis data after panic mode. The marker
+ * contains no member data and lets a restored site surface a failed purge. */
+export async function retryPanicRedisPurge(executor: SettingsExecutor = db): Promise<boolean> {
+  try {
+    await purgePanicRedisData();
+    await deleteSetting(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, executor);
+    return true;
+  } catch (err) {
+    await setSetting(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, 'true', executor);
+    console.error('[Panic] Redis logs not purged:', err);
+    return false;
+  }
 }
 
 /**
@@ -408,6 +422,9 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
     // happened must not outlive the emergency. In the same transaction, so
     // that an encrypted site never keeps one. Publishing it again is a choice.
     await deleteSetting(SETTINGS_KEYS.WARRANT_CANARY, tx);
+    // This marker commits with the encrypted state. A crash or Redis outage
+    // immediately after commit is therefore visible and retried on restore.
+    await setSetting(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING, 'true', tx);
 
     // Agent grants and outstanding OAuth exchanges cannot survive a panic run.
     await tx.delete(mcpConnections);
@@ -428,14 +445,15 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
   invalidateBannedIps();
 
   // After the commit: logs keyed by passkey or holding IPs are deleted, not
-  // encrypted. A Redis failure must not hide that the database is encrypted.
-  try {
-    await purgePanicRedisData();
-  } catch (err) {
-    console.error('[Panic] Redis logs not purged:', err);
-  }
+  // encrypted. The shared lock makes a concurrent restore either perform its
+  // own cleanup first or wait for this bounded attempt to finish.
+  await db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+    const [state] = await tx.select({ encrypted: panicState.isEncrypted }).from(panicState).limit(1);
+    if (state?.encrypted) await retryPanicRedisPurge(tx);
+  });
 
-  return 'encrypted';
+  return outcome;
 }
 
 /**

@@ -1,10 +1,10 @@
 import { createHash, createHmac } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
 import { db, schema } from '../db';
 import type { SettingsExecutor } from '../utils/settings';
-import { decrypt, encrypt } from '../utils/panic';
+import { decrypt, encrypt, PANIC_LOCK_ID } from '../utils/panic';
 import { mcpConfig } from './config';
 
 const records = schema.mcpOAuthRecords;
@@ -46,10 +46,11 @@ export class McpOAuthAdapter implements Adapter {
       sessionUid: this.model === 'Session' ? payload.uid : null,
       expiresAt: new Date(Date.now() + expiresIn * 1000),
     };
-    await queryExecutor().insert(records).values({ ...values, key: keyFor(this.model, id) })
-      .onConflictDoUpdate({ target: records.key, set: values });
-    if (this.model === 'DeviceCode' && typeof payload.userCode === 'string') {
-      await queryExecutor().insert(records).values({
+    const persist = async (executor: SettingsExecutor) => {
+      await executor.insert(records).values({ ...values, key: keyFor(this.model, id) })
+        .onConflictDoUpdate({ target: records.key, set: values });
+      if (this.model !== 'DeviceCode' || typeof payload.userCode !== 'string') return;
+      await executor.insert(records).values({
         key: deviceUserCodeKey(payload.userCode),
         model: 'DeviceCodeUserCode',
         payload: { deviceCode: encrypt(id, deviceKey()) },
@@ -60,7 +61,21 @@ export class McpOAuthAdapter implements Adapter {
         target: records.key,
         set: { payload: { deviceCode: encrypt(id, deviceKey()) }, expiresAt: new Date(Date.now() + expiresIn * 1000) },
       });
-    }
+    };
+    if (this.model !== 'DeviceCode') return persist(queryExecutor());
+
+    // A device exchange may begin just before panic mode. Keep both records
+    // behind the shared advisory lock, then recheck the durable state before
+    // making an exchange available.
+    const current = executor.getStore();
+    const guardedPersist = async (tx: SettingsExecutor) => {
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
+      const [panic] = await tx.select({ locked: schema.panicState.isEncrypted }).from(schema.panicState).limit(1);
+      if (panic?.locked) throw createError({ statusCode: 423, message: 'OAuth is unavailable while Trackarr is locked' });
+      await persist(tx);
+    };
+    if (current) return guardedPersist(current);
+    return db.transaction(guardedPersist);
   }
 
   async find(id: string): Promise<AdapterPayload | undefined> {

@@ -925,6 +925,7 @@
       "encryptedAt": "Crittografato il: {date}",
       "encryptedText": "Tutti i dati sensibili sono attualmente crittografati. Inserisci la password di emergenza per ripristinare l'accesso.",
       "encryptedTitle": "Il database è crittografato",
+      "redisPurgePending": "Alcuni dati temporanei sulla privacy non sono stati rimossi. Il ripristino ritenterà la pulizia prima di sbloccare il database.",
       "encrypting": "Crittografia in corso...",
       "intro": "Crittografa immediatamente tutti i dati sensibili. Questa azione rende i dati illeggibili senza la password di emergenza impostata durante la prima registrazione.",
       "irreversible": "Questa azione è irreversibile senza la password di emergenza.",

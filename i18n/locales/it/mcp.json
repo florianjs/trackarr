@@ -68,6 +68,7 @@
       "decline": "Rifiuta",
       "invalid": "Questa richiesta di connessione non è più valida.",
       "failed": "Impossibile completare questa richiesta di connessione.",
+      "sessionChanged": "La sessione è cambiata. Controlla di nuovo le autorizzazioni prima di continuare.",
       "unavailable": "Nessuno dei permessi richiesti è disponibile per questo account."
     },
     "device": {

@@ -40,7 +40,7 @@ import { plainBrandingText, type AuthBranding } from '~/utils/authBranding';
 import type { McpScope } from '~~/shared/utils/mcp';
 
 definePageMeta({ layout: false });
-type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[] };
+type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[]; review: string };
 
 const { t } = useI18n();
 const route = useRoute();
@@ -48,7 +48,7 @@ const fallbackHost = useRequestURL().host;
 const { data: branding } = await useSharedFetch<AuthBranding>('/api/branding');
 const siteName = computed(() => plainBrandingText(branding.value?.siteName) || 'Trackarr');
 const requestId = computed(() => typeof route.query.request === 'string' ? route.query.request : '');
-const { data: request, error } = await useFetch<ConsentRequest>('/api/mcp/consent', {
+const { data: request, error, refresh } = await useFetch<ConsentRequest>('/api/mcp/consent', {
   query: { request: requestId },
   server: false,
   watch: [requestId],
@@ -64,17 +64,26 @@ watch(request, (value) => {
 }, { immediate: true });
 
 async function submit(approve: boolean) {
-  if (!requestId.value) return;
+  if (!requestId.value || !request.value) return;
   submitting.value = true;
   message.value = null;
   try {
     const result = await $fetch<{ redirect: string }>('/api/mcp/consent', {
       method: 'POST',
-      body: { request: requestId.value, scopes: approve ? chosenScopes.value : [], approve },
+      body: {
+        request: requestId.value, review: request.value.review,
+        scopes: approve ? chosenScopes.value : [], approve,
+      },
     });
     await navigateTo(result.redirect, { external: true });
-  } catch {
-    message.value = t('mcp.consent.failed');
+  } catch (error) {
+    if ((error as { data?: { data?: { code?: string } } }).data?.data?.code === 'consent_session_changed') {
+      await refresh();
+      await nextTick();
+      message.value = t('mcp.consent.sessionChanged');
+    } else {
+      message.value = t('mcp.consent.failed');
+    }
   } finally {
     submitting.value = false;
   }

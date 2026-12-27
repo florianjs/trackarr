@@ -925,6 +925,7 @@
       "encryptedAt": "Encrypted at: {date}",
       "encryptedText": "All sensitive data is currently encrypted. Enter the panic password to restore access.",
       "encryptedTitle": "Database is encrypted",
+      "redisPurgePending": "Some temporary privacy records could not be removed. Recovery will retry cleanup before the database is unlocked.",
       "encrypting": "Encrypting...",
       "intro": "Encrypt all sensitive data immediately. This action renders data unreadable without the panic password set during first registration.",
       "irreversible": "This action is irreversible without the panic password.",

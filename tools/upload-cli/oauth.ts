@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -45,6 +45,8 @@ type TokenResponse = {
 };
 
 type StoredConnection = {
+  /** Stable for a single local login. Refreshes retain it, a new login replaces it. */
+  connectionId?: string;
   origin: string;
   resource: string;
   scopes: string[];
@@ -211,7 +213,9 @@ function validStored(value: unknown, origin: string): value is StoredConnection 
     typeof token.accessExpiresAt === 'number' && Number.isSafeInteger(token.accessExpiresAt) && token.accessExpiresAt > 0 &&
     (token.refreshToken === undefined || typeof token.refreshToken === 'string') &&
     (token.refreshPendingAt === undefined || (Number.isSafeInteger(token.refreshPendingAt) && token.refreshPendingAt > 0)) &&
-    (token.reauthRequired === undefined || typeof token.reauthRequired === 'boolean');
+    (token.reauthRequired === undefined || typeof token.reauthRequired === 'boolean') &&
+    (token.connectionId === undefined || typeof token.connectionId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token.connectionId));
 }
 
 async function acquireRefreshLock(key: string) {
@@ -226,8 +230,10 @@ async function acquireRefreshLock(key: string) {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw cliError('cannot coordinate OAuth token refresh');
       try {
-        const stamp = Number((await readFile(lock, 'utf8')).trim().split(/\s+/)[1]);
-        if (Number.isFinite(stamp) && Date.now() - stamp > LOCK_STALE_MS) await unlink(lock);
+        const raw = await readFile(lock, 'utf8');
+        const stamp = Number(raw.trim().split(/\s+/)[1]);
+        const lastChange = Number.isFinite(stamp) ? stamp : (await stat(lock)).mtimeMs;
+        if (Date.now() - lastChange > LOCK_STALE_MS) await unlink(lock);
       } catch { /* Another process may have released the lock. */ }
       await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
     }
@@ -248,6 +254,7 @@ function validateToken(payload: unknown, prior?: StoredConnection): StoredConnec
   }
   if (!refreshToken) throw cliError('authorization server did not issue refresh access');
   return {
+    connectionId: prior?.connectionId,
     origin: prior?.origin ?? '', resource: prior?.resource ?? '', scopes: prior?.scopes ?? [],
     accessToken: token.access_token, accessExpiresAt: Date.now() + token.expires_in * 1000,
     refreshToken,
@@ -256,6 +263,45 @@ function validateToken(payload: unknown, prior?: StoredConnection): StoredConnec
 
 function requiresReauthentication(connection: StoredConnection) {
   return connection.reauthRequired === true || connection.refreshPendingAt !== undefined;
+}
+
+function changedConnection() {
+  return cliError('the saved OAuth connection changed during this CLI run. Start a new CLI run to use the replacement login');
+}
+
+async function stableConnection(key: string, origin: string) {
+  const saved = await loadConnection(key, origin);
+  if (!saved || !requiresReauthentication(saved)) return saved;
+  const release = await acquireRefreshLock(key);
+  try {
+    const latest = await loadConnection(key, origin);
+    if (!latest) return undefined;
+    if (requiresReauthentication(latest)) {
+      throw cliError('authorization requires auth login before this profile can be used');
+    }
+    return latest;
+  } finally {
+    await release();
+  }
+}
+
+async function identifiedConnection(key: string, origin: string) {
+  const stable = await stableConnection(key, origin);
+  if (!stable || stable.connectionId) return stable;
+  const release = await acquireRefreshLock(key);
+  try {
+    const current = await loadConnection(key, origin);
+    if (!current) return undefined;
+    if (requiresReauthentication(current)) {
+      throw cliError('authorization requires auth login before this profile can be used');
+    }
+    if (current.connectionId) return current;
+    const identified = { ...current, connectionId: randomUUID() };
+    await saveConnection(key, identified);
+    return identified;
+  } finally {
+    await release();
+  }
 }
 
 function form(values: Record<string, string>) {
@@ -329,7 +375,7 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
   const release = await acquireRefreshLock(key);
   try {
     const previous = await loadConnection(key, endpoints.origin);
-    await saveConnection(key, token);
+    await saveConnection(key, { ...token, connectionId: randomUUID() });
     if (previous?.refreshToken && endpoints.revocationEndpoint) {
       await requestToken(endpoints.revocationEndpoint, {
         client_id: CLIENT_ID, token: previous.refreshToken, token_type_hint: 'refresh_token',
@@ -347,6 +393,7 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
   try {
     const latest = await loadConnection(key, endpoints.origin);
     if (!latest) throw cliError('authorization expired. Run with auth login to reconnect');
+    if (latest.connectionId !== existing.connectionId) throw changedConnection();
     if (requiresReauthentication(latest)) {
       throw cliError('the previous token refresh has an unknown outcome. Run with auth login to reconnect');
     }
@@ -389,25 +436,19 @@ export async function openCliSession(base: string, profile: string): Promise<Cli
   const origin = normalOrigin(base);
   const cleanProfile = profileName(profile);
   const key = connectionKey(origin, cleanProfile);
-  const saved = await loadConnection(key, origin);
-  if (!saved) return null;
-  if (requiresReauthentication(saved)) {
-    throw cliError('authorization requires auth login before this profile can be used');
-  }
+  const saved = await identifiedConnection(key, origin);
+  if (!saved?.connectionId) return null;
+  const { connectionId } = saved;
   return {
     async request(path: string, init: RequestInit = {}) {
-      const saved = await loadConnection(key, origin);
+      const saved = await stableConnection(key, origin);
       if (!saved) throw cliError('authorization expired. Run with auth login to reconnect');
-      if (requiresReauthentication(saved)) {
-        throw cliError('authorization requires auth login before this profile can be used');
-      }
-      const endpoints = saved.accessExpiresAt > Date.now() + REFRESH_EARLY_MS
-        ? { origin, resource: origin + REST_PATH } as Pick<OAuthEndpoints, 'origin' | 'resource'>
-        : await discover(base);
-      const token = saved.accessExpiresAt > Date.now() + REFRESH_EARLY_MS
-        ? saved : await refresh(endpoints as OAuthEndpoints, cleanProfile, saved);
-      const target = new URL(path, endpoints.origin);
-      if (target.origin !== endpoints.origin ||
+      if (saved.connectionId !== connectionId) throw changedConnection();
+      const shouldRefresh = saved.accessExpiresAt <= Date.now() + REFRESH_EARLY_MS;
+      const token = shouldRefresh ? await refresh(await discover(base), cleanProfile, saved) : saved;
+      if (token.connectionId !== connectionId) throw changedConnection();
+      const target = new URL(path, origin);
+      if (target.origin !== origin ||
           (target.pathname !== REST_PATH && !target.pathname.startsWith(`${REST_PATH}/`))) {
         throw cliError('the upload CLI can only call the REST API on its connected tracker');
       }

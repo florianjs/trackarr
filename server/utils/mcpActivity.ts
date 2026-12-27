@@ -14,6 +14,7 @@ const KEYS = {
 const STATS_TTL = 30 * 24 * 60 * 60;
 const LOGS_TTL = 7 * 24 * 60 * 60;
 const MAX_LOGS = 1000;
+const ACTIVITY_DEADLINE_MS = 1000;
 const userStatsKey = (userId: string) => `mcp:activity:user:${userId}`;
 const journalEntryKey = (id: string) => `mcp:activity:journal-entry:${id}`;
 
@@ -58,19 +59,39 @@ redis.call('expire', KEYS[5], ttl)
 return 1
 `;
 
-function boundedRedis<T>(command: Promise<T>): Promise<T> {
+function boundedRedis<T>(start: () => Promise<T>, deadline: number, isActive: () => boolean): Promise<T> {
+  const remaining = deadline - Date.now();
+  if (!isActive() || remaining <= 0) return Promise.reject(new Error('MCP activity deadline exceeded'));
+  const command = start();
   const { promise, reject } = Promise.withResolvers<T>();
-  const timer = setTimeout(() => reject(new Error('MCP activity Redis deadline exceeded')), 1000);
+  const timer = setTimeout(() => reject(new Error('MCP activity Redis deadline exceeded')), remaining);
   timer.unref();
   return Promise.race([command, promise]).finally(() => clearTimeout(timer));
 }
 
-async function activityGeneration() {
-  const existing = await boundedRedis(redis.get(MCP_ACTIVITY_GENERATION));
+function boundedActivity<T>(work: Promise<T>, deadline: number, deactivate: () => void): Promise<T> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    deactivate();
+    return Promise.reject(new Error('MCP activity deadline exceeded'));
+  }
+  const { promise, reject } = Promise.withResolvers<T>();
+  const timer = setTimeout(() => {
+    deactivate();
+    reject(new Error('MCP activity deadline exceeded'));
+  }, remaining);
+  timer.unref();
+  return Promise.race([work, promise]).finally(() => clearTimeout(timer));
+}
+
+async function activityGeneration(deadline: number, isActive: () => boolean) {
+  const existing = await boundedRedis(() => redis.get(MCP_ACTIVITY_GENERATION), deadline, isActive);
   if (existing) return existing;
+  if (!isActive() || Date.now() >= deadline) return null;
   const initial = randomUUID();
-  const created = await boundedRedis(redis.set(MCP_ACTIVITY_GENERATION, initial, 'NX'));
-  return created ? initial : boundedRedis(redis.get(MCP_ACTIVITY_GENERATION));
+  const created = await boundedRedis(() => redis.set(MCP_ACTIVITY_GENERATION, initial, 'NX'), deadline, isActive);
+  if (created || !isActive() || Date.now() >= deadline) return created ? initial : null;
+  return boundedRedis(() => redis.get(MCP_ACTIVITY_GENERATION), deadline, isActive);
 }
 
 export type McpActivityKind = 'read' | 'write' | 'other';
@@ -117,32 +138,38 @@ function safeDuration(value: number) {
  * client id, tool name, result class and bounded duration. Tokens, request
  * content, addresses and internal errors never reach Redis. */
 export async function recordMcpActivity(entry: McpActivityEntry): Promise<void> {
-  const durationMs = safeDuration(entry.durationMs);
-  const stored: StoredMcpLog = {
-    at: Date.now(), userId: entry.userId, clientId: entry.clientId,
-    surface: entry.surface ?? 'mcp', kind: entry.kind, outcome: entry.outcome, ...(entry.tool ? { tool: entry.tool.slice(0, 100) } : {}), durationMs,
-  };
+  const deadline = Date.now() + ACTIVITY_DEADLINE_MS;
+  let active = true;
+  const deactivate = () => { active = false; };
+  const isActive = () => active && Date.now() < deadline;
   try {
-    // Capture the Redis generation before checking PostgreSQL. If panic has
-    // already purged the journal, the old connection is gone. Otherwise the
-    // later generation change rejects any delayed Redis write from this call.
-    const generation = await activityGeneration();
-    if (!generation) return;
-    const { mcpConnections, panicState } = schema;
-    const [connection] = await db.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
-      eq(mcpConnections.id, entry.connectionId), eq(mcpConnections.userId, entry.userId),
-      notExists(db.select({ id: panicState.id }).from(panicState).where(eq(panicState.isEncrypted, true))),
-    )).limit(1);
-    if (!connection) return;
+    await boundedActivity((async () => {
+      const durationMs = safeDuration(entry.durationMs);
+      const stored: StoredMcpLog = {
+        at: Date.now(), userId: entry.userId, clientId: entry.clientId,
+        surface: entry.surface ?? 'mcp', kind: entry.kind, outcome: entry.outcome, ...(entry.tool ? { tool: entry.tool.slice(0, 100) } : {}), durationMs,
+      };
+      // Capture the Redis generation before checking PostgreSQL. If panic has
+      // already purged the journal, the old connection is gone. Otherwise the
+      // later generation change rejects any delayed Redis write from this call.
+      const generation = await activityGeneration(deadline, isActive);
+      if (!generation) return;
+      const { mcpConnections, panicState } = schema;
+      const [connection] = await boundedActivity(db.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
+        eq(mcpConnections.id, entry.connectionId), eq(mcpConnections.userId, entry.userId),
+        notExists(db.select({ id: panicState.id }).from(panicState).where(eq(panicState.isEncrypted, true))),
+      )).limit(1), deadline, deactivate);
+      if (!connection || !isActive()) return;
 
-    const id = entry.log ? randomUUID() : '';
-    await boundedRedis(redis.eval(writeActivity, 6,
-      MCP_ACTIVITY_GENERATION, KEYS.stats, KEYS.accounts, userStatsKey(entry.userId),
-      KEYS.journalIndex, journalEntryKey(id),
-      generation, stored.at, STATS_TTL, entry.userId,
-      entry.kind === 'read' ? 'reads' : entry.kind === 'write' ? 'writes' : 'other',
-      entry.outcome, durationMs, id, LOGS_TTL, MAX_LOGS, JSON.stringify(stored),
-    ));
+      const id = entry.log ? randomUUID() : '';
+      await boundedRedis(() => redis.eval(writeActivity, 6,
+        MCP_ACTIVITY_GENERATION, KEYS.stats, KEYS.accounts, userStatsKey(entry.userId),
+        KEYS.journalIndex, journalEntryKey(id),
+        generation, stored.at, STATS_TTL, entry.userId,
+        entry.kind === 'read' ? 'reads' : entry.kind === 'write' ? 'writes' : 'other',
+        entry.outcome, durationMs, id, LOGS_TTL, MAX_LOGS, JSON.stringify(stored),
+      ), deadline, isActive);
+    })(), deadline, deactivate);
   } catch {
     // Activity telemetry must never change the outcome of a member action.
     console.warn('[MCP] Activity record deferred');

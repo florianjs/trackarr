@@ -8,6 +8,7 @@ import { SecurityAlertType, sendSecurityAlert } from '../../../utils/alerts';
 import { getClientIP, protectEndpoint } from '../../../utils/rateLimit';
 import { deriveKey, generateSalt } from '../../../utils/panic';
 import { encryptEverything } from '../../../utils/panicRun';
+import { getSettingFresh, SETTINGS_KEYS } from '../../../utils/settings';
 
 const bodySchema = z.object({
   confirm: z.literal('ENCRYPT_ALL_DATA'),
@@ -101,6 +102,7 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     message: 'Database encrypted. Use panic password to restore.',
+    redisPurgePending: await getSettingFresh(SETTINGS_KEYS.PANIC_REDIS_PURGE_PENDING) === 'true',
     encryptedAt: new Date().toISOString(),
   };
 });

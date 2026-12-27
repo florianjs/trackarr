@@ -73,24 +73,27 @@ Generate a fresh random `state` and a fresh PKCE `code_verifier`. Keep both in t
 | `code_challenge` | The computed S256 challenge |
 | `code_challenge_method` | `S256` |
 
-The member signs in on Trackarr and selects which requested permissions to grant. The API can expose fewer permissions than the application requested. The tracker intersects the grant with administrator settings, role and instance restrictions. A refused request can return `error=access_denied`. [Proof Key for Code Exchange (RFC 7636)](https://www.rfc-editor.org/rfc/rfc7636.html)
+The member signs in on Trackarr and selects which requested permissions to grant. If the browser session changes before approval, Trackarr asks the member to review the request again. The API can expose fewer permissions than the application requested. The tracker intersects the grant with administrator settings, role and instance restrictions. A refused request can return `error=access_denied`. [Proof Key for Code Exchange (RFC 7636)](https://www.rfc-editor.org/rfc/rfc7636.html)
 
 ### 2. Exchange the code
 
 Validate `state` and the response issuer (`iss`) against the authorization you started. Exchange the single-use code promptly. It expires after 90 seconds.
 
 ```sh
-curl --fail-with-body --silent --show-error \
-  --data-urlencode 'grant_type=authorization_code' \
-  --data-urlencode 'client_id=local-tool' \
-  --data-urlencode 'redirect_uri=http://127.0.0.1:44997/callback' \
-  --data-urlencode "resource=${TRACKARR_ORIGIN}/api/v1" \
-  --data-urlencode "code=${TRACKARR_AUTHORIZATION_CODE}" \
-  --data-urlencode "code_verifier=${TRACKARR_PKCE_VERIFIER}" \
-  "${TRACKARR_ORIGIN}/mcp/oauth/token"
+curl --config - "${TRACKARR_ORIGIN}/mcp/oauth/token" <<EOF
+fail-with-body
+silent
+show-error
+data-urlencode = "grant_type=authorization_code"
+data-urlencode = "client_id=local-tool"
+data-urlencode = "redirect_uri=http://127.0.0.1:44997/callback"
+data-urlencode = "resource=${TRACKARR_ORIGIN}/api/v1"
+data-urlencode = "code=${TRACKARR_AUTHORIZATION_CODE}"
+data-urlencode = "code_verifier=${TRACKARR_PKCE_VERIFIER}"
+EOF
 ```
 
-The token endpoint returns OAuth JSON with `access_token`, `token_type`, and `expires_in`, plus `refresh_token` when issued. Store tokens in the client’s secure credential store. Avoid printing the token response in automated jobs. Do not send tokens in query strings. The access token lasts up to ten minutes.
+The token endpoint returns OAuth JSON with `access_token`, `token_type`, and `expires_in`, plus `refresh_token` when issued. Store tokens in the client’s secure credential store. Avoid printing the token response in automated jobs. Do not send tokens in query strings or as command arguments. The access token lasts up to ten minutes.
 
 ### 3. Use the connection
 
@@ -103,12 +106,15 @@ The application calls only its resource endpoints with the token. The member sig
 When a refresh token is available, post `grant_type=refresh_token`, `client_id`, `refresh_token` and the original `resource` to the same token endpoint as form fields:
 
 ```sh
-curl --fail-with-body --silent --show-error \
-  --data-urlencode 'grant_type=refresh_token' \
-  --data-urlencode 'client_id=local-tool' \
-  --data-urlencode "refresh_token=${TRACKARR_REFRESH_TOKEN}" \
-  --data-urlencode "resource=${TRACKARR_ORIGIN}/api/v1" \
-  "${TRACKARR_ORIGIN}/mcp/oauth/token"
+curl --config - "${TRACKARR_ORIGIN}/mcp/oauth/token" <<EOF
+fail-with-body
+silent
+show-error
+data-urlencode = "grant_type=refresh_token"
+data-urlencode = "client_id=local-tool"
+data-urlencode = "refresh_token=${TRACKARR_REFRESH_TOKEN}"
+data-urlencode = "resource=${TRACKARR_ORIGIN}/api/v1"
+EOF
 ```
 
 Persist the replacement refresh token when returned. Serialize refreshes for a connection so workers do not reuse a rotated token. On an expired or revoked grant, start authorization again. A connection has a 30-day maximum lifetime and there are up to ten active application connections per member.

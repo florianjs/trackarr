@@ -30,19 +30,26 @@ Use the statistics, accounts and journal tabs in **REST API** to inspect OAuth a
 
 Use the [OAuth walkthrough](./rest-auth.md) to obtain an access token for the resource `https://tracker.example/api/v1`. The examples assume `TRACKARR_ORIGIN` contains your tracker’s origin and `TRACKARR_ACCESS_TOKEN` comes from your client’s credential store.
 
+Read the authorization header from standard input so the token stays out of the command arguments:
+
+```sh
+trackarr_curl() {
+  curl --fail-with-body --silent --show-error --header @- "$@" <<EOF
+Authorization: Bearer ${TRACKARR_ACCESS_TOKEN}
+EOF
+}
+```
+
 List the actions your current connection may call:
 
 ```sh
-curl --fail-with-body --silent --show-error \
-  --header "Authorization: Bearer ${TRACKARR_ACCESS_TOKEN}" \
-  "${TRACKARR_ORIGIN}/api/v1/actions"
+trackarr_curl "${TRACKARR_ORIGIN}/api/v1/actions"
 ```
 
 Search for approved releases by title, with up to ten results:
 
 ```sh
-curl --fail-with-body --silent --show-error --get \
-  --header "Authorization: Bearer ${TRACKARR_ACCESS_TOKEN}" \
+trackarr_curl --get \
   --data-urlencode 'query=Example release' \
   --data-urlencode 'limit=10' \
   "${TRACKARR_ORIGIN}/api/v1/releases"
@@ -51,8 +58,7 @@ curl --fail-with-body --silent --show-error --get \
 To list your own active submissions, including releases awaiting approval, grant `uploads.read` and call `GET /api/v1/uploads`. To call an action without a dedicated route, post its JSON arguments to `/api/v1/actions/{name}`. For example, `list_my_uploads` takes an empty object by default and requires `uploads.read`:
 
 ```sh
-curl --fail-with-body --silent --show-error \
-  --header "Authorization: Bearer ${TRACKARR_ACCESS_TOKEN}" \
+trackarr_curl \
   --json '{}' \
   "${TRACKARR_ORIGIN}/api/v1/actions/list_my_uploads"
 ```
@@ -60,8 +66,7 @@ curl --fail-with-body --silent --show-error \
 With `uploads.create`, send a private BitTorrent v1 `.torrent` file of content you can share:
 
 ```sh
-curl --fail-with-body --silent --show-error \
-  --header "Authorization: Bearer ${TRACKARR_ACCESS_TOKEN}" \
+trackarr_curl \
   --form 'torrent=@./example.torrent;type=application/x-bittorrent' \
   --form-string 'name=Example release' \
   "${TRACKARR_ORIGIN}/api/v1/uploads"

@@ -48,13 +48,7 @@ export function createApiActionInvoker(
     const headers = new Headers();
     if (input.seedImport) headers.set('x-trackarr-import', '1');
     let body: BodyInit | undefined;
-    if (input.body instanceof FormData) {
-      const encoded = new Request(target, { method: 'POST', body: input.body });
-      const bytes = await encoded.arrayBuffer();
-      headers.set('content-type', encoded.headers.get('content-type')!);
-      headers.set('content-length', String(bytes.byteLength));
-      body = bytes;
-    } else if (input.body !== undefined) {
+    if (input.body !== undefined) {
       body = JSON.stringify(input.body);
       headers.set('content-type', 'application/json');
       headers.set('content-length', String(Buffer.byteLength(body)));

@@ -15,6 +15,7 @@ export default defineEventHandler(async event => {
       : '/auth/login?mcpRequest=' + id.data;
     return sendRedirect(event, destination, 303);
   }
-  const { config, client, scopes, surface } = await inspectMcpConsent(event, id.data);
-  return { clientName: client.name, siteHost: config.host, scopes, surface };
+  const { config, client, scopes, surface, review } = await inspectMcpConsent(event, id.data);
+  setHeader(event, 'Cache-Control', 'no-store');
+  return { clientName: client.name, siteHost: config.host, scopes, surface, review };
 });

@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import type { MultiPartData } from 'h3';
 import { MAX_TORRENT_BYTES } from '../../shared/utils/release/crossSeed';
 import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../shared/utils/release/uploadLimits';
-import upload from '../api/torrents/index.post';
+import { publishTorrent } from '../api/torrents/index.post';
 import type { AddRestOperation, RestOperationInvoker } from './operations';
 
 const hash = z
@@ -24,7 +25,7 @@ function decodeUploadFile(encoded: string, limit: number, label: string) {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length % 4 === 1) {
     throw createError({ statusCode: 400, message: `Invalid base64 ${label} data` });
   }
-  const bytes = Uint8Array.from(Buffer.from(encoded, 'base64'));
+  const bytes = Buffer.from(encoded, 'base64');
   if (!bytes.length) throw createError({ statusCode: 400, message: `Empty ${label} data` });
   if (bytes.length > limit) throw createError({ statusCode: 413, message: `${label} exceeds the allowed size` });
   return bytes;
@@ -68,22 +69,19 @@ export function appendReleaseOperations(
           throw createError({ statusCode: 403, message: 'Import metadata permission required for an imported poster' });
         }
         const torrent = decodeUploadFile(torrentBase64, MAX_TORRENT_BYTES, 'torrent');
-        const form = new FormData();
-        form.set('torrent', new Blob([torrent], { type: 'application/x-bittorrent' }), 'release.torrent');
+        const parts: MultiPartData[] = [{ name: 'torrent', filename: 'release.torrent', data: torrent }];
         for (const screenshot of screenshotsBase64) {
           const image = decodeUploadFile(screenshot, MAX_SCREENSHOT_BYTES, 'screenshot');
-          form.append('screenshot', new Blob([image], { type: 'image/webp' }), 'screenshot.webp');
+          parts.push({ name: 'screenshot', data: image });
         }
-        if (categoryId) form.set('categoryId', categoryId);
-        if (name) form.set('name', name);
-        if (description !== undefined) form.set('description', description);
-        if (tagIds.length) form.set('tags', JSON.stringify(tagIds));
-        if (imdbId) form.set('imdbId', imdbId);
-        if (tmdbId !== undefined) form.set('tmdbId', String(tmdbId));
-        if (tvdbId !== undefined) form.set('tvdbId', String(tvdbId));
-        if (versionOf) form.set('versionOf', versionOf);
-        if (tmdbPosterKind) form.set('tmdbPosterKind', tmdbPosterKind);
-        return publicValue(await invoke(upload, { method: 'POST', body: form, seedImport }));
+        const fields = {
+          categoryId, name, description, imdbId, tmdbId, tvdbId, versionOf, tmdbPosterKind,
+          tags: tagIds.length ? JSON.stringify(tagIds) : undefined,
+        };
+        for (const [field, value] of Object.entries(fields)) {
+          if (value !== undefined) parts.push({ name: field, data: Buffer.from(String(value)) });
+        }
+        return publicValue(await invoke(event => publishTorrent(event, parts), { method: 'POST', seedImport }));
       },
     });
 }

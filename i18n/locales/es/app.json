@@ -925,6 +925,7 @@
       "encryptedAt": "Cifrada el: {date}",
       "encryptedText": "Todos los datos sensibles están cifrados. Introduce la contraseña de pánico para restaurar el acceso.",
       "encryptedTitle": "La base de datos está cifrada",
+      "redisPurgePending": "No se han podido eliminar algunos registros temporales de privacidad. La restauración volverá a intentar la limpieza antes de desbloquear la base de datos.",
       "encrypting": "Cifrando...",
       "intro": "Cifra de inmediato todos los datos sensibles. Esta acción deja los datos ilegibles sin la contraseña de pánico definida durante el primer registro.",
       "irreversible": "Esta acción es irreversible sin la contraseña de pánico.",

@@ -68,6 +68,7 @@
       "decline": "拒绝",
       "invalid": "此连接请求已失效。",
       "failed": "无法完成此连接请求。",
+      "sessionChanged": "你的会话已更改。请重新检查权限后再继续。",
       "unavailable": "此账户无法使用所请求的权限。"
     },
     "device": {

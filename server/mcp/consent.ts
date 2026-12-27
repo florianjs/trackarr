@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import type { H3Event } from 'h3';
 import { errors } from 'oidc-provider';
@@ -16,6 +17,7 @@ import type { SettingsExecutor } from '../utils/settings';
 
 export const mcpConsentSchema = z.strictObject({
   request: mcpRequestId,
+  review: z.string().regex(/^[a-f0-9]{64}$/),
   scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length),
   approve: z.boolean(),
 });
@@ -51,7 +53,11 @@ export async function inspectMcpConsent(event: H3Event, request: string, executo
     ? eligible.filter(scope => CLI_IMPORT_SCOPES.includes(scope as typeof CLI_IMPORT_SCOPES[number]))
     : eligible;
   const scopes = await allowedMcpScopes(user, cliScopes, executor);
-  return { provider, config, resource, surface, interaction, client, scopes, requested, session };
+  const review = createHmac('sha256', config.cookieKey).update(JSON.stringify([
+    'trackarr-oauth-consent', interaction.uid, session.id, session.user.id,
+    session.loggedInAt, session.sessionVersion ?? 0,
+  ])).digest('hex');
+  return { provider, config, resource, surface, interaction, client, scopes, requested, session, review };
 }
 
 export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpConsentSchema>) {
@@ -63,7 +69,13 @@ export async function saveMcpConsent(event: H3Event, input: z.infer<typeof mcpCo
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.request}, 82214))`);
     return runMcpOAuthWithin(tx, async () => {
-      const { provider, resource, surface, client, scopes, requested, session } = await inspectMcpConsent(event, input.request, tx);
+      const { provider, resource, surface, client, scopes, requested, session, review } = await inspectMcpConsent(event, input.request, tx);
+      if (!timingSafeEqual(Buffer.from(review, 'hex'), Buffer.from(input.review, 'hex'))) {
+        throw createError({
+          statusCode: 409, message: 'The browser session changed. Review the connection again.',
+          data: { code: 'consent_session_changed' },
+        });
+      }
       const chosen = [...new Set(input.scopes)];
       if (input.approve && (!chosen.length || chosen.some(scope => !scopes.includes(scope)))) {
         throw createError({ statusCode: 400, message: 'Choose at least one requested permission' });

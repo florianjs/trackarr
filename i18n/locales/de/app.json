@@ -925,6 +925,7 @@
       "encryptedAt": "Verschlüsselt am: {date}",
       "encryptedText": "Alle sensiblen Daten sind derzeit verschlüsselt. Gib das Panik-Passwort ein, um den Zugriff wiederherzustellen.",
       "encryptedTitle": "Datenbank ist verschlüsselt",
+      "redisPurgePending": "Einige temporäre Datenschutzdaten konnten nicht entfernt werden. Bei der Wiederherstellung wird die Bereinigung vor dem Entsperren der Datenbank erneut versucht.",
       "encrypting": "Verschlüsselung...",
       "intro": "Alle sensiblen Daten sofort verschlüsseln. Ohne das bei der ersten Registrierung festgelegte Panik-Passwort sind die Daten danach unlesbar.",
       "irreversible": "Ohne das Panik-Passwort kann dies nicht rückgängig gemacht werden.",

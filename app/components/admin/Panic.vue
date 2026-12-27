@@ -12,6 +12,13 @@
     </div>
 
     <div class="card-body">
+      <div
+        v-if="redisPurgePending"
+        class="p-3 bg-warning/10 border border-warning/30 rounded mb-4 text-warning text-sm"
+      >
+        {{ t('admin.panic.redisPurgePending') }}
+      </div>
+
       <!-- Not Encrypted State -->
       <div v-if="!isEncrypted">
         <p class="text-text-muted text-sm mb-4">
@@ -201,6 +208,7 @@ const { t } = useI18n();
 
 const isEncrypted = ref(false);
 const encryptedAt = ref<string | null>(null);
+const redisPurgePending = ref(false);
 const loading = ref(false);
 const showConfirmModal = ref(false);
 const showRestoreModal = ref(false);
@@ -210,11 +218,12 @@ const error = ref('');
 // Fetch panic state on mount
 onMounted(async () => {
   try {
-    const state = await $fetch<{ isEncrypted: boolean; encryptedAt: string | null }>(
+    const state = await $fetch<{ isEncrypted: boolean; encryptedAt: string | null; redisPurgePending: boolean }>(
       '/api/admin/panic'
     );
     isEncrypted.value = state.isEncrypted;
     encryptedAt.value = state.encryptedAt;
+    redisPurgePending.value = state.redisPurgePending;
   } catch (err) {
     console.error('Failed to fetch panic state:', err);
   }
@@ -227,13 +236,14 @@ async function triggerPanic() {
   error.value = '';
 
   try {
-    await $fetch('/api/admin/panic/encrypt', {
+    const result = await $fetch<{ redisPurgePending: boolean }>('/api/admin/panic/encrypt', {
       method: 'POST',
       body: { confirm: 'ENCRYPT_ALL_DATA', panicPassword: panicPassword.value },
     });
 
     isEncrypted.value = true;
     encryptedAt.value = new Date().toISOString();
+    redisPurgePending.value = result.redisPurgePending;
     showConfirmModal.value = false;
     panicPassword.value = '';
   } catch (err: any) {
@@ -250,13 +260,14 @@ async function restoreDatabase() {
   error.value = '';
 
   try {
-    await $fetch('/api/admin/panic/restore', {
+    const result = await $fetch<{ redisPurged: boolean }>('/api/admin/panic/restore', {
       method: 'POST',
       body: { panicPassword: panicPassword.value },
     });
 
     isEncrypted.value = false;
     encryptedAt.value = null;
+    redisPurgePending.value = !result.redisPurged;
     showRestoreModal.value = false;
     panicPassword.value = '';
   } catch (err: any) {
