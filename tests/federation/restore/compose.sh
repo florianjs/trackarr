@@ -20,7 +20,7 @@ case "$1" in
         fi ;;
       '-e TARGET_DB='*)
         database=${2#TARGET_DB=}
-        [[ $database =~ ^(postgres|rehearsal|rehearsal_restore_test)$ ]]
+        [[ $database =~ ^(postgres|rehearsal|trackarr_restore_[0-9]+_[0-9]+_[0-9]+)$ ]]
         shift 7
         runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d "$database" "$@" ;;
       'app tar') [[ -e /runtime/live ]] && tar -cf - uploads ;;

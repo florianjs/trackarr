@@ -64,6 +64,7 @@ export const SETTINGS_KEYS = {
   PAGE_TITLE_SUFFIX: 'page_title_suffix',
   WELCOME_MESSAGE: 'welcome_message',
   SITE_RULES: 'site_rules',
+  MCP_PANIC_GENERATION: 'mcp_panic_generation',
   ANNOUNCEMENT_VERSION: 'announcement_version',
   ANNOUNCEMENT_ENABLED: 'announcement_enabled',
   ANNOUNCEMENT_MESSAGE: 'announcement_message',
@@ -389,8 +390,8 @@ export async function setDescriptionPolicy(policy: DescriptionPolicy): Promise<v
  * the staff tools. Off by default: on, it would lock every existing staff
  * member out of them until they set it up.
  */
-export async function isStaffTwoFactorRequired(): Promise<boolean> {
-  return (await getSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED)) === 'true';
+export async function isStaffTwoFactorRequired(executor: SettingsExecutor = db): Promise<boolean> {
+  return (await getSetting(SETTINGS_KEYS.STAFF_TWO_FACTOR_REQUIRED, executor)) === 'true';
 }
 
 export async function setStaffTwoFactorRequired(required: boolean): Promise<void> {

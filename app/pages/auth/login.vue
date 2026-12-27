@@ -145,6 +145,7 @@ definePageMeta({
 const { t } = useI18n();
 const { fetch: fetchSession } = useUserSession();
 const router = useRouter();
+const route = useRoute();
 
 const { data: status } = await useFetch('/api/auth/status');
 const { data: branding } = await useSharedFetch<{
@@ -216,7 +217,12 @@ async function handleLogin() {
 
     // Refresh session and redirect
     await fetchSession();
-    router.push('/');
+    const request = route.query.mcpRequest;
+    if (typeof request === 'string' && /^[A-Za-z0-9_-]{20,128}$/.test(request)) {
+      await router.push({ path: '/integrations/mcp/consent', query: { request } });
+    } else {
+      await router.push('/');
+    }
   } catch (err: any) {
     if (err.data?.data?.code === 'STAFF_VPN') {
       error.value = t('plugins.vpn');

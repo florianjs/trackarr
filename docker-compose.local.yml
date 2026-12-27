@@ -22,6 +22,9 @@ services:
       NODE_ENV: production
       NITRO_SERVE_STATIC: "true"
       NUXT_APP_SECRET: ${NUXT_SESSION_SECRET}
+      MCP_ORIGIN: ${MCP_ORIGIN:-}
+      MCP_OAUTH_COOKIE_KEY: ${MCP_OAUTH_COOKIE_KEY:-}
+      MCP_OAUTH_CLIENTS: ${MCP_OAUTH_CLIENTS:-}
       # Served over plain HTTP locally: secure cookies would never be sent back
       NUXT_SESSION_COOKIE_SECURE: "false"
       # Direct connection to PostgreSQL (no PgBouncer for simplicity)

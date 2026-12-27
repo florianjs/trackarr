@@ -1,0 +1,158 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "REST API 文档",
+      "clients": "注册应用"
+    },
+    "api": {
+      "title": "REST API",
+      "description": "第三方应用可以代表批准它们的成员读取 Tracker，但不能发布、修改或删除任何内容。",
+      "endpoint": "API 地址",
+      "status": {
+        "label": "启用 REST API"
+      },
+      "audience": {
+        "label": "谁可以连接应用",
+        "staff": "仅工作人员",
+        "members": "成员和工作人员",
+        "staffHint": "管理员和版主。适合首次试用。",
+        "membersHint": "所有未受限制的成员，仅限自己的账户。"
+      },
+      "capabilities": {
+        "label": "应用可以请求的权限",
+        "description": "之后由每位成员为每个应用选择允许的内容。",
+        "required": "请至少保留一项权限，或停用 API。"
+      },
+      "rateLimit": {
+        "label": "每位成员的请求数",
+        "description": "同一成员的所有应用共用此限制。Torznab 有单独的限制。",
+        "requests": "总请求数",
+        "sentence": "{count} 次请求 / {seconds} 秒",
+        "after": "超出后，API 会拒绝请求，直到这 {seconds} 秒结束。",
+        "bounds": "请求数可设为 1 到 1000，秒数可设为 10 到 3600。",
+        "presets": "常用选项",
+        "perMinute": "每分钟 {count} 次"
+      },
+      "logging": "保留请求日志",
+      "loggingDescription": "记录谁在何时调用了什么，最多保留 7 天。不记录搜索内容。",
+      "saved": "REST API 设置已保存",
+      "saveFailed": "无法保存 REST API 设置",
+      "unavailable": "REST API 设置不可用",
+      "needsConfiguration": "在服务器上完成三个步骤后，即可在此启用。",
+      "conflict": "设置已变更。请在保存前重新加载。",
+      "state": {
+        "on": "REST API 已启用",
+        "off": "REST API 已停用",
+        "setup": "REST API 尚未配置"
+      },
+      "setup": {
+        "env": "将以下内容添加到服务器的 .env 文件，并在列表中填入你自己的应用。",
+        "key": "为 MCP_OAUTH_COOKIE_KEY 设置一个随机值。此命令会输出一个。",
+        "restart": "重新创建应用容器以读取新的值，然后刷新此页面。"
+      },
+      "clients": "已注册的应用",
+      "noClients": "暂无：没有应用可以连接。请在 MCP_OAUTH_CLIENTS 中添加。",
+      "help": "文档"
+    },
+    "member": {
+      "restUrl": "REST API 地址",
+      "connections": "已连接的应用",
+      "connectionsTitle": "已连接的应用",
+      "empty": "没有已连接的应用",
+      "unavailable": "你的账户无法使用应用连接。",
+      "loadFailed": "无法加载应用连接",
+      "lastUsed": "上次使用：{date}",
+      "revoke": "断开连接",
+      "revokeConfirm": "断开 {name}？它将立即失去对你账户的访问权限。",
+      "revoked": "应用已断开",
+      "revokeFailed": "无法断开此应用",
+      "emptyHint": "当应用请求访问你的账户时，你在本站批准后，它就会显示在这里。",
+      "neverUsed": "从未使用",
+      "period": "连接于 {from}，{to} 到期"
+    },
+    "consent": {
+      "restTitle": "连接应用",
+      "approve": "允许访问",
+      "decline": "拒绝",
+      "invalid": "此请求已过期",
+      "failed": "无法完成此连接请求。",
+      "sessionChanged": "你的会话已更改。请重新检查权限后再继续。",
+      "unavailable": "此账户无法使用所请求的权限。",
+      "heading": "{name} 想要连接到 {site}",
+      "account": "使用你的账户 {name}",
+      "choose": "选择允许它做什么",
+      "never": "它只能读取，永远不会获得你的密码或 passkey。",
+      "duration": "访问权限会在 30 天后结束，你也可以在“集成”中提前断开。",
+      "returnTo": "之后你将返回 {host}",
+      "invalidHint": "请返回应用并重新开始连接。",
+      "manage": "查看我的应用"
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "浏览目录",
+          "description": "搜索资源并读取其详情。"
+        },
+        "download": {
+          "label": "获取下载链接",
+          "description": "这些链接仅在已登录本站的浏览器中有效。"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "查看账户的上传",
+          "description": "包括仍在等待审核的资源。"
+        }
+      }
+    },
+    "activity": {
+      "stats": "REST API 活动",
+      "accounts": "账户",
+      "journal": "请求日志",
+      "search": "搜索账户",
+      "find": "搜索",
+      "unavailable": "集成活动暂时不可用。",
+      "lastRequest": "最后一次请求",
+      "blocked": "已阻止",
+      "unblock": "解除阻止",
+      "block": "阻止",
+      "noAccounts": "没有与此名称匹配的账户。",
+      "retention": "最近 7 天内最多 1,000 条请求。",
+      "noLogs": "日志为空。请在概览中启用日志以开始记录。",
+      "date": "时间",
+      "client": "应用",
+      "operation": "操作",
+      "result": "结果",
+      "previous": "上一页",
+      "next": "下一页",
+      "confirmBlock": "阻止 {name} 的集成访问吗？现有连接将被拒绝。",
+      "confirmUnblock": "恢复 {name} 的集成访问吗？",
+      "outcome": {
+        "ok": "已接受",
+        "error": "失败",
+        "limited": "超出限制"
+      },
+      "requests": "请求",
+      "activeAccounts": "活跃账户",
+      "average": "平均响应时间",
+      "overLimit": "超出限制",
+      "errors": "错误",
+      "period": "最近 30 天内活跃账户的总计",
+      "quiet": "暂无请求。首次调用后会在此显示数据。",
+      "never": "从未",
+      "noneYet": "还没有成员连接应用。",
+      "duration": "耗时"
+    },
+    "tabs": {
+      "overview": "概览",
+      "limits": "限制",
+      "log": "日志"
+    },
+    "operations": {
+      "search_catalog": "目录搜索",
+      "get_release": "资源详情",
+      "get_release_download_link": "下载链接",
+      "list_my_uploads": "自己的上传"
+    }
+  }
+}

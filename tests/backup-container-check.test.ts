@@ -33,6 +33,12 @@ if [[ "$args" == *" ps --status running -q postgres "* ]]; then
     exit 0
 fi
 if [[ "$args" == *" exec -T postgres "* ]]; then
+    for relation in mcp_oauth_records mcp_connections mcp_activity_logs mcp_activity_stats; do
+        if [[ "$args" != *"--exclude-table-data=public.$relation"* ]]; then
+            printf 'missing exclusion for %s\n' "$relation" >&2
+            exit 91
+        fi
+    done
     for ((i = 1; i <= 2000; i++)); do
         printf 'INSERT INTO test VALUES (%d, %d);\\n' "$i" "$((i * 7919 % 1000003))"
     done

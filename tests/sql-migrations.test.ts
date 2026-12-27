@@ -22,11 +22,12 @@ describe('guardedMigrations', () => {
 });
 
 describe('after-push hooks', () => {
-  it('installs the poster and banner removal triggers after a fresh schema push', async () => {
+  it('installs dependent triggers after a fresh schema push', async () => {
     const statements: string[] = [];
     await applyAfterPushHooks({ unsafe: async (sql: string) => { statements.push(sql); } });
     expect(statements.some(sql => sql.includes('federation_torrent_change'))).toBe(true);
     expect(statements.some(sql => sql.includes('torrent_poster_removal_hold') && sql.includes('torrent_banner_removal_hold'))).toBe(true);
+    expect(statements.some(sql => sql.includes('CREATE OR REPLACE TRIGGER mcp_panic_cleanup'))).toBe(true);
   });
 });
 

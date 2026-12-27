@@ -34,7 +34,7 @@ case "$6 $7" in
     fi ;;
   '-e TARGET_DB='*)
     database=${7#TARGET_DB=}
-    [[ $database == postgres || $database == postgres_restore_test ]]
+    [[ $database == postgres || $database =~ ^trackarr_restore_[0-9]+_[0-9]+_[0-9]+$ ]]
     shift 12
     runuser -u postgres -- psql -v ON_ERROR_STOP=1 -d "$database" "$@" ;;
   'app tar') tar -cf - uploads ;;
@@ -85,7 +85,7 @@ done
   -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
   -o AuthorizedKeysFile=/etc/trackarr-lab/%u.keys -o PermitRootLogin=no -o AllowUsers='vault vaultc'
 if [[ ${FULL_RESTORE:-} == 1 ]]; then
-  cp scripts/db-{transfer-ownership,isolate-federation,review-recovery}.sql /offline/clean/scripts/
+  cp scripts/db-{transfer-ownership,isolate-federation,reset-rest-api,review-recovery}.sql /offline/clean/scripts/
   printf 'DB_USER=restored\n' > /offline/clean/.env
   mkdir /runtime
   mv .output /runtime/

@@ -1,0 +1,158 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "REST-API-Dokumentation",
+      "clients": "Anwendung registrieren"
+    },
+    "api": {
+      "title": "REST-API",
+      "description": "Anwendungen von Drittanbietern können den Tracker im Namen der Mitglieder lesen, die sie freigeben. Sie können nichts veröffentlichen, ändern oder löschen.",
+      "endpoint": "API-Adresse",
+      "status": {
+        "label": "REST-API aktivieren"
+      },
+      "audience": {
+        "label": "Wer Anwendungen verbinden darf",
+        "staff": "Nur Team",
+        "members": "Mitglieder und Team",
+        "staffHint": "Administratoren und Moderatoren. Gut für einen ersten Test.",
+        "membersHint": "Alle Mitglieder ohne Einschränkung, für ihr eigenes Konto."
+      },
+      "capabilities": {
+        "label": "Was Anwendungen anfragen dürfen",
+        "description": "Jedes Mitglied entscheidet dann für jede Anwendung, was es erlaubt.",
+        "required": "Lass mindestens eine Berechtigung aktiv oder schalte die API aus."
+      },
+      "rateLimit": {
+        "label": "Anfragen pro Mitglied",
+        "description": "Alle Anwendungen eines Mitglieds teilen sich dieses Limit. Torznab hat ein eigenes.",
+        "requests": "Alle Anfragen",
+        "sentence": "{count} Anfragen alle {seconds} Sekunden",
+        "after": "Darüber hinaus lehnt die API Anfragen ab, bis die {seconds} Sekunden vorbei sind.",
+        "bounds": "Wähle 1 bis 1000 Anfragen und 10 bis 3600 Sekunden.",
+        "presets": "Übliche Werte",
+        "perMinute": "{count} pro Minute"
+      },
+      "logging": "Anfragen protokollieren",
+      "loggingDescription": "Wer was wann aufgerufen hat, höchstens 7 Tage lang. Suchbegriffe werden nicht gespeichert.",
+      "saved": "REST-API-Einstellungen gespeichert",
+      "saveFailed": "REST-API-Einstellungen konnten nicht gespeichert werden",
+      "unavailable": "REST-API-Einstellungen sind nicht verfügbar",
+      "needsConfiguration": "Drei Schritte auf dem Server, danach kannst du sie hier aktivieren.",
+      "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu.",
+      "state": {
+        "on": "Die REST-API ist aktiviert",
+        "off": "Die REST-API ist deaktiviert",
+        "setup": "Die REST-API ist noch nicht eingerichtet"
+      },
+      "setup": {
+        "env": "Füge diese Zeilen in die .env-Datei des Servers ein, mit deinen eigenen Anwendungen in der Liste.",
+        "key": "Gib MCP_OAUTH_COOKIE_KEY einen zufälligen Wert. Dieser Befehl gibt einen aus.",
+        "restart": "Erstelle den App-Container neu, damit er die neuen Werte liest, und lade dann diese Seite neu."
+      },
+      "clients": "Registrierte Anwendungen",
+      "noClients": "Noch keine: Keine Anwendung kann sich verbinden. Füge eine in MCP_OAUTH_CLIENTS hinzu.",
+      "help": "Dokumentation"
+    },
+    "member": {
+      "restUrl": "REST-API-Adresse",
+      "connections": "Verbundene Anwendungen",
+      "connectionsTitle": "Verbundene Anwendungen",
+      "empty": "Keine verbundene Anwendung",
+      "unavailable": "Anwendungszugriff ist für dein Konto nicht verfügbar.",
+      "loadFailed": "Anwendungsverbindungen konnten nicht geladen werden",
+      "lastUsed": "Zuletzt verwendet: {date}",
+      "revoke": "Trennen",
+      "revokeConfirm": "{name} trennen? Die Anwendung verliert sofort den Zugriff auf dein Konto.",
+      "revoked": "Anwendung getrennt",
+      "revokeFailed": "Anwendung konnte nicht getrennt werden",
+      "emptyHint": "Wenn eine Anwendung Zugriff auf dein Konto anfragt, gibst du sie auf dieser Seite frei und sie erscheint hier.",
+      "neverUsed": "Nie verwendet",
+      "period": "Verbunden am {from}, läuft ab am {to}"
+    },
+    "consent": {
+      "restTitle": "Anwendung verbinden",
+      "approve": "Zugriff erlauben",
+      "decline": "Ablehnen",
+      "invalid": "Diese Anfrage ist abgelaufen",
+      "failed": "Diese Verbindungsanfrage konnte nicht abgeschlossen werden.",
+      "sessionChanged": "Deine Sitzung hat sich geändert. Prüfe die Berechtigungen erneut, bevor du fortfährst.",
+      "unavailable": "Keine der angeforderten Berechtigungen ist für dieses Konto verfügbar.",
+      "heading": "{name} möchte sich mit {site} verbinden",
+      "account": "Mit deinem Konto {name}",
+      "choose": "Wähle, was sie darf",
+      "never": "Sie kann nur lesen. Sie erhält nie dein Passwort oder deinen Passkey.",
+      "duration": "Der Zugriff endet nach 30 Tagen, oder früher, wenn du sie unter Integrationen trennst.",
+      "returnTo": "Danach geht es zurück zu {host}",
+      "invalidHint": "Geh zurück zur Anwendung und starte die Verbindung erneut.",
+      "manage": "Meine Anwendungen ansehen"
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "Katalog durchsuchen",
+          "description": "Releases suchen und ihre Details lesen."
+        },
+        "download": {
+          "label": "Download-Links abrufen",
+          "description": "Links, die nur in einem auf dieser Seite angemeldeten Browser funktionieren."
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "Uploads des Kontos ansehen",
+          "description": "Auch Releases, die noch auf Freigabe warten."
+        }
+      }
+    },
+    "activity": {
+      "stats": "REST-API-Aktivität",
+      "accounts": "Konten",
+      "journal": "Anfrageprotokoll",
+      "search": "Konten suchen",
+      "find": "Suchen",
+      "unavailable": "Die Integrationsaktivität ist vorübergehend nicht verfügbar.",
+      "lastRequest": "Letzte Anfrage",
+      "blocked": "Gesperrt",
+      "unblock": "Entsperren",
+      "block": "Sperren",
+      "noAccounts": "Kein Konto passt zu diesem Namen.",
+      "retention": "Bis zu 1.000 Anfragen der letzten 7 Tage.",
+      "noLogs": "Das Protokoll ist leer. Aktiviere es in der Übersicht, um es zu füllen.",
+      "date": "Wann",
+      "client": "Anwendung",
+      "operation": "Vorgang",
+      "result": "Ergebnis",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "confirmBlock": "Integrationszugriff für {name} sperren? Bestehende Verbindungen werden abgewiesen.",
+      "confirmUnblock": "Integrationszugriff für {name} wiederherstellen?",
+      "outcome": {
+        "ok": "Angenommen",
+        "error": "Fehlgeschlagen",
+        "limited": "Limit überschritten"
+      },
+      "requests": "Anfragen",
+      "activeAccounts": "Aktive Konten",
+      "average": "Mittlere Antwortzeit",
+      "overLimit": "Limit überschritten",
+      "errors": "Fehler",
+      "period": "Summen der in den letzten 30 Tagen aktiven Konten",
+      "quiet": "Noch keine Anfrage. Nach dem ersten Aufruf erscheinen hier Zahlen.",
+      "never": "Nie",
+      "noneYet": "Noch kein Mitglied hat eine Anwendung verbunden.",
+      "duration": "Dauer"
+    },
+    "tabs": {
+      "overview": "Übersicht",
+      "limits": "Limits",
+      "log": "Protokoll"
+    },
+    "operations": {
+      "search_catalog": "Katalogsuche",
+      "get_release": "Release-Details",
+      "get_release_download_link": "Download-Link",
+      "list_my_uploads": "Eigene Uploads"
+    }
+  }
+}

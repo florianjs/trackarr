@@ -653,6 +653,66 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
+export const mcpOAuthRecords = pgTable('mcp_oauth_records', {
+  key: text('key').primaryKey(),
+  model: text('model').notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+  grantId: text('grant_id'),
+  sessionUid: text('session_uid'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+}, table => [
+  index('mcp_oauth_records_grant_idx').on(table.grantId),
+  index('mcp_oauth_records_session_idx').on(table.sessionUid),
+  index('mcp_oauth_records_expiry_idx').on(table.expiresAt),
+]);
+
+export const mcpConnections = pgTable('mcp_connections', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  clientId: text('client_id').notNull(),
+  surface: text('surface').$type<'rest' | 'mcp'>().default('mcp').notNull(),
+  scopes: jsonb('scopes').$type<string[]>().notNull(),
+  sessionVersion: integer('session_version').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+}, table => [index('mcp_connections_owner_idx').on(table.userId, table.expiresAt)]);
+
+/** Administrator-held MCP suspension. The user keeps their account and can
+ * still use the site. MCP checks this row before every tool call. */
+export const mcpBlockedAccounts = pgTable('mcp_blocked_accounts', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  blockedAt: timestamp('blocked_at', { withTimezone: true }).defaultNow().notNull(),
+  blockedBy: text('blocked_by').references(() => users.id, { onDelete: 'set null' }),
+});
+
+/** Per-account API activity retained for thirty days. It deliberately stores
+ * counters only, never request arguments, tokens, addresses or responses. */
+export const mcpActivityStats = pgTable('mcp_activity_stats', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  requests: integer('requests').notNull().default(0),
+  reads: integer('reads').notNull().default(0),
+  writes: integer('writes').notNull().default(0),
+  errors: integer('errors').notNull().default(0),
+  limited: integer('limited').notNull().default(0),
+  durationTotalMs: bigint('duration_total_ms', { mode: 'number' }).notNull().default(0),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('mcp_activity_stats_last_used_idx').on(table.lastUsedAt)]);
+
+/** Bounded global diagnostic journal. Each entry expires after seven days. */
+export const mcpActivityLogs = pgTable('mcp_activity_logs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  clientId: text('client_id').notNull(),
+  surface: text('surface').$type<'rest' | 'mcp'>().notNull(),
+  kind: text('kind').$type<'read' | 'write' | 'other'>().notNull(),
+  outcome: text('outcome').$type<'ok' | 'error' | 'limited'>().notNull(),
+  tool: text('tool'),
+  durationMs: integer('duration_ms').notNull(),
+}, table => [index('mcp_activity_logs_at_idx').on(table.at, table.id)]);
+
 // ============================================================================
 // Panic State (Emergency database encryption status)
 // ============================================================================

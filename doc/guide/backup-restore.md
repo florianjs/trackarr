@@ -37,6 +37,8 @@ sudo ./scripts/backup.sh
 
 The script dumps the database through the `postgres` service of `docker-compose.prod.yml`, as the PostgreSQL administration role (the app's own role is not involved), compresses it and writes it to `/var/backups/trackarr`, a directory only root can read, outside the repository. Files older than 14 days are removed after each successful run. The site stays up during the dump.
 
+The database backup includes REST API settings and account blocks. OAuth connections and REST activity are temporary and their rows are omitted.
+
 ```
 /var/backups/trackarr/trackarr-db-20261201-033000.sql.gz.age    the database
 /var/backups/trackarr/trackarr-env-20261201-033000.age          .env (encrypted backups only)
@@ -123,6 +125,8 @@ sudo ./scripts/restore.sh --verify /var/backups/trackarr/trackarr-db-20261201-03
 
 This is a real restore: the backup is loaded into a scratch database next to the live one, its tables, users and torrents are counted, and the scratch database is dropped. The live database is not touched, so run it as often as you like, once a month at least and after every upgrade.
 
+The script prints the scratch database name. If a forced interruption or a cleanup failure leaves that database behind, remove it once you have confirmed the corresponding verification has stopped. Each retry uses a separate database.
+
 An encrypted backup needs the private key for this, which is the point of testing: do it on your own computer, or copy the key to the server for the test and remove it afterwards.
 
 ```bash
@@ -147,6 +151,8 @@ sudo ./scripts/restore.sh /var/backups/trackarr/trackarr-db-20261201-033000.sql.
 The script checks the file, asks you to type `restore`, makes a safety backup, stops the app and tracker, replaces the database and transfers ownership to `DB_USER`. A standalone restore starts the services again. Add `--identity FILE` for an encrypted backup and `--uploads ARCHIVE` for legacy files. Under a recovery hold, the archive is checked only and must be restored separately offline. A script can tell this case apart: `restore.sh` then exits with status 3 (0 is a complete restore, 1 a failure), and so does `rollback.sh --backup`.
 
 Everything written since the backup was made is lost. If the load fails, the app is left stopped on purpose: on an empty database, the first visitor to register becomes the administrator.
+
+REST clients must connect again after any database restore. The restore script clears OAuth state and REST activity before startup, including for older dumps that still contain those rows.
 
 ### On a New Server
 
@@ -189,25 +195,55 @@ A standalone restore starts every service again and applies the new secrets. If 
 The scripts only wrap these commands. The service is called `postgres`, every command needs the production compose file, and `-T` is required as soon as the output is piped:
 
 ```bash
-cd /opt/trackarr
+(
+  set -euo pipefail
+  umask 077
+  cd /opt/trackarr
+  backup=/var/backups/trackarr/manual.sql.gz
+  partial=$(mktemp "$backup.XXXXXX")
+  trap 'rm -f -- "$partial"' EXIT
 
-# Backup (write the file outside /opt/trackarr)
-docker compose -f docker-compose.prod.yml exec -T postgres \
-  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
-  | gzip > /var/backups/trackarr/manual.sql.gz
+  docker compose -f docker-compose.prod.yml exec -T postgres \
+    sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump --no-owner --no-privileges \
+       --exclude-table-data=public.mcp_oauth_records --exclude-table-data=public.mcp_connections \
+       --exclude-table-data=public.mcp_activity_logs --exclude-table-data=public.mcp_activity_stats \
+       -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+    | gzip > "$partial"
+  mv -- "$partial" "$backup"
+)
+```
 
-# Restore
-docker compose -f docker-compose.prod.yml stop app tracker
-docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d postgres \
-     -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
-gunzip -c /var/backups/trackarr/manual.sql.gz \
-  | docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
-  'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -1 -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-# The superuser loaded the dump and owns the tables: give them to the app's
-# role (on an install that never ran this script, it also does the role split)
-sudo ./scripts/db-split-role.sh
-docker compose -f docker-compose.prod.yml up -d
+For a standalone installation, run the entire restore block in Bash. It checks the archive, tests the import in a scratch database, and uses the backup script to save the current database in a separate timestamped archive before stopping Trackarr. If the import, REST reset or ownership transfer fails, keep the app and tracker stopped until the restore succeeds.
+
+```bash
+(
+  set -euo pipefail
+  cd /opt/trackarr
+  backup=/var/backups/trackarr/manual.sql.gz
+  gzip -t "$backup"
+  sql_bytes=$(gzip -cd "$backup" | wc -c)
+  if (( sql_bytes == 0 )); then
+    printf '%s\n' "The backup contains no SQL. The database was not changed." >&2
+    exit 1
+  fi
+  sudo ./scripts/restore.sh --verify "$backup"
+  sudo env BACKUP_RETENTION_DAYS=0 ./scripts/backup.sh
+
+  docker compose -f docker-compose.prod.yml stop app tracker
+  docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres \
+       -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
+  gunzip -c "$backup" \
+    | docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -1 -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+  # Clear REST connections and activity before bringing the app back.
+  docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < scripts/db-reset-rest-api.sql
+  # Give the restored tables to the application role.
+  sudo ./scripts/db-split-role.sh
+  docker compose -f docker-compose.prod.yml up -d
+)
 ```
 
 The single quotes matter: `$POSTGRES_PASSWORD` is read inside the database container, from its own environment. Never put the password itself on a command line (`PGPASSWORD=secret docker ...`, `-e PGPASSWORD=secret`): every user of the server can read the command lines of running programs.

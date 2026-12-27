@@ -1,0 +1,158 @@
+{
+  "mcp": {
+    "docs": {
+      "api": "REST API のドキュメント",
+      "clients": "アプリを登録する"
+    },
+    "api": {
+      "title": "REST API",
+      "description": "外部アプリは、承認したメンバーに代わってトラッカーを読み取れます。公開、編集、削除は一切できません。",
+      "endpoint": "API のアドレス",
+      "status": {
+        "label": "REST API を有効にする"
+      },
+      "audience": {
+        "label": "アプリを接続できる人",
+        "staff": "スタッフのみ",
+        "members": "メンバーとスタッフ",
+        "staffHint": "管理者とモデレーター。最初の動作確認に向いています。",
+        "membersHint": "制限を受けていないすべてのメンバーが、自分のアカウントで利用できます。"
+      },
+      "capabilities": {
+        "label": "アプリが要求できる権限",
+        "description": "その後、各メンバーがアプリごとに許可する内容を選びます。",
+        "required": "少なくとも 1 つの権限を有効にするか、API を無効にしてください。"
+      },
+      "rateLimit": {
+        "label": "メンバーごとのリクエスト数",
+        "description": "1 人のメンバーのすべてのアプリがこの制限を共有します。Torznab には別の制限があります。",
+        "requests": "合計リクエスト",
+        "sentence": "{count} 件のリクエスト / {seconds} 秒",
+        "after": "これを超えると、{seconds} 秒が経過するまで API はリクエストを拒否します。",
+        "bounds": "リクエスト数は 1 から 1000、秒数は 10 から 3600 で指定してください。",
+        "presets": "よく使う設定",
+        "perMinute": "1 分あたり {count} 件"
+      },
+      "logging": "リクエストログを記録する",
+      "loggingDescription": "誰がいつ何を呼び出したかを最長 7 日間保存します。検索内容は記録しません。",
+      "saved": "REST API 設定を保存しました",
+      "saveFailed": "REST API 設定を保存できませんでした",
+      "unavailable": "REST API 設定は利用できません",
+      "needsConfiguration": "サーバーで 3 つの手順を行うと、ここで有効にできます。",
+      "conflict": "設定が変更されています。保存前に再読み込みしてください。",
+      "state": {
+        "on": "REST API は有効です",
+        "off": "REST API は無効です",
+        "setup": "REST API はまだ設定されていません"
+      },
+      "setup": {
+        "env": "サーバーの .env ファイルに次の行を追加し、一覧を自分のアプリに置き換えてください。",
+        "key": "MCP_OAUTH_COOKIE_KEY にランダムな値を設定します。このコマンドで値を生成できます。",
+        "restart": "新しい値を読み込むためにアプリのコンテナを再作成し、このページを再読み込みしてください。"
+      },
+      "clients": "登録済みのアプリ",
+      "noClients": "まだありません。接続できるアプリがないため、MCP_OAUTH_CLIENTS に追加してください。",
+      "help": "ドキュメント"
+    },
+    "member": {
+      "restUrl": "REST API アドレス",
+      "connections": "接続中のアプリケーション",
+      "connectionsTitle": "接続中のアプリケーション",
+      "empty": "接続中のアプリはありません",
+      "unavailable": "このアカウントではアプリケーション連携を利用できません。",
+      "loadFailed": "アプリケーション接続を読み込めませんでした",
+      "lastUsed": "最終使用: {date}",
+      "revoke": "切断",
+      "revokeConfirm": "{name} の接続を解除しますか? アカウントへのアクセスはすぐに失われます。",
+      "revoked": "アプリケーションを切断しました",
+      "revokeFailed": "アプリケーションを切断できませんでした",
+      "emptyHint": "アプリがアカウントへのアクセスを求めたとき、このサイトで承認するとここに表示されます。",
+      "neverUsed": "未使用",
+      "period": "接続日 {from}、有効期限 {to}"
+    },
+    "consent": {
+      "restTitle": "アプリケーションを接続",
+      "approve": "アクセスを許可",
+      "decline": "拒否",
+      "invalid": "このリクエストは期限切れです",
+      "failed": "この接続リクエストを完了できませんでした。",
+      "sessionChanged": "セッションが変更されました。続行する前に権限を再確認してください。",
+      "unavailable": "このアカウントで利用できる権限は要求されていません。",
+      "heading": "{name} が {site} への接続を求めています",
+      "account": "使用するアカウント: {name}",
+      "choose": "許可する内容を選んでください",
+      "never": "読み取りだけが可能です。パスワードやパスキーが渡されることはありません。",
+      "duration": "アクセスは 30 日後に終了します。「連携」で接続を解除すると、その時点で終了します。",
+      "returnTo": "この後 {host} に戻ります",
+      "invalidHint": "アプリに戻って、もう一度接続を始めてください。",
+      "manage": "自分のアプリを見る"
+    },
+    "scopes": {
+      "catalog": {
+        "read": {
+          "label": "カタログを閲覧",
+          "description": "リリースを検索し、詳細を読み取ります。"
+        },
+        "download": {
+          "label": "ダウンロードリンクを取得",
+          "description": "このサイトにログインしているブラウザでのみ使えるリンクです。"
+        }
+      },
+      "uploads": {
+        "read": {
+          "label": "アカウントのアップロードを表示",
+          "description": "承認待ちのリリースも含みます。"
+        }
+      }
+    },
+    "activity": {
+      "stats": "REST API の利用状況",
+      "accounts": "アカウント",
+      "journal": "リクエストログ",
+      "search": "アカウントを検索",
+      "find": "検索",
+      "unavailable": "連携のアクティビティは一時的に利用できません。",
+      "lastRequest": "最後のリクエスト",
+      "blocked": "ブロック中",
+      "unblock": "ブロック解除",
+      "block": "ブロック",
+      "noAccounts": "この名前に一致するアカウントはありません。",
+      "retention": "過去 7 日間のリクエストを最大 1,000 件表示します。",
+      "noLogs": "ログは空です。記録するには概要でログを有効にしてください。",
+      "date": "日時",
+      "client": "アプリ",
+      "operation": "操作",
+      "result": "結果",
+      "previous": "前へ",
+      "next": "次へ",
+      "confirmBlock": "{name} の連携アクセスをブロックしますか？既存の接続は拒否されます。",
+      "confirmUnblock": "{name} の連携アクセスを復元しますか？",
+      "outcome": {
+        "ok": "受理",
+        "error": "失敗",
+        "limited": "制限超過"
+      },
+      "requests": "リクエスト",
+      "activeAccounts": "アクティブなアカウント",
+      "average": "平均応答時間",
+      "overLimit": "制限超過",
+      "errors": "エラー",
+      "period": "過去 30 日間にアクティブだったアカウントの合計",
+      "quiet": "リクエストはまだありません。最初の呼び出しの後に数値が表示されます。",
+      "never": "なし",
+      "noneYet": "アプリを接続したメンバーはまだいません。",
+      "duration": "所要時間"
+    },
+    "tabs": {
+      "overview": "概要",
+      "limits": "制限",
+      "log": "ログ"
+    },
+    "operations": {
+      "search_catalog": "カタログ検索",
+      "get_release": "リリースの詳細",
+      "get_release_download_link": "ダウンロードリンク",
+      "list_my_uploads": "自分のアップロード"
+    }
+  }
+}
