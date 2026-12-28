@@ -56,6 +56,56 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(work, { recursive: true, force: true }));
 
+describe('OAuth clients read back from .env', () => {
+  const read = (env: string) => {
+    writeFileSync(join(work, '.env'), env);
+    return execFileSync('bash', ['-c', 'source "$1"; existing_quoted_value MCP_OAUTH_CLIENTS', 'bash', SCRIPT], {
+      encoding: 'utf8',
+      env: { ...process.env, INSTALL_DIR: work },
+    });
+  };
+
+  it.each([
+    ['one line', `'[{"id":"a"}]'`],
+    ['several lines', `'[\n  {\n    "id": "a"\n  }\n]'`],
+    ['an escaped apostrophe', `'[\n  {"id":"a","name":"Alice\\'s client",\n  "redirectUris":["https://example.org/cb"]}\n]'`],
+    ['double quotes', '"[\n  {\\"id\\":\\"a\\"}\n]"'],
+    ['no quotes', '[{"id":"a"}]'],
+  ])('keeps the whole value: %s', (_case, value) => {
+    expect(read(`A=1\nMCP_OAUTH_CLIENTS=${value}\nB='2'\n`)).toBe(value + '\n');
+  });
+
+  it('reads the last assignment, as Compose does', () => {
+    expect(read("MCP_OAUTH_CLIENTS='[\n{\"id\":\"removed\"}\n]'\nMCP_OAUTH_CLIENTS='[]'\n")).toBe("'[]'\n");
+  });
+
+  it('is empty when unset or commented out', () => {
+    expect(read("# MCP_OAUTH_CLIENTS='[]'\nB=2\n")).toBe('');
+  });
+});
+
+describe('.env that Compose cannot read', () => {
+  const check = (composeStatus: number, previous: string) => {
+    writeFileSync(join(work, '.env'), 'NEW=1\n');
+    const run = spawnSync('bash', ['-c', 'source "$1"; mkdir -p "$INSTALL_DIR/secrets"; docker() { echo "bad line SECRET"; return "$STATUS"; }; check_env_file "$PREVIOUS"', 'bash', SCRIPT], {
+      encoding: 'utf8',
+      env: { ...process.env, INSTALL_DIR: work, STATUS: String(composeStatus), PREVIOUS: previous, NO_COLOR: '1' },
+    });
+    return { status: run.status, out: run.stdout + run.stderr, env: readFileSync(join(work, '.env'), 'utf8') };
+  };
+
+  it('keeps the new file when it is valid', () => {
+    expect(check(0, 'OLD=1\nx')).toMatchObject({ status: 0, env: 'NEW=1\n' });
+  });
+
+  it('puts the previous file back, whole, and prints no secret', () => {
+    const run = check(1, 'OLD=1\nx');
+    expect(run).toMatchObject({ status: 1, env: 'OLD=1\n' });
+    expect(run.out).toContain('previous .env was put back');
+    expect(run.out).not.toContain('SECRET');
+  });
+});
+
 describe('version set up by install.sh', () => {
   it('installs the latest release, on the main branch', () => {
     expect(setup().status).toBe(0);
