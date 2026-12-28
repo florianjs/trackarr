@@ -102,6 +102,12 @@ else
     BESZEL_ENV=$(printf '# BESZEL_AGENT_KEY=\n# BESZEL_AGENT_TOKEN=\n# COMPOSE_PROFILES=monitoring')
 fi
 
+# Settings added by hand (TELEGRAM_BOT_TOKEN, TMDB_API_KEY...) survive a re-run
+EXISTING_SETTINGS=""
+if [ -f "$ENV_FILE" ]; then
+    EXISTING_SETTINGS=$(cat "$ENV_FILE")
+fi
+
 # Older installs predate the tracker service: create its token once
 TRACKER_INTERNAL_TOKEN=${EXISTING_TRACKER_INTERNAL_TOKEN:-$(openssl rand -hex 32)}
 
@@ -156,6 +162,26 @@ TRACKER_HTTP_URL=http://localhost:8080/announce
 # =============================================================================
 ${BESZEL_ENV}
 EOF
+
+# Put back every setting this script does not write itself. A quoted value can
+# span several lines: keep or skip it whole.
+KEPT_SETTINGS=$(printf '%s\n' "$EXISTING_SETTINGS" | awk -v single="'" '
+    function closes(text, mark) { gsub(/\\./, "", text); return index(text, mark) > 0 }
+    quote != "" { if (keep) print; if (closes($0, quote)) quote = ""; next }
+    !/^[A-Za-z_][A-Za-z0-9_]*=/ { next }
+    { split($0, parts, "="); key = parts[1] }
+    NR == FNR { written[key] = 1; next }
+    {
+        keep = !(key in written)
+        if (keep) print
+        value = substr($0, length(key) + 2)
+        mark = substr(value, 1, 1)
+        if ((mark == "\"" || mark == single) && !closes(substr(value, 2), mark)) quote = mark
+    }
+' "$ENV_FILE" -)
+if [ -n "$KEPT_SETTINGS" ]; then
+    printf '\n# Your own settings, kept from the previous file\n%s\n' "$KEPT_SETTINGS" >> "$ENV_FILE"
+fi
 
 chmod 600 "$ENV_FILE"
 log_success "Environment file created: $ENV_FILE"
