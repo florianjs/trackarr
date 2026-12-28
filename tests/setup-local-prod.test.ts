@@ -18,6 +18,7 @@ let envFile: string;
 
 // The fake docker fails, so the script stops at the build, once the file is written.
 function setup(): string[] {
+  rmSync(join(dir, 'docker-called'), { force: true });
   spawnSync('bash', [join(dir, 'scripts/setup-local-prod.sh')], {
     env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` },
   });
@@ -67,6 +68,26 @@ describe('setup-local-prod.sh', () => {
 
     const second = setup();
     expect(settings(second)).toEqual([...settings(first), ...added]);
+    expect(settings(setup())).toEqual(settings(second));
+  });
+
+  it('keeps or skips a value on several lines as a whole', () => {
+    const first = setup();
+    const added = [
+      "MCP_OAUTH_CLIENTS='[",
+      'DB_USER=inside-the-value',
+      `  {"id":"a","name":"It\\'s A"}`,
+      "]'",
+      'TMDB_API_KEY="one',
+      'two"',
+      'TELEGRAM_BOT_TOKEN=123:abc',
+    ];
+    const replaced = ['TRACKER_HTTP_URL="http://other', 'STAFF_VPN_EXITS=x"'];
+    writeFileSync(envFile, [...first, ...replaced, ...added].join('\n'));
+
+    const second = setup();
+    expect(second.slice(-added.length - 1)).toEqual([...added, '']);
+    expect(second.join('\n')).not.toContain('STAFF_VPN_EXITS');
     expect(settings(setup())).toEqual(settings(second));
   });
 
