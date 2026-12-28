@@ -14,6 +14,8 @@
           <span class="min-w-0 break-words">{{ t('mcp.consent.account', { name: request.account }) }}</span>
         </p>
 
+        <McpCaution v-if="request.surface === 'mcp'" heading="h2" class="mt-6" />
+
         <template v-if="request.scopes.length">
           <h2 id="consent-access">{{ t('mcp.consent.choose') }}</h2>
           <McpScopePicker v-model="chosenScopes" role="group" aria-labelledby="consent-access" :available="request.scopes" :disabled="submitting" />
@@ -56,7 +58,7 @@ import { plainBrandingText, type AuthBranding } from '~/utils/authBranding';
 import type { McpScope } from '~~/shared/utils/mcp';
 
 definePageMeta({ layout: false });
-type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[]; review: string; account: string; returnHost: string | null };
+type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[]; surface: 'rest' | 'mcp'; review: string; account: string; returnHost: string | null };
 
 const { t } = useI18n();
 const route = useRoute();
@@ -104,7 +106,7 @@ async function submit(approve: boolean) {
   }
 }
 
-useHead({ title: () => t('mcp.consent.restTitle') + ' · ' + siteName.value });
+useHead({ title: () => t(request.value?.surface === 'mcp' ? 'mcp.consent.title' : 'mcp.consent.restTitle') + ' · ' + siteName.value });
 </script>
 
 <style scoped>

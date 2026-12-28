@@ -1,6 +1,7 @@
 {
   "mcp": {
     "docs": {
+      "mcp": "MCP documentation",
       "api": "REST API documentation",
       "clients": "Register an application",
       "cli": "CLI setup and automation",
@@ -82,7 +83,9 @@
       "emptyHint": "When an application asks for access to your account, you approve it on this site and it appears here.",
       "neverUsed": "Never used",
       "period": "Connected on {from}, expires on {to}",
-      "description": "Find the REST endpoint and manage applications you have authorized."
+      "description": "Find the REST endpoint and manage applications you have authorized.",
+      "title": "AI agents",
+      "url": "MCP server address"
     },
     "consent": {
       "restTitle": "Connect an application",
@@ -104,7 +107,8 @@
       "subtitle": "Choose what this application can read or change on your account. You can revoke this connection, which lasts up to 30 days.",
       "client": "{name} requests access to your account on {site}.",
       "access": "Requested access",
-      "announcePasskey": "The app can receive your personal BitTorrent passkey. It remains valid after disconnection. To invalidate it, reset it in Integrations and update the affected torrents in your client."
+      "announcePasskey": "The app can receive your personal BitTorrent passkey. It remains valid after disconnection. To invalidate it, reset it in Integrations and update the affected torrents in your client.",
+      "title": "Connect an AI agent"
     },
     "scopes": {
       "catalog": {
@@ -115,6 +119,9 @@
         "download": {
           "label": "Get download links",
           "description": "Links that only work in a browser signed in to this site."
+        },
+        "comment": {
+          "label": "Comment on releases"
         }
       },
       "uploads": {
@@ -125,6 +132,9 @@
         "create": {
           "label": "Publish a release",
           "description": "Upload a torrent for moderation or publication."
+        },
+        "edit": {
+          "label": "Edit my releases"
         }
       },
       "import": {
@@ -143,6 +153,85 @@
         "metadata": {
           "label": "Search metadata for imports",
           "description": "Search configured metadata sources for an import."
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Read my watchlist"
+        },
+        "write": {
+          "label": "Edit my watchlist"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Read the forum"
+        },
+        "topic": {
+          "create": {
+            "label": "Create a forum topic"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Reply in the forum"
+          }
+        },
+        "edit": {
+          "label": "Edit my forum posts"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Report content"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Read my private messages"
+        },
+        "send": {
+          "label": "Send private messages"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Read the shoutbox"
+        },
+        "write": {
+          "label": "Post in the shoutbox"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Read my profile"
+        },
+        "edit": {
+          "label": "Edit my profile"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Moderate the forum"
+        },
+        "releases": {
+          "label": "Moderate releases"
+        },
+        "reports": {
+          "label": "Handle reports"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Manage forum categories"
+        },
+        "tracker": {
+          "read": {
+            "label": "Read tracker settings"
+          },
+          "write": {
+            "label": "Edit tracker content"
+          }
         }
       }
     },
@@ -228,7 +317,69 @@
     },
     "groups": {
       "releases": "Releases and watchlist",
-      "import": "Import tools"
-    }
+      "import": "Import tools",
+      "community": "Forum and reports",
+      "messages": "Messaging and shoutbox",
+      "account": "My account",
+      "moderation": "Moderation",
+      "administration": "Administration"
+    },
+    "admin": {
+      "title": "MCP access",
+      "description": "Let approved agents connect with each member's own permissions.",
+      "audience": {
+        "label": "Who can connect",
+        "description": "MCP stays disabled until you choose an audience.",
+        "off": "Disabled",
+        "staff": "Staff only",
+        "members": "Members and staff"
+      },
+      "capabilities": {
+        "label": "Available capabilities",
+        "description": "Members can only approve capabilities enabled here."
+      },
+      "rateLimit": {
+        "label": "MCP request limit",
+        "description": "Each account shares this limit across its agents. The Torznab quota is separate.",
+        "requests": "Total requests",
+        "per": "per",
+        "seconds": "seconds",
+        "requestsDescription": "Shared by a member’s connections, including reads and writes.",
+        "writes": "Write actions",
+        "writesDescription": "Additional limit on actions that change the tracker."
+      },
+      "saved": "MCP settings saved",
+      "saveFailed": "Could not save MCP settings",
+      "unavailable": "MCP settings are unavailable",
+      "needsConfiguration": "Configure the OAuth origin and cookie secret before enabling the REST API.",
+      "conflict": "The settings changed. Reload them before saving.",
+      "logging": "Log MCP requests",
+      "loggingDescription": "Keep a bounded log of authenticated requests for up to 7 days."
+    },
+    "mcp": {
+      "title": "MCP",
+      "description": "Connect compatible agents through the REST API with OAuth and the permissions configured for each member.",
+      "status": {
+        "label": "Enable MCP",
+        "description": "MCP requires the REST API. Turning it off leaves the REST API available to authorized tools."
+      },
+      "requiresApi": "Enable the REST API before enabling MCP.",
+      "needsConfiguration": "Configure the server origin, OAuth cookie key and OAuth clients before enabling MCP.",
+      "usesApi": "MCP uses the REST API permissions, limits, activity and account blocking.",
+      "saved": "MCP settings saved",
+      "saveFailed": "Could not save MCP settings",
+      "unavailable": "MCP settings are unavailable",
+      "conflict": "The settings changed. Reload them before saving."
+    },
+    "caution": {
+      "title": "Caution: MCP can send tracker data outside this site",
+      "intro": "Anything a connected agent reads may be sent to a third-party AI provider and retained under its terms. The provider may be subject to foreign laws such as the US CLOUD Act, even if its servers are elsewhere.",
+      "otherMembers": "Access to private messages or staff tools can disclose other members’ data without their consent.",
+      "agentActions": "An agent can make mistakes or follow misleading instructions embedded in forum posts, comments or descriptions. It can act with every permission you grant.",
+      "leastPrivilege": "Grant only the permissions you need and revoke connections you no longer use. Revocation does not erase data already sent.",
+      "localModel": "A locally run model avoids sharing data with an AI provider if the client keeps that data on your device.",
+      "confirmEnable": "I understand these risks and want to enable MCP."
+    },
+    "nav": "MCP"
   }
 }

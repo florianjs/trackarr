@@ -32,22 +32,24 @@ export default defineEventHandler(async (event) => {
   if (!canEditContent(user, topic, { locked: topic.isLocked })) {
     throw createError({ statusCode: 403, message: 'You cannot edit this topic' });
   }
-  if (body.categoryId !== undefined && body.categoryId !== topic.categoryId) {
+  const categoryId = body.categoryId === topic.categoryId ? undefined : body.categoryId;
+  if (categoryId !== undefined) {
     if (!canMoveTopic(user)) {
       throw createError({ statusCode: 403, message: 'Only staff can move a topic' });
     }
     const category = await db.query.forumCategories.findFirst({
-      where: eq(forumCategories.id, body.categoryId),
+      where: eq(forumCategories.id, categoryId),
       columns: { id: true },
     });
     if (!category) throw createError({ statusCode: 404, message: 'Category not found' });
   }
+  if (body.title === undefined && categoryId === undefined) return topic;
 
   const [updated] = await db
     .update(forumTopics)
     .set({
       ...(body.title !== undefined && { title: await filterPublicText(body.title) }),
-      ...(body.categoryId !== undefined && { categoryId: body.categoryId }),
+      ...(categoryId !== undefined && { categoryId }),
     })
     .where(eq(forumTopics.id, id))
     .returning();

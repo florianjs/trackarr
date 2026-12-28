@@ -1,6 +1,7 @@
 {
   "mcp": {
     "docs": {
+      "mcp": "Documentation MCP",
       "api": "Documentation de l’API REST",
       "clients": "Enregistrer une application",
       "cli": "Configurer et automatiser le CLI",
@@ -82,7 +83,9 @@
       "emptyHint": "Quand une application demande l’accès à votre compte, vous l’autorisez sur ce site et elle apparaît ici.",
       "neverUsed": "Jamais utilisée",
       "period": "Connectée le {from}, expire le {to}",
-      "description": "Retrouvez l’adresse de l’API REST et gérez les applications que vous avez autorisées."
+      "description": "Retrouvez l’adresse de l’API REST et gérez les applications que vous avez autorisées.",
+      "title": "Agents IA",
+      "url": "Adresse du serveur MCP"
     },
     "consent": {
       "restTitle": "Connecter une application",
@@ -104,7 +107,8 @@
       "subtitle": "Choisissez ce que cette application peut lire ou modifier sur votre compte. Vous pourrez révoquer cette connexion, valable jusqu’à 30 jours.",
       "client": "{name} demande à se connecter à votre compte sur {site}.",
       "access": "Accès demandés",
-      "announcePasskey": "L’application peut obtenir votre clé BitTorrent personnelle. Elle reste valable après la déconnexion. Pour l’invalider, réinitialisez-la dans Intégrations et mettez à jour les torrents concernés dans votre client."
+      "announcePasskey": "L’application peut obtenir votre clé BitTorrent personnelle. Elle reste valable après la déconnexion. Pour l’invalider, réinitialisez-la dans Intégrations et mettez à jour les torrents concernés dans votre client.",
+      "title": "Connecter un agent IA"
     },
     "scopes": {
       "catalog": {
@@ -115,6 +119,9 @@
         "download": {
           "label": "Obtenir les liens de téléchargement",
           "description": "Des liens valables seulement dans un navigateur connecté à ce site."
+        },
+        "comment": {
+          "label": "Commenter les releases"
         }
       },
       "uploads": {
@@ -125,6 +132,9 @@
         "create": {
           "label": "Publier une release",
           "description": "Envoyer un torrent pour modération ou publication."
+        },
+        "edit": {
+          "label": "Modifier mes releases"
         }
       },
       "import": {
@@ -143,6 +153,85 @@
         "metadata": {
           "label": "Rechercher des métadonnées pour l’import",
           "description": "Rechercher dans les sources de métadonnées configurées."
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Consulter ma liste de suivi"
+        },
+        "write": {
+          "label": "Modifier ma liste de suivi"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Lire le forum"
+        },
+        "topic": {
+          "create": {
+            "label": "Créer un sujet"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Répondre sur le forum"
+          }
+        },
+        "edit": {
+          "label": "Modifier mes publications du forum"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Signaler un contenu"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Lire mes messages privés"
+        },
+        "send": {
+          "label": "Envoyer des messages privés"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Lire la shoutbox"
+        },
+        "write": {
+          "label": "Publier dans la shoutbox"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Consulter mon profil"
+        },
+        "edit": {
+          "label": "Modifier mon profil"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Modérer le forum"
+        },
+        "releases": {
+          "label": "Modérer les releases"
+        },
+        "reports": {
+          "label": "Traiter les signalements"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Gérer les catégories du forum"
+        },
+        "tracker": {
+          "read": {
+            "label": "Consulter la configuration du tracker"
+          },
+          "write": {
+            "label": "Modifier les textes du tracker"
+          }
         }
       }
     },
@@ -228,7 +317,69 @@
     },
     "groups": {
       "releases": "Releases et suivi",
-      "import": "Outils d’import"
-    }
+      "import": "Outils d’import",
+      "community": "Forum et signalements",
+      "messages": "Messagerie et shoutbox",
+      "account": "Mon compte",
+      "moderation": "Modération",
+      "administration": "Administration"
+    },
+    "admin": {
+      "title": "Accès MCP",
+      "description": "Autorisez des agents approuvés à se connecter avec les droits propres à chaque membre.",
+      "audience": {
+        "label": "Qui peut se connecter",
+        "description": "Le MCP reste désactivé jusqu’au choix d’un public.",
+        "off": "Désactivé",
+        "staff": "Équipe seulement",
+        "members": "Membres et équipe"
+      },
+      "capabilities": {
+        "label": "Fonctionnalités disponibles",
+        "description": "Les membres ne peuvent autoriser que les fonctionnalités activées ici."
+      },
+      "rateLimit": {
+        "label": "Limite des requêtes MCP",
+        "description": "Le quota s’applique à chaque compte, tous ses agents confondus. Il est indépendant de Torznab.",
+        "requests": "Requêtes totales",
+        "per": "par",
+        "seconds": "secondes",
+        "requestsDescription": "Toutes les connexions d’un compte partagent cette limite, lectures et écritures comprises.",
+        "writes": "Actions d’écriture",
+        "writesDescription": "Limite supplémentaire pour les actions qui modifient le tracker."
+      },
+      "needsConfiguration": "Configurez l’origine OAuth et le secret de cookie avant d’activer l’API REST.",
+      "conflict": "Les réglages ont changé. Rechargez-les avant d’enregistrer.",
+      "saved": "Réglages MCP enregistrés",
+      "saveFailed": "Impossible d’enregistrer les réglages MCP",
+      "unavailable": "Les réglages MCP sont indisponibles",
+      "logging": "Journaliser les requêtes MCP",
+      "loggingDescription": "Conserve un journal limité des requêtes authentifiées pendant sept jours au maximum."
+    },
+    "mcp": {
+      "title": "MCP",
+      "description": "Connecte des agents compatibles via l’API REST avec OAuth et les droits configurés pour chaque membre.",
+      "status": {
+        "label": "Activer le MCP",
+        "description": "Le MCP nécessite l’API REST. Le désactiver laisse l’API REST accessible aux outils autorisés."
+      },
+      "requiresApi": "Activez l’API REST avant d’activer le MCP.",
+      "needsConfiguration": "Configurez l’adresse du serveur, la clé de cookie OAuth et les clients OAuth avant d’activer le MCP.",
+      "usesApi": "Le MCP utilise les droits, limites, activité et blocage de comptes de l’API REST.",
+      "saved": "Réglages MCP enregistrés",
+      "saveFailed": "Impossible d’enregistrer les réglages MCP",
+      "unavailable": "Les réglages MCP sont indisponibles",
+      "conflict": "Les réglages ont changé. Rechargez-les avant d’enregistrer."
+    },
+    "caution": {
+      "title": "Attention : le MCP peut transmettre des données du tracker hors de ce site",
+      "intro": "Tout ce qu’un agent connecté lit peut être envoyé à un fournisseur d’IA tiers et conservé selon ses propres conditions. Ce fournisseur peut être soumis à des lois étrangères comme le CLOUD Act américain, même si ses serveurs sont ailleurs.",
+      "otherMembers": "L’accès aux messages privés ou aux outils du staff peut divulguer les données d’autres membres sans leur consentement.",
+      "agentActions": "Un agent peut faire des erreurs ou suivre des instructions trompeuses intégrées dans des sujets de forum, des commentaires ou des descriptions. Il peut agir avec toutes les permissions que vous lui accordez.",
+      "leastPrivilege": "Accordez seulement les permissions nécessaires et révoquez les connexions que vous n’utilisez plus. La révocation n’efface pas les données déjà envoyées.",
+      "localModel": "Un modèle exécuté localement évite le partage avec un fournisseur d’IA si le client conserve ces données sur votre appareil.",
+      "confirmEnable": "Je comprends ces risques et souhaite activer le MCP."
+    },
+    "nav": "MCP"
   }
 }

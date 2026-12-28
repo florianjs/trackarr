@@ -4,6 +4,7 @@ import { db, schema } from '../../db';
 import { getBlockState, requireConversation } from '../../utils/messages';
 import { messageWindow } from '../../utils/messageWindow';
 import { validateQuery } from '../../utils/schemas';
+import { delegatedMembers } from '../../utils/delegatedRequest';
 
 const querySchema = z.object({
   before: z.iso.datetime().optional(),
@@ -43,7 +44,7 @@ export default defineEventHandler(async (event) => {
 
   // Opening the latest page marks the conversation read up to the newest
   // message shown (a message arriving right after stays unread)
-  if (!query.before && rows[0]) {
+  if (!query.before && rows[0] && !delegatedMembers.has(event)) {
     await db
       .update(schema.conversationMembers)
       .set({ lastReadAt: rows[0].createdAt })

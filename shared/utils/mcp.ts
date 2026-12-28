@@ -4,9 +4,18 @@ export const CLI_IMPORT_SCOPES = ['import.prepare', 'import.match', 'import.down
 export const CLI_IMPORT_CLIENT_ID = 'trackarr:upload-cli';
 export const REST_READ_ONLY_SCOPES = ['catalog.read', 'catalog.download', 'uploads.read'] as const;
 
+export function isRestImportScope(scope: string) {
+  return scope.startsWith('import.');
+}
+
 export const MCP_GROUPS = [
-  { id: 'releases', scopes: [...REST_READ_ONLY_SCOPES, 'uploads.create'] },
+  { id: 'releases', scopes: [...REST_READ_ONLY_SCOPES, 'uploads.create', 'uploads.edit', 'catalog.comment', 'watchlist.read', 'watchlist.write'] },
   { id: 'import', scopes: ['import.prepare', 'import.match', 'import.download', 'import.metadata'] },
+  { id: 'community', scopes: ['forum.read', 'forum.topic.create', 'forum.reply.create', 'forum.edit', 'community.report'] },
+  { id: 'messages', scopes: ['messages.read', 'messages.send', 'shoutbox.read', 'shoutbox.write'] },
+  { id: 'account', scopes: ['account.read', 'account.edit'] },
+  { id: 'moderation', scopes: ['moderation.forum', 'moderation.releases', 'moderation.reports'] },
+  { id: 'administration', scopes: ['admin.forum', 'admin.tracker.read', 'admin.tracker.write'] },
 ] as const;
 
 export type McpScope = typeof MCP_GROUPS[number]['scopes'][number];
@@ -29,6 +38,7 @@ export function mcpScopesForRole(scopes: readonly McpScope[], role: 'member' | '
 
 export const DEFAULT_MCP_SETTINGS = {
   apiEnabled: false,
+  mcpEnabled: false,
   legacyImportEnabled: true,
   audience: 'off',
   scopes: ['catalog.read', 'uploads.read'],
@@ -40,6 +50,7 @@ export const DEFAULT_MCP_SETTINGS = {
 
 export const mcpSettingsSchema = z.strictObject({
   apiEnabled: z.boolean().default(false),
+  mcpEnabled: z.boolean().default(false),
   legacyImportEnabled: z.boolean().default(true),
   audience: z.enum(MCP_AUDIENCES),
   scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length).refine(
@@ -54,7 +65,7 @@ export const mcpSettingsSchema = z.strictObject({
 
 export type McpSettings = z.infer<typeof mcpSettingsSchema>;
 export type McpSettingsView = {
-  settings: McpSettings; revision: string; configured: boolean; restEndpoint: string | null;
+  settings: McpSettings; revision: string; configured: boolean; endpoint: string | null; restEndpoint: string | null;
   clients: { id: string; name: string }[];
 };
 

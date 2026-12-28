@@ -101,6 +101,7 @@ export default defineConfig({
       section('Reference & help', {
         '/integrations/torznab': 'Torznab integration',
         '/integrations/rest': 'REST API integration',
+        '/integrations/mcp': 'MCP integration',
         '/reference/api': 'API overview',
         '/reference/rest-v1': 'REST API v1 reference',
         '/integrations/rest-auth': 'API authentication',

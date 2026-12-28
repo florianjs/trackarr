@@ -5,7 +5,7 @@ import bencode from 'bencode';
 import postgres from 'postgres';
 import sharp from 'sharp';
 import { runUploadCliSmoke } from './upload-cli.mjs';
-import { REST_DOCUMENTATION } from '../../shared/utils/integrationDocs.ts';
+import { MCP_DOCS, REST_DOCUMENTATION, TRACKARR_DOCS } from '../../shared/utils/integrationDocs.ts';
 import { PANIC_LOCK_ID } from '../../server/utils/panic.ts';
 
 // No listener is required. The test stops at the client's OAuth redirect.
@@ -15,7 +15,7 @@ export const REST_CATALOGUE_FIXTURE = 'Catalogue fixture Film 2026 1080p WEB DL 
 const clientId = 'trackarr-upload';
 const secret = () => randomBytes(32).toString('base64url');
 
-function browser(base, address, session = '') {
+function browser(base, address, session = '', { keepAlive = true } = {}) {
   const cookies = new Map(session ? [[session.split('=')[0], session]] : []);
   return async (path, { method = 'GET', body, sessionOverride, cookieOverrides = {}, acceptLanguage } = {}) => {
     const url = new URL(path, base);
@@ -25,6 +25,7 @@ function browser(base, address, session = '') {
     for (const [name, value] of Object.entries(cookieOverrides)) requestCookies.set(name, `${name}=${value}`);
     const headers = { cookie: [...requestCookies.values()].join('; '), 'x-forwarded-for': address };
     if (acceptLanguage) headers['accept-language'] = acceptLanguage;
+    if (!keepAlive) headers.connection = 'close';
     if (body && !(body instanceof URLSearchParams)) {
       headers.origin = base;
       headers['content-type'] = 'application/json';
@@ -49,15 +50,16 @@ function redirect(response) {
   return response.headers.get('location');
 }
 
-async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'uploads.create'], otherSession) {
+async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'uploads.create'], { otherSession, surface = 'rest', omitResource = false } = {}) {
   const proof = secret();
   const state = secret();
-  const resource = base + '/api/v1';
+  const resource = base + (surface === 'mcp' ? '/mcp' : '/api/v1');
   const params = new URLSearchParams({
     response_type: 'code', client_id: clientId, redirect_uri: MCP_TEST_CALLBACK,
     resource, scope: requested.join(' '), state,
     code_challenge_method: 'S256', code_challenge: createHash('sha256').update(proof).digest('base64url'),
   });
+  if (omitResource) params.delete('resource');
   const start = new URL(redirect(await member('/mcp/oauth/auth?' + params)), base);
   assert.equal(start.pathname, '/api/mcp/consent');
   const request = start.searchParams.get('open');
@@ -67,7 +69,7 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
   assert.equal(inspection.headers.get('cache-control'), 'no-store');
   const details = await json(inspection);
   assert.deepEqual(details.scopes, requested.filter(scope => scope !== 'offline_access'));
-  assert.equal(details.surface, 'rest');
+  assert.equal(details.surface, surface);
   assert.equal(details.returnHost, new URL(MCP_TEST_CALLBACK).host);
   const approval = {
     method: 'POST', body: { request, review: details.review, scopes: selected, approve: true },
@@ -87,7 +89,7 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
     method: 'POST',
     body: new URLSearchParams({
       client_id: clientId, grant_type: 'authorization_code', redirect_uri: MCP_TEST_CALLBACK,
-      resource, code, code_verifier: proof,
+      ...(omitResource ? {} : { resource }), code, code_verifier: proof,
     }),
   }));
   assert.ok(token.access_token);
@@ -180,7 +182,7 @@ async function checkRestPolicyRollback(databaseUrl, admin) {
     const { settings } = await json(await admin('/api/admin/mcp'));
     assert.deepEqual(settings, {
       ...readOnlyUpdate, scopes: [...previous.scopes, 'uploads.create'],
-      legacyImportEnabled: false, writeLimit: 10,
+      mcpEnabled: false, legacyImportEnabled: false, writeLimit: 10,
     });
   } finally {
     await control.end();
@@ -229,7 +231,7 @@ export async function runRestSmoke(base, adminSession, memberSession, { database
     'Bearer resource_metadata="' + base + restDiscoveryPath + '"');
   assert.equal((await apiRequest(restActions, apiKey)).status, 401);
 
-  const readOnly = await connect(base, member, ['catalog.read'], ['catalog.read', 'uploads.create', 'offline_access'], adminSession);
+  const readOnly = await connect(base, member, ['catalog.read'], ['catalog.read', 'uploads.create', 'offline_access'], { otherSession: adminSession, omitResource: true });
   assert.ok(readOnly.refresh_token);
   const refresh = token => member('/mcp/oauth/token', {
     method: 'POST',
@@ -382,4 +384,165 @@ export async function runRestSmoke(base, adminSession, memberSession, { database
     assert.deepEqual(restoredJournal.logs, []);
     console.log('Panic mode revoked REST grants and cleared their PostgreSQL activity.');
   }
+}
+
+async function checkMcpShutdownAfterRollback(databaseUrl, admin, anonymous, discoveryPath) {
+  assert.equal(new URL(databaseUrl).hostname, '127.0.0.1');
+  const control = postgres(databaseUrl, { max: 1 });
+  try {
+    const [row] = await control`select value from settings where key = 'mcp_settings'`;
+    const previous = JSON.parse(row.value);
+    assert.equal(previous.apiEnabled, true);
+    assert.equal(previous.mcpEnabled, undefined);
+    // REST-only builds write the base policy and never read the extension.
+    const off = JSON.stringify({ ...previous, apiEnabled: false });
+    await control`update settings set value = ${off} where key = 'mcp_settings'`;
+    const [extension] = await control`select value from settings where key = 'mcp_extension_settings'`;
+    assert.equal(JSON.parse(extension.value).mcpEnabled, false);
+    await control`update settings set value = ${row.value} where key = 'mcp_settings'`;
+    const { settings } = await json(await admin('/api/admin/mcp'));
+    assert.equal(settings.apiEnabled, true);
+    assert.equal(settings.mcpEnabled, false);
+    assert.equal((await anonymous(discoveryPath)).status, 404);
+  } finally {
+    await control.end();
+  }
+}
+
+export async function runMcpSmoke(base, adminSession, memberSession, { databaseUrl } = {}) {
+  assert.equal(new URL(base).hostname, '127.0.0.1');
+  // The protocol is stateless. Use a fresh socket for each exchange in
+  // this fixture so a closing pooled socket cannot interrupt the scenario.
+  const connection = { keepAlive: false };
+  const admin = browser(base, '10.11.0.1', adminSession, connection);
+  const member = browser(base, '10.11.0.2', memberSession, connection);
+  const anonymous = browser(base, '10.11.0.3', '', connection);
+  const settingsPath = '/api/admin/mcp';
+  const restActions = '/api/v1/actions';
+  const discoveryPath = '/.well-known/oauth-protected-resource/mcp';
+  const scopes = ['account.read', 'account.edit'];
+  const settings = {
+    apiEnabled: true, mcpEnabled: false, legacyImportEnabled: true,
+    audience: 'members', scopes, requestLimit: 60, writeLimit: 1,
+    windowSeconds: 3600, enableLogging: true,
+  };
+  async function configure(changes) {
+    Object.assign(settings, changes);
+    const { revision } = await json(await admin(settingsPath));
+    const { settings: saved } = await json(await admin(settingsPath, { method: 'PUT', body: { revision, settings } }));
+    Object.assign(settings, saved);
+  }
+
+  let sequence = 0;
+  function call(path, token, body) {
+    return fetch(base + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        authorization: 'Bearer ' + token, 'x-forwarded-for': '10.11.0.4',
+        accept: 'application/json, text/event-stream',
+        connection: 'close',
+        ...(body !== undefined && { 'content-type': 'application/json' }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+  function rpc(token, method, params = {}) {
+    return call('/mcp', token, { jsonrpc: '2.0', id: ++sequence, method, params });
+  }
+  async function result(response) {
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    const payload = response.headers.get('content-type')?.includes('text/event-stream')
+      ? text.split('\n').find(line => line.startsWith('data: '))?.slice(6)
+      : text;
+    assert.ok(payload);
+    const body = JSON.parse(payload);
+    assert.equal(body.error, undefined);
+    assert.equal(body.result.isError, undefined);
+    return body.result;
+  }
+
+  await configure({});
+  assert.equal((await anonymous(discoveryPath)).status, 404);
+  await configure({ mcpEnabled: true });
+  const discovery = await json(await anonymous(discoveryPath));
+  assert.equal(discovery.resource, base + '/mcp');
+  assert.equal(discovery.resource_documentation, MCP_DOCS);
+
+  const { access_token: restToken } = await connect(base, member, scopes, scopes, { omitResource: true });
+  const { access_token: readToken } = await connect(base, member, ['account.read'], ['account.read'], { surface: 'mcp' });
+  const { access_token: writeToken } = await connect(base, member, scopes, scopes, { surface: 'mcp' });
+  assert.equal((await rpc(restToken, 'tools/list')).status, 401);
+  assert.equal((await call(restActions, readToken)).status, 401);
+
+  const introduction = await result(await rpc(readToken, 'initialize', {
+    protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'Trackarr MCP smoke', version: '1' },
+  }));
+  assert.equal(introduction.serverInfo.websiteUrl, TRACKARR_DOCS);
+  assert.ok(introduction.instructions.includes(REST_DOCUMENTATION.reference));
+
+  const { resources } = await result(await rpc(readToken, 'resources/list'));
+  const documentation = resources.find(resource => resource.name === 'trackarr-documentation');
+  assert.ok(documentation);
+  const { contents } = await result(await rpc(readToken, 'resources/read', { uri: documentation.uri }));
+  assert.ok(contents[0].text.includes(MCP_DOCS));
+  assert.ok(contents[0].text.includes(REST_DOCUMENTATION.openapi));
+
+  const listing = await result(await rpc(readToken, 'tools/list'));
+  assert.deepEqual(listing.tools.map(({ name }) => name), ['get_my_profile']);
+  const biography = { bio: 'MCP smoke fixture', privateProfile: false };
+  const writeWindow = () => Math.floor(Date.now() / (settings.windowSeconds * 1000));
+  const restWriteWindow = writeWindow();
+  await json(await call(restActions + '/edit_my_profile', restToken, biography));
+  const writeProfile = () => rpc(writeToken, 'tools/call', {
+    name: 'edit_my_profile', arguments: biography,
+  });
+  let limited = await writeProfile();
+  if (limited.ok) {
+    // A successful MCP write is valid only when the REST write used the prior
+    // fixed window. Otherwise separate REST and MCP counters would pass here.
+    assert.notEqual(writeWindow(), restWriteWindow);
+    await result(limited);
+    limited = await writeProfile();
+  }
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get('retry-after')) > 0);
+  const profile = await result(await rpc(readToken, 'tools/call', { name: 'get_my_profile' }));
+  assert.equal(JSON.parse(profile.content[0].text).bio, 'MCP smoke fixture');
+
+  let loggedBothSurfaces = false;
+  for (let attempt = 0; attempt < 20 && !loggedBothSurfaces; attempt++) {
+    const { logs } = await json(await admin('/api/admin/mcp/activity?panel=logs'));
+    loggedBothSurfaces = logs.some(entry => entry.surface === 'rest' && entry.tool === 'edit_my_profile' && entry.outcome === 'ok') &&
+      logs.some(entry => entry.surface === 'mcp' && entry.tool === 'get_my_profile' && entry.outcome === 'ok');
+    if (!loggedBothSurfaces) await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.ok(loggedBothSurfaces, 'The same journal distinguishes successful REST and MCP actions');
+
+
+  const { connections } = await json(await member('/api/mcp/connections'));
+  const readConnection = connections.find(item => item.surface === 'mcp' && item.scopes.length === 1);
+  assert.ok(readConnection);
+  assert.equal((await member('/api/mcp/connections/' + readConnection.id, { method: 'DELETE' })).status, 204);
+  assert.equal((await rpc(readToken, 'tools/list')).status, 401);
+  await configure({ requestLimit: 1 });
+  const readProfile = () => call(restActions + '/get_my_profile', restToken, {});
+  let totalLimit = await readProfile();
+  if (totalLimit.ok) {
+    await json(totalLimit);
+    totalLimit = await readProfile();
+  }
+  assert.equal(totalLimit.status, 429);
+  assert.ok(Number(totalLimit.headers.get('retry-after')) > 0);
+
+  await configure({ apiEnabled: false });
+  assert.equal(settings.mcpEnabled, false);
+  assert.equal((await anonymous(discoveryPath)).status, 404);
+  await configure({ apiEnabled: true });
+  assert.equal((await anonymous(discoveryPath)).status, 404, 'Re-enabling REST leaves MCP off');
+  if (databaseUrl) {
+    await configure({ mcpEnabled: true });
+    await checkMcpShutdownAfterRollback(databaseUrl, admin, anonymous, discoveryPath);
+  }
+  console.log('MCP smoke passed: opt-in discovery, separate OAuth audiences, scopes, documentation, shared REST quotas and revocation.');
 }

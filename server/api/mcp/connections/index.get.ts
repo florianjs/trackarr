@@ -19,6 +19,7 @@ export default defineEventHandler(async event => {
     eq(table.sessionVersion, session.sessionVersion ?? 0), gt(table.expiresAt, new Date())))
     .orderBy(desc(table.createdAt)).limit(10);
   return {
+    url: apiAvailable && settings.mcpEnabled ? mcpConfig?.resource ?? null : null,
     restUrl: apiAvailable ? mcpConfig?.restResource ?? null : null,
     connections: rows.map(({ clientId, ...row }) => ({
       ...row, clientName: mcpConfig?.clients.find(client => client.id === clientId)?.name ?? clientId,

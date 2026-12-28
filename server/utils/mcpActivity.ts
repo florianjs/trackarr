@@ -17,7 +17,7 @@ export interface McpActivityEntry {
   connectionId: string;
   userId: string;
   clientId: string;
-  surface?: 'rest';
+  surface?: 'rest' | 'mcp';
   kind: McpActivityKind;
   outcome: McpActivityOutcome;
   tool?: string;

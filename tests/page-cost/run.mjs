@@ -12,12 +12,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { nextBudget, overBudget, table } from './budget.mjs';
-import { MCP_TEST_CALLBACK, REST_CATALOGUE_FIXTURE, runRestSmoke } from '../mcp/smoke.mjs';
+import { MCP_TEST_CALLBACK, REST_CATALOGUE_FIXTURE, runMcpSmoke, runRestSmoke } from '../mcp/smoke.mjs';
 
 const option = (name) => process.argv.includes(name) && process.argv[process.argv.indexOf(name) + 1];
 const root = resolve(import.meta.dirname, '../..');
 const app = resolve(option('--app') || root);
 const restSmoke = process.argv.includes('--rest-smoke');
+const mcpSmoke = process.argv.includes('--mcp-smoke');
+const integrationSmoke = restSmoke || mcpSmoke;
 const budgetFile = new URL('budget.json', import.meta.url);
 const REQUESTS = Number(process.env.REQUESTS || 200);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -55,7 +57,7 @@ const env = {
   REDIS_URL: `redis://:cost@${address(redis, '6379')}`, REDIS_PASSWORD: 'cost',
   NUXT_SESSION_COOKIE_SECURE: 'false', TRUSTED_PROXIES: '127.0.0.1',
   NUXT_APP_SECRET: secret(), IP_HASH_SECRET: secret(), ADMIN_API_KEY: secret(),
-  ...(restSmoke && {
+  ...(integrationSmoke && {
     DB_POOL_MAX: '1',
     MCP_ORIGIN: base, MCP_OAUTH_COOKIE_KEY: secret(),
     MCP_OAUTH_CLIENTS: JSON.stringify([{ id: 'trackarr-upload', name: 'CI REST client', redirectUris: [MCP_TEST_CALLBACK] }]),
@@ -106,15 +108,21 @@ const panicPassword = 'Panic-password-123!';
 const admin = await new Member().register('ada', { panicPassword });
 sql("insert into settings (key, value) values ('registration_open', 'true') on conflict (key) do update set value = 'true'");
 const members = [];
-for (let i = 0; i < (restSmoke ? 1 : 4); i++) members.push(await new Member().register('member' + i));
-if (restSmoke) {
+for (let i = 0; i < (integrationSmoke ? 1 : 4); i++) members.push(await new Member().register('member' + i));
+if (integrationSmoke) {
   sql(`
     insert into torrents (id, info_hash, name, size, uploader_id, description, torrent_data, is_active, is_approved, approved_at, created_at)
     select 'rest-catalogue-fixture', repeat('e', 40), '${REST_CATALOGUE_FIXTURE}', 100, id, 'Fixture',
       convert_to('d4:infodee', 'UTF8'), true, true, now(), now()
     from users where username = 'member0'
   `);
-  await runRestSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL, panicPassword });
+  try {
+    if (mcpSmoke) await runMcpSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL });
+    else await runRestSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL, panicPassword });
+  } catch (error) {
+    if (log) console.error(log);
+    throw error;
+  }
   process.exit(0);
 }
 

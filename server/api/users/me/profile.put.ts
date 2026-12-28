@@ -17,22 +17,25 @@ const profile = z.object({
     forumStats: visibility,
   }).optional(),
   bio: z.string().trim().max(300),
-  titleId: z.string().min(1).max(64).nullable(),
-  frameId: z.string().min(1).max(64).nullable(),
+  titleId: z.string().min(1).max(64).nullable().optional(),
+  frameId: z.string().min(1).max(64).nullable().optional(),
 });
 
 export default defineEventHandler(async event => {
   const { user } = await requireAuthSession(event);
   await rateLimit(event, RATE_LIMITS.mutation);
   const body = await validateBody(event, profile);
-  const owned = new Set((await ownedTrophies(db, user.id)).map(item => item.id));
-  if ([body.titleId, body.frameId].some(id => id && !owned.has(id))) {
-    throw createError({ statusCode: 403 });
+  const selections = [body.titleId, body.frameId].filter((id): id is string => typeof id === 'string');
+  if (selections.length) {
+    const owned = new Set((await ownedTrophies(db, user.id)).map(item => item.id));
+    if (selections.some(id => !owned.has(id))) throw createError({ statusCode: 403 });
   }
+  const cosmeticsEnabled = await trophiesEnabled();
   const changes = {
     privateProfile: body.privateProfile,
     ...(body.profilePrivacy ? { profilePrivacy: body.profilePrivacy } : {}),
-    ...(await trophiesEnabled() ? { titleId: body.titleId, frameId: body.frameId } : {}),
+    ...(cosmeticsEnabled && body.titleId !== undefined ? { titleId: body.titleId } : {}),
+    ...(cosmeticsEnabled && body.frameId !== undefined ? { frameId: body.frameId } : {}),
     bio: await filterPublicText(body.bio),
   };
   const prefs = schema.memberPreferences;
