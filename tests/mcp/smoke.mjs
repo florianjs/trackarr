@@ -15,7 +15,7 @@ export const REST_CATALOGUE_FIXTURE = 'Catalogue fixture Film 2026 1080p WEB DL 
 const clientId = 'trackarr-upload';
 const secret = () => randomBytes(32).toString('base64url');
 
-function browser(base, address, session = '') {
+function browser(base, address, session = '', { keepAlive = true } = {}) {
   const cookies = new Map(session ? [[session.split('=')[0], session]] : []);
   return async (path, { method = 'GET', body, sessionOverride, cookieOverrides = {}, acceptLanguage } = {}) => {
     const url = new URL(path, base);
@@ -25,6 +25,7 @@ function browser(base, address, session = '') {
     for (const [name, value] of Object.entries(cookieOverrides)) requestCookies.set(name, `${name}=${value}`);
     const headers = { cookie: [...requestCookies.values()].join('; '), 'x-forwarded-for': address };
     if (acceptLanguage) headers['accept-language'] = acceptLanguage;
+    if (!keepAlive) headers.connection = 'close';
     if (body && !(body instanceof URLSearchParams)) {
       headers.origin = base;
       headers['content-type'] = 'application/json';
@@ -386,9 +387,12 @@ export async function runRestSmoke(base, adminSession, memberSession, { database
 
 export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.equal(new URL(base).hostname, '127.0.0.1');
-  const admin = browser(base, '10.11.0.1', adminSession);
-  const member = browser(base, '10.11.0.2', memberSession);
-  const anonymous = browser(base, '10.11.0.3');
+  // The protocol is stateless. Use a fresh socket for each exchange in
+  // this fixture so a closing pooled socket cannot interrupt the scenario.
+  const connection = { keepAlive: false };
+  const admin = browser(base, '10.11.0.1', adminSession, connection);
+  const member = browser(base, '10.11.0.2', memberSession, connection);
+  const anonymous = browser(base, '10.11.0.3', '', connection);
   const settingsPath = '/api/admin/mcp';
   const restActions = '/api/v1/actions';
   const discoveryPath = '/.well-known/oauth-protected-resource/mcp';
@@ -412,6 +416,7 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
       headers: {
         authorization: 'Bearer ' + token, 'x-forwarded-for': '10.11.0.4',
         accept: 'application/json, text/event-stream',
+        connection: 'close',
         ...(body !== undefined && { 'content-type': 'application/json' }),
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),

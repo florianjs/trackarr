@@ -116,8 +116,13 @@ if (integrationSmoke) {
       convert_to('d4:infodee', 'UTF8'), true, true, now(), now()
     from users where username = 'member0'
   `);
-  if (mcpSmoke) await runMcpSmoke(base, admin.cookie, members[0].cookie);
-  else await runRestSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL, panicPassword });
+  try {
+    if (mcpSmoke) await runMcpSmoke(base, admin.cookie, members[0].cookie);
+    else await runRestSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL, panicPassword });
+  } catch (error) {
+    if (log) console.error(log);
+    throw error;
+  }
   process.exit(0);
 }
 
