@@ -55,6 +55,7 @@
           <Icon :name="copied === 'rest' ? 'ph:check' : 'ph:copy'" class="block" />
         </button>
       </div>
+      <McpCaution v-if="data.url" class="mx-5 my-4" />
       <div v-if="data.url" class="address">
         <label for="integration-endpoint-mcp" class="text-xs text-text-secondary">{{ t('mcp.member.url') }}</label>
         <input id="integration-endpoint-mcp" :value="data.url" readonly dir="ltr" class="min-w-0 flex-1 bg-transparent font-mono text-xs text-text-primary" />

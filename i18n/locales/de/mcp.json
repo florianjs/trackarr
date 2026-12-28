@@ -371,6 +371,15 @@
       "unavailable": "MCP-Einstellungen sind nicht verfügbar",
       "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu."
     },
+    "caution": {
+      "title": "Vorsicht: MCP kann Trackerdaten außerhalb dieser Website senden",
+      "intro": "Alles, was ein verbundener Agent liest, kann an einen externen KI-Anbieter gesendet und nach dessen Bedingungen gespeichert werden. Der Anbieter kann auch bei Servern an anderen Orten ausländischen Gesetzen wie dem US CLOUD Act unterliegen.",
+      "otherMembers": "Der Zugriff auf private Nachrichten oder Staff-Tools kann Daten anderer Mitglieder ohne deren Einwilligung offenlegen.",
+      "agentActions": "Ein Agent kann Fehler machen oder irreführenden Anweisungen in Forenbeiträgen, Kommentaren oder Beschreibungen folgen. Er kann mit allen ihm erteilten Berechtigungen handeln.",
+      "leastPrivilege": "Erteile nur die benötigten Berechtigungen und widerrufe nicht mehr genutzte Verbindungen. Ein Widerruf löscht bereits gesendete Daten nicht.",
+      "localModel": "Ein lokal ausgeführtes Modell vermeidet die Weitergabe an einen KI-Anbieter, wenn der Client die Daten auf deinem Gerät behält.",
+      "confirmEnable": "Ich verstehe diese Risiken und möchte MCP aktivieren."
+    },
     "nav": "MCP"
   }
 }

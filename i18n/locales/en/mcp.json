@@ -371,6 +371,15 @@
       "unavailable": "MCP settings are unavailable",
       "conflict": "The settings changed. Reload them before saving."
     },
+    "caution": {
+      "title": "Caution: MCP can send tracker data outside this site",
+      "intro": "Anything a connected agent reads may be sent to a third-party AI provider and retained under its terms. The provider may be subject to foreign laws such as the US CLOUD Act, even if its servers are elsewhere.",
+      "otherMembers": "Access to private messages or staff tools can disclose other members’ data without their consent.",
+      "agentActions": "An agent can make mistakes or follow misleading instructions embedded in forum posts, comments or descriptions. It can act with every permission you grant.",
+      "leastPrivilege": "Grant only the permissions you need and revoke connections you no longer use. Revocation does not erase data already sent.",
+      "localModel": "A locally run model avoids sharing data with an AI provider if the client keeps that data on your device.",
+      "confirmEnable": "I understand these risks and want to enable MCP."
+    },
     "nav": "MCP"
   }
 }

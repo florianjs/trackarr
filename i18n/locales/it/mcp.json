@@ -371,6 +371,15 @@
       "unavailable": "Le impostazioni MCP non sono disponibili",
       "conflict": "Le impostazioni sono cambiate. Ricaricale prima di salvare."
     },
+    "caution": {
+      "title": "Attenzione: MCP può inviare dati del tracker fuori da questo sito",
+      "intro": "Tutto ciò che un agente connesso legge può essere inviato a un fornitore di IA terzo e conservato secondo le sue condizioni. Il fornitore può essere soggetto a leggi straniere come il CLOUD Act degli Stati Uniti, anche se i suoi server sono altrove.",
+      "otherMembers": "L’accesso ai messaggi privati o agli strumenti dello staff può divulgare dati di altri membri senza il loro consenso.",
+      "agentActions": "Un agente può commettere errori o seguire istruzioni fuorvianti incluse in messaggi del forum, commenti o descrizioni. Può agire con tutte le autorizzazioni che gli concedi.",
+      "leastPrivilege": "Concedi solo le autorizzazioni necessarie e revoca le connessioni che non usi più. La revoca non cancella i dati già inviati.",
+      "localModel": "Un modello eseguito localmente evita di condividere dati con un fornitore di IA se il client li conserva sul tuo dispositivo.",
+      "confirmEnable": "Comprendo questi rischi e voglio abilitare MCP."
+    },
     "nav": "MCP"
   }
 }

@@ -1,5 +1,6 @@
 <template>
   <div class="mcp-admin space-y-6">
+    <McpCaution />
     <section class="card overflow-hidden" aria-labelledby="mcp-status">
       <div class="status" :class="{ live: enabled }">
         <span class="emblem"><Icon name="ph:robot" /></span>
@@ -99,12 +100,18 @@ async function copy() {
 
 async function save() {
   if (!settings.value || !changed.value || (enabled.value && !canEnable.value)) return;
+  const { settings: current, revision } = settings.value;
+  const nextEnabled = enabled.value;
   saving.value = true;
   message.value = null;
   try {
+    if (nextEnabled && !await requestConfirmation(t('mcp.caution.confirmEnable'))) {
+      enabled.value = settings.value?.settings.mcpEnabled === true;
+      return;
+    }
     const updated = await $fetch<McpSettingsView>('/api/admin/mcp', {
       method: 'PUT',
-      body: { settings: { ...settings.value.settings, mcpEnabled: enabled.value }, revision: settings.value.revision },
+      body: { settings: { ...current, mcpEnabled: nextEnabled }, revision },
     });
     settings.value = updated;
     enabled.value = updated.settings.mcpEnabled === true;

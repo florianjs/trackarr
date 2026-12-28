@@ -1,5 +1,14 @@
 # MCP integration
 
+::: warning Caution: MCP can send tracker data outside this site
+Anything a connected agent reads may be sent to a third-party AI provider and retained under its terms. A covered provider can be subject to laws such as the US CLOUD Act even when the data is stored abroad. [18 U.S.C. § 2713](https://uscode.house.gov/us/usc/t18/s2713/)
+
+- Access to private messages or staff tools can disclose other members’ data without their consent.
+- An agent can make mistakes or follow misleading instructions embedded in forum posts, comments or descriptions. It can act with every permission you grant.
+- Grant only the permissions you need and revoke connections you no longer use. Revocation does not erase data already sent.
+- A locally run model avoids sharing data with an AI provider if the client keeps that data on your device.
+:::
+
 MCP is an optional interface for agents. The tracker administrator enables it under **Administration → Integrations → MCP**. Enable the [REST API](./rest.md) first to configure access and quotas. Members can copy the endpoint and manage their app connections under **Integrations**.
 
 ## Configure the server
