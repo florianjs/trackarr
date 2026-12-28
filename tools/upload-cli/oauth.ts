@@ -546,10 +546,9 @@ function changedConnection() {
   return cliError('the saved OAuth connection changed during this CLI run. Start a new CLI run to use the replacement login');
 }
 
-async function currentRefreshConnection(
-  lock: RefreshLock, key: string, origin: string, connectionId: string | undefined, refreshId: string,
- ) {
-  await lock.assertOwned();
+async function pendingRefreshConnection(
+  key: string, origin: string, connectionId: string | undefined, refreshId: string,
+) {
   if (!connectionId || await activeConnectionId(key, origin) !== connectionId || await isRevoked(key, connectionId)) {
     throw changedConnection();
   }
@@ -729,7 +728,9 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
     }
     let current: StoredConnection;
     try {
-      current = await currentRefreshConnection(lock, key, endpoints.origin, latest.connectionId, refreshId);
+      // A newer lock owner can leave this same refresh pending. The matching
+      // attempt can still settle it in its own generation.
+      current = await pendingRefreshConnection(key, endpoints.origin, latest.connectionId, refreshId);
     } catch (error) {
       await discardReplacedRefresh(endpoints, key, latest.connectionId, body);
       throw error;
@@ -738,20 +739,17 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
       const code = typeof body?.error === 'string' ? body.error : undefined;
       if (code === 'invalid_grant') {
         await saveConnectionState(key, { ...current, refreshPendingAt: undefined, refreshId: undefined, reauthRequired: true }, lock);
-        await lock.assertOwned();
         await pruneOlderConnectionStates(key, current.connectionId!, lock.generation);
         throw cliError('authorization expired. Run with auth login to reconnect');
       }
       if (response.status === 429) {
         await saveConnectionState(key, { ...current, refreshPendingAt: undefined, refreshId: undefined }, lock);
-        await lock.assertOwned();
         await pruneOlderConnectionStates(key, current.connectionId!, lock.generation);
       } else if (response.status >= 500) {
         // The provider may have consumed the old refresh token before failing.
         // Keep the durable pending marker so a later run cannot replay it.
       } else {
         await saveConnectionState(key, { ...current, refreshPendingAt: undefined, refreshId: undefined, reauthRequired: true }, lock);
-        await lock.assertOwned();
         await pruneOlderConnectionStates(key, current.connectionId!, lock.generation);
       }
       throw cliError(`token refresh returned HTTP ${response.status}`);
@@ -761,7 +759,6 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
     updated.resource = endpoints.resource;
     updated.scopes = current.scopes;
     await saveConnectionState(key, updated, lock);
-    await lock.assertOwned();
     await pruneOlderConnectionStates(key, updated.connectionId!, lock.generation);
     if (await activeConnectionId(key, endpoints.origin) !== updated.connectionId ||
         await isRevoked(key, updated.connectionId!)) {

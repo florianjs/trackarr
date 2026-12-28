@@ -235,6 +235,40 @@ describe('upload CLI OAuth device flow', () => {
     expect(stored.refreshId).toBeUndefined();
   });
 
+  it('keeps a completed refresh when a newer lock has no newer state', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const connectionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const key = await writeActiveConnection('takeover', {
+      connectionId, origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() - 1, refreshToken: 'r'.repeat(32),
+    });
+    let resolveToken: ((value: Response) => void) | undefined;
+    const started = new Promise<void>(resolve => {
+      vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+        const url = String(input);
+        if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+        if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+        if (url.endsWith('/token')) {
+          resolve();
+          return new Promise<Response>(done => { resolveToken = done; });
+        }
+        if (url.endsWith('/api/v1/actions')) return response({ version: 1, actions: [] });
+        throw new Error(`unexpected ${url}`);
+      }));
+    });
+    const session = await openCliSession(origin, 'takeover');
+    const request = session!.request('/api/v1/actions');
+    await started;
+    await writeFile(join(directory!, `.refresh-${key}.2.lock`), `successor ${Date.now()}\n`, { mode: 0o600 });
+    resolveToken!(response({ access_token: 'b'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 's'.repeat(32) }));
+    await expect(request).resolves.toMatchObject({ status: 200 });
+    const stored = await readActiveConnection('takeover');
+    expect(stored.accessToken).toBe('b'.repeat(32));
+    expect(stored.refreshToken).toBe('s'.repeat(32));
+    expect(stored.refreshPendingAt).toBeUndefined();
+  });
+
   it('prefers a newer generation state over an older state written later', async () => {
     await prepare();
     const { __oauth } = await import('../tools/upload-cli/oauth');
