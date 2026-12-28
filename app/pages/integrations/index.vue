@@ -6,7 +6,7 @@
       <div class="card-header">
         <div class="flex items-center gap-2">
           <Icon name="ph:lock-key-duotone" class="text-text-muted" />
-          <h2 class="text-base font-semibold text-text-primary">{{ t('integrations.announceTitle') }}</h2>
+          <h3 class="text-base font-semibold text-text-primary">{{ t('integrations.announceTitle') }}</h3>
         </div>
       </div>
       <div class="card-body space-y-3">
