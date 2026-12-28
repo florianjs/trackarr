@@ -180,20 +180,39 @@ existing_value() {
     fi
 }
 
-# Same, for a value in single quotes that may span several lines (JSON)
+# Same, for a quoted value that may span several lines (JSON). As in Compose,
+# an escaped quote does not end the value.
 existing_quoted_value() {
     if [[ -f "$INSTALL_DIR/.env" ]]; then
-        awk -v name="$1=" -v quote="'" '
+        awk -v name="$1=" -v single="'" '
+            function closes(text) { gsub(/\\./, "", text); return index(text, quote) > 0 }
             !found && index($0, name) == 1 {
                 found = 1
                 $0 = substr($0, length(name) + 1)
                 print
-                open = substr($0, 1, 1) == quote && !index(substr($0, 2), quote)
+                quote = substr($0, 1, 1)
+                open = (quote == single || quote == "\"") && !closes(substr($0, 2))
                 next
             }
-            open { print; if (index($0, quote)) open = 0 }
+            open { print; if (closes($0)) open = 0 }
         ' "$INSTALL_DIR/.env"
     fi
+}
+
+# check_env_file PREVIOUS: stops, with the previous .env back in place, when
+# Compose cannot read the one just written
+check_env_file() {
+    local error
+    error=$(cd "$INSTALL_DIR" && docker compose -f docker-compose.prod.yml config --quiet 2>&1) && return 0
+    log_error "Docker Compose cannot read the new $INSTALL_DIR/.env"
+    # The message can quote the file, secrets included: log only, readable by root
+    (umask 077 && printf '%s\n' "$error" > "$INSTALL_DIR/secrets/env-error.log") || true
+    if [[ -n $1 ]]; then
+        printf '%s' "${1%x}" > "$INSTALL_DIR/.env"
+        log_error "The previous .env was put back and nothing was restarted. Check the values it holds"
+    fi
+    log_error "Details: $INSTALL_DIR/secrets/env-error.log"
+    exit 1
 }
 
 random_string() {
@@ -891,6 +910,11 @@ create_env_file() {
         BESZEL_LOGIN=$(printf 'BESZEL_ADMIN_EMAIL=%s\nBESZEL_ADMIN_PASSWORD=%s' "$BESZEL_ADMIN_EMAIL" "$MONITORING_PASSWORD")
     fi
 
+    # Kept to put it back if Compose cannot read the new one ("x" protects the
+    # last newline)
+    local previous=""
+    [[ ! -f "$ENV_FILE" ]] || previous=$(cat "$ENV_FILE" && echo x)
+
     cat > "$ENV_FILE" << EOF
 # =============================================================================
 # Trackarr Production Environment Configuration
@@ -969,6 +993,7 @@ ${OPTIONAL_ENV}
 EOF
 
     chmod 600 "$ENV_FILE"
+    check_env_file "$previous"
     log_success "Configuration written to $ENV_FILE"
 }
 
