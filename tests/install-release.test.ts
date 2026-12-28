@@ -79,8 +79,33 @@ describe('OAuth clients read back from .env', () => {
     expect(read("MCP_OAUTH_CLIENTS='[\n{\"id\":\"removed\"}\n]'\nMCP_OAUTH_CLIENTS='[]'\n")).toBe("'[]'\n");
   });
 
+  it('ignores spaces before the opening quote', () => {
+    expect(read("MCP_OAUTH_CLIENTS= '[\n{\"id\":\"a\"}\n]'\nB=2\n")).toBe("'[\n{\"id\":\"a\"}\n]'\n");
+  });
+
   it('is empty when unset or commented out', () => {
     expect(read("# MCP_OAUTH_CLIENTS='[]'\nB=2\n")).toBe('');
+  });
+});
+
+describe('.env rewritten by create_env_file', () => {
+  it('keeps the last value of each optional setting', () => {
+    const clients = `'[\n  {"id":"a"}\n]'`;
+    const names = ['MCP_ORIGIN', 'MCP_OAUTH_COOKIE_KEY', 'STAFF_VPN_EXITS', 'TRUSTED_PROXIES', 'HONEYPOT_BAN'];
+    writeFileSync(join(work, '.env'), [
+      ...names.map(name => `${name}=old`), "MCP_OAUTH_CLIENTS='[]'",
+      ...names.map(name => `${name}=new-${name}`), `MCP_OAUTH_CLIENTS= ${clients}`, '',
+    ].join('\n'));
+    // Settings asked by the installer are not under test: left empty
+    const run = spawnSync('bash', ['-c', 'source "$1"; set +u; docker() { :; }; create_env_file', 'bash', SCRIPT], {
+      encoding: 'utf8',
+      env: { ...process.env, INSTALL_DIR: work, NO_COLOR: '1' },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    const env = readFileSync(join(work, '.env'), 'utf8');
+    for (const name of names) expect(env).toContain(`\n${name}=new-${name}\n`);
+    expect(env).toContain(`\nMCP_OAUTH_CLIENTS=${clients}\n`);
+    expect(env).not.toContain('=old');
   });
 });
 
