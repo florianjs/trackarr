@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { requireAuthSession, readAuthUser } from '../utils/adminAuth';
 import { getFreeleechState, getMinRatio } from '../utils/settings';
+import { hasRolePermission } from '../utils/memberRoles';
 import { infoHashSchema, validateParam } from '../utils/schemas';
 import { canAccessTorrent } from '../../shared/utils/contentRights';
 import { playableHash, playerSettings } from './policy';
@@ -20,7 +21,7 @@ export async function mediaMenu(event: H3Event) {
   const { user } = await requireAuthSession(event);
   const hash = validateParam(event, 'hash', infoHashSchema);
   const policy = await playerSettings();
-  if (!policy.enabled || !playableHash(hash)) unavailable();
+  if (!policy.enabled || !playableHash(hash) || !(await hasRolePermission(user, 'canWatch'))) unavailable();
   const [torrent] = await db.select({
     torrentData: schema.torrents.torrentData, uploaderId: schema.torrents.uploaderId,
     isApproved: schema.torrents.isApproved, isActive: schema.torrents.isActive,
@@ -89,7 +90,8 @@ export class Player {
     if (panic?.isEncrypted || !settings.enabled || !torrent?.active || !torrent.approved || !user || user.isBanned || user.ipHold ||
       (user.reservedUntil && user.reservedUntil > Date.now()) ||
       user.paymentPending || user.sessionVersion !== this.version || settings.billing !== this.policy.billing ||
-      (!free.active && settings.percent !== this.policy.percent)) {
+      (!free.active && settings.percent !== this.policy.percent) ||
+      !(await hasRolePermission({ ...user, id: this.userId }, 'canWatch'))) {
       this.close();
       unavailable();
     }

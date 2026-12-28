@@ -7,8 +7,10 @@ const setting = vi.hoisted(() => vi.fn());
 const free = vi.hoisted(() => vi.fn());
 const results = vi.hoisted(() => vi.fn());
 const member = vi.hoisted(() => vi.fn());
+const right = vi.hoisted(() => vi.fn());
 
 vi.mock('../server/utils/adminAuth', () => ({ requireAuthSession: auth, readAuthUser: member }));
+vi.mock('../server/utils/memberRoles', () => ({ hasRolePermission: right }));
 vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: { MEDIA_PLAYER: 'media_player' },
   getSettingFresh: setting, getMinRatio: () => 1, getFreeleechState: free,
@@ -33,6 +35,7 @@ beforeEach(() => {
   member.mockResolvedValue({ sessionVersion: 1 });
   setting.mockResolvedValue(JSON.stringify(policy));
   free.mockResolvedValue({ active: false });
+  right.mockResolvedValue(true);
   results.mockResolvedValue([listing]);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -43,6 +46,29 @@ it('requires membership and an enabled player before reading torrent data', asyn
   setting.mockResolvedValue(null);
   await expect(mediaMenu(event)).rejects.toMatchObject({ statusCode: 404 });
   expect(results).not.toHaveBeenCalled();
+});
+
+it('requires a role that can watch, before reading torrent data', async () => {
+  right.mockResolvedValue(false);
+  await expect(mediaMenu(event)).rejects.toMatchObject({ statusCode: 404 });
+  expect(right).toHaveBeenCalledWith({ id: 'alice' }, 'canWatch');
+  expect(results).not.toHaveBeenCalled();
+});
+
+it('stops a running playback when the role loses access', async () => {
+  free.mockResolvedValue({ active: true });
+  const { userId, source, policy } = await mediaMenu(event);
+  const player = new Player(userId, source, source.files[0]!, policy, 1);
+  try {
+    vi.stubGlobal('getRouterParam', () => player.id);
+    results.mockResolvedValue([{ active: true, approved: true }]);
+    member.mockResolvedValue({ sessionVersion: 1, isModerator: false });
+    expect(await Player.get(event)).toBe(player);
+    right.mockResolvedValue(false);
+    await expect(Player.get(event)).rejects.toMatchObject({ statusCode: 404 });
+    expect(right).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'alice', isModerator: false }), 'canWatch');
+    expect(player.lifetime.signal.aborted).toBe(true);
+  } finally { player.close(); }
 });
 
 it('refuses withdrawn, unapproved and missing releases', async () => {

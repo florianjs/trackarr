@@ -12,6 +12,7 @@ const schema = z.object({
   canComment: z.boolean(),
   canCreateBounties: z.boolean(),
   canInvite: z.boolean(),
+  canWatch: z.boolean(),
 } satisfies Record<NoRolePermission, z.ZodBoolean>);
 
 export default defineEventHandler(async event => {
