@@ -746,20 +746,50 @@ async function settleRetirements(
   return unresolved;
 }
 
-async function discardReplacedRefresh(
-  endpoints: OAuthEndpoints, key: string, connectionId: string | undefined, body: Record<string, unknown> | null,
- ) {
+async function retireReplacedRefresh(
+  endpoints: OAuthEndpoints,
+  key: string,
+  connectionId: string | undefined,
+  body: Record<string, unknown> | null,
+  fallback: StoredConnection,
+) {
   if (!connectionId || typeof body?.refresh_token !== 'string') return;
-  const [active, revoked] = await Promise.all([
-    activeConnectionId(key, endpoints.origin).catch(() => undefined),
-    isRevoked(key, connectionId).catch(() => false),
-  ]);
-  if (active === connectionId && !revoked) return;
-  await discardConnectionState(key, connectionId);
-  if (endpoints.revocationEndpoint) {
-    await requestToken(endpoints.revocationEndpoint, {
-      client_id: CLIENT_ID, token: body.refresh_token, token_type_hint: 'refresh_token',
-    }).catch(() => undefined);
+  // A successful refresh can invalidate the old refresh token even though a
+  // newer login won the profile. Keep the replacement token in an inactive
+  // connection until the provider confirms its revocation.
+  const lock = await acquireRefreshLock(key);
+  try {
+    await lock.assertOwned();
+    const profile = await activeProfile(key, endpoints.origin);
+    if (!profile || (profile.connectionId === connectionId && !await isRevoked(key, connectionId))) return;
+    const previous = await retirementConnection(key, endpoints.origin, connectionId) ?? fallback;
+    const retired = {
+      ...previous,
+      connectionId,
+      refreshToken: body.refresh_token,
+      refreshPendingAt: undefined,
+      refreshId: undefined,
+      reauthRequired: true,
+    };
+    const retireConnectionIds = [...new Set([...(profile.retireConnectionIds ?? []), connectionId])];
+    await saveConnectionState(key, retired, lock);
+    await saveProfilePointer(key, { connectionId: profile.connectionId, retireConnectionIds }, lock);
+
+    await lock.assertOwned();
+    const confirmed = await revokeRemote(endpoints, retired);
+    await lock.assertOwned();
+    if (!await canRetireConnection(key, endpoints.origin, profile.connectionId, connectionId)) {
+      throw changedConnection();
+    }
+    if (!confirmed) return;
+
+    await saveProfilePointer(key, {
+      connectionId: profile.connectionId,
+      retireConnectionIds: retireConnectionIds.filter(id => id !== connectionId),
+    }, lock);
+    await discardConnectionState(key, connectionId, true);
+  } finally {
+    await lock.release();
   }
 }
 
@@ -813,6 +843,7 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
   token.scopes = requestedScopes.filter(scope => scope !== 'offline_access');
   const key = connectionKey(endpoints.origin, cleanProfile);
   const lock = await acquireRefreshLock(key);
+  let released = false;
   try {
     await lock.assertOwned();
     const priorProfile = await activeProfile(key, endpoints.origin);
@@ -830,7 +861,9 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
     await lock.assertOwned();
     await activateConnection(key, connection, lock, retireConnectionIds);
     if (await activeConnectionId(key, endpoints.origin) !== connection.connectionId) {
-      await discardReplacedRefresh(endpoints, key, connection.connectionId, { refresh_token: connection.refreshToken });
+      await lock.release();
+      released = true;
+      await retireReplacedRefresh(endpoints, key, connection.connectionId, { refresh_token: connection.refreshToken }, connection);
       throw changedConnection();
     }
     const unresolved = await settleRetirements(endpoints, key, endpoints.origin, lock, connection.connectionId);
@@ -838,7 +871,7 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
       process.stderr.write('New authorization is active. Revoke the previous authorization in Connected applications because server revocation could not be confirmed.\n');
     }
   } finally {
-    await lock.release();
+    if (!released) await lock.release();
   }
 }
 
@@ -846,6 +879,7 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
   if (!existing.refreshToken) throw cliError('authorization expired. Run with auth login to reconnect');
   const key = connectionKey(endpoints.origin, profile);
   const lock = await acquireRefreshLock(key);
+  let released = false;
   try {
     await lock.assertOwned();
     const latest = await loadConnection(key, endpoints.origin);
@@ -874,7 +908,9 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
       // attempt can still settle it in its own generation.
       current = await pendingRefreshConnection(key, endpoints.origin, latest.connectionId, refreshId);
     } catch (error) {
-      await discardReplacedRefresh(endpoints, key, latest.connectionId, body);
+      await lock.release();
+      released = true;
+      await retireReplacedRefresh(endpoints, key, latest.connectionId, body, latest);
       throw error;
     }
     if (!response.ok) {
@@ -904,12 +940,14 @@ async function refresh(endpoints: OAuthEndpoints, profile: string, existing: Sto
     await pruneOlderConnectionStates(key, updated.connectionId!, lock.generation);
     if (await activeConnectionId(key, endpoints.origin) !== updated.connectionId ||
         await isRevoked(key, updated.connectionId!)) {
-      await discardReplacedRefresh(endpoints, key, updated.connectionId, body);
+      await lock.release();
+      released = true;
+      await retireReplacedRefresh(endpoints, key, updated.connectionId, body, updated);
       throw changedConnection();
     }
     return updated;
   } finally {
-    await lock.release();
+    if (!released) await lock.release();
   }
 }
 

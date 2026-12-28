@@ -433,18 +433,23 @@ rollback() {
         ROLLBACK_STOPPED_FOR_POLICY=true
         "${COMPOSE[@]}" stop app tracker > /dev/null 2>&1 || die "Could not stop app and tracker for the final legacy import policy check."
         require_legacy_imports_enabled "$legacy_policy_sql"
+        if [[ -n $BACKUP ]]; then
+            # A failed safety dump still leaves the database unchanged. Keep
+            # preparation reversible until the dump has succeeded.
+            log_info "Dumping the current database before restoring the rollback backup"
+            BACKUP_UPLOADS=false BACKUP_RETENTION_DAYS=0 bash "$SCRIPT_DIR/backup.sh" > /dev/null \
+                || die "Could not back up the current database: no restore was started."
+            log_success "Current database saved in $(backup_dir)"
+            restore_args+=(--no-safety-backup)
+        fi
     fi
     trap - EXIT
     release_images
 
     if [[ -n $BACKUP ]]; then
         # Stops the app and the tracker, replaces the database, starts $TARGET
-        local backup_env=()
-        # A database-only restore leaves the uploads volume in place. Once
-        # writers are stopped, its safety backup must only use PostgreSQL.
-        [[ $ROLLBACK_STOPPED_FOR_POLICY != true ]] || backup_env+=(BACKUP_UPLOADS=false)
         local restored=0
-        env ${backup_env[@]+"${backup_env[@]}"} bash "$SCRIPT_DIR/restore.sh" "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} --yes || restored=$?
+        bash "$SCRIPT_DIR/restore.sh" "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} --yes || restored=$?
         if [[ $restored -eq 3 ]]; then
             log_warn "$TARGET is installed and the database is restored. Services stay stopped on purpose."
             log_warn "The backup holds federation state: finish the offline review, then start Trackarr."

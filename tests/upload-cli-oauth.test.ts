@@ -525,12 +525,15 @@ describe('upload CLI OAuth device flow', () => {
     });
     resolveToken!(response({ access_token: 'c'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 't'.repeat(32) }));
     await expect(pending).rejects.toThrow('connection changed during this CLI run');
-    const profile = JSON.parse(await readFile(join(directory!, `oauth-${key}.json`), 'utf8'));
+    const profile = await readActiveProfile('replaced');
     const current = JSON.parse(await readFile(__oauth.connectionStatePath(key, profile.connectionId), 'utf8'));
     expect(current.connectionId).toBe('55555555-5555-4555-8555-555555555555');
+    expect(revoked.join('&')).toContain('t'.repeat(32));
+    await expect(readFile(__oauth.connectionStatePath(key, '44444444-4444-4444-8444-444444444444'), 'utf8'))
+      .rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('does not reactivate a profile replaced after a refresh starts', async () => {
+  it('keeps a replaced refresh token until revocation is confirmed', async () => {
     await prepare();
     const { __oauth } = await import('../tools/upload-cli/oauth');
     const key = __oauth.connectionKey(origin, 'pointer');
@@ -550,24 +553,87 @@ describe('upload CLI OAuth device flow', () => {
       if (url.endsWith('/token')) { tokenRequested!(); return tokenResponse; }
       if (url.endsWith('/token/revocation')) {
         revoked.push(String(init.body));
-        return response({});
+        return response({ error: 'temporarily_unavailable' }, 503);
       }
       throw new Error(`unexpected ${url}`);
     }));
     const session = await openCliSession(origin, 'pointer');
     const pending = session!.request('/api/v1/actions');
     await tokenStarted;
+    // A delayed refresh can lose its generation lock after another process
+    // completes a replacement login. This stale successor forces a fresh
+    // generation for the retirement record without waiting on a live lock.
+    await writeFile(join(directory!, `.refresh-${key}.2.lock`), `${process.pid} 0\n`, { mode: 0o600 });
     await writeActiveConnection('pointer', {
       connectionId: '77777777-7777-4777-8777-777777777777', origin, resource: origin + '/api/v1', scopes: [],
       accessToken: 'b'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 's'.repeat(32),
     });
     resolveToken!(response({ access_token: 'c'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 't'.repeat(32) }));
     await expect(pending).rejects.toThrow('connection changed during this CLI run');
-    const profile = JSON.parse(await readFile(join(directory!, `oauth-${key}.json`), 'utf8'));
+    const profile = await readActiveProfile('pointer');
     expect(profile.connectionId).toBe('77777777-7777-4777-8777-777777777777');
+    expect(profile.retireConnectionIds).toEqual(['66666666-6666-4666-8666-666666666666']);
     const current = JSON.parse(await readFile(__oauth.connectionStatePath(key, profile.connectionId), 'utf8'));
     expect(current.accessToken).toBe('b'.repeat(32));
     expect(revoked.join('&')).toContain('t'.repeat(32));
-    await expect(readFile(__oauth.connectionStatePath(key, '66666666-6666-4666-8666-666666666666'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    const retiredName = (await readdir(directory!))
+      .map(name => ({ name, match: new RegExp(`^oauth-${key}-66666666-6666-4666-8666-666666666666\\.(\\d+)\\.json$`).exec(name) }))
+      .filter((entry): entry is { name: string; match: RegExpExecArray } => Boolean(entry.match))
+      .sort((left, right) => Number(right.match[1]) - Number(left.match[1]))[0]?.name;
+    expect(retiredName).toBeDefined();
+    const retained = await readFile(join(directory!, retiredName!), 'utf8');
+    expect(retained).toContain('t'.repeat(32));
+  });
+
+  it('keeps a late refresh result when logout already revoked its connection', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = __oauth.connectionKey(origin, 'logout-first');
+    const connectionId = '88888888-8888-4888-8888-888888888888';
+    await writeActiveConnection('logout-first', {
+      connectionId, origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() - 1, refreshToken: 'r'.repeat(32),
+    });
+    let resolveToken: ((value: Response) => void) | undefined;
+    let tokenRequested: (() => void) | undefined;
+    const tokenResponse = new Promise<Response>((resolve) => { resolveToken = resolve; });
+    const revoked: string[] = [];
+    const tokenStarted = new Promise<void>((resolve) => { tokenRequested = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/token')) { tokenRequested!(); return tokenResponse; }
+      if (url.endsWith('/token/revocation')) {
+        revoked.push(String(init.body));
+        return response({}, revoked.length === 2 ? 503 : 200);
+      }
+      throw new Error(`unexpected ${url}`);
+    }));
+    const session = await openCliSession(origin, 'logout-first');
+    const pending = session!.request('/api/v1/actions');
+    await tokenStarted;
+    await writeFile(join(directory!, `.refresh-${key}.2.lock`), `${process.pid} 0\n`, { mode: 0o600 });
+    await logoutCli(origin, 'logout-first');
+    resolveToken!(response({ access_token: 'b'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 't'.repeat(32) }));
+    await expect(pending).rejects.toThrow('connection changed during this CLI run');
+    await expect(openCliSession(origin, 'logout-first')).resolves.toBeNull();
+    const profile = await readActiveProfile('logout-first');
+    expect(profile.connectionId).toBe(connectionId);
+    expect(profile.retireConnectionIds).toEqual([connectionId]);
+    const retainedName = (await readdir(directory!))
+      .map(name => ({ name, match: new RegExp(`^oauth-${key}-${connectionId}\\.(\\d+)\\.json$`).exec(name) }))
+      .filter((entry): entry is { name: string; match: RegExpExecArray } => Boolean(entry.match))
+      .sort((left, right) => Number(right.match[1]) - Number(left.match[1]))[0]?.name;
+    expect(retainedName).toBeDefined();
+    expect(await readFile(join(directory!, retainedName!), 'utf8')).toContain('t'.repeat(32));
+    expect(revoked.join('&')).toContain('r'.repeat(32));
+    expect(revoked.join('&')).toContain('t'.repeat(32));
+
+    await logoutCli(origin, 'logout-first');
+    expect(revoked).toHaveLength(3);
+    expect(new URLSearchParams(revoked[2]).get('token')).toBe('t'.repeat(32));
+    expect((await readActiveProfile('logout-first')).retireConnectionIds).toBeUndefined();
+    await expect(readFile(join(directory!, retainedName!), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });
