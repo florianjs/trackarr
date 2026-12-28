@@ -32,7 +32,9 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
     vi.stubEnv('DATABASE_URL', scoped.toString());
     vi.stubGlobal('createError', (error: unknown) => error);
     close = (await import('../server/db')).closeDatabase;
-    const { transferTorrent } = await import('../server/utils/torrentOwner');
+    const { ownedOrStaff, transferTorrent } = await import('../server/utils/torrentOwner');
+    const { db, schema } = await import('../server/db');
+    const { and, eq } = await import('drizzle-orm');
     const to = (username: string) => ({ by: 'username' as const, username });
     const owner = async (id: string) => (await sql`select uploader_id from torrents where id = ${id}`)[0]!.uploader_id;
     const roles = async () => Object.fromEntries((await sql`select id, role_id from users`).map((row) => [row.id, row.role_id]));
@@ -42,6 +44,13 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
     });
     expect(await owner('t')).toBe('b');
     expect(await roles()).toEqual({ a: null, b: 'uploader', c: null, x: null });
+
+    // A write that was allowed before the transfer finds nothing left to change
+    const rename = (user: Parameters<typeof ownedOrStaff>[0]) => db.update(schema.torrents).set({ name: 'Renamed' })
+      .where(and(eq(schema.torrents.id, 't'), ownedOrStaff(user))).returning({ id: schema.torrents.id });
+    expect(await rename({ id: 'a' })).toEqual([]);
+    expect(await rename({ id: 'b' })).toHaveLength(1);
+    expect(await rename({ id: 'a', isModerator: true })).toHaveLength(1);
 
     // Nothing moves when the transfer is refused
     await expect(transferTorrent('hash', to('bob'))).rejects.toMatchObject({ statusCode: 409 });

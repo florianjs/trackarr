@@ -4,11 +4,12 @@ import { lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
  * Delete a torrent from the tracker
  * Owner, moderator, or admin can delete
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { torrents } from '../../db/schema';
 import { redis } from '../../redis/client';
 import { requireAuthSession } from '../../utils/adminAuth';
+import { ownedOrStaff } from '../../utils/torrentOwner';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { invalidateTrackerTorrent } from '~~/server/tracker/client';
 import { logAdminAction } from '~~/server/utils/adminLog';
@@ -61,8 +62,11 @@ export default defineEventHandler(async (event) => {
     await lockRoleRules(tx);
     const rows = await tx
       .delete(torrents)
-      .where(eq(torrents.infoHash, infoHash))
+      .where(and(eq(torrents.infoHash, infoHash), ownedOrStaff(user)))
       .returning({ uploaderId: torrents.uploaderId, poster: torrents.poster, banner: torrents.banner });
+    if (!rows.length) {
+      throw createError({ statusCode: 403, message: 'You do not have permission to delete this torrent' });
+    }
     await refreshMemberRoles(tx, rows.map(row => row.uploaderId));
     return rows;
   });

@@ -8,6 +8,14 @@ import { PANIC_LOCK_ID } from './panic';
 const { torrents, users, panicState } = schema;
 
 /**
+ * Condition for the write itself: a member may have lost the torrent to a
+ * transfer since the permission check. Staff can write to any torrent.
+ */
+export function ownedOrStaff(user: { id: string; isAdmin?: boolean; isModerator?: boolean }) {
+  return user.isAdmin || user.isModerator ? undefined : eq(torrents.uploaderId, user.id);
+}
+
+/**
  * Give a torrent to another member. Only the ownership moves: an upload bonus
  * already paid, past activity and filled bounties stay with whoever earned them.
  * A pending torrent pays its new owner when it is approved.

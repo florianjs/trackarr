@@ -3,13 +3,14 @@
  * Update torrent description and/or category
  * Owner, moderator, or admin can edit
  */
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../../../db';
 import { torrents, categories, panicState } from '../../../db/schema';
 import { requireAuthSession } from '../../../utils/adminAuth';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { PANIC_LOCK_ID } from '../../../utils/panic';
 import { logAdminAction } from '../../../utils/adminLog';
+import { ownedOrStaff } from '../../../utils/torrentOwner';
 import { z } from 'zod';
 import { parseMediaIds } from '../../../../shared/utils/mediaIds';
 
@@ -132,7 +133,11 @@ export default defineEventHandler(async (event) => {
       if (state?.isEncrypted) {
         throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
       }
-      await tx.update(torrents).set(updateData).where(eq(torrents.infoHash, infoHash));
+      const [written] = await tx.update(torrents).set(updateData)
+        .where(and(eq(torrents.infoHash, infoHash), ownedOrStaff(user))).returning({ id: torrents.id });
+      if (!written) {
+        throw createError({ statusCode: 403, message: 'You do not have permission to edit this torrent' });
+      }
     });
 
     if (!isOwner) {
