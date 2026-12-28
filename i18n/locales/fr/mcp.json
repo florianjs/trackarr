@@ -2,21 +2,27 @@
   "mcp": {
     "docs": {
       "api": "Documentation de l’API REST",
-      "clients": "Enregistrer une application"
+      "clients": "Enregistrer une application",
+      "cli": "Configurer et automatiser le CLI",
+      "legacy": "Clé historique",
+      "login": "Si l’API REST est activée, autorisez le CLI une fois en ouvrant le lien qu’il affiche."
     },
     "api": {
       "title": "API REST",
-      "description": "Des applications tierces peuvent lire le tracker au nom des membres qui les autorisent. Elles ne peuvent rien publier, modifier ni supprimer.",
+      "description": "Accès versionné pour les outils tiers.",
       "endpoint": "Adresse de l’API",
       "status": {
-        "label": "Activer l’API REST"
+        "label": "Activer l’API REST",
+        "description": "Le tracker refuse les nouveaux appels REST quand l’accès est désactivé."
       },
       "audience": {
         "label": "Qui peut connecter des applications",
         "staff": "Équipe seulement",
         "members": "Membres et équipe",
         "staffHint": "Administrateurs et modérateurs. Pratique pour un premier essai.",
-        "membersHint": "Tous les membres en règle, pour leur propre compte."
+        "membersHint": "Tous les membres en règle, pour leur propre compte.",
+        "description": "Choisissez qui peut autoriser des clients de l’API REST.",
+        "off": "Désactivée"
       },
       "capabilities": {
         "label": "Ce que les applications peuvent demander",
@@ -31,7 +37,10 @@
         "after": "Au-delà, l’API refuse les requêtes jusqu’à la fin des {seconds} secondes.",
         "bounds": "Choisissez entre 1 et 1000 requêtes, et entre 10 et 3600 secondes.",
         "presets": "Choix courants",
-        "perMinute": "{count} par minute"
+        "perMinute": "{count} par minute",
+        "requestsDescription": "Total des lectures et écritures des clients autorisés de ce compte.",
+        "writes": "Actions d’écriture",
+        "writesDescription": "Limite supplémentaire pour les actions qui modifient le tracker."
       },
       "logging": "Tenir un journal des requêtes",
       "loggingDescription": "Qui a appelé quoi et quand, pendant 7 jours au plus. Les recherches ne sont pas enregistrées.",
@@ -52,7 +61,11 @@
       },
       "clients": "Applications enregistrées",
       "noClients": "Aucune : rien ne peut se connecter. Ajoutez-en une dans MCP_OAUTH_CLIENTS.",
-      "help": "Documentation"
+      "help": "Documentation",
+      "legacyImport": {
+        "label": "Autoriser les outils d’import historiques",
+        "description": "Conserve la clé tk_ pour l’import CLI, la comparaison cross-seed et les téléchargements personnalisés, que l’API REST soit activée ou désactivée."
+      }
     },
     "member": {
       "restUrl": "Adresse de l’API REST",
@@ -68,7 +81,8 @@
       "revokeFailed": "Impossible de déconnecter cette application",
       "emptyHint": "Quand une application demande l’accès à votre compte, vous l’autorisez sur ce site et elle apparaît ici.",
       "neverUsed": "Jamais utilisée",
-      "period": "Connectée le {from}, expire le {to}"
+      "period": "Connectée le {from}, expire le {to}",
+      "description": "Retrouvez l’adresse de l’API REST et gérez les applications que vous avez autorisées."
     },
     "consent": {
       "restTitle": "Connecter une application",
@@ -84,8 +98,13 @@
       "never": "Elle peut seulement lire. Elle n’obtient jamais votre mot de passe ni votre passkey.",
       "duration": "L’accès s’arrête après 30 jours, ou avant si vous la déconnectez dans Intégrations.",
       "returnTo": "Vous retournerez ensuite sur {host}",
+      "returnToTerminal": "Après votre approbation, retournez au terminal pour continuer.",
       "invalidHint": "Retournez dans l’application et relancez la connexion.",
-      "manage": "Voir mes applications"
+      "manage": "Voir mes applications",
+      "subtitle": "Choisissez ce que cette application peut lire ou modifier sur votre compte. Vous pourrez révoquer cette connexion, valable jusqu’à 30 jours.",
+      "client": "{name} demande à se connecter à votre compte sur {site}.",
+      "access": "Accès demandés",
+      "announcePasskey": "L’application peut obtenir votre clé BitTorrent personnelle. Elle reste valable après la déconnexion. Pour l’invalider, réinitialisez-la dans Intégrations et mettez à jour les torrents concernés dans votre client."
     },
     "scopes": {
       "catalog": {
@@ -102,6 +121,23 @@
         "read": {
           "label": "Voir les envois du compte",
           "description": "Y compris les releases qui attendent encore une validation."
+        },
+        "create": {
+          "label": "Publier une release"
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "Lire les réglages d’importation"
+        },
+        "match": {
+          "label": "Comparer des torrents pour le cross-seed"
+        },
+        "download": {
+          "label": "Télécharger des fichiers .torrent personnalisés"
+        },
+        "metadata": {
+          "label": "Rechercher des métadonnées pour l’import"
         }
       }
     },
@@ -141,7 +177,12 @@
       "quiet": "Aucune requête pour l’instant. Les chiffres apparaîtront après le premier appel.",
       "never": "Jamais",
       "noneYet": "Aucun membre n’a encore connecté d’application.",
-      "duration": "Durée"
+      "duration": "Durée",
+      "kind": {
+        "read": "Lectures",
+        "write": "Écritures",
+        "other": "Autres requêtes"
+      }
     },
     "tabs": {
       "overview": "Vue d’ensemble",
@@ -153,6 +194,31 @@
       "get_release": "Détails d’une release",
       "get_release_download_link": "Lien de téléchargement",
       "list_my_uploads": "Ses propres envois"
+    },
+    "device": {
+      "input": {
+        "title": "Connecter Trackarr upload",
+        "body": "Saisissez le code affiché par Trackarr upload.",
+        "error": "Ce code est invalide, expiré ou déjà utilisé. Vérifiez le terminal puis réessayez.",
+        "submit": "Continuer",
+        "hint": "Cette étape autorise le terminal. Il ne reçoit ni votre mot de passe ni votre clé tk_."
+      },
+      "confirm": {
+        "title": "Vérifier la connexion",
+        "body": "{name} demande un accès.",
+        "match": "Le code doit correspondre à celui affiché dans le terminal.",
+        "code": "Code de vérification",
+        "submit": "Continuer",
+        "abort": "Refuser"
+      },
+      "success": {
+        "title": "Connexion autorisée",
+        "body": "{name} peut maintenant continuer. Vous pouvez fermer cette page et revenir au terminal."
+      }
+    },
+    "groups": {
+      "releases": "Releases et suivi",
+      "import": "Outils d’import"
     }
   }
 }

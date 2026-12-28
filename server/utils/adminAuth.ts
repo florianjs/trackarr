@@ -5,6 +5,8 @@ import { users } from '../db/schema';
 import { checkSession, type SessionCheck } from './sessionRules';
 import { isStaffTwoFactorRequired, type SettingsExecutor } from './settings';
 import { TWO_FACTOR_SETUP_REQUIRED, staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
+import { delegatedMembers } from './delegatedRequest';
+import { requireStaffNetwork } from './staffNetwork';
 
 export const authUserColumns = {
   reservedUntil: users.reservedUntil,
@@ -75,7 +77,8 @@ export async function requireAuthSession(
   event: H3Event,
   options: { allowPaymentPending?: boolean; allowIpHold?: boolean; executor?: SettingsExecutor } = {}
 ) {
-  const session = await requireUserSession(event);
+  const delegated = delegatedMembers.get(event);
+  const session = delegated?.session ?? await requireUserSession(event);
 
   // Roles come from the DB, never from the cookie: a demoted admin keeps an
   // old sealed cookie with isAdmin=true. Reuse the middleware lookup if done.
@@ -86,9 +89,10 @@ export async function requireAuthSession(
   // Banned, or revoked by a session_version bump (ban, sign out everywhere)
   const check = checkSession(session.sessionVersion, dbUser);
   if (!dbUser || check !== 'valid') {
-    await clearUserSession(event);
+    if (!delegated) await clearUserSession(event);
     throw sessionRejection(check);
   }
+  if (delegated) requireStaffNetwork(dbUser, delegated.ip);
 
   if (dbUser.reservedUntil && dbUser.reservedUntil > Date.now()) throw createError({ statusCode: 423, message: 'Account reserved' });
 
@@ -113,8 +117,10 @@ export async function requireAuthSession(
 
   event.context.authUser = dbUser;
   event.context.staffTwoFactorMissing = staffSuspended;
-  session.user.isAdmin = dbUser.isAdmin && !staffSuspended;
-  session.user.isModerator = dbUser.isModerator && !staffSuspended;
+  session.user.isAdmin = dbUser.isAdmin && !staffSuspended && (!delegated || delegated.role === 'admin');
+  session.user.isModerator = !staffSuspended && (delegated?.role === 'moderator'
+    ? dbUser.isModerator || dbUser.isAdmin
+    : dbUser.isModerator && (!delegated || delegated.role === 'admin'));
 
   return session;
 }

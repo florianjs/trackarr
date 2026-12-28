@@ -3,11 +3,12 @@ info:
   title: Trackarr REST API
   version: '1'
   description: |
-    Read-only REST API for Trackarr catalogue integrations. GET /api/v1/actions
-    describes the effective operations and their input schemas.
+    Versioned API for native clients and server-side integrations. Use the access
+    token issued for the exact tracker origin followed by /api/v1.
+    GET /api/v1/actions describes the effective actions and their input schemas.
 servers:
   - url: https://tracker.example
-    description: Replace this origin and the OAuth flow URLs before importing the file.
+    description: Replace this origin here and in the OAuth flow URLs before importing the file.
 security:
   - restOAuth: []
 paths:
@@ -37,10 +38,12 @@ paths:
                   scopes_supported:
                     type: array
                     items: { type: string }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1:
     get:
       operationId: restIndex
-      summary: Discover actions available to this connection
+      summary: Discover the actions available to this connection
+      description: Alias of GET /api/v1/actions.
       responses:
         '200': { $ref: '#/components/responses/Actions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -49,7 +52,7 @@ paths:
   /api/v1/actions:
     get:
       operationId: listActions
-      summary: Discover operations, kinds and JSON input schemas
+      summary: Discover operations, kinds and input JSON Schemas
       responses:
         '200': { $ref: '#/components/responses/Actions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -58,7 +61,8 @@ paths:
   /api/v1/actions/{name}:
     post:
       operationId: runAction
-      summary: Execute an authorized read action
+      summary: Execute an authorized action
+      description: The required scope and input fields depend on the action. Read the connection’s action catalogue.
       parameters:
         - name: name
           in: path
@@ -72,13 +76,14 @@ paths:
               description: Input matching the action's inputSchema. Use an empty object when the action takes no arguments.
       responses:
         '200':
-          description: Action-specific result in a data envelope.
+          description: The action-specific result, which may be an object, an array, a scalar or null.
           content:
             application/json:
               schema:
                 type: object
                 required: [data]
-                properties: { data: {} }
+                properties:
+                  data: {}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/Limited' }
         default: { $ref: '#/components/responses/Error' }
@@ -92,7 +97,7 @@ paths:
         - name: query
           in: query
           required: true
-          description: Release name terms or a v1 info hash.
+          description: Release name terms or the hexadecimal v1 info hash. Whitespace at the edges is trimmed.
           schema: { type: string, minLength: 1, maxLength: 120 }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
@@ -110,7 +115,15 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Hash'
       responses:
-        '200': { $ref: '#/components/responses/Release' }
+        '200':
+          description: Release summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Release' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Limited' }
@@ -118,14 +131,14 @@ paths:
   /api/v1/releases/{hash}/download-link:
     get:
       operationId: getBrowserDownloadLink
-      summary: Retrieve a member browser download link
+      summary: Retrieve a release and its signed-in browser download link
       security:
         - restOAuth: [catalog.download]
       parameters:
         - $ref: '#/components/parameters/Hash'
       responses:
         '200':
-          description: Release summary with a download URL requiring a member browser session.
+          description: Release summary with a download URL that requires the member’s web session.
           content:
             application/json:
               schema:
@@ -146,7 +159,7 @@ paths:
   /api/v1/uploads:
     get:
       operationId: listOwnUploads
-      summary: List the member's active uploads, including pending releases
+      summary: List the member’s active uploads, including pending releases
       security:
         - restOAuth: [uploads.read]
       parameters:
@@ -157,27 +170,236 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/Limited' }
         default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: uploadRelease
+      summary: Publish one BitTorrent v1 torrent
+      description: Use multipart for larger files. The total request limit is 11 MiB for multipart and 1 MiB for JSON. One torrent file can be up to 5 MiB.
+      security:
+        - restOAuth: [uploads.create]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              unevaluatedProperties: false
+              allOf:
+                - $ref: '#/components/schemas/UploadFields'
+                - type: object
+                  required: [torrent]
+                  properties:
+                    torrent: { type: string, format: binary, contentMediaType: application/x-bittorrent }
+                    screenshot:
+                      type: array
+                      maxItems: 12
+                      description: Optional repeated WebP files of up to 1 MiB each.
+                      items: { type: string, format: binary, contentMediaType: image/webp }
+                    tagIds: { type: string, description: JSON array of at most 20 tag UUIDs. }
+                    seedImport: { type: string, enum: ['true', 'false'], description: Restore a sanitized private export. Requires import.prepare. }
+            encoding:
+              torrent: { contentType: application/x-bittorrent }
+              screenshot: { contentType: image/webp }
+          application/json:
+            schema:
+              unevaluatedProperties: false
+              allOf:
+                - $ref: '#/components/schemas/UploadFields'
+                - type: object
+                  required: [torrentBase64]
+                  properties:
+                    torrentBase64: { type: string, contentEncoding: base64, contentMediaType: application/x-bittorrent }
+                    screenshotsBase64:
+                      type: array
+                      maxItems: 12
+                      items: { type: string, contentEncoding: base64, contentMediaType: image/webp }
+                    seedImport: { type: boolean, default: false, description: Requires import.prepare when true. }
+                    tagIds:
+                      type: array
+                      maxItems: 20
+                      items: { type: string, format: uuid }
+      responses:
+        '200': { $ref: '#/components/responses/UploadResult' }
+        '201': { $ref: '#/components/responses/UploadResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/config:
+    get:
+      operationId: importConfig
+      summary: Read personal import configuration
+      security:
+        - restOAuth: [import.prepare]
+      responses:
+        '200':
+          description: Configuration containing the member’s personal announce URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [siteName, announceUrl, source, tmdbEnabled, importPerMinute, categories, tags, capabilities]
+                    properties:
+                      siteName: { type: string }
+                      announceUrl: { type: string, format: uri, description: Includes the member’s announce passkey only with import.download. }
+                      source: { type: string }
+                      tmdbEnabled: { type: boolean }
+                      importPerMinute: { type: integer, minimum: 1 }
+                      categories:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, name]
+                          properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                            parentId: { type: [string, 'null'] }
+                            slug: { type: string }
+                            newznabId: { type: [integer, 'null'] }
+                      tags:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, name]
+                          properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                      capabilities:
+                        type: object
+                        required: [match, download, metadata, publish]
+                        properties:
+                          match: { type: boolean }
+                          download: { type: boolean }
+                          metadata: { type: boolean }
+                          publish: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/matches:
+    post:
+      operationId: matchImportTorrents
+      summary: Compare exports by v1 hash or content fingerprint
+      description: This comparison consumes the read budget.
+      security:
+        - restOAuth: [import.match]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [hashes, fingerprints]
+              properties:
+                hashes:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: { type: string, pattern: '^[a-f0-9]{40}$' }
+                fingerprints:
+                  type: array
+                  maxItems: 200
+                  items: { type: string, pattern: '^[a-f0-9]{64}$' }
+      responses:
+        '200':
+          description: Visible exact matches and compatible fingerprint matches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [hash, fingerprint, approved]
+                      properties:
+                        hash: { $ref: '#/components/schemas/Hash' }
+                        fingerprint: { type: [string, 'null'], pattern: '^[a-f0-9]{64}$' }
+                        approved: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/tmdb/search:
+    get:
+      operationId: searchImportMetadata
+      summary: Search configured TMDb metadata for imports
+      security:
+        - restOAuth: [import.metadata]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: language
+          in: query
+          schema: { type: string, pattern: '^[a-z]{2}(-[A-Z]{2})?$', default: en-US }
+      responses:
+        '200':
+          description: Matching titles, without image paths or credentials.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/import/torrents/{hash}:
+    get:
+      operationId: downloadImportTorrent
+      summary: Download a personalized torrent for cross-seeding
+      security:
+        - restOAuth: [import.download]
+      parameters:
+        - $ref: '#/components/parameters/Hash'
+      responses:
+        '200':
+          description: Binary torrent with the member’s primary announce URL.
+          content:
+            application/x-bittorrent:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Limited' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     restOAuth:
       type: oauth2
       description: |
-        Use Authorization Code with PKCE S256 and the absolute REST resource
-        URL. Read the protected-resource metadata to discover the issuer.
+        Use Authorization Code with PKCE S256 and resource set to the absolute REST
+        base URL. Register an exact redirect URI on the instance before connecting.
+        Replace the example origin in these URLs with your tracker origin.
       flows:
         authorizationCode:
           authorizationUrl: https://tracker.example/mcp/oauth/auth
           tokenUrl: https://tracker.example/mcp/oauth/token
+          refreshUrl: https://tracker.example/mcp/oauth/token
           scopes:
-            catalog.read: Search approved catalogue releases
-            catalog.download: Request signed-in browser download links
-            uploads.read: List the member's uploads
+            catalog.read: Browse the catalogue
+            catalog.download: Get a browser download link
+            uploads.read: List own uploads
+            uploads.create: Publish a release
+            import.prepare: Read tracker announce URL and import settings
+            import.match: Compare torrents by hash or fingerprint
+            import.download: Access the announce passkey and download personalized torrent files
+            import.metadata: Search metadata and request a preset poster
+            offline_access: Request refresh access after the browser session
   parameters:
     Hash:
       name: hash
       in: path
       required: true
-      schema: { type: string, pattern: '^[a-fA-F0-9]{40}$' }
+      schema: { $ref: '#/components/schemas/Hash' }
     Limit:
       name: limit
       in: query
@@ -187,13 +409,16 @@ components:
       in: query
       schema: { type: integer, minimum: 0, maximum: 500, default: 0 }
   schemas:
+    Hash:
+      type: string
+      pattern: '^[a-fA-F0-9]{40}$'
     Release:
       type: object
-      required: [infoHash, name, size, createdAt, status, url]
+      required: [infoHash, name, size, category, imdbId, tmdbId, tvdbId, versionGroup, createdAt, status, url]
       properties:
-        infoHash: { type: string, pattern: '^[a-f0-9]{40}$' }
+        infoHash: { $ref: '#/components/schemas/Hash' }
         name: { type: string }
-        size: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 0, description: Bytes }
         category: { type: [string, 'null'] }
         imdbId: { type: [string, 'null'] }
         tmdbId: { type: [integer, 'null'] }
@@ -202,28 +427,17 @@ components:
         createdAt: { type: string, format: date-time }
         status: { type: string, enum: [published, pending] }
         url: { type: string, format: uri }
-    Actions:
+    UploadFields:
       type: object
-      required: [version, documentation, actions]
       properties:
-        version: { const: 1 }
-        documentation:
-          type: object
-          required: [reference, authentication, openapi]
-          properties:
-            reference: { type: string, format: uri }
-            authentication: { type: string, format: uri }
-            openapi: { type: string, format: uri }
-        actions:
-          type: array
-          items:
-            type: object
-            required: [name, kind, description, inputSchema]
-            properties:
-              name: { type: string }
-              kind: { type: string, enum: [read] }
-              description: { type: string }
-              inputSchema: { type: object }
+        categoryId: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 255 }
+        description: { type: string, maxLength: 50000 }
+        imdbId: { type: string, maxLength: 200 }
+        tmdbId: { type: [string, number], maxLength: 200 }
+        tvdbId: { type: [string, number], maxLength: 200 }
+        versionOf: { $ref: '#/components/schemas/Hash' }
+        tmdbPosterKind: { type: string, enum: [movie, tv], description: Requires seed import mode and the import.metadata scope. }
     Error:
       type: object
       properties:
@@ -233,21 +447,33 @@ components:
         data: {}
   responses:
     Actions:
-      description: Available API operations.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/Actions' }
-    Release:
-      description: Release summary.
+      description: The effective operation catalogue for this OAuth connection.
       content:
         application/json:
           schema:
             type: object
-            required: [data]
+            required: [version, documentation, actions]
             properties:
-              data: { $ref: '#/components/schemas/Release' }
+              version: { const: 1 }
+              documentation:
+                type: object
+                required: [reference, authentication, openapi]
+                properties:
+                  reference: { type: string, format: uri }
+                  authentication: { type: string, format: uri }
+                  openapi: { type: string, format: uri }
+              actions:
+                type: array
+                items:
+                  type: object
+                  required: [name, kind, description, inputSchema]
+                  properties:
+                    name: { type: string }
+                    kind: { enum: [read, write] }
+                    description: { type: string }
+                    inputSchema: { type: object }
     ReleaseList:
-      description: Release summaries.
+      description: Page of release summaries
       content:
         application/json:
           schema:
@@ -257,18 +483,54 @@ components:
               data:
                 type: array
                 items: { $ref: '#/components/schemas/Release' }
+    UploadResult:
+      description: New release (201) or existing release (200).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [success, created, message, data]
+                properties:
+                  success: { const: true }
+                  created: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    required: [id, infoHash, name, size]
+                    properties:
+                      id: { type: string, format: uuid }
+                      infoHash: { $ref: '#/components/schemas/Hash' }
+                      name: { type: string }
+                      size: { type: integer, minimum: 0 }
+                      isActive: { type: boolean }
+                      isApproved: { type: boolean }
+                      createdAt: { type: string, format: date-time }
+                      madePrivate: { type: boolean }
+                      posterFailed: { type: boolean }
     Unauthorized:
-      description: Missing, expired or unsuitable REST token.
+      description: Missing or unusable REST access token.
       headers:
         WWW-Authenticate:
+          description: Bearer challenge advertising the protected resource metadata URL.
           schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Limited:
-      description: Request limit reached.
+      description: Account or technical rate limit reached.
       headers:
         Retry-After:
+          description: Delay in seconds, when supplied by the limiting layer.
           schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Error:
-      description: Error response.
+      description: An unsuccessful request. Use the HTTP status to determine the error category.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

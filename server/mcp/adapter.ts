@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
 import { db, schema } from '../db';
 import { getSettingFresh, SETTINGS_KEYS, type SettingsExecutor } from '../utils/settings';
-import { PANIC_LOCK_ID } from '../utils/panic';
+import { decrypt, encrypt, PANIC_LOCK_ID } from '../utils/panic';
+import { mcpConfig } from './config';
 
 const records = schema.mcpOAuthRecords;
 const live = () => gt(records.expiresAt, new Date());
@@ -12,6 +13,15 @@ const keyFor = (model: string, id: string) => createHash('sha256').update(model 
 type OAuthContext = { executor?: SettingsExecutor; panicGeneration?: string | null };
 const executor = new AsyncLocalStorage<OAuthContext>();
 const REFRESH_GRANT_LOCK = 82_218;
+
+function deviceKey() {
+  if (!mcpConfig) throw createError({ statusCode: 503, message: 'OAuth is unavailable' });
+  return createHash('sha256').update('trackarr:mcp-device:v1\0').update(mcpConfig.cookieKey).digest();
+}
+
+function deviceUserCodeKey(userCode: string) {
+  return createHmac('sha256', deviceKey()).update('user-code\0').update(userCode).digest('hex');
+}
 
 /** Provider persistence joins the consent transaction when one is open. This
  * prevents a held transaction connection from waiting for another pool slot. */
@@ -78,9 +88,12 @@ export class McpOAuthAdapter implements Adapter {
 
   async upsert(id: string, payload: AdapterPayload, expiresIn = 3600) {
     const { jti: _identifier, consumed: _consumed, ...fields } = payload;
+    const storedPayload = this.model === 'DeviceCode' && typeof fields.userCode === 'string'
+      ? { ...fields, userCode: encrypt(fields.userCode, deviceKey()) }
+      : fields;
     const values = {
       model: this.model,
-      payload: this.model === 'Session' ? { ...fields, cookie: id } : fields,
+      payload: this.model === 'Session' ? { ...storedPayload, cookie: id } : storedPayload,
       grantId: payload.grantId ?? null,
       sessionUid: this.model === 'Session' ? payload.uid : null,
       expiresAt: new Date(Date.now() + expiresIn * 1000),
@@ -88,6 +101,18 @@ export class McpOAuthAdapter implements Adapter {
     const persist = async (executor: SettingsExecutor) => {
       await executor.insert(records).values({ ...values, key: keyFor(this.model, id) })
         .onConflictDoUpdate({ target: records.key, set: values });
+      if (this.model !== 'DeviceCode' || typeof payload.userCode !== 'string') return;
+      await executor.insert(records).values({
+        key: deviceUserCodeKey(payload.userCode),
+        model: 'DeviceCodeUserCode',
+        payload: { deviceCode: encrypt(id, deviceKey()) },
+        grantId: null,
+        sessionUid: null,
+        expiresAt: new Date(Date.now() + expiresIn * 1000),
+      }).onConflictDoUpdate({
+        target: records.key,
+        set: { payload: { deviceCode: encrypt(id, deviceKey()) }, expiresAt: new Date(Date.now() + expiresIn * 1000) },
+      });
     };
     const fencedPersist = async (tx: SettingsExecutor) => {
       await guardOAuthWrite(tx);
@@ -107,8 +132,17 @@ export class McpOAuthAdapter implements Adapter {
     const [row] = await queryExecutor().select().from(records)
       .where(and(eq(records.key, keyFor(this.model, id)), live())).limit(1);
     if (!row) return undefined;
+    const payload = { ...row.payload };
+    if (this.model === 'DeviceCode') {
+      if (typeof payload.userCode !== 'string') return undefined;
+      try {
+        payload.userCode = decrypt(payload.userCode, deviceKey());
+      } catch {
+        return undefined;
+      }
+    }
     return {
-      ...row.payload,
+      ...payload,
       jti: id,
       ...(row.consumedAt && { consumed: Math.floor(row.consumedAt.getTime() / 1000) }),
     };
@@ -121,10 +155,16 @@ export class McpOAuthAdapter implements Adapter {
     return row && { ...row.payload, jti: row.payload.cookie as string };
   }
 
-  // oidc-provider requires this adapter method even when the device grant is
-  // not enabled for this REST-only stage.
-  async findByUserCode(): Promise<AdapterPayload | undefined> {
-    return undefined;
+  async findByUserCode(userCode: string): Promise<AdapterPayload | undefined> {
+    const [index] = await queryExecutor().select({ payload: records.payload }).from(records)
+      .where(and(eq(records.key, deviceUserCodeKey(userCode)), live())).limit(1);
+    const encoded = index?.payload.deviceCode;
+    if (typeof encoded !== 'string') return undefined;
+    try {
+      return this.find(decrypt(encoded, deviceKey()));
+    } catch {
+      return undefined;
+    }
   }
 
   async consume(id: string) {
@@ -157,7 +197,18 @@ export class McpOAuthAdapter implements Adapter {
   async destroy(id: string) {
     const destroy = async (tx: SettingsExecutor) => {
       await guardOAuthWrite(tx);
+      const [row] = this.model === 'DeviceCode'
+        ? await tx.select({ payload: records.payload }).from(records).where(eq(records.key, keyFor(this.model, id))).limit(1)
+        : [];
       await tx.delete(records).where(eq(records.key, keyFor(this.model, id)));
+      const userCode = row?.payload.userCode;
+      if (typeof userCode === 'string') {
+        try {
+          await tx.delete(records).where(eq(records.key, deviceUserCodeKey(decrypt(userCode, deviceKey()))));
+        } catch {
+          // An invalid encrypted value is already deleted with its DeviceCode record.
+        }
+      }
       if (this.model === 'Grant') await tx.delete(schema.mcpConnections).where(eq(schema.mcpConnections.id, id));
     };
     const current = executor.getStore()?.executor;

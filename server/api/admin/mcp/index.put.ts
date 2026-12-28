@@ -37,8 +37,10 @@ export default defineEventHandler(async event => {
     metadata: {
       audience: next.audience,
       apiEnabled: next.apiEnabled,
+      legacyImportEnabled: next.legacyImportEnabled,
       scopeCount: next.scopes.length,
       requestLimit: next.requestLimit,
+      writeLimit: next.writeLimit,
       windowSeconds: next.windowSeconds,
       enableLogging: next.enableLogging,
     },

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import bencode from 'bencode';
+import postgres from 'postgres';
+import sharp from 'sharp';
+import { runUploadCliSmoke } from './upload-cli.mjs';
 import { REST_DOCUMENTATION } from '../../shared/utils/integrationDocs.ts';
+import { PANIC_LOCK_ID } from '../../server/utils/panic.ts';
 
 // No listener is required. The test stops at the client's OAuth redirect.
 export const MCP_TEST_CALLBACK = 'http://127.0.0.1:44997/callback';
@@ -8,14 +13,14 @@ export const REST_CATALOGUE_FIXTURE = 'Catalogue fixture Film 2026 1080p WEB DL 
 const clientId = 'mcp-smoke';
 const secret = () => randomBytes(32).toString('base64url');
 
-function browser(base, session = '') {
+function browser(base, address, session = '') {
   const cookies = new Map(session ? [[session.split('=')[0], session]] : []);
   return async (path, { method = 'GET', body, sessionOverride } = {}) => {
     const url = new URL(path, base);
     assert.equal(url.origin, base, 'send cookies only to the fixture app');
     const requestCookies = new Map(cookies);
     if (sessionOverride) requestCookies.set(sessionOverride.split('=')[0], sessionOverride);
-    const headers = { cookie: [...requestCookies.values()].join('; ') };
+    const headers = { cookie: [...requestCookies.values()].join('; '), 'x-forwarded-for': address };
     if (body && !(body instanceof URLSearchParams)) {
       headers.origin = base;
       headers['content-type'] = 'application/json';
@@ -40,7 +45,7 @@ function redirect(response) {
   return response.headers.get('location');
 }
 
-async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'catalog.download'], otherSession) {
+async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'uploads.create'], otherSession) {
   const proof = secret();
   const state = secret();
   const resource = base + '/api/v1';
@@ -59,6 +64,7 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
   const details = await json(inspection);
   assert.deepEqual(details.scopes, requested.filter(scope => scope !== 'offline_access'));
   assert.equal(details.surface, 'rest');
+  assert.equal(details.returnHost, new URL(MCP_TEST_CALLBACK).host);
   const approval = {
     method: 'POST', body: { request, review: details.review, scopes: selected, approve: true },
   };
@@ -84,12 +90,79 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
   return token;
 }
 
+async function checkMultipartLimit(base, uploadToken) {
+  const cap = 11 * 1024 * 1024;
+  const screenshot = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#825b36' } }).webp().toBuffer();
+  const fullScreenshot = Buffer.alloc(1024 * 1024);
+  screenshot.copy(fullScreenshot);
+  const boundary = 'fixture';
+  const fileHeader = (field, filename) =>
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${filename}"\r\n\r\n`);
+  const separator = Buffer.from('\r\n');
+  const footer = Buffer.from(`--${boundary}--\r\n`);
+  const fixtureName = 'Near the upload limit ' + randomBytes(6).toString('hex') + '.txt';
+  const nearLimitTorrent = bencode.encode({
+    info: { name: fixtureName, private: 1, length: Buffer.byteLength(fixtureName),
+      'piece length': 16384, pieces: createHash('sha1').update(fixtureName).digest() },
+  });
+  const parts = [fileHeader('torrent', 'x.torrent'), nearLimitTorrent, separator];
+  const screenshotHeader = fileHeader('screenshot', 'x.webp');
+  for (let i = 0; i < 10; i++) parts.push(screenshotHeader, fullScreenshot, separator);
+  const remaining = cap - parts.reduce((bytes, part) => bytes + part.length, 0)
+    - screenshotHeader.length - separator.length - footer.length;
+  parts.push(screenshotHeader, fullScreenshot.subarray(0, remaining), separator, footer);
+  const body = Buffer.concat(parts);
+  assert.equal(body.length, cap);
+  const nearLimit = await json(await fetch(base + '/api/v1/uploads', {
+    method: 'POST', headers: {
+      authorization: 'Bearer ' + uploadToken, 'content-type': 'multipart/form-data; boundary=' + boundary,
+    }, body,
+  }), 201);
+  assert.equal(nearLimit.data.created, true, 'An exact-limit multipart upload should survive internal delegation');
+}
 
-export async function runRestSmoke(base, adminSession, memberSession, panicPassword) {
+async function revokeDuringPublication(databaseUrl, connectionId, sendUpload) {
+  assert.equal(new URL(databaseUrl).hostname, '127.0.0.1');
+  const control = postgres(databaseUrl, { max: 1 });
+  let response;
+  try {
+    await control.begin(async tx => {
+      // Make the scoped upload reach its final transaction, then revoke the
+      // grant under the lock shared by publication and panic mode.
+      await tx`select pg_advisory_xact_lock(${PANIC_LOCK_ID})`;
+      response = sendUpload();
+      void response.catch(() => {});
+      for (let attempt = 0; attempt < 100; attempt++) {
+        await tx`select pg_stat_clear_snapshot()`;
+        const [waiting] = await tx`
+          select exists (
+            select 1 from pg_stat_activity
+            where datname = current_database() and wait_event = 'advisory'
+              and query like '%pg_advisory_xact_lock_shared%'
+          ) as ready
+        `;
+        if (waiting.ready) {
+          await tx`delete from mcp_connections where id = ${connectionId}`;
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      throw new Error('The publication did not reach its write transaction');
+    });
+    assert.equal((await response).status, 401, 'Revocation before commit must stop the publication');
+  } finally {
+    await response?.catch(() => {});
+    await control.end();
+  }
+}
+
+export async function runRestSmoke(base, adminSession, memberSession, { databaseUrl, panicPassword } = {}) {
   assert.equal(new URL(base).hostname, '127.0.0.1');
-  const admin = browser(base, adminSession);
-  const member = browser(base, memberSession);
-  const anonymous = browser(base);
+  // The trusted loopback proxy represents separate test clients. The real CLI
+  // process keeps the loopback address, and account quotas still apply.
+  const admin = browser(base, '10.10.0.1', adminSession);
+  const member = browser(base, '10.10.0.2', memberSession);
+  const anonymous = browser(base, '10.10.0.3');
   const settingsPath = '/api/admin/mcp';
   const restDiscoveryPath = '/.well-known/oauth-protected-resource/api/v1';
   const restActions = '/api/v1/actions';
@@ -97,15 +170,16 @@ export async function runRestSmoke(base, adminSession, memberSession, panicPassw
   const apiRequest = (path, token, body) => fetch(base + path, {
     headers: {
       authorization: 'Bearer ' + token,
-      ...(body && { 'content-type': 'application/json' }),
+      'x-forwarded-for': '10.10.0.4',
+      ...(body && !(body instanceof FormData) && { 'content-type': 'application/json' }),
     },
-    ...(body && { method: 'POST', body: JSON.stringify(body) }),
+    ...(body && { method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) }),
   });
   const legacy = () => apiRequest('/api/upload-assistant/config', apiKey);
   const desired = {
-    apiEnabled: true, audience: 'members',
-    scopes: ['catalog.read', 'uploads.read', 'catalog.download'],
-    requestLimit: 60, windowSeconds: 3600, enableLogging: true,
+    apiEnabled: true, legacyImportEnabled: true,
+    audience: 'members', scopes: ['catalog.read', 'uploads.read', 'uploads.create'],
+    requestLimit: 60, writeLimit: 1, windowSeconds: 3600, enableLogging: true,
   };
   const configure = async changes => {
     Object.assign(desired, changes);
@@ -116,8 +190,7 @@ export async function runRestSmoke(base, adminSession, memberSession, panicPassw
   assert.equal((await anonymous(restDiscoveryPath)).status, 404);
   assert.equal((await legacy()).status, 200);
   await configure({});
-  assert.equal((await legacy()).status, 200);
-  assert.ok(!(await anonymous('/.well-known/oauth-protected-resource/mcp')).ok);
+  assert.ok(!(await anonymous('/.well-known/oauth-protected-resource/mcp')).ok, 'The REST stage does not advertise an MCP resource');
   const discovery = await json(await anonymous(restDiscoveryPath));
   assert.equal(discovery.resource, base + '/api/v1');
   assert.equal(discovery.resource_documentation, REST_DOCUMENTATION.reference);
@@ -125,8 +198,7 @@ export async function runRestSmoke(base, adminSession, memberSession, panicPassw
     'Bearer resource_metadata="' + base + restDiscoveryPath + '"');
   assert.equal((await apiRequest(restActions, apiKey)).status, 401);
 
-  const readOnly = await connect(base, member, ['catalog.read'],
-    ['catalog.read', 'uploads.read', 'offline_access'], adminSession);
+  const readOnly = await connect(base, member, ['catalog.read'], ['catalog.read', 'uploads.create', 'offline_access'], adminSession);
   assert.ok(readOnly.refresh_token);
   const refresh = token => member('/mcp/oauth/token', {
     method: 'POST',
@@ -142,9 +214,7 @@ export async function runRestSmoke(base, adminSession, memberSession, panicPassw
   assert.deepEqual(index.documentation, REST_DOCUMENTATION);
   assert.deepEqual(index.actions.map(action => action.name), ['search_catalog', 'get_release']);
   assert.ok(index.actions.every(action => action.inputSchema.type === 'object'));
-  assert.equal((await apiRequest('/api/v1/uploads', renewed.access_token)).status, 404);
-  assert.equal((await apiRequest('/api/v1/uploads', renewed.access_token, {})).status, 404);
-  assert.equal((await apiRequest('/api/v1/import/config', renewed.access_token)).status, 404);
+  assert.equal((await apiRequest(restActions + '/upload_release', renewed.access_token, {})).status, 404);
   assert.deepEqual(await json(await apiRequest(restActions + '/search_catalog', renewed.access_token, {
     query: 'REST fixture with no release',
   })), { data: [] });
@@ -153,27 +223,69 @@ export async function runRestSmoke(base, adminSession, memberSession, panicPassw
   assert.ok(matching.data.some(release => release.name === REST_CATALOGUE_FIXTURE));
   assert.deepEqual(await json(await search(REST_CATALOGUE_FIXTURE + ' UnmatchedTerm')), { data: [] });
 
-  const memberToken = await connect(base, member, desired.scopes);
+  const memberToken = await connect(base, member, ['uploads.read']);
   assert.ok(Array.isArray((await json(await apiRequest('/api/v1/uploads', memberToken.access_token))).data));
   await configure({ requestLimit: 1 });
-  let limited = await search('fixture');
+  let readLimited = await search('fixture');
   // The first request can use the next window's single slot if the UTC hour rolls over.
-  if (limited.status === 200) {
-    await limited.body?.cancel();
-    limited = await search('fixture');
+  if (readLimited.status === 200) {
+    await readLimited.body?.cancel();
+    readLimited = await search('fixture');
   }
+  assert.equal(readLimited.status, 429);
+  assert.ok(Number(readLimited.headers.get('retry-after')) > 0);
+  await configure({ requestLimit: 60 });
+
+  const releaseScopes = desired.scopes;
+  const importScopes = ['import.prepare', 'import.download'];
+  await configure({ scopes: [...releaseScopes, ...importScopes] });
+  const prepareOnly = await connect(base, member, ['import.prepare'], importScopes);
+  const { data: prepareConfig } = await json(await apiRequest('/api/v1/import/config', prepareOnly.access_token));
+  assert.equal(prepareConfig.capabilities.download, false);
+  assert.equal(new URL(prepareConfig.announceUrl).searchParams.has('passkey'), false);
+  const personalized = await connect(base, member, importScopes, importScopes);
+  const { data: downloadConfig } = await json(await apiRequest('/api/v1/import/config', personalized.access_token));
+  assert.equal(downloadConfig.capabilities.download, true);
+  assert.ok(new URL(downloadConfig.announceUrl).searchParams.get('passkey'));
+  await configure({ scopes: releaseScopes });
+
+  const { access_token: uploadToken } = await connect(base, member, desired.scopes);
+  const name = 'API REST fixture ' + randomBytes(6).toString('hex') + '.txt';
+  const bytes = Buffer.from(name);
+  const torrent = bencode.encode({
+    info: { name, private: 1, length: bytes.length, 'piece length': 16384, pieces: createHash('sha1').update(bytes).digest() },
+  });
+  function upload(seed) {
+    const form = new FormData();
+    form.set('torrent', new Blob([torrent], { type: 'application/x-bittorrent' }), name + '.torrent');
+    if (seed) form.set('seedImport', 'true');
+    return apiRequest('/api/v1/uploads', uploadToken, form);
+  }
+
+  assert.equal((await upload(true)).status, 403, 'Restoring an export requires an explicit import permission');
+  const limited = await upload(false);
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
-  await configure({ requestLimit: 60 });
+  await configure({ writeLimit: 10 });
+  const { data: created } = await json(await upload(false), 201);
+  assert.equal(created.created, true);
+  assert.ok((await json(await apiRequest('/api/v1/uploads', uploadToken))).data
+    .some(entry => entry.infoHash === created.data.infoHash));
+
+  await checkMultipartLimit(base, uploadToken);
+
+  await configure({ legacyImportEnabled: false });
+  assert.equal((await legacy()).status, 403);
+  assert.equal((await member('/api/upload-assistant/config')).status, 200);
   const { accounts } = await json(await admin('/api/admin/mcp/activity?panel=accounts'));
   assert.equal(accounts.length, 1);
   const accountPath = '/api/admin/mcp/accounts/' + accounts[0].id;
   await json(await admin(accountPath, { method: 'PUT', body: { blocked: true } }));
-  assert.equal((await apiRequest(restActions, renewed.access_token)).status, 403);
+  assert.equal((await apiRequest(restActions, uploadToken)).status, 403);
   await json(await admin(accountPath, { method: 'PUT', body: { blocked: false } }));
 
-  await configure({ apiEnabled: false });
-  assert.equal((await apiRequest(restActions, renewed.access_token)).status, 404);
+  await configure({ apiEnabled: false, legacyImportEnabled: true });
+  assert.equal((await apiRequest(restActions, uploadToken)).status, 404);
   assert.equal((await legacy()).status, 200);
   await configure({ apiEnabled: true });
 
@@ -182,12 +294,31 @@ export async function runRestSmoke(base, adminSession, memberSession, panicPassw
   assert.equal((await apiRequest(restActions, renewed.access_token)).status, 401);
   assert.equal((await apiRequest(restActions, memberToken.access_token)).status, 200);
   const { connections } = await json(await member('/api/mcp/connections'));
+  const uploadConnection = databaseUrl
+    ? connections.find(({ scopes }) => scopes.includes('uploads.create'))
+    : undefined;
+  if (databaseUrl) {
+    assert.ok(uploadConnection);
+    const pendingName = 'Revoked publication ' + randomBytes(6).toString('hex') + '.txt';
+    const pendingTorrent = bencode.encode({
+      info: { name: pendingName, private: 1, length: Buffer.byteLength(pendingName),
+        'piece length': 16384, pieces: createHash('sha1').update(pendingName).digest() },
+    });
+    const form = new FormData();
+    form.set('torrent', new Blob([pendingTorrent]), pendingName + '.torrent');
+    await revokeDuringPublication(databaseUrl, uploadConnection.id, () => apiRequest('/api/v1/uploads', uploadToken, form));
+  }
   for (const { id } of connections) {
+    if (id === uploadConnection?.id) continue;
     assert.equal((await member('/api/mcp/connections/' + id, { method: 'DELETE' })).status, 204);
   }
   assert.equal((await apiRequest(restActions, renewed.access_token)).status, 401);
   assert.equal((await apiRequest(restActions, memberToken.access_token)).status, 401);
-  console.log('Read-only REST smoke passed: partial consent, refresh, member scopes, quota, blocking and revocation.');
+  assert.equal((await apiRequest(restActions, uploadToken)).status, 401);
+
+  await runUploadCliSmoke(base, member, admin, configure);
+  console.log('REST + upload CLI smoke passed: partial consent, refresh, scoped upload, quotas, revocation and device authorization.');
+  await configure({ scopes: releaseScopes });
 
   if (panicPassword) {
     const grant = await connect(base, member, ['catalog.read'], ['catalog.read', 'offline_access']);

@@ -2,21 +2,27 @@
   "mcp": {
     "docs": {
       "api": "REST API documentation",
-      "clients": "Register an application"
+      "clients": "Register an application",
+      "cli": "CLI setup and automation",
+      "legacy": "Legacy key",
+      "login": "If REST API access is enabled, authorize the CLI once using the browser link it prints."
     },
     "api": {
       "title": "REST API",
-      "description": "Third-party applications can read the tracker on behalf of members who approve them. They cannot publish, edit or delete anything.",
+      "description": "Versioned access for third-party tools.",
       "endpoint": "API address",
       "status": {
-        "label": "Enable REST API"
+        "label": "Enable REST API",
+        "description": "The tracker refuses new REST calls when access is disabled."
       },
       "audience": {
         "label": "Who can connect applications",
         "staff": "Staff only",
         "members": "Members and staff",
         "staffHint": "Administrators and moderators. A good way to try it first.",
-        "membersHint": "Every member in good standing, for their own account."
+        "membersHint": "Every member in good standing, for their own account.",
+        "description": "Choose who can authorize REST API clients.",
+        "off": "Disabled"
       },
       "capabilities": {
         "label": "What applications can ask for",
@@ -31,7 +37,10 @@
         "after": "Past that, the API refuses requests until the {seconds} seconds are over.",
         "bounds": "Choose 1 to 1000 requests and 10 to 3600 seconds.",
         "presets": "Common choices",
-        "perMinute": "{count} per minute"
+        "perMinute": "{count} per minute",
+        "requestsDescription": "Total reads and writes across this account’s authorized clients.",
+        "writes": "Write actions",
+        "writesDescription": "Additional limit for actions that change the tracker."
       },
       "logging": "Keep a request log",
       "loggingDescription": "Who called what and when, for up to 7 days. Searches are not recorded.",
@@ -52,7 +61,11 @@
       },
       "clients": "Registered applications",
       "noClients": "None yet: no application can connect. Add one to MCP_OAUTH_CLIENTS.",
-      "help": "Documentation"
+      "help": "Documentation",
+      "legacyImport": {
+        "label": "Allow legacy import tools",
+        "description": "Keep the existing tk_ key working for CLI import, cross-seed matching and personalized torrent downloads whether REST API is enabled or disabled."
+      }
     },
     "member": {
       "restUrl": "REST API address",
@@ -68,7 +81,8 @@
       "revokeFailed": "Could not disconnect this application",
       "emptyHint": "When an application asks for access to your account, you approve it on this site and it appears here.",
       "neverUsed": "Never used",
-      "period": "Connected on {from}, expires on {to}"
+      "period": "Connected on {from}, expires on {to}",
+      "description": "Find the REST endpoint and manage applications you have authorized."
     },
     "consent": {
       "restTitle": "Connect an application",
@@ -84,8 +98,13 @@
       "never": "It only reads. It never gets your password or your passkey.",
       "duration": "Access ends after 30 days, or sooner if you disconnect it in Integrations.",
       "returnTo": "You will then go back to {host}",
+      "returnToTerminal": "After you approve, return to the terminal to continue.",
       "invalidHint": "Go back to the application and start the connection again.",
-      "manage": "See my applications"
+      "manage": "See my applications",
+      "subtitle": "Choose what this application can read or change on your account. You can revoke this connection, which lasts up to 30 days.",
+      "client": "{name} requests access to your account on {site}.",
+      "access": "Requested access",
+      "announcePasskey": "The app can receive your personal BitTorrent passkey. It remains valid after disconnection. To invalidate it, reset it in Integrations and update the affected torrents in your client."
     },
     "scopes": {
       "catalog": {
@@ -102,6 +121,23 @@
         "read": {
           "label": "See the uploads of the account",
           "description": "Including releases still waiting for approval."
+        },
+        "create": {
+          "label": "Publish a release"
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "Read import settings"
+        },
+        "match": {
+          "label": "Compare torrents for cross-seed"
+        },
+        "download": {
+          "label": "Download personalized .torrent files"
+        },
+        "metadata": {
+          "label": "Search metadata for imports"
         }
       }
     },
@@ -141,7 +177,12 @@
       "quiet": "No request yet. Figures appear here after the first call.",
       "never": "Never",
       "noneYet": "No member has connected an application yet.",
-      "duration": "Duration"
+      "duration": "Duration",
+      "kind": {
+        "read": "Reads",
+        "write": "Writes",
+        "other": "Other requests"
+      }
     },
     "tabs": {
       "overview": "Overview",
@@ -153,6 +194,31 @@
       "get_release": "Release details",
       "get_release_download_link": "Download link",
       "list_my_uploads": "Own uploads"
+    },
+    "device": {
+      "input": {
+        "title": "Connect Trackarr upload",
+        "body": "Enter the code displayed by Trackarr upload.",
+        "error": "This code is invalid, expired, or already used. Check the terminal and try again.",
+        "submit": "Continue",
+        "hint": "This authorizes the terminal. The terminal never receives your password or tk_ key."
+      },
+      "confirm": {
+        "title": "Verify the connection",
+        "body": "{name} requests access.",
+        "match": "The code must match the one displayed in the terminal.",
+        "code": "Verification code",
+        "submit": "Continue",
+        "abort": "Decline"
+      },
+      "success": {
+        "title": "Connection authorized",
+        "body": "{name} can now continue. You can close this page and return to the terminal."
+      }
+    },
+    "groups": {
+      "releases": "Releases and watchlist",
+      "import": "Import tools"
     }
   }
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UPLOAD_CLI_DOCS } from '~~/shared/utils/integrationDocs';
 import { createSeedDraft, needsReview, type SeedCategory, type SeedDraft } from '~~/shared/utils/release/seedDraft';
 import { isDescriptionLanguage } from '~~/shared/utils/release/labels';
 import { formatSize as formatReleaseSize } from '~~/shared/utils/release/description';
@@ -419,6 +420,8 @@ async function copyAnnounce() {
       </div>
       <details class="card">
         <summary><Icon name="ph:terminal-window-duotone" />{{ t('assistant.cli.title') }}</summary>
+        <p class="note mt-3">{{ t('mcp.docs.login') }}</p>
+        <pre dir="ltr">node trackarr-upload.mjs auth login --url {{ origin }}</pre>
         <template v-if="migrating">
           <p class="note mt-3">{{ t('seed.migrateCli') }}</p>
           <pre dir="ltr">node trackarr-upload.mjs ./torrents --migrate --from https://old.example --url {{ origin }}</pre>
@@ -430,7 +433,7 @@ async function copyAnnounce() {
         </template>
         <div class="actions">
           <a class="btn btn-secondary" href="/tools/trackarr-upload.mjs" download>{{ t('assistant.cli.download') }}</a>
-          <NuxtLink to="/integrations" class="underline">{{ t('assistant.cli.apiKey') }}</NuxtLink>
+          <a :href="UPLOAD_CLI_DOCS" class="underline">{{ t('mcp.docs.cli') }}</a>
         </div>
       </details>
     </template>

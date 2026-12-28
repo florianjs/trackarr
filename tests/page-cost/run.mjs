@@ -114,7 +114,7 @@ if (restSmoke) {
       convert_to('d4:infodee', 'UTF8'), true, true, now(), now()
     from users where username = 'member0'
   `);
-  await runRestSmoke(base, admin.cookie, members[0].cookie, panicPassword);
+  await runRestSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL, panicPassword });
   process.exit(0);
 }
 

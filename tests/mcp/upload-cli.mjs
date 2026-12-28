@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import bencode from 'bencode';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const bundledCli = fileURLToPath(new URL('../../public/tools/trackarr-upload.mjs', import.meta.url));
+const run = promisify(execFile);
+const importScopes = ['import.prepare', 'import.match', 'import.download', 'import.metadata', 'uploads.create'];
+
+function formText(html, name) {
+  const match = new RegExp(`name="${name}"[^>]+value="([^"]+)"`).exec(html);
+  assert.ok(match, `Device verification form must contain ${name}`);
+  return match[1];
+}
+
+async function approveDevice(base, member, url, code) {
+  assert.equal(new URL(url).origin, base);
+  const input = await member(url);
+  assert.equal(input.status, 200);
+  const xsrf = formText(await input.text(), 'xsrf');
+  const confirm = await member('/mcp/oauth/device', {
+    method: 'POST', body: new URLSearchParams({ user_code: code, xsrf }),
+  });
+  assert.equal(confirm.status, 200);
+  const confirmedForm = await confirm.text();
+  assert.match(confirmedForm, /op\.deviceConfirmForm/, 'The displayed device code matches a pending login');
+  const accepted = await member('/mcp/oauth/device', {
+    method: 'POST',
+    body: new URLSearchParams({
+      user_code: code, xsrf: formText(confirmedForm, 'xsrf'), confirm: 'yes',
+    }),
+  });
+  if (![302, 303].includes(accepted.status)) {
+    const body = await accepted.text();
+    const detail = /<title>([^<]+)<\/title>/.exec(body)?.[1];
+    throw new Error(`Device verification returned HTTP ${accepted.status}${detail ? ` (${detail})` : ''}`);
+  }
+  const open = new URL(accepted.headers.get('location'), base);
+  assert.equal(open.pathname, '/api/mcp/consent');
+  const request = open.searchParams.get('open');
+  assert.ok(request);
+  assert.equal((await member(open)).status, 303);
+  const inspection = await member('/api/mcp/consent?request=' + request);
+  assert.equal(inspection.status, 200);
+  const details = await inspection.json();
+  assert.equal(details.surface, 'rest');
+  assert.equal(details.returnHost, null);
+  assert.deepEqual(details.scopes, importScopes);
+  const consent = await member('/api/mcp/consent', {
+    method: 'POST', body: { request, review: details.review, scopes: importScopes, approve: true },
+  });
+  assert.equal(consent.status, 200);
+  const { redirect } = await consent.json();
+  const finished = await member(new URL(redirect, base));
+  assert.equal(finished.status, 200);
+  await finished.text();
+}
+
+async function previewMigration(admin, archive, downloads, dir, common, opts) {
+  const personal = bencode.decode(new Uint8Array(await readFile(join(downloads, (await readdir(downloads))[0]))));
+  const announce = new TextDecoder().decode(personal.announce);
+  const hash = (await readdir(downloads))[0].replace(/\.torrent$/, '');
+  const approval = await admin('/api/mod/torrents/' + hash + '/approve', { method: 'POST' });
+  assert.equal(approval.status, 200);
+  const calls = [];
+  let previous = 'https://old.example/announce';
+  const name = new TextDecoder().decode(personal.info.name);
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    const route = url.pathname;
+    response.setHeader('Content-Type', 'application/json');
+    if (route === '/api/v2/auth/login') {
+      response.setHeader('Set-Cookie', 'SID=fixture; Path=/');
+      response.end('Ok.');
+    } else if (route === '/api/v2/app/version') {
+      response.end('v5.1.0');
+    } else if (route === '/api/v2/torrents/info') {
+      response.end(JSON.stringify([{ hash, progress: 1, save_path: dir, state: 'stoppedUP' }]));
+    } else if (route === '/api/v2/torrents/files') {
+      response.end(JSON.stringify([{ name, size: personal.info.length, progress: 1 }]));
+    } else if (route === '/api/v2/torrents/trackers') {
+      response.end(JSON.stringify([{ tier: 0, url: previous }]));
+    } else if (route === '/api/v2/torrents/recheck' || route === '/api/v2/torrents/editTracker') {
+      calls.push(route);
+      if (route.endsWith('/editTracker')) previous = announce;
+      response.end();
+    } else if (route === '/api/v2/auth/logout') {
+      response.end();
+    } else {
+      response.statusCode = 404;
+      response.end();
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const args = [bundledCli, archive, '--migrate', '--from', 'https://old.example', ...common];
+    const env = {
+      ...opts.env, TRACKARR_ANNOUNCE_ORIGIN: new URL(announce).origin,
+      QBITTORRENT_URL: 'http://127.0.0.1:' + server.address().port,
+      QBITTORRENT_USERNAME: 'fixture', QBITTORRENT_PASSWORD: 'fixture',
+    };
+    const plan = await run(process.execPath, args, { ...opts, env });
+    assert.equal(JSON.parse(plan.stdout.trim()).action, 'replace');
+    assert.deepEqual(calls, [], 'Preview must not change qBittorrent state');
+    const code = /--confirm ([a-f0-9]{24})/.exec(plan.stderr)?.[1];
+    assert.ok(code);
+    const applied = await run(process.execPath, [...args, '--confirm', code], { ...opts, env });
+    const report = applied.stdout.trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(report.at(-1).action, 'recheck-requested');
+    assert.deepEqual(calls, ['/api/v2/torrents/recheck', '/api/v2/torrents/editTracker']);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+export async function runUploadCliSmoke(base, member, admin, configure) {
+  assert.equal(new URL(base).hostname, '127.0.0.1');
+  await configure({ scopes: importScopes, requestLimit: 80, writeLimit: 20 });
+  const dir = await mkdtemp(join(tmpdir(), 'trackarr-cli-smoke-'));
+  const opts = {
+    env: { ...process.env, HOME: dir, USERPROFILE: dir, TRACKARR_CONFIG_DIR: join(dir, 'config'), TRACKARR_API_KEY: '', TRACKARR_PROFILE: '' },
+    timeout: 15000,
+  };
+  const common = ['--url', base, '--profile', 'smoke'];
+  let child;
+  try {
+    child = spawn(process.execPath, [bundledCli, 'auth', 'login', ...common], {
+      env: opts.env, stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let text = '';
+    const ended = new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('exit', resolve);
+    });
+    let timer;
+    const prompt = new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('CLI did not issue its device prompt')), 10000);
+      child.stderr.on('data', chunk => {
+        text += chunk;
+        const match = /Open this URL on any device: (\S+)\s+Enter this code: ([-a-zA-Z0-9]+)/.exec(text);
+        if (match) resolve({ url: match[1], code: match[2] });
+      });
+      ended.then(code => reject(new Error(`CLI stopped before approval (exit ${code})`)), reject);
+    });
+    let authorization;
+    try {
+      authorization = await prompt;
+    } finally {
+      clearTimeout(timer);
+    }
+    await approveDevice(base, member, authorization.url, authorization.code);
+    const complete = setTimeout(() => child.kill('SIGTERM'), 15000);
+    try {
+      assert.equal(await ended, 0, 'CLI saved the approved profile');
+    } finally {
+      clearTimeout(complete);
+    }
+
+    const profileName = (await readdir(opts.env.TRACKARR_CONFIG_DIR)).find(name => /^oauth-[a-f0-9]+\.json$/.test(name));
+    assert.ok(profileName);
+    const profilePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName);
+    const profile = JSON.parse(await readFile(profilePath, 'utf8'));
+    assert.deepEqual(Object.keys(profile), ['connectionId']);
+    const statePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName.replace(/\.json$/, '-' + profile.connectionId + '.json'));
+    const beforeRefresh = JSON.parse(await readFile(statePath, 'utf8'));
+    // Simulate expiry on disk without waiting for the real ten-minute lifetime.
+    await writeFile(statePath, JSON.stringify({ ...beforeRefresh, accessExpiresAt: 1 }));
+
+    const source = join(dir, 'cli-smoke.txt');
+    const output = join(dir, 'exports');
+    await writeFile(source, 'Synthetic Trackarr CLI fixture ' + Date.now(), { mode: 0o600 });
+    await assert.rejects(run(process.execPath, [
+      bundledCli, source, ...common, '--non-interactive',
+    ], opts), /Pass --yes/);
+    const publication = await run(process.execPath, [
+      bundledCli, source, ...common, '--yes', '--non-interactive', '--screens', '0', '--out', output,
+    ], opts);
+    assert.match(publication.stdout, /Published:/);
+    assert.deepEqual(JSON.parse(await readFile(profilePath, 'utf8')), profile);
+    const afterRefresh = JSON.parse(await readFile(statePath, 'utf8'));
+    assert.ok(afterRefresh.accessToken !== beforeRefresh.accessToken, 'CLI replaced the expired access token');
+    assert.ok(afterRefresh.refreshToken !== beforeRefresh.refreshToken, 'CLI saved the rotated refresh token');
+    const archive = (await readdir(output)).find(name => name.endsWith('.torrent'));
+    assert.ok(archive);
+    const checked = await run(process.execPath, [
+      bundledCli, output, ...common, '--cross-seed', '--dry-run', '--non-interactive',
+    ], opts);
+    const rows = checked.stdout.trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].status, 'same', 'Cross-seed skips a torrent already using this tracker’s source tag');
+    const downloads = join(dir, 'downloads');
+    await mkdir(downloads);
+    const restored = await run(process.execPath, [
+      bundledCli, output, ...common, '--rescue', '--matches-only', '--non-interactive', '--out', downloads,
+    ], opts);
+    assert.ok(['matched', 'pending'].includes(JSON.parse(restored.stdout.trim()).status));
+    assert.equal((await readdir(downloads)).filter(name => name.endsWith('.torrent')).length, 1);
+    await previewMigration(admin, output, downloads, dir, common, opts);
+    await run(process.execPath, [bundledCli, 'auth', 'logout', ...common], opts);
+    await assert.rejects(run(process.execPath, [
+      bundledCli, output, ...common, '--cross-seed', '--dry-run', '--non-interactive',
+    ], opts), /Authorize this profile first/);
+  } finally {
+    if (child?.exitCode === null) child.kill('SIGTERM');
+    await rm(dir, { recursive: true, force: true });
+  }
+}

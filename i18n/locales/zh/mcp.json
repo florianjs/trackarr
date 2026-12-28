@@ -2,21 +2,27 @@
   "mcp": {
     "docs": {
       "api": "REST API 文档",
-      "clients": "注册应用"
+      "clients": "注册应用",
+      "cli": "配置和自动化 CLI",
+      "legacy": "旧版密钥",
+      "login": "如果已启用 REST API，请打开 CLI 显示的链接完成一次授权。"
     },
     "api": {
       "title": "REST API",
-      "description": "第三方应用可以代表批准它们的成员读取 Tracker，但不能发布、修改或删除任何内容。",
+      "description": "为第三方工具提供版本化访问。",
       "endpoint": "API 地址",
       "status": {
-        "label": "启用 REST API"
+        "label": "启用 REST API",
+        "description": "停用访问后，Tracker 会拒绝新的 REST 请求。"
       },
       "audience": {
         "label": "谁可以连接应用",
         "staff": "仅工作人员",
         "members": "成员和工作人员",
         "staffHint": "管理员和版主。适合首次试用。",
-        "membersHint": "所有未受限制的成员，仅限自己的账户。"
+        "membersHint": "所有未受限制的成员，仅限自己的账户。",
+        "description": "选择谁可以授权 REST API 客户端。",
+        "off": "已停用"
       },
       "capabilities": {
         "label": "应用可以请求的权限",
@@ -31,7 +37,10 @@
         "after": "超出后，API 会拒绝请求，直到这 {seconds} 秒结束。",
         "bounds": "请求数可设为 1 到 1000，秒数可设为 10 到 3600。",
         "presets": "常用选项",
-        "perMinute": "每分钟 {count} 次"
+        "perMinute": "每分钟 {count} 次",
+        "requestsDescription": "此账户已授权客户端的总读取和写入次数。",
+        "writes": "写入操作",
+        "writesDescription": "针对修改追踪器操作的额外限额。"
       },
       "logging": "保留请求日志",
       "loggingDescription": "记录谁在何时调用了什么，最多保留 7 天。不记录搜索内容。",
@@ -52,7 +61,11 @@
       },
       "clients": "已注册的应用",
       "noClients": "暂无：没有应用可以连接。请在 MCP_OAUTH_CLIENTS 中添加。",
-      "help": "文档"
+      "help": "文档",
+      "legacyImport": {
+        "label": "允许旧版导入工具",
+        "description": "无论 REST API 启用还是停用，均保留用于 CLI 导入、cross-seed 匹配和个性化 torrent 下载的 tk_ 密钥。"
+      }
     },
     "member": {
       "restUrl": "REST API 地址",
@@ -68,7 +81,8 @@
       "revokeFailed": "无法断开此应用",
       "emptyHint": "当应用请求访问你的账户时，你在本站批准后，它就会显示在这里。",
       "neverUsed": "从未使用",
-      "period": "连接于 {from}，{to} 到期"
+      "period": "连接于 {from}，{to} 到期",
+      "description": "查看 REST API 地址并管理已授权的应用。"
     },
     "consent": {
       "restTitle": "连接应用",
@@ -84,8 +98,13 @@
       "never": "它只能读取，永远不会获得你的密码或 passkey。",
       "duration": "访问权限会在 30 天后结束，你也可以在“集成”中提前断开。",
       "returnTo": "之后你将返回 {host}",
+      "returnToTerminal": "批准后，请返回终端继续。",
       "invalidHint": "请返回应用并重新开始连接。",
-      "manage": "查看我的应用"
+      "manage": "查看我的应用",
+      "subtitle": "选择此应用可读取或修改你账户中的哪些内容。此连接最长有效 30 天，你可以随时撤销。",
+      "client": "{name} 请求访问你在 {site} 上的账户。",
+      "access": "请求的访问权限",
+      "announcePasskey": "应用可获取你的个人 BitTorrent 密钥。断开应用后，密钥仍然有效。如需使其作废，请在「集成」中重置密钥并在客户端更新受影响的种子。"
     },
     "scopes": {
       "catalog": {
@@ -102,6 +121,23 @@
         "read": {
           "label": "查看账户的上传",
           "description": "包括仍在等待审核的资源。"
+        },
+        "create": {
+          "label": "发布资源"
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "读取导入设置"
+        },
+        "match": {
+          "label": "比较种子以进行交叉做种"
+        },
+        "download": {
+          "label": "下载个性化的 .torrent 文件"
+        },
+        "metadata": {
+          "label": "搜索导入所需的元数据"
         }
       }
     },
@@ -141,7 +177,12 @@
       "quiet": "暂无请求。首次调用后会在此显示数据。",
       "never": "从未",
       "noneYet": "还没有成员连接应用。",
-      "duration": "耗时"
+      "duration": "耗时",
+      "kind": {
+        "read": "读取",
+        "write": "写入",
+        "other": "其他请求"
+      }
     },
     "tabs": {
       "overview": "概览",
@@ -153,6 +194,31 @@
       "get_release": "资源详情",
       "get_release_download_link": "下载链接",
       "list_my_uploads": "自己的上传"
+    },
+    "device": {
+      "input": {
+        "title": "连接 Trackarr upload",
+        "body": "请输入 Trackarr upload 显示的代码。",
+        "error": "代码无效、已过期或已被使用。请检查终端后重试。",
+        "submit": "继续",
+        "hint": "此操作会授权终端。终端不会获得你的密码或 tk_ 密钥。"
+      },
+      "confirm": {
+        "title": "确认连接",
+        "body": "{name} 正在请求访问。",
+        "match": "代码必须与终端显示的代码一致。",
+        "code": "验证码",
+        "submit": "继续",
+        "abort": "拒绝"
+      },
+      "success": {
+        "title": "已授权连接",
+        "body": "{name} 现在可以继续。你可以关闭此页面并返回终端。"
+      }
+    },
+    "groups": {
+      "releases": "资源和关注列表",
+      "import": "导入工具"
     }
   }
 }

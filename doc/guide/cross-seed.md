@@ -29,7 +29,7 @@ After a passkey reset, copy the new URL again. If interrupted, inspect the clien
 
 ### Preview and apply with qBittorrent 5
 
-Use the [local CLI](./upload-assistant#from-a-terminal) and the [qBittorrent WebUI settings](#add-matches-to-qbittorrent-5) below. Set `TRACKARR_API_KEY` to an API key from the **new** site's Integrations page. Migration ignores saved Trackarr credentials. Provide the origin of the old **announce service** without a path or passkey and the new website origin. If the new announce service uses a separate origin, verify it independently and set `TRACKARR_ANNOUNCE_ORIGIN` to that origin. Use HTTPS for remote destinations.
+Use the [local CLI](./upload-assistant#from-a-terminal) and the [qBittorrent WebUI settings](#add-matches-to-qbittorrent-5) below. Authorize the CLI on the **new** site first. With an existing script, an explicit `TRACKARR_API_KEY` for that site selects legacy mode. Provide the origin of the old **announce service** without a path or passkey and the new website origin. If the new announce service uses a separate origin, verify it independently and set `TRACKARR_ANNOUNCE_ORIGIN` to that origin. Use HTTPS for remote destinations.
 
 ```bash
 umask 077
@@ -98,7 +98,7 @@ Keep the tab open during publication. Standard member accounts share a limit of 
 
 ## Rebuild a community catalogue
 
-Install Trackarr and open registration or invite members as usual. An administrator with an archive can use the [upload CLI](./upload-assistant#from-a-terminal) with Node.js 20.3 or later. Set `TRACKARR_URL` and `TRACKARR_API_KEY` using the API key from **Integrations**. Existing torrent imports do not need media tools.
+Install Trackarr and open registration or invite members as usual. An administrator with an archive can use the [upload CLI](./upload-assistant#from-a-terminal) with Node.js 20.3 or later. Set `TRACKARR_URL` and [authorize the CLI](../integrations/rest-cli.md#authorize-once) on the machine that runs it. Existing torrent imports do not need media tools.
 
 ```bash
 node trackarr-upload.mjs ./archive --rescue --dry-run
