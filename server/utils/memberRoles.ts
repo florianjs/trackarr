@@ -6,18 +6,27 @@ import type { NoRolePermission } from '../../shared/utils/noRolePermissions';
 
 type Member = { id: string; isAdmin?: boolean; isModerator?: boolean };
 
-// Member permissions never confer staff access. Call after the session or CLI
-// guard, which also applies the staff two-factor policy.
-export async function requireRolePermission(member: Member, permission: NoRolePermission) {
-  if (member.isAdmin || member.isModerator) return;
+async function readRight(member: Member, permission: NoRolePermission) {
+  if (member.isAdmin || member.isModerator) return { allowed: true };
   const [role] = await db.select({ roleId: schema.users.roleId, allowed: schema.roles[permission], skip: schema.roles.canUploadWithoutModeration })
     .from(schema.users).leftJoin(schema.roles, eq(schema.roles.id, schema.users.roleId))
     .where(eq(schema.users.id, member.id));
-  const allowed = role && (role.roleId ? role.allowed : (await getNoRolePermissions())[permission]);
+  const allowed = !!role && !!(role.roleId ? role.allowed : (await getNoRolePermissions())[permission]);
+  return { allowed, role: role?.roleId ? role : undefined };
+}
+
+export async function hasRolePermission(member: Member, permission: NoRolePermission) {
+  return (await readRight(member, permission)).allowed;
+}
+
+// Member permissions never confer staff access. Call after the session or CLI
+// guard, which also applies the staff two-factor policy.
+export async function requireRolePermission(member: Member, permission: NoRolePermission) {
+  const { allowed, role } = await readRight(member, permission);
   if (!allowed) {
     throw createError({ statusCode: 403, message: 'Your role does not allow this action', data: { code: 'ROLE_DENIED', permission } });
   }
-  return role?.roleId ? role : undefined;
+  return role;
 }
 
 // Serialize rule changes against torrent events. Uploaders can progress in

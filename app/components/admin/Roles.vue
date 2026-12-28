@@ -99,6 +99,7 @@ const rights = {
   canUpload: 'dashboard.upload', canUploadWithoutModeration: 'admin.roles.canBypass',
   canCreateTopics: 'forum.newTopic.title', canReply: 'rewards.posts',
   canComment: 'rewards.comments', canCreateBounties: 'bonus.bounties.new', canInvite: 'shell.nav.invites',
+  canWatch: 'media.title',
 };
 const conditions = { minUploads: 'rewards.uploads', minGib: 'admin.layout.volume', priority: 'admin.layout.priority' };
 type Role = Record<keyof typeof rights, boolean> & Record<keyof typeof conditions, number> &
@@ -125,7 +126,7 @@ function edit(role?: Role) {
   automatic.value = !!role?.minUploads;
   draft.value = role ? {...role, minUploads: role.minUploads || 1} : {
     id:'', name:'', color:palette[0]!, members:0, minUploads:1, minGib:0, priority:0,
-    canUpload:true, canUploadWithoutModeration:false, canCreateTopics:true, canReply:true, canComment:true, canCreateBounties:true, canInvite:true,
+    canUpload:true, canUploadWithoutModeration:false, canCreateTopics:true, canReply:true, canComment:true, canCreateBounties:true, canInvite:true, canWatch:true,
   };
   nextTick(() => { field.value?.focus(); field.value?.scrollIntoView({block:'center'}); });
 }

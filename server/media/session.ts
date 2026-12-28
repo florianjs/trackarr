@@ -4,7 +4,9 @@ import type { H3Event } from 'h3';
 import { eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { requireAuthSession, readAuthUser } from '../utils/adminAuth';
-import { getFreeleechState, getMinRatio } from '../utils/settings';
+import { getFreeleechState, getMinRatio, isStaffTwoFactorRequired } from '../utils/settings';
+import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
+import { hasRolePermission } from '../utils/memberRoles';
 import { infoHashSchema, validateParam } from '../utils/schemas';
 import { canAccessTorrent } from '../../shared/utils/contentRights';
 import { playableHash, playerSettings } from './policy';
@@ -20,7 +22,7 @@ export async function mediaMenu(event: H3Event) {
   const { user } = await requireAuthSession(event);
   const hash = validateParam(event, 'hash', infoHashSchema);
   const policy = await playerSettings();
-  if (!policy.enabled || !playableHash(hash)) unavailable();
+  if (!policy.enabled || !playableHash(hash) || !(await hasRolePermission(user, 'canWatch'))) unavailable();
   const [torrent] = await db.select({
     torrentData: schema.torrents.torrentData, uploaderId: schema.torrents.uploaderId,
     isApproved: schema.torrents.isApproved, isActive: schema.torrents.isActive,
@@ -86,10 +88,13 @@ export class Player {
       getFreeleechState(),
       db.query.panicState.findFirst({ columns: { isEncrypted: true } }),
     ]);
+    // Same rule as a new session: staff without the required two-factor are ordinary members
+    const suspended = !!user && staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired());
     if (panic?.isEncrypted || !settings.enabled || !torrent?.active || !torrent.approved || !user || user.isBanned || user.ipHold ||
       (user.reservedUntil && user.reservedUntil > Date.now()) ||
       user.paymentPending || user.sessionVersion !== this.version || settings.billing !== this.policy.billing ||
-      (!free.active && settings.percent !== this.policy.percent)) {
+      (!free.active && settings.percent !== this.policy.percent) ||
+      !(await hasRolePermission({ id: this.userId, isAdmin: user.isAdmin && !suspended, isModerator: user.isModerator && !suspended }, 'canWatch'))) {
       this.close();
       unavailable();
     }

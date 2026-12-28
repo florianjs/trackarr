@@ -38,6 +38,15 @@ The keyboard works while the player is selected:
 
 Go to **Administration → Settings → Media player**. Playback starts disabled. Turn it on and save to let members play audio and video on approved torrent pages. The optional Trackarr intro plays once per browser tab. Members can skip it, and browsers set to reduce motion skip it automatically.
 
+## Choose who can watch
+
+Every member can use the player by default. To reserve it for some roles, such as VIP or Uploaders:
+
+1. Go to **Administration → Roles** and edit **Members without a role**. Turn off **Media player**.
+2. Edit each role. Keep **Media player** on for the roles that can watch, and turn it off for the others.
+
+Members without access no longer see the player on torrent pages. If a member loses access during playback, the site stops sending the file at its next check, about every 15 seconds. The browser can still play what it had already loaded. Staff can always use the player.
+
 ## Choose what playback costs
 
 Choose how much to add to the member's downloaded total. Set the rate to 100%, choose a percentage from 1 to 99, or leave playback free. Global freeleech takes priority. The minimum ratio applies to paid playback at the start, with the usual uploader exemption.

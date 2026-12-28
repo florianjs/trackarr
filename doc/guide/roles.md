@@ -6,7 +6,7 @@ Use a member role to control what someone can contribute. Grant staff access sep
 
 | Access | What it allows |
 | --- | --- |
-| Member | Download permitted releases. A custom role can control uploads, invites, forum topics, replies, comments and bounties. |
+| Member | Download permitted releases. A custom role can control uploads, invites, forum topics, replies, comments, bounties and the media player. |
 | Moderator | Review pending torrents and reports, handle appeals, mute or ban ordinary members. |
 | Administrator | Manage settings, registration, roles, staff access, account changes and federation. Admins can also moderate. |
 
