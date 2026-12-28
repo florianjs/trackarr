@@ -5,6 +5,7 @@ export const noRolePermissionKeys = [
   'canComment',
   'canCreateBounties',
   'canInvite',
+  'canWatch',
 ] as const;
 
 export type NoRolePermission = typeof noRolePermissionKeys[number];
@@ -17,6 +18,7 @@ export const defaultNoRolePermissions: NoRolePermissions = {
   canReply: true,
   canComment: true,
   canCreateBounties: true,
+  canWatch: true,
 };
 
 /** Invalid legacy values keep the permissive behaviour that existed before this setting. */

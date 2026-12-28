@@ -294,6 +294,7 @@ export const roles = pgTable('roles', {
   canReply: boolean('can_reply').default(true).notNull(),
   canComment: boolean('can_comment').default(true).notNull(),
   canCreateBounties: boolean('can_create_bounties').default(true).notNull(),
+  canWatch: boolean('can_watch').default(true).notNull(),
   minUploads: integer('min_uploads').default(0).notNull(),
   minGib: integer('min_gib').default(0).notNull(),
   priority: integer('priority').default(0).notNull(),
