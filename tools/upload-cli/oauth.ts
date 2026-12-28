@@ -11,6 +11,7 @@ const REFRESH_EARLY_MS = 60_000;
 const LOCK_WAIT_MS = 100;
 const LOCK_WAIT_ATTEMPTS = 100;
 const LOCK_STALE_MS = 120_000;
+const CONNECTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type CliSession = {
   request(path: string, init?: RequestInit): Promise<Response>;
@@ -213,11 +214,11 @@ type StoredProfile = {
 function validProfile(value: unknown): value is StoredProfile {
   const profile = value as Partial<StoredProfile>;
   return Boolean(profile) && typeof profile === 'object' && typeof profile.connectionId === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profile.connectionId) &&
+    CONNECTION_ID.test(profile.connectionId) &&
     (profile.retireConnectionIds === undefined || Array.isArray(profile.retireConnectionIds) &&
       new Set(profile.retireConnectionIds).size === profile.retireConnectionIds.length &&
       profile.retireConnectionIds.every(id => typeof id === 'string' &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)));
+        CONNECTION_ID.test(id)));
 }
 
 async function readStoredJson(path: string) {
@@ -265,6 +266,17 @@ async function connectionStateGenerationPaths(key: string, connectionId: string)
     if (!Number.isSafeInteger(generation) || generation < 1) return [];
     return [{ generation, path: join(configDirectory(), name) }];
   }).sort((left, right) => right.generation - left.generation);
+}
+
+async function storedConnectionIds(key: string) {
+  const prefix = `oauth-${key}-`;
+  const names = await readdir(configDirectory());
+  const ids = names.flatMap(name => {
+    if (!name.startsWith(prefix)) return [];
+    const match = /^([^.]+)(?:\.[1-9]\d*)?\.json$/.exec(name.slice(prefix.length));
+    return match?.[1] && CONNECTION_ID.test(match[1]) ? [match[1]] : [];
+  });
+  return [...new Set(ids)];
 }
 
 async function readVersionedJson(versions: () => Promise<{ generation: number; path: string }[]>, legacyPath: string) {
@@ -456,10 +468,10 @@ function validStored(value: unknown, origin: string): value is StoredConnection 
     (token.refreshToken === undefined || typeof token.refreshToken === 'string') &&
     (token.refreshPendingAt === undefined || (Number.isSafeInteger(token.refreshPendingAt) && token.refreshPendingAt > 0)) &&
     (token.refreshId === undefined || typeof token.refreshId === 'string' &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token.refreshId)) &&
+      CONNECTION_ID.test(token.refreshId)) &&
     (token.reauthRequired === undefined || typeof token.reauthRequired === 'boolean') &&
     (token.connectionId === undefined || typeof token.connectionId === 'string' &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token.connectionId));
+      CONNECTION_ID.test(token.connectionId));
 }
 
 function lockOwnerRecord(ownerId: string, timestamp: number) {
@@ -712,6 +724,22 @@ async function revokeRemote(endpoints: OAuthEndpoints, connection: StoredConnect
   return Boolean(result?.response.ok);
 }
 
+async function discardUnattachedLogin(
+  endpoints: OAuthEndpoints, key: string, connection: StoredConnection & { connectionId: string },
+) {
+  // The new connection has not been published. Retain its exact grant for
+  // a later login/logout if this attempt cannot confirm revocation.
+  const path = connectionStatePath(key, connection.connectionId);
+  const saved = await writeJson(path, connection).then(() => true, () => false);
+  if (await revokeRemote(endpoints, connection)) {
+    await discardConnectionState(key, connection.connectionId).catch(() => {});
+  } else {
+    process.stderr.write(saved
+      ? 'New authorization could not be revoked. Run auth login or auth logout again with the same profile to retry.\n'
+      : 'New authorization could not be saved or revoked. Review Upload CLI grants in Connected applications.\n');
+  }
+}
+
 async function settleRetirements(
   endpoints: OAuthEndpoints,
   key: string,
@@ -838,40 +866,55 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
   const pending = safeDeviceAuthorization(device, endpoints);
   process.stderr.write(`\nOpen this URL on any device: ${pending.verification}\nEnter this code: ${pending.userCode}\n`);
   const token = validateToken(await pollDeviceToken(endpoints, pending.deviceCode, pending.interval, Date.now() + pending.expiresIn * 1000));
-  token.origin = endpoints.origin;
-  token.resource = endpoints.resource;
-  token.scopes = requestedScopes.filter(scope => scope !== 'offline_access');
+  const connection = {
+    ...token,
+    origin: endpoints.origin,
+    resource: endpoints.resource,
+    scopes: requestedScopes.filter(scope => scope !== 'offline_access'),
+    connectionId: randomUUID(),
+  };
   const key = connectionKey(endpoints.origin, cleanProfile);
-  const lock = await acquireRefreshLock(key);
-  let released = false;
+  let lock: RefreshLock | undefined;
+  let attached = false;
   try {
+    lock = await acquireRefreshLock(key);
     await lock.assertOwned();
+    // An interruption before the pointer write leaves an inactive state
+    // file that the next login or logout can find and revoke.
+    await saveConnectionState(key, connection, lock);
     const priorProfile = await activeProfile(key, endpoints.origin);
-    let previous = await loadConnectionForLogout(key, endpoints.origin);
+    const previous = await loadConnectionForLogout(key, endpoints.origin);
     if (previous && !previous.connectionId) {
-      previous = { ...previous, connectionId: randomUUID() };
       await lock.assertOwned();
-      await saveConnectionState(key, previous, lock);
+      await saveConnectionState(key, { ...previous, connectionId: randomUUID() }, lock);
     }
-    const connection = { ...token, connectionId: randomUUID() };
     const retireConnectionIds = [...new Set([
       ...(priorProfile?.retireConnectionIds ?? []),
-      ...(previous?.connectionId ? [previous.connectionId] : []),
-    ])];
+      ...await storedConnectionIds(key),
+    ])].filter(id => id !== connection.connectionId);
     await lock.assertOwned();
-    await activateConnection(key, connection, lock, retireConnectionIds);
-    if (await activeConnectionId(key, endpoints.origin) !== connection.connectionId) {
-      await lock.release();
-      released = true;
-      await retireReplacedRefresh(endpoints, key, connection.connectionId, { refresh_token: connection.refreshToken }, connection);
-      throw changedConnection();
-    }
+    await saveProfilePointer(key, {
+      connectionId: connection.connectionId,
+      ...(retireConnectionIds.length && { retireConnectionIds }),
+    }, lock);
+    attached = await activeConnectionId(key, endpoints.origin) === connection.connectionId;
+    if (!attached) throw changedConnection();
     const unresolved = await settleRetirements(endpoints, key, endpoints.origin, lock, connection.connectionId);
     if (unresolved.length) {
-      process.stderr.write('New authorization is active. Revoke the previous authorization in Connected applications because server revocation could not be confirmed.\n');
+      process.stderr.write('New authorization is active. Run auth login again with the same profile to retry pending revocations.\n');
     }
+  } catch (error) {
+    // Publishing the pointer can succeed before pruning obsolete files fails.
+    // In that case the new grant is attached and should stay usable.
+    if (!attached) {
+      const current = await activeProfile(key, endpoints.origin).catch(() => undefined);
+      if (current?.connectionId !== connection.connectionId && !current?.retireConnectionIds?.includes(connection.connectionId)) {
+        await discardUnattachedLogin(endpoints, key, connection);
+      }
+    }
+    throw error;
   } finally {
-    if (!released) await lock.release();
+    await lock?.release();
   }
 }
 
@@ -988,37 +1031,31 @@ export async function logoutCli(base: string, profile: string) {
   const cleanProfile = profileName(profile);
   const key = connectionKey(origin, cleanProfile);
   const lock = await acquireRefreshLock(key);
-  let saved: StoredConnection | undefined;
   let unresolved: string[] = [];
   try {
     await lock.assertOwned();
-    const active = await activeProfile(key, origin);
-    saved = await loadConnectionForLogout(key, origin);
-    if (!saved) {
-      if (active?.retireConnectionIds?.length) {
-        const endpoints = await discover(base).catch(() => undefined);
-        unresolved = endpoints
-          ? await settleRetirements(endpoints, key, origin, lock, active.connectionId)
-          : active.retireConnectionIds;
-      }
-    } else {
-      if (!saved.connectionId || await profileUsesInlineState(key, origin)) {
-        saved = { ...saved, connectionId: saved.connectionId ?? randomUUID() };
-        await lock.assertOwned();
-        await activateConnection(key, saved, lock);
-      }
+    let saved = await loadConnectionForLogout(key, origin);
+    if (saved && (!saved.connectionId || await profileUsesInlineState(key, origin))) {
+      saved = { ...saved, connectionId: saved.connectionId ?? randomUUID() };
       await lock.assertOwned();
-      await revokeConnectionState(key, saved.connectionId);
-      const currentProfile = await activeProfile(key, origin);
-      if (!currentProfile || currentProfile.connectionId !== saved.connectionId) throw changedConnection();
-      const retireConnectionIds = [...new Set([
-        ...(currentProfile.retireConnectionIds ?? []),
-        saved.connectionId,
-      ])];
-      await saveProfilePointer(key, { connectionId: saved.connectionId, retireConnectionIds }, lock);
+      await activateConnection(key, saved, lock);
+    }
+    const active = await activeProfile(key, origin);
+    if (saved && active?.connectionId !== saved.connectionId) throw changedConnection();
+    const retireConnectionIds = [...new Set([
+      ...(active?.retireConnectionIds ?? []),
+      ...await storedConnectionIds(key),
+    ])];
+    // With no published profile, an interrupted first login may be the only
+    // saved state. Record it as revoked before using it as a retry pointer.
+    const connectionId = active?.connectionId ?? retireConnectionIds[0];
+    if (connectionId && retireConnectionIds.length) {
+      await lock.assertOwned();
+      await revokeConnectionState(key, connectionId);
+      await saveProfilePointer(key, { connectionId, retireConnectionIds }, lock);
       const endpoints = await discover(base).catch(() => undefined);
       unresolved = endpoints
-        ? await settleRetirements(endpoints, key, origin, lock, saved.connectionId)
+        ? await settleRetirements(endpoints, key, origin, lock, connectionId)
         : retireConnectionIds;
     }
   } finally {

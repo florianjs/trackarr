@@ -68,9 +68,11 @@ The CLI refreshes access while a long job runs and saves the rotated token for t
 
 ## Disconnect or keep an existing legacy script
 
-Run `node trackarr-upload.mjs auth logout --url https://tracker.example --profile seedbox` to disable the local connection and revoke it on the tracker. If server revocation is unconfirmed, the CLI retains the inactive credentials in its private directory for a retry. Run the same logout command again, or disconnect the application in **Integrations → Connected applications**.
+Run `node trackarr-upload.mjs auth logout --url https://tracker.example --profile seedbox` to disable the local connection and revoke it on the tracker. If server revocation is unconfirmed, the CLI retains the inactive credentials in its private directory for a retry. Run the same logout command again on the same machine and profile once the tracker is reachable.
 
-A replacement login makes the new connection available while retiring the old one. If the CLI reports that revocation could not be confirmed, `auth logout` disables the replacement connection too. To keep it available while removing only the old connection, disconnect the old connection in **Integrations → Connected applications**. A later `auth login` also retries pending retirement.
+A replacement login makes the new connection available while retiring the old one. If the CLI reports an unconfirmed revocation, run `auth login` again on the same machine with the same tracker, profile and permissions when the tracker is reachable. The CLI retries the pending revocations and leaves a fresh connection active for that profile. Restart any job that was already using the profile. Use `auth logout` if you want to disable the profile and revoke its current connection too.
+
+If a device login stops midway, run `auth login` or `auth logout` for the same profile to retire any grant the CLI saved before stopping. If the machine stopped before the CLI saved the credentials and the entries are indistinguishable, plan a restart of your CLI jobs. Disconnect the Upload CLI connections in **Integrations → Connected applications**, then authorize the profiles you still use.
 
 Existing scripts can keep using `--key`, `TRACKARR_API_KEY` or a previously saved legacy connection while **Allow legacy import tools** is enabled. An explicit key selects the legacy importer. An OAuth authorization failure does not retry the operation with a key. The legacy key and every personalized `.torrent` are sensitive. [Legacy import API](./rest.md#keep-existing-import-scripts)
 

@@ -227,13 +227,99 @@ describe('upload CLI OAuth device flow', () => {
     const current = await readActiveConnection('replace-warning');
     expect(current.connectionId).not.toBe('abababab-abab-4bab-8bab-abababababab');
     expect(current.accessToken).toBe('b'.repeat(32));
-    expect(output).toHaveBeenCalledWith(expect.stringContaining('Revoke the previous authorization in Connected applications'));
+    expect(output).toHaveBeenCalledWith(expect.stringContaining('Run auth login again with the same profile'));
     const { retireConnectionIds } = await readActiveProfile('replace-warning');
     expect(retireConnectionIds).toHaveLength(1);
     expect(retireConnectionIds[0]).not.toBe(current.connectionId);
     const pendingFile = (await readdir(directory!)).find(name => name.startsWith(`oauth-${key}-${retireConnectionIds[0]}.`));
     expect(pendingFile).toBeDefined();
     expect(await readFile(join(directory!, pendingFile!), 'utf8')).toContain('a'.repeat(32));
+  });
+
+  it('recovers a new grant when its profile lock is unavailable', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = __oauth.connectionKey(origin, 'busy');
+    const lockPath = join(directory!, `.refresh-${key}.1.lock`);
+    vi.useFakeTimers();
+    await mkdir(lockPath);
+    const revoked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/device/auth')) return response({
+        device_code: 'd'.repeat(32), user_code: 'ABCD-EFGH', verification_uri: origin + '/mcp/oauth/device',
+        expires_in: 300, interval: 1,
+      });
+      if (url.endsWith('/token')) return response({
+        access_token: 'a'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 'r'.repeat(32),
+      });
+      if (url.endsWith('/token/revocation')) {
+        revoked.push(new URLSearchParams(String(init.body)).get('token')!);
+        return response({}, revoked.length === 1 ? 503 : 200);
+      }
+      throw new Error(`unexpected ${url}`);
+    }));
+    const output = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const login = loginCli(origin, 'busy', ['uploads.create']);
+    const rejected = expect(login).rejects.toMatchObject({ code: 'EISDIR' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await rejected;
+    vi.useRealTimers();
+    expect(revoked).toEqual(['r'.repeat(32)]);
+    expect(output).toHaveBeenCalledWith(expect.stringContaining('same profile to retry'));
+    expect(await hasCliProfile(origin, 'busy')).toBe(false);
+    const detached = (await readdir(directory!)).find(name => name.startsWith(`oauth-${key}-`) && name.endsWith('.json'));
+    expect(detached).toBeDefined();
+    await rm(lockPath, { recursive: true });
+    await logoutCli(origin, 'busy');
+    expect(revoked).toEqual(['r'.repeat(32), 'r'.repeat(32)]);
+    expect(await hasCliProfile(origin, 'busy')).toBe(true);
+    await expect(openCliSession(origin, 'busy')).resolves.toBeNull();
+    await expect(readFile(join(directory!, detached!), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('retires an interrupted device login when replacing a profile', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const currentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const detachedId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const prior = {
+      origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
+    };
+    const key = await writeActiveConnection('interrupted', { ...prior, connectionId: currentId });
+    const detached = __oauth.connectionStateGenerationPath(key, detachedId, 1);
+    await writeFile(detached, JSON.stringify({
+      ...prior, connectionId: detachedId, refreshToken: 's'.repeat(32),
+    }), { mode: 0o600 });
+    vi.useFakeTimers();
+    const revoked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/device/auth')) return response({
+        device_code: 'd'.repeat(32), user_code: 'ABCD-EFGH', verification_uri: origin + '/mcp/oauth/device',
+        expires_in: 300, interval: 1,
+      });
+      if (url.endsWith('/token')) return response({
+        access_token: 'b'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 't'.repeat(32),
+      });
+      if (url.endsWith('/token/revocation')) {
+        revoked.push(new URLSearchParams(String(init.body)).get('token')!);
+        return response({});
+      }
+      throw new Error(`unexpected ${url}`);
+    }));
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const login = loginCli(origin, 'interrupted', ['uploads.create']);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await login;
+    expect(revoked.sort()).toEqual(['r'.repeat(32), 's'.repeat(32)]);
+    expect((await readActiveConnection('interrupted')).refreshToken).toBe('t'.repeat(32));
+    await expect(readFile(detached, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('does not save a denied device authorization', async () => {
