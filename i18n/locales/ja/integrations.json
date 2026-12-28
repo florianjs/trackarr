@@ -2,7 +2,9 @@
   "integrations": {
     "nav": "連携",
     "title": "連携",
-    "subtitle": "Prowlarr、Sonarr、Radarr などの Torznab アプリを接続します",
+    "subtitle": "BitTorrent クライアントやインデクサーなどのアプリを接続します。",
+    "announceTitle": "BitTorrent のアナウンス URL",
+    "announceHint": "このアドレスを BitTorrent クライアントのトラッカー一覧に追加します。RSS はフィードリーダーで、Torznab は Prowlarr などのインデクサーアプリで使用します。",
     "credentials": "Torznab 設定",
     "credentialsHint": "これらの値をアプリに貼り付けてください。API キーを使えばパスキーをアプリの設定に置かずに済み、再生成すると古いキーを使うアプリは使えなくなります。ただし、このキーでダウンロードしたトレントにはパスキーが含まれます。キーが漏れた場合は再生成し、下でパスキーもリセットしてください。",
     "url": "URL",

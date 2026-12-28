@@ -9,6 +9,24 @@ Go to **Upload → Cross-seed & recovery** (`/upload/cross-seed`). Start with Bi
 
 For a folder torrent, the save location is usually the **parent** of the torrent folder. If verification fails, check the path and file names before starting any transfer. The tool never modifies your client, original torrents or data files.
 
+## Find your personal announce URL
+
+Open **Integrations** from the account menu or go to `/integrations` on your tracker. The **BitTorrent announce URL** card contains the personal URL used by your torrent client. It is hidden by default. Use **Copy** and keep it private: it identifies your account to the tracker.
+
+These addresses serve different applications:
+
+| Address | Use it with |
+| --- | --- |
+| **BitTorrent announce URL** | A torrent client, such as qBittorrent, to announce a torrent you are already seeding. |
+| **RSS** | An RSS reader or an application's RSS automation. |
+| **Torznab** | An indexer application, such as Prowlarr. |
+
+### Add the tracker in qBittorrent
+
+Use the announce URL only for a torrent whose info hash already exists in this Trackarr catalogue. In qBittorrent WebUI, select the existing torrent, open the **Trackers** tab, right-click the tracker list and choose **Add trackers...**. Paste the complete personal announce URL, then save it. Keep the task and its data in place. Do not add a second copy of the same hash.
+
+For a different info hash, open **Upload → Cross-seed & recovery**, download the personalised `.torrent` proposed for the match, add it **stopped** in the original save location, and force a recheck. Start it only after qBittorrent reports 100%.
+
 ## My old tracker is gone
 
 Sign in on **one** successor you trust. Check its address independently. You need a local account there and the files on disk. Your previous ratio and account history stay with the original community. You can use this workflow even if both sites have federation turned off.
