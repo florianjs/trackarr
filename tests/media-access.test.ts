@@ -8,12 +8,13 @@ const free = vi.hoisted(() => vi.fn());
 const results = vi.hoisted(() => vi.fn());
 const member = vi.hoisted(() => vi.fn());
 const right = vi.hoisted(() => vi.fn());
+const twoFactor = vi.hoisted(() => vi.fn());
 
 vi.mock('../server/utils/adminAuth', () => ({ requireAuthSession: auth, readAuthUser: member }));
 vi.mock('../server/utils/memberRoles', () => ({ hasRolePermission: right }));
 vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: { MEDIA_PLAYER: 'media_player' },
-  getSettingFresh: setting, getMinRatio: () => 1, getFreeleechState: free,
+  getSettingFresh: setting, getMinRatio: () => 1, getFreeleechState: free, isStaffTwoFactorRequired: twoFactor,
 }));
 vi.mock('../server/utils/schemas', () => ({ validateParam: () => demo.hash, infoHashSchema: {} }));
 vi.mock('../server/db', () => ({
@@ -36,6 +37,7 @@ beforeEach(() => {
   setting.mockResolvedValue(JSON.stringify(policy));
   free.mockResolvedValue({ active: false });
   right.mockResolvedValue(true);
+  twoFactor.mockResolvedValue(false);
   results.mockResolvedValue([listing]);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -68,6 +70,37 @@ it('stops a running playback when the role loses access', async () => {
     await expect(Player.get(event)).rejects.toMatchObject({ statusCode: 404 });
     expect(right).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'alice', isModerator: false }), 'canWatch');
     expect(player.lifetime.signal.aborted).toBe(true);
+  } finally { player.close(); }
+});
+
+it('stops a playback on its own, without another request from the member', async () => {
+  free.mockResolvedValue({ active: true });
+  const { userId, source, policy } = await mediaMenu(event);
+  vi.useFakeTimers();
+  const player = new Player(userId, source, source.files[0]!, policy, 1);
+  try {
+    results.mockResolvedValue([{ active: true, approved: true }]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(player.lifetime.signal.aborted).toBe(false);
+    right.mockResolvedValue(false);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(player.lifetime.signal.aborted).toBe(true);
+  } finally { player.close(); vi.useRealTimers(); }
+});
+
+it('treats staff without the required two-factor as members during playback', async () => {
+  free.mockResolvedValue({ active: true });
+  const { userId, source, policy } = await mediaMenu(event);
+  const player = new Player(userId, source, source.files[0]!, policy, 1);
+  try {
+    vi.stubGlobal('getRouterParam', () => player.id);
+    results.mockResolvedValue([{ active: true, approved: true }]);
+    member.mockResolvedValue({ sessionVersion: 1, isAdmin: false, isModerator: true, totpEnabled: false });
+    await Player.get(event);
+    expect(right).toHaveBeenLastCalledWith({ id: 'alice', isAdmin: false, isModerator: true }, 'canWatch');
+    twoFactor.mockResolvedValue(true);
+    await Player.get(event);
+    expect(right).toHaveBeenLastCalledWith({ id: 'alice', isAdmin: false, isModerator: false }, 'canWatch');
   } finally { player.close(); }
 });
 

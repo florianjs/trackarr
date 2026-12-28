@@ -45,7 +45,7 @@ Every member can use the player by default. To reserve it for some roles, such a
 1. Go to **Administration → Roles** and edit **Members without a role**. Turn off **Media player**.
 2. Edit each role. Keep **Media player** on for the roles that can watch, and turn it off for the others.
 
-Members without access no longer see the player on torrent pages. If a member loses access during playback, it stops within 15 seconds. Staff can always use the player.
+Members without access no longer see the player on torrent pages. If a member loses access during playback, the site stops sending the file at its next check, about every 15 seconds. The browser can still play what it had already loaded. Staff can always use the player.
 
 ## Choose what playback costs
 
