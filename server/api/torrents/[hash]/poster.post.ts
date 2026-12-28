@@ -46,6 +46,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const name = `poster-${randomBytes(8).toString('hex')}.webp`;
-  await replacePoster(torrent.id, { name, data: webp });
+  await replacePoster(torrent, { name, data: webp });
   return { poster: name };
 });

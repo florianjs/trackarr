@@ -20,6 +20,7 @@ import { schema } from '../server/db';
 import { parseArtworkPreviewToken } from '../server/utils/artworkRefresh';
 import { replacePoster } from '../server/utils/posterAccess';
 
+const release = { id: 'release', editor: { id: 'uploader' } };
 const holdRevision = '2e8a35c0-09c7-4cb7-87d0-247bdc0f1fc0';
 const holdCreatedAt = '2026-01-01T00:00:00.001Z';
 const expected = { artwork: null, categoryId: 'film', tmdbId: 42, media: 'movie' as const, holdRevision };
@@ -66,7 +67,7 @@ describe('applying an inspected artwork', () => {
 
   it('refuses to clear a hold renewed after the preview', async () => {
     databaseState({ holdRevision: 'f9519e6f-e4a2-43ea-af09-f127162e6c62' });
-    await expect(replacePoster('release', replacement, 'poster', { expected, clearHold: true }))
+    await expect(replacePoster(release, replacement, 'poster', { expected, clearHold: true }))
       .rejects.toMatchObject({ statusCode: 409 });
     expect(mocks.insertArtwork).not.toHaveBeenCalled();
     expect(mocks.deleteHold).not.toHaveBeenCalled();
@@ -74,14 +75,14 @@ describe('applying an inspected artwork', () => {
 
   it('refuses the preview when the same category has switched media kinds', async () => {
     databaseState({ newznabId: 5000 });
-    await expect(replacePoster('release', replacement, 'poster', { expected, clearHold: true }))
+    await expect(replacePoster(release, replacement, 'poster', { expected, clearHold: true }))
       .rejects.toMatchObject({ statusCode: 409 });
     expect(mocks.writeArtwork).not.toHaveBeenCalled();
   });
 
   it('replaces artwork and clears the hold when the inspected state still matches', async () => {
     databaseState();
-    await replacePoster('release', replacement, 'poster', { expected, clearHold: true });
+    await replacePoster(release, replacement, 'poster', { expected, clearHold: true });
     expect(mocks.insertArtwork).toHaveBeenCalledOnce();
     expect(mocks.writeArtwork).toHaveBeenCalledOnce();
     expect(mocks.deleteHold).toHaveBeenCalledOnce();
@@ -92,7 +93,7 @@ describe('applying an inspected artwork', () => {
       holdRevision: 'f9519e6f-e4a2-43ea-af09-f127162e6c62',
       heldAt: holdCreatedAt,
     });
-    await expect(replacePoster('release', replacement, 'poster', { expected, clearHold: true }))
+    await expect(replacePoster(release, replacement, 'poster', { expected, clearHold: true }))
       .rejects.toMatchObject({ statusCode: 409 });
     expect(mocks.deleteHold).not.toHaveBeenCalled();
   });

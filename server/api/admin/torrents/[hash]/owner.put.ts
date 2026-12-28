@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
-import { logAdminAction } from '~~/server/utils/adminLog';
+import { recordAdminAction } from '~~/server/utils/adminLog';
 import { parseGrantTarget } from '~~/server/utils/grantTarget';
 import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
 import { infoHashSchema, validateBody, validateParam } from '~~/server/utils/schemas';
@@ -22,18 +22,17 @@ export default defineEventHandler(async (event) => {
   const target = parseGrantTarget(user);
   if (!target) throw createError({ statusCode: 400, message: 'Enter a username or a user ID' });
 
-  const { name, from, to } = await transferTorrent(infoHash, target);
+  const { to } = await transferTorrent(infoHash, target, (tx, { name, from, to }) =>
+    recordAdminAction(tx, event, session.user, {
+      action: 'torrent.transfer',
+      targetType: 'torrent',
+      targetId: infoHash,
+      summary: `Moved the torrent "${name}" from ${from?.username ?? 'nobody'} to ${to.username}`,
+      metadata: { fromUserId: from?.id ?? null, toUserId: to.id },
+    }));
 
   // The tracker lets the uploader seed a pending torrent and skip the ratio check
   invalidateTrackerTorrentCache(infoHash);
-
-  await logAdminAction(event, session.user, {
-    action: 'torrent.transfer',
-    targetType: 'torrent',
-    targetId: infoHash,
-    summary: `Moved the torrent "${name}" from ${from?.username ?? 'nobody'} to ${to.username}`,
-    metadata: { fromUserId: from?.id ?? null, toUserId: to.id },
-  });
 
   return { success: true, uploader: to };
 });

@@ -10,7 +10,7 @@ import { requireAuthSession } from '../../../utils/adminAuth';
 import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { PANIC_LOCK_ID } from '../../../utils/panic';
 import { logAdminAction } from '../../../utils/adminLog';
-import { ownedOrStaff } from '../../../utils/torrentOwner';
+import { ownedOrStaff, torrentChanged } from '../../../utils/torrentWriter';
 import { z } from 'zod';
 import { parseMediaIds } from '../../../../shared/utils/mediaIds';
 
@@ -127,26 +127,26 @@ export default defineEventHandler(async (event) => {
   // each other): an encryption in progress finishes first, and its result is
   // then seen here, instead of this write landing on top of its ciphertext
   if (Object.keys(updateData).length > 0) {
-    await db.transaction(async (tx) => {
+    // The owner when the change is written, for the admin log
+    const uploaderId = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
       const [state] = await tx.select().from(panicState).limit(1);
       if (state?.isEncrypted) {
         throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
       }
       const [written] = await tx.update(torrents).set(updateData)
-        .where(and(eq(torrents.infoHash, infoHash), ownedOrStaff(user))).returning({ id: torrents.id });
-      if (!written) {
-        throw createError({ statusCode: 403, message: 'You do not have permission to edit this torrent' });
-      }
+        .where(and(eq(torrents.infoHash, infoHash), ownedOrStaff(user))).returning({ uploaderId: torrents.uploaderId });
+      if (!written) throw torrentChanged();
+      return written.uploaderId;
     });
 
-    if (!isOwner) {
+    if (uploaderId !== user.id) {
       await logAdminAction(event, user, {
         action: 'torrent.edit',
         targetType: 'torrent',
         targetId: infoHash,
         summary: `Edited torrent "${existing.name}"`,
-        metadata: { uploaderId: existing.uploaderId, fields: Object.keys(updateData) },
+        metadata: { uploaderId, fields: Object.keys(updateData) },
       });
     }
   }

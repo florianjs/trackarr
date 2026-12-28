@@ -1,26 +1,31 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { importedIds } from '../federation/catalog';
+import type { Tx } from './bonus';
 import type { GrantTarget } from './grantTarget';
 import { lockRoleRules, refreshMemberRoles } from './memberRoles';
 import { PANIC_LOCK_ID } from './panic';
 
 const { torrents, users, panicState } = schema;
 
-/**
- * Condition for the write itself: a member may have lost the torrent to a
- * transfer since the permission check. Staff can write to any torrent.
- */
-export function ownedOrStaff(user: { id: string; isAdmin?: boolean; isModerator?: boolean }) {
-  return user.isAdmin || user.isModerator ? undefined : eq(torrents.uploaderId, user.id);
+export interface TorrentTransfer {
+  name: string;
+  from: { id: string; username: string } | null;
+  to: { id: string; username: string };
 }
 
 /**
  * Give a torrent to another member. Only the ownership moves: an upload bonus
  * already paid, past activity and filled bounties stay with whoever earned them.
  * A pending torrent pays its new owner when it is approved.
+ *
+ * `record` writes the admin log entry with the change: without it, nothing moves.
  */
-export async function transferTorrent(infoHash: string, target: GrantTarget) {
+export async function transferTorrent(
+  infoHash: string,
+  target: GrantTarget,
+  record: (tx: Tx, transfer: TorrentTransfer) => Promise<void>,
+): Promise<TorrentTransfer> {
   return db.transaction(async (tx) => {
     // Same order as an approval: panic, role rules, torrent, then members
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
@@ -64,10 +69,12 @@ export async function transferTorrent(infoHash: string, target: GrantTarget) {
     // Automatic roles count approved uploads
     await refreshMemberRoles(tx, [torrent.uploaderId, to.id]);
 
-    return {
+    const transfer = {
       name: torrent.name,
       from: from ? { id: from.id, username: from.username } : null,
       to: { id: to.id, username: to.username },
     };
+    await record(tx, transfer);
+    return transfer;
   });
 }

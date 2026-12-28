@@ -32,7 +32,11 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
     vi.stubEnv('DATABASE_URL', scoped.toString());
     vi.stubGlobal('createError', (error: unknown) => error);
     close = (await import('../server/db')).closeDatabase;
-    const { ownedOrStaff, transferTorrent } = await import('../server/utils/torrentOwner');
+    const { transferTorrent: transfer } = await import('../server/utils/torrentOwner');
+    const { ownedOrStaff } = await import('../server/utils/torrentWriter');
+    const recorded: string[] = [];
+    const transferTorrent = (hash: string, target: Parameters<typeof transfer>[1]) =>
+      transfer(hash, target, async (_tx, { from, to }) => { recorded.push(`${from?.id ?? '-'}>${to.id}`); });
     const { db, schema } = await import('../server/db');
     const { and, eq } = await import('drizzle-orm');
     const to = (username: string) => ({ by: 'username' as const, username });
@@ -51,6 +55,13 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
     expect(await rename({ id: 'a' })).toEqual([]);
     expect(await rename({ id: 'b' })).toHaveLength(1);
     expect(await rename({ id: 'a', isModerator: true })).toHaveLength(1);
+
+    expect(recorded).toEqual(['a>b']);
+
+    // Without its admin log entry, the transfer is cancelled, roles included
+    await expect(transfer('hash', to('alice'), async () => { throw new Error('log unavailable'); })).rejects.toThrow('log unavailable');
+    expect(await owner('t')).toBe('b');
+    expect(await roles()).toMatchObject({ a: null, b: 'uploader' });
 
     // Nothing moves when the transfer is refused
     await expect(transferTorrent('hash', to('bob'))).rejects.toMatchObject({ statusCode: 409 });

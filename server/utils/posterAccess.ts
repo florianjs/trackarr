@@ -9,6 +9,7 @@ import { PANIC_LOCK_ID } from './panic';
 import { BANNER_NAME_RE, POSTER_NAME_RE, POSTER_MAX_INPUT_BYTES } from './poster';
 import { getArtworkHoldRevision } from './artworkHold';
 import { artworkCacheEpoch } from './artworkCache';
+import { ownedOrStaff, torrentChanged, type EditableTorrent } from './torrentWriter';
 
 /**
  * Torrent whose poster the session may change: owner or staff, and not while
@@ -41,7 +42,7 @@ export async function requirePosterEditor(event: H3Event) {
   if (torrent.uploaderId !== user.id && !user.isAdmin && !user.isModerator) {
     throw createError({ statusCode: 403, message: 'You do not have permission to edit this torrent' });
   }
-  return torrent;
+  return { ...torrent, editor: user };
 }
 
 /**
@@ -51,7 +52,7 @@ export async function requirePosterEditor(event: H3Event) {
  * lock orders concurrent replacements, so each old image is deleted once.
  */
 export async function replacePoster(
-  torrentId: string,
+  { id: torrentId, editor }: EditableTorrent,
   next: { name: string; data: Buffer } | null,
   kind: 'poster' | 'banner' = 'poster',
   options: {
@@ -79,9 +80,9 @@ export async function replacePoster(
         tmdbId: schema.torrents.tmdbId,
       })
       .from(schema.torrents)
-      .where(eq(schema.torrents.id, torrentId))
+      .where(and(eq(schema.torrents.id, torrentId), ownedOrStaff(editor)))
       .for('update');
-    if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
+    if (!row) throw torrentChanged();
     if (options.expected) {
       if (options.expected.cacheEpoch !== undefined && await artworkCacheEpoch(tx) !== options.expected.cacheEpoch) {
         throw createError({ statusCode: 409, message: 'Artwork changed since its preview' });
@@ -127,7 +128,7 @@ export async function replacePoster(
  * keeps that newer decision intact.
  */
 export async function resumeArtworkEnrichment(
-  torrentId: string,
+  { id: torrentId, editor }: EditableTorrent,
   kind: 'poster' | 'banner',
   expectedHoldRevision: string | null,
   expectedCacheEpoch?: number,
@@ -143,9 +144,9 @@ export async function resumeArtworkEnrichment(
     }
     const [row] = await tx.select({ id: schema.torrents.id })
       .from(schema.torrents)
-      .where(eq(schema.torrents.id, torrentId))
+      .where(and(eq(schema.torrents.id, torrentId), ownedOrStaff(editor)))
       .for('update');
-    if (!row) throw createError({ statusCode: 404, message: 'Torrent not found' });
+    if (!row) throw torrentChanged();
     const holdRevision = await getArtworkHoldRevision(torrentId, kind, tx);
     if (!holdRevision) return;
     if (holdRevision !== expectedHoldRevision) {

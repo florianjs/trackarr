@@ -15,6 +15,7 @@ vi.mock('../server/utils/rateLimit', () => ({ rateLimit: vi.fn(), RATE_LIMITS: {
 import { schema } from '../server/db';
 import { resumeArtworkEnrichment } from '../server/utils/posterAccess';
 
+const release = { id: 'release', editor: { id: 'uploader' } };
 const holdRevision = '2e8a35c0-09c7-4cb7-87d0-247bdc0f1fc0';
 const holdCreatedAt = '2026-01-01T00:00:00.001Z';
 
@@ -46,20 +47,20 @@ describe('resuming artwork enrichment', () => {
 
   it('does not clear a hold renewed at the same timestamp after the editor inspected it', async () => {
     databaseState('f9519e6f-e4a2-43ea-af09-f127162e6c62', holdCreatedAt);
-    await expect(resumeArtworkEnrichment('release', 'poster', holdRevision))
+    await expect(resumeArtworkEnrichment(release, 'poster', holdRevision))
       .rejects.toMatchObject({ statusCode: 409 });
     expect(mocks.deleteHold).not.toHaveBeenCalled();
   });
 
   it('clears the matching inspected hold', async () => {
     databaseState();
-    await resumeArtworkEnrichment('release', 'poster', holdRevision);
+    await resumeArtworkEnrichment(release, 'poster', holdRevision);
     expect(mocks.deleteHold).toHaveBeenCalledOnce();
   });
 
   it('acknowledges a completed resume retry without another delete', async () => {
     databaseState('');
-    await expect(resumeArtworkEnrichment('release', 'poster', holdRevision)).resolves.toBeUndefined();
+    await expect(resumeArtworkEnrichment(release, 'poster', holdRevision)).resolves.toBeUndefined();
     expect(mocks.deleteHold).not.toHaveBeenCalled();
   });
 });
