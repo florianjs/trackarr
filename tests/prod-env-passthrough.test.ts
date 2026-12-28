@@ -87,6 +87,9 @@ describe('optional production settings', () => {
   it('keeps the staff VPN check across upgrades', () => {
     expect(appService).toContain('      STAFF_VPN_EXITS: ${STAFF_VPN_EXITS:-}\n');
     expect(keptNames).toContain('STAFF_VPN_EXITS');
+    // The check reads the client address, which depends on the trusted proxies
+    expect(appService).toContain('TRUSTED_PROXIES: ${TRUSTED_PROXIES:-');
+    expect(keptNames).toContain('TRUSTED_PROXIES');
     expect(reference).toContain('`STAFF_VPN_EXITS`');
   });
 

@@ -875,7 +875,7 @@ create_env_file() {
         PANIC_WATCHDOG_PROBES PANIC_WATCHDOG_IP_URLS PANIC_WATCHDOG_INTERVAL_SECONDS \
         TRACKER_INTERVAL TRACKER_SEED_INTERVAL TRACKER_MEMORY_LIMIT CADDY_MEMORY_LIMIT \
         TRACKER_ALLOWED_CLIENTS TRACKER_ALLOWED_USER_AGENTS CADDY_PROTOCOLS TRACKARR_DEMO FEDERATION_PEERS FEDERATION_DISABLED \
-        TRACKARR_PRESERVATION_REPORT MCP_ORIGIN MCP_OAUTH_COOKIE_KEY MCP_OAUTH_CLIENTS STAFF_VPN_EXITS; do
+        TRACKARR_PRESERVATION_REPORT MCP_ORIGIN MCP_OAUTH_COOKIE_KEY MCP_OAUTH_CLIENTS STAFF_VPN_EXITS TRUSTED_PROXIES; do
         value=$(existing_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
             value=$BACKUP_AGE_RECIPIENT
@@ -989,6 +989,7 @@ ${BESZEL_ENV}
 # MCP_*: public origin, cookie key and OAuth clients of the REST API, the upload
 # CLI and MCP (unset: unavailable, see the API authentication guide).
 # STAFF_VPN_EXITS: exit addresses staff must use (unset: no check).
+# TRUSTED_PROXIES: proxies whose client address is believed (unset: default).
 ${OPTIONAL_ENV}
 EOF
 
