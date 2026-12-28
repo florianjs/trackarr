@@ -4,7 +4,7 @@ Use `trackarr-upload.mjs` to publish local media or work with existing `.torrent
 
 ## Enable the CLI on the tracker
 
-The bundled `trackarr-upload` application is registered automatically. Set `MCP_ORIGIN` to the tracker’s public origin and configure `MCP_OAUTH_COOKIE_KEY` as described in [API authentication](./rest-auth.md#register-a-client). An additional OAuth client registration is only needed for a separate application.
+The bundled `trackarr:upload-cli` application is registered automatically. Set `MCP_ORIGIN` to the tracker’s public origin and configure `MCP_OAUTH_COOKIE_KEY` as described in [API authentication](./rest-auth.md#register-a-client). An additional OAuth client registration is only needed for a separate application.
 
 In **Administration → Integrations → REST API**, activate the API and choose who can connect. Enable the import permissions you need:
 
@@ -70,6 +70,8 @@ The CLI refreshes access while a long job runs and saves the rotated token for t
 
 Run `node trackarr-upload.mjs auth logout --url https://tracker.example --profile seedbox` to remove the local connection. The CLI attempts server-side revocation. When you need to revoke access from another machine, open **Integrations → Connected applications** and disconnect the profile’s application.
 
+A replacement login also attempts to revoke the previous connection. If the CLI reports that revocation could not be confirmed, revoke the old connection in **Integrations → Connected applications**.
+
 Existing scripts can keep using `--key`, `TRACKARR_API_KEY` or a previously saved legacy connection while **Allow legacy import tools** is enabled. An explicit key selects the legacy importer. An OAuth authorization failure does not retry the operation with a key. The legacy key and every personalized `.torrent` are sensitive. [Legacy import API](./rest.md#keep-existing-import-scripts)
 
-A saved legacy connection is used implicitly only before the default OAuth profile exists. After logout or an incomplete OAuth profile, run `auth login` to reconnect or select the legacy importer explicitly.
+Implicit legacy selection applies when both `--profile` and `TRACKARR_PROFILE` are unset. HTTPS and loopback HTTP origins use the default OAuth profile once it exists. After logout or an incomplete profile on those origins, run `auth login` to reconnect or select the legacy importer explicitly. Remote plain-HTTP origins use their saved legacy connection when both profile settings are unset.

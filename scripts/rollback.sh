@@ -419,8 +419,12 @@ rollback() {
 
     if [[ -n $BACKUP ]]; then
         # Stops the app and the tracker, replaces the database, starts $TARGET
+        local backup_env=()
+        # A database-only restore leaves the uploads volume in place. Once
+        # writers are stopped, its safety backup must only use PostgreSQL.
+        [[ $ROLLBACK_STOPPED_FOR_POLICY != true ]] || backup_env+=(BACKUP_UPLOADS=false)
         local restored=0
-        bash "$SCRIPT_DIR/restore.sh" "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} --yes || restored=$?
+        env ${backup_env[@]+"${backup_env[@]}"} bash "$SCRIPT_DIR/restore.sh" "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} --yes || restored=$?
         if [[ $restored -eq 3 ]]; then
             log_warn "$TARGET is installed and the database is restored. Services stay stopped on purpose."
             log_warn "The backup holds federation state: finish the offline review, then start Trackarr."

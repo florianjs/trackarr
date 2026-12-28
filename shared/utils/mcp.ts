@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const CLI_IMPORT_SCOPES = ['import.prepare', 'import.match', 'import.download', 'import.metadata', 'uploads.create'] as const;
+export const CLI_IMPORT_CLIENT_ID = 'trackarr:upload-cli';
 export const REST_READ_ONLY_SCOPES = ['catalog.read', 'catalog.download', 'uploads.read'] as const;
 
 export const MCP_GROUPS = [

@@ -47,7 +47,7 @@ Some releases change the database: a new table, a new column. `--list` marks the
 sudo ./scripts/rollback.sh v1.6.2 --backup /var/backups/trackarr/trackarr-db-20261217-101500.sql.gz
 ```
 
-The backup is loaded into a scratch database first, to prove that it restores, and the current database is dumped before it is replaced. For an encrypted backup, add `--identity FILE` with your [age private key](./backup-restore.md#encrypting-backups).
+The backup is loaded into a scratch database first, to prove that it restores, and the current database is dumped before it is replaced. When rollback stops the app for the legacy-import check, the safety backup covers the database and the uploads volume stays in place. For an encrypted backup, add `--identity FILE` with your [age private key](./backup-restore.md#encrypting-backups).
 
 **Keep the current data.** Going back to 2.5.5 or later, nothing is lost: what only the newer version uses, such as custom pages, stays in the database, unused, and is there again after the next update.
 

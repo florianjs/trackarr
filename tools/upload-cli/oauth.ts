@@ -2,8 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { CLI_IMPORT_CLIENT_ID } from '../../shared/utils/mcp';
 
-const CLIENT_ID = 'trackarr-upload';
+const CLIENT_ID = CLI_IMPORT_CLIENT_ID;
 const REST_PATH = '/api/v1';
 const RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/api/v1';
 const REFRESH_EARLY_MS = 60_000;
@@ -736,18 +737,24 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
     await lock.assertOwned();
     const replacedConnectionId = await activeConnectionId(key, endpoints.origin);
     const previous = await loadConnection(key, endpoints.origin);
-    await lock.assertOwned();
     const connection = { ...token, connectionId: randomUUID() };
+    let revocationConfirmed = !previous;
+    if (previous && endpoints.revocationEndpoint) {
+      const result = await requestToken(endpoints.revocationEndpoint, {
+        client_id: CLIENT_ID, token: previous.refreshToken ?? previous.accessToken,
+        token_type_hint: previous.refreshToken ? 'refresh_token' : 'access_token',
+      }).catch(() => undefined);
+      revocationConfirmed = Boolean(result?.response.ok);
+    }
+    await lock.assertOwned();
     await activateConnection(key, connection, lock);
     if (await activeConnectionId(key, endpoints.origin) !== connection.connectionId) {
       await discardReplacedRefresh(endpoints, key, connection.connectionId, { refresh_token: connection.refreshToken });
       throw changedConnection();
     }
     await cleanupConnectionFiles(key, replacedConnectionId ?? previous?.connectionId);
-    if (previous?.refreshToken && endpoints.revocationEndpoint) {
-      await requestToken(endpoints.revocationEndpoint, {
-        client_id: CLIENT_ID, token: previous.refreshToken, token_type_hint: 'refresh_token',
-      }).catch(() => undefined);
+    if (!revocationConfirmed) {
+      process.stderr.write('New authorization is active. Revoke the previous authorization in Connected applications because server revocation could not be confirmed.\n');
     }
   } finally {
     await lock.release();

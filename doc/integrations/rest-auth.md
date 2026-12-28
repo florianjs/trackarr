@@ -5,7 +5,7 @@ REST API v1 uses OAuth 2.0 Authorization Code with PKCE S256 for registered appl
 ## Use the built-in CLI
 
 The official upload CLI uses [OAuth device authorization](./rest-cli.md#authorize-once).
-Its public client ID is `trackarr-upload`. Configure the origin and cookie key
+Its public client ID is `trackarr:upload-cli`. Configure the origin and cookie key
 below, enable REST API and select the import scopes. There is no separate client
 entry or redirect URI to set up for this tool.
 

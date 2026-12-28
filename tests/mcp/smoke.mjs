@@ -11,7 +11,8 @@ import { PANIC_LOCK_ID } from '../../server/utils/panic.ts';
 // No listener is required. The test stops at the client's OAuth redirect.
 export const MCP_TEST_CALLBACK = 'http://127.0.0.1:44997/callback';
 export const REST_CATALOGUE_FIXTURE = 'Catalogue fixture Film 2026 1080p WEB DL DDP MULTI SUBS SOURCE GROUP';
-const clientId = 'mcp-smoke';
+// The read-only REST release allowed this name for third-party clients.
+const clientId = 'trackarr-upload';
 const secret = () => randomBytes(32).toString('base64url');
 
 function browser(base, address, session = '') {

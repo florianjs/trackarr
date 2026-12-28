@@ -190,9 +190,15 @@ describe('rollback legacy import policy', () => {
       writeFileSync(trace, '');
       copyFileSync(resolve('scripts/db-legacy-import-policy.sql'), join(root, 'db-legacy-import-policy.sql'));
       writeFileSync(join(root, 'restore.sh'), `
-        [[ "$1" == --verify && "$*" == *--require-legacy-imports* ]] || exit 91
-        printf 'verify\\n' >> '${trace}'
-        [[ '${backup ?? ''}' == t ]]
+        if [[ "$1" == --verify ]]; then
+          [[ "$*" == *--require-legacy-imports* ]] || exit 91
+          printf 'verify\\n' >> '${trace}'
+          [[ '${backup ?? ''}' == t ]]
+        else
+          printf 'backup:%s\\n' "$BACKUP_UPLOADS" >> '${trace}'
+          [[ "$BACKUP_UPLOADS" == false ]] || exit 92
+          printf 'restore\\n' >> '${trace}'
+        fi
       `);
       const { status } = bash(`
         for name in fetch_releases git keep_images hold_images prepare_images release_images; do eval "$name() { :; }"; done
@@ -214,6 +220,7 @@ describe('rollback legacy import policy', () => {
         }
         SCRIPT_DIR='${root}' TARGET=v2.6.0 BACKUP='${backup ? 'archive' : ''}' IDENTITY= KEEP_DATABASE=false REBUILD=false ASSUME_YES=true
         COMPOSE=(mock_compose) LOG_FILE='${root}/rollback.log'
+        export BACKUP_UPLOADS=true
         rollback`);
       return { status, steps: readFileSync(trace, 'utf8').trim().split('\n') };
     } finally {
@@ -235,6 +242,12 @@ describe('rollback legacy import policy', () => {
 
   it('requires an older-target policy check on a backup before stopping services', () => {
     expect(run('t', 't', 'f')).toEqual({ status: 1, steps: ['policy', 'verify'] });
+  });
+
+  it('takes a database-only safety backup after stopping the app for an older target', () => {
+    expect(run('t', 't', 't')).toEqual({
+      status: 0, steps: ['policy', 'verify', 'stop', 'policy', 'backup:false', 'restore'],
+    });
   });
 });
 

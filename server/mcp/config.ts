@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { REST_AUTH_DOCS } from '../../shared/utils/integrationDocs';
 import { readOptionalSecret } from '../utils/secrets';
-import { CLI_IMPORT_SCOPES, MCP_SCOPES } from '../../shared/utils/mcp';
+import { CLI_IMPORT_CLIENT_ID, CLI_IMPORT_SCOPES, MCP_SCOPES } from '../../shared/utils/mcp';
+
+export { CLI_IMPORT_CLIENT_ID } from '../../shared/utils/mcp';
 
 export const REST_PATH = '/api/v1';
 export const MCP_ISSUER_PATH = '/mcp/oauth';
@@ -10,7 +12,6 @@ export const MCP_SERVER_METADATA_PATH = '/.well-known/oauth-authorization-server
 export const MCP_CONSENT_PATH = '/integrations/mcp/consent';
 export const MCP_COOKIE_PATH = '/api/mcp/consent';
 export const MCP_CONNECTION_SECONDS = 30 * 86400;
-export const CLI_IMPORT_CLIENT_ID = 'trackarr-upload';
 export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 export const mcpRequestId = z.string().regex(/^[A-Za-z0-9_-]{20,128}$/);
 
@@ -38,9 +39,7 @@ const envSchema = z.strictObject({
   origin: z.string().refine(value => safeUrl(value) && new URL(value).origin === value),
   cookieKey: z.string().min(32),
   clients: z.array(clientSchema).max(16)
-    .refine(clients => new Set(clients.map(client => client.id)).size === clients.length)
-    .refine(clients => !clients.some(client => client.id === CLI_IMPORT_CLIENT_ID),
-      `Client id ${CLI_IMPORT_CLIENT_ID} is reserved for the bundled upload CLI`),
+    .refine(clients => new Set(clients.map(client => client.id)).size === clients.length),
 });
 const configured = (() => {
   try {

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, unlink, utimes, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hasCliProfile, loginCli, logoutCli, openCliSession } from '../tools/upload-cli/oauth';
-import { sameTrackerOrigin } from '../tools/upload-cli/connection';
+import { connectImport, sameTrackerOrigin } from '../tools/upload-cli/connection';
 
 const origin = 'https://tracker.example';
 let directory: string | undefined;
@@ -115,6 +115,8 @@ describe('upload CLI OAuth device flow', () => {
     await logoutCli(origin, 'revoked');
     expect(await hasCliProfile(origin, 'revoked')).toBe(true);
     await expect(openCliSession(origin, 'revoked')).resolves.toBeNull();
+    await expect(connectImport(origin, 'revoked', undefined, 'tk_' + 'a'.repeat(40)))
+      .rejects.toThrow('Authorize this profile first');
     expect(await readFile(join(directory!, `oauth-${key}.json`), 'utf8')).toContain('connectionId');
   });
 
@@ -190,6 +192,41 @@ describe('upload CLI OAuth device flow', () => {
     expect(JSON.stringify(connection)).toContain('s'.repeat(32));
     expect(JSON.stringify(connection)).not.toContain('r'.repeat(32));
     expect(connection.connectionId).toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
+  it('keeps a replacement login when prior server-side revocation is uncertain', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = await writeActiveConnection('replace-warning', {
+      connectionId: 'abababab-abab-4bab-8bab-abababababab', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/device/auth')) return response({
+        device_code: 'd'.repeat(32), user_code: 'ABCD-EFGH', verification_uri: origin + '/mcp/oauth/device',
+        expires_in: 300, interval: 1,
+      });
+      if (url.endsWith('/token/revocation')) return response({ error: 'temporarily_unavailable' }, 503);
+      if (url.endsWith('/token')) return response({
+        access_token: 'b'.repeat(32), token_type: 'Bearer', expires_in: 600, refresh_token: 's'.repeat(32),
+      });
+      throw new Error(`unexpected ${url}`);
+    }));
+    const output = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const login = loginCli(origin, 'replace-warning', ['uploads.create']);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await login;
+    vi.useRealTimers();
+    const current = await readActiveConnection('replace-warning');
+    expect(current.connectionId).not.toBe('abababab-abab-4bab-8bab-abababababab');
+    expect(current.accessToken).toBe('b'.repeat(32));
+    expect(output).toHaveBeenCalledWith(expect.stringContaining('Revoke the previous authorization in Connected applications'));
+    await expect(readFile(__oauth.connectionStatePath(key, 'abababab-abab-4bab-8bab-abababababab'), 'utf8'))
+      .rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('does not save a denied device authorization', async () => {

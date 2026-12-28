@@ -38,7 +38,21 @@ describe('mcpClientNames', () => {
     const { mcpClientNames } = await import('../server/mcp/config');
     expect(mcpClientNames()).toEqual([
       { id: 'tool', name: 'Tool' },
-      { id: 'trackarr-upload', name: 'Trackarr upload CLI' },
+      { id: 'trackarr:upload-cli', name: 'Trackarr upload CLI' },
+    ]);
+  });
+
+  it('allows a third-party client to use the former bundled CLI identifier', async () => {
+    vi.stubEnv('MCP_ORIGIN', 'https://tracker.example');
+    vi.stubEnv('MCP_OAUTH_COOKIE_KEY', 'k'.repeat(64));
+    vi.stubEnv('MCP_OAUTH_CLIENTS', JSON.stringify([
+      { id: 'trackarr-upload', name: 'Third-party uploader', redirectUris: ['https://tool.example/callback'] },
+    ]));
+    vi.resetModules();
+    const { mcpClientNames } = await import('../server/mcp/config');
+    expect(mcpClientNames()).toEqual([
+      { id: 'trackarr-upload', name: 'Third-party uploader' },
+      { id: 'trackarr:upload-cli', name: 'Trackarr upload CLI' },
     ]);
   });
 });

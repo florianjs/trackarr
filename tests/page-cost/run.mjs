@@ -58,7 +58,7 @@ const env = {
   ...(restSmoke && {
     DB_POOL_MAX: '1',
     MCP_ORIGIN: base, MCP_OAUTH_COOKIE_KEY: secret(),
-    MCP_OAUTH_CLIENTS: JSON.stringify([{ id: 'mcp-smoke', name: 'CI REST client', redirectUris: [MCP_TEST_CALLBACK] }]),
+    MCP_OAUTH_CLIENTS: JSON.stringify([{ id: 'trackarr-upload', name: 'CI REST client', redirectUris: [MCP_TEST_CALLBACK] }]),
   }),
 };
 execFileSync('./scripts/db-push.sh', ['--force'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
