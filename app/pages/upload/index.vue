@@ -45,36 +45,6 @@ const posterError = ref('');
 const error = ref('');
 const result = ref<TorrentResult>();
 const isUploading = ref(false);
-const config = useRuntimeConfig();
-const announceUrl = ref('');
-const revealed = ref(false);
-const announceCopied = ref(false);
-const announceFailed = ref(false);
-let timer: ReturnType<typeof setTimeout>;
-async function loadAnnounce() {
-  announceFailed.value = false;
-  try {
-    const { passkey } = await $fetch<{ passkey: string }>('/api/auth/passkey');
-    const url = new URL(config.public.trackerHttpUrl as string);
-    url.searchParams.set('passkey', passkey);
-    announceUrl.value = url.toString();
-  } catch {
-    announceFailed.value = true;
-  }
-}
-onMounted(loadAnnounce);
-onUnmounted(() => clearTimeout(timer));
-async function copyAnnounce() {
-  try {
-    await navigator.clipboard.writeText(announceUrl.value);
-    announceCopied.value = true;
-    clearTimeout(timer);
-    timer = setTimeout(() => (announceCopied.value = false), 2000);
-  } catch {
-    revealed.value = true;
-    error.value = t('upload.copyFailed');
-  }
-}
 
 function choose(files?: FileList | null) {
   dragging.value = false;
@@ -226,19 +196,7 @@ async function upload() {
 
           <section class="card announce">
             <h2><Icon name="ph:lock-key-duotone" />{{ t('upload.announceUrlLabel') }}</h2>
-            <button v-if="announceFailed" class="btn btn-secondary" @click="loadAnnounce">{{ t('torrents.list.retry') }}</button>
-            <div v-else class="address">
-              <input :value="announceUrl" readonly dir="ltr" :type="revealed ? 'text' : 'password'" autocomplete="off"
-                :aria-label="t('upload.announceUrl')" @focus="($event.target as HTMLInputElement).select()" />
-              <button type="button" :aria-label="t('upload.reveal')" :aria-pressed="revealed" @click="revealed = !revealed">
-                <Icon :name="revealed ? 'ph:eye-slash' : 'ph:eye'" />
-              </button>
-              <button type="button" :disabled="!announceUrl" :title="t('upload.copyAnnounce')" @click="copyAnnounce">
-                <Icon :name="announceCopied ? 'ph:check-bold' : 'ph:copy'" />
-                <span aria-live="polite">{{ t(announceCopied ? 'common.copied' : 'common.copy') }}</span>
-              </button>
-            </div>
-            <p class="hint">{{ t('upload.announceHint') }}</p>
+            <AnnounceAddress />
           </section>
         </aside>
       </div>
@@ -263,11 +221,11 @@ async function upload() {
 
 <style scoped>
 .workspace { --tone:var(--site-tone,rgb(var(--ink))); --pad:clamp(16px,1.55vw,24px); container:upload / inline-size; padding-bottom:18px; font-size:14px }
-.heading,.submit-bar,.status,.pick,.drop,h2,summary,.address,.address button { display:flex; align-items:center; gap:10px }
+.heading,.submit-bar,.status,.pick,.drop,h2,summary { display:flex; align-items:center; gap:10px }
 .heading { justify-content:space-between; margin-bottom:22px; flex-wrap:wrap }
 h1 { font:600 clamp(26px,2.4vw,36px)/1.16 var(--display,var(--font-heading)); letter-spacing:-.04em }
 .heading .btn { font-size:13px }
-.heading .iconify:first-child,h2 .iconify,.status,.address button:last-child { color:var(--tone) }
+.heading .iconify:first-child,h2 .iconify,.status { color:var(--tone) }
 .heading .iconify:first-child,h2 .iconify { font-size:21px }
 .columns,.fields,aside,.info,.announce,.taxonomy { display:grid; min-width:0; align-content:start; gap:20px }
 .columns { grid-template-columns:minmax(0,1.65fr) minmax(340px,1fr); gap:clamp(18px,2vw,32px) }
@@ -293,14 +251,9 @@ h2 { font:600 18px/1.3 var(--display,var(--font-heading)); letter-spacing:-.025e
 details { border-top:1px solid rgb(var(--line)); padding-top:16px }
 summary { cursor:pointer; font-weight:500; font-size:13px }
 summary::-webkit-details-marker { display:none }
-summary span,.hint { font-weight:400; color:rgb(var(--ink-2)); font-size:12px }
+summary span { font-weight:400; color:rgb(var(--ink-2)); font-size:12px }
 details[open] summary .iconify:last-child { transform:rotate(180deg) }
 .announce { gap:12px }
-.address { border:1px solid rgb(var(--line)); padding:3px; border-radius:9px; background:rgb(var(--bg)/.6); gap:2px }
-.address input { width:0; flex:1; font-size:13px; padding-inline:9px; background:transparent; color:rgb(var(--ink-2)) }
-.address button { padding:8px; border-radius:6px; gap:6px; font-size:13px }
-.address button:hover { background:rgb(var(--ink)/.08) }
-.address .iconify { font-size:17px }
 .submit-bar { position:sticky; z-index:12; bottom:10px; margin-top:20px; border:1px solid rgb(var(--line-strong)/.8); border-radius:var(--room-radius,10px); padding:12px 14px; background:rgb(var(--surface)/.91); backdrop-filter:blur(20px) saturate(140%) }
 .submit-bar .btn { flex:none; min-height:40px; padding-inline:20px }
 .submit-bar .btn:disabled { opacity:.5 }

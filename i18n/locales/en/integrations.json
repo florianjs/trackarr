@@ -2,7 +2,9 @@
   "integrations": {
     "nav": "Integrations",
     "title": "Integrations",
-    "subtitle": "Connect Prowlarr, Sonarr, Radarr and other Torznab apps",
+    "subtitle": "Connect your BitTorrent client, indexers and other apps.",
+    "announceTitle": "BitTorrent announce URL",
+    "announceHint": "Use this address in your BitTorrent client’s tracker list. Use RSS in a feed reader and Torznab in indexer apps such as Prowlarr.",
     "credentials": "Torznab settings",
     "credentialsHint": "Paste these values into your app. The API key keeps your passkey out of your apps' settings, and regenerating it cuts off apps using the old one. Torrents downloaded with it still carry your passkey: if the key leaks, regenerate it and reset your passkey below.",
     "url": "URL",

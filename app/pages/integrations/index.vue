@@ -2,6 +2,19 @@
   <div>
     <MemberHeading class="mb-6" icon="ph:plugs-connected-duotone" :title="t('integrations.title')" :subtitle="t('integrations.subtitle')" />
 
+    <section class="card mb-6">
+      <div class="card-header">
+        <div class="flex items-center gap-2">
+          <Icon name="ph:lock-key-duotone" class="text-text-muted" />
+          <h2 class="text-base font-semibold text-text-primary">{{ t('integrations.announceTitle') }}</h2>
+        </div>
+      </div>
+      <div class="card-body space-y-3">
+        <p class="text-sm text-text-secondary">{{ t('integrations.announceHint') }}</p>
+        <AnnounceAddress :key="announceRevision" />
+      </div>
+    </section>
+
     <div class="card mb-6">
       <div class="card-header">
         <div class="flex items-center gap-2">
@@ -201,12 +214,14 @@ async function rotateKey() {
   }
 }
 
+const announceRevision = ref(0);
 const resettingPasskey = ref(false);
 async function resetPasskey() {
   if (!await requestConfirmation(t('integrations.passkey.confirm'))) return;
   resettingPasskey.value = true;
   try {
     await $fetch('/api/auth/passkey', { method: 'POST' });
+    announceRevision.value++;
     notifications.success(t('integrations.passkey.done'), t('integrations.passkey.doneHint'));
   } catch (error) {
     const message = (error as { data?: { message?: string } }).data?.message;

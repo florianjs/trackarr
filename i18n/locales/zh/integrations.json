@@ -2,7 +2,9 @@
   "integrations": {
     "nav": "集成",
     "title": "集成",
-    "subtitle": "连接 Prowlarr、Sonarr、Radarr 及其他 Torznab 应用",
+    "subtitle": "连接 BitTorrent 客户端、索引器和其他应用。",
+    "announceTitle": "BitTorrent 通告地址",
+    "announceHint": "请在 BitTorrent 客户端的 Tracker 列表中使用此地址。RSS 用于订阅阅读器，Torznab 用于 Prowlarr 等索引应用。",
     "credentials": "Torznab 设置",
     "credentialsHint": "将这些值粘贴到你的应用中。API 密钥让你的 passkey 不必出现在应用设置里，重新生成后使用旧密钥的应用将失效。但用它下载的种子仍包含你的 passkey：如果密钥泄露，请重新生成，并在下方重置你的 passkey。",
     "url": "URL",
