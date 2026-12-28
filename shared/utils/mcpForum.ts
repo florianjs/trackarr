@@ -7,7 +7,7 @@ export interface ForumTopicEditInvocation {
 
 export function forumTopicEditInvocation(topicId: string, body: { title?: string; categoryId?: string }, canModerate: boolean): ForumTopicEditInvocation {
   const { categoryId, ...rest } = body;
-  return { method: 'PATCH', params: { id: topicId }, body: { ...rest, ...(categoryId !== undefined && { categoryId }) }, ...(categoryId !== undefined && canModerate ? { staffScope: 'moderation.forum' } : {}) };
+  return { method: 'PATCH', params: { id: topicId }, body: { ...rest, ...(categoryId !== undefined && { categoryId }) }, ...(canModerate ? { staffScope: 'moderation.forum' } : {}) };
 }
 
 export function forumCategoryUpdateValues(existing: { name: string; description: string | null; order: number }, body: { name?: string; description?: string | null; order?: number }) {

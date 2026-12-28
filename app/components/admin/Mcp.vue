@@ -15,7 +15,10 @@
       </div>
 
       <div class="card-body space-y-5">
-        <p v-if="!settings?.settings.apiEnabled" role="status" class="text-sm text-warning">
+        <p v-if="error" role="alert" class="text-sm text-error">
+          {{ t('mcp.mcp.unavailable') }}
+        </p>
+        <p v-else-if="!settings?.settings.apiEnabled" role="status" class="text-sm text-warning">
           {{ t('mcp.mcp.requiresApi') }}
         </p>
         <p v-else-if="!settings.configured" role="status" class="text-sm text-warning">
@@ -65,10 +68,8 @@
 import { MCP_DOCS } from '~~/shared/utils/integrationDocs';
 import type { McpSettingsView } from '~~/shared/utils/mcp';
 
-type Settings = McpSettingsView['settings'];
-
 const { t } = useI18n();
-const { data: settings, error, refresh } = await useFetch<SettingsView>('/api/admin/mcp');
+const { data: settings, error, refresh } = await useFetch<McpSettingsView>('/api/admin/mcp');
 const enabled = ref(false);
 const saving = ref(false);
 const copied = ref(false);
@@ -101,7 +102,7 @@ async function save() {
   saving.value = true;
   message.value = null;
   try {
-    const updated = await $fetch<SettingsView>('/api/admin/mcp', {
+    const updated = await $fetch<McpSettingsView>('/api/admin/mcp', {
       method: 'PUT',
       body: { settings: { ...settings.value.settings, mcpEnabled: enabled.value }, revision: settings.value.revision },
     });
@@ -117,9 +118,6 @@ async function save() {
   }
 }
 
-watch(error, value => {
-  if (value) message.value = { ok: false, text: t('mcp.mcp.unavailable') };
-});
 </script>
 
 <style scoped>

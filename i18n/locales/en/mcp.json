@@ -364,7 +364,7 @@
         "description": "MCP requires the REST API. Turning it off leaves the REST API available to authorized tools."
       },
       "requiresApi": "Enable the REST API before enabling MCP.",
-      "needsConfiguration": "Configure the server origin and OAuth clients before enabling MCP.",
+      "needsConfiguration": "Configure the server origin, OAuth cookie key and OAuth clients before enabling MCP.",
       "usesApi": "MCP uses the REST API permissions, limits, activity and account blocking.",
       "saved": "MCP settings saved",
       "saveFailed": "Could not save MCP settings",

@@ -364,7 +364,7 @@
         "description": "MCP richiede l'API REST. Disabilitarlo lascia l'API REST disponibile agli strumenti autorizzati."
       },
       "requiresApi": "Abilita l'API REST prima di abilitare MCP.",
-      "needsConfiguration": "Configura l'indirizzo del server e i client OAuth prima di abilitare MCP.",
+      "needsConfiguration": "Configura l'indirizzo del server, la chiave del cookie OAuth e i client OAuth prima di abilitare MCP.",
       "usesApi": "MCP usa autorizzazioni, limiti, attività e blocco degli account dell'API REST.",
       "saved": "Impostazioni MCP salvate",
       "saveFailed": "Impossibile salvare le impostazioni MCP",

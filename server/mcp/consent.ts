@@ -40,7 +40,7 @@ export async function inspectMcpConsent(event: H3Event, request: string, executo
     throw createError({ statusCode: 410, message: 'API authorization expired' });
   }
   const indicator = interaction.params.resource;
-  const resource = indicator === undefined ? config.resource : Array.isArray(indicator) && indicator.length === 1 ? indicator[0] : indicator;
+  const resource = indicator === undefined ? config.restResource : Array.isArray(indicator) && indicator.length === 1 ? indicator[0] : indicator;
   if (resource !== config.restResource && (resource !== config.resource || !settings.mcpEnabled)) {
     throw createError({ statusCode: 404, message: 'OAuth resource is unavailable' });
   }

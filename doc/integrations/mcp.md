@@ -4,7 +4,7 @@ MCP is an optional interface for agents. The tracker administrator enables it un
 
 ## Configure the server
 
-Pass the following variables to the Trackarr app process. The supplied Docker Compose files forward these variables from the Compose environment.
+Pass the following variables to the Trackarr app process. The supplied production Docker Compose file forwards these variables from the Compose environment.
 
 | Variable | Value |
 | --- | --- |
@@ -24,9 +24,25 @@ This example registers a local public client.
 ]
 ```
 
-See [API authentication](./rest-auth.md) for the shared issuer, token lifecycle and client registration. Use `/mcp` as the resource for this connection.
+See [API authentication](./rest-auth.md) for the shared issuer, token lifecycle and client registration. For a tracker at `https://tracker.example`, use the complete MCP resource URL `https://tracker.example/mcp`.
 
 Add the Trackarr address ending in `/mcp` to the agent and use its pre-registered OAuth client option. The redirect URI must match the one displayed by the client. The browser asks the member to sign in, choose the requested permissions, and return to the agent. Client-managed registration and API keys are outside the current integration.
+
+### High-availability deployment
+
+`docker/ha/compose.yml` deliberately lists the application environment instead of forwarding every optional variable from a site’s `.env`. Add the MCP variables through a small, private override on **each** app site. Keep the same origin, cookie key and client registrations on every replica. Do not edit the shared HA composition.
+
+```yaml
+# site-mcp.override.yml
+services:
+  app:
+    environment:
+      MCP_ORIGIN: ${MCP_ORIGIN}
+      MCP_OAUTH_COOKIE_KEY: ${MCP_OAUTH_COOKIE_KEY}
+      MCP_OAUTH_CLIENTS: ${MCP_OAUTH_CLIENTS}
+```
+
+Start the site with the standard HA file and this override. Store the values in that site’s private environment file, outside version control.
 
 ## Documentation for agents
 

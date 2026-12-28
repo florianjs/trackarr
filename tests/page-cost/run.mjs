@@ -117,7 +117,7 @@ if (integrationSmoke) {
     from users where username = 'member0'
   `);
   try {
-    if (mcpSmoke) await runMcpSmoke(base, admin.cookie, members[0].cookie);
+    if (mcpSmoke) await runMcpSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL });
     else await runRestSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL, panicPassword });
   } catch (error) {
     if (log) console.error(log);

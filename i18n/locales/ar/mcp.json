@@ -364,7 +364,7 @@
         "description": "يتطلب MCP واجهة REST API. تعطيله يترك REST API متاحة للأدوات المصرح بها."
       },
       "requiresApi": "فعّل REST API قبل تفعيل MCP.",
-      "needsConfiguration": "اضبط عنوان الخادم وعملاء OAuth قبل تفعيل MCP.",
+      "needsConfiguration": "اضبط عنوان الخادم ومفتاح ملف تعريف الارتباط OAuth وعملاء OAuth قبل تفعيل MCP.",
       "usesApi": "يستخدم MCP صلاحيات وحدود ونشاط وحظر حسابات REST API.",
       "saved": "تم حفظ إعدادات MCP",
       "saveFailed": "تعذر حفظ إعدادات MCP",

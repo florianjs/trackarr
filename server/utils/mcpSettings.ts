@@ -40,7 +40,11 @@ export async function readMcpSettings(executor: SettingsExecutor = db): Promise<
       const parsed = importSettingsSchema.safeParse(JSON.parse(extension));
       if (parsed.success) importPolicy = parsed.data;
       else importPolicy = { legacyImportEnabled: false, writeLimit: previous.writeLimit, scopes: [] };
-    } catch { /* Invalid import settings leave import access disabled. */ }
+    } catch {
+      // A present but malformed import extension must not preserve a
+      // previously allowed legacy importer.
+      importPolicy = { legacyImportEnabled: false, writeLimit: previous.writeLimit, scopes: [] };
+    }
   }
   let mcpPolicy: { mcpEnabled: boolean; scopes: McpScope[] } = { mcpEnabled: false, scopes: [] };
   if (mcpExtension !== undefined) {

@@ -50,7 +50,7 @@ function redirect(response) {
   return response.headers.get('location');
 }
 
-async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'uploads.create'], { otherSession, surface = 'rest' } = {}) {
+async function connect(base, member, selected, requested = ['catalog.read', 'uploads.read', 'uploads.create'], { otherSession, surface = 'rest', omitResource = false } = {}) {
   const proof = secret();
   const state = secret();
   const resource = base + (surface === 'mcp' ? '/mcp' : '/api/v1');
@@ -59,6 +59,7 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
     resource, scope: requested.join(' '), state,
     code_challenge_method: 'S256', code_challenge: createHash('sha256').update(proof).digest('base64url'),
   });
+  if (omitResource) params.delete('resource');
   const start = new URL(redirect(await member('/mcp/oauth/auth?' + params)), base);
   assert.equal(start.pathname, '/api/mcp/consent');
   const request = start.searchParams.get('open');
@@ -88,7 +89,7 @@ async function connect(base, member, selected, requested = ['catalog.read', 'upl
     method: 'POST',
     body: new URLSearchParams({
       client_id: clientId, grant_type: 'authorization_code', redirect_uri: MCP_TEST_CALLBACK,
-      resource, code, code_verifier: proof,
+      ...(omitResource ? {} : { resource }), code, code_verifier: proof,
     }),
   }));
   assert.ok(token.access_token);
@@ -230,7 +231,7 @@ export async function runRestSmoke(base, adminSession, memberSession, { database
     'Bearer resource_metadata="' + base + restDiscoveryPath + '"');
   assert.equal((await apiRequest(restActions, apiKey)).status, 401);
 
-  const readOnly = await connect(base, member, ['catalog.read'], ['catalog.read', 'uploads.create', 'offline_access'], { otherSession: adminSession });
+  const readOnly = await connect(base, member, ['catalog.read'], ['catalog.read', 'uploads.create', 'offline_access'], { otherSession: adminSession, omitResource: true });
   assert.ok(readOnly.refresh_token);
   const refresh = token => member('/mcp/oauth/token', {
     method: 'POST',
@@ -385,7 +386,30 @@ export async function runRestSmoke(base, adminSession, memberSession, { database
   }
 }
 
-export async function runMcpSmoke(base, adminSession, memberSession) {
+async function checkMcpShutdownAfterRollback(databaseUrl, admin, anonymous, discoveryPath) {
+  assert.equal(new URL(databaseUrl).hostname, '127.0.0.1');
+  const control = postgres(databaseUrl, { max: 1 });
+  try {
+    const [row] = await control`select value from settings where key = 'mcp_settings'`;
+    const previous = JSON.parse(row.value);
+    assert.equal(previous.apiEnabled, true);
+    assert.equal(previous.mcpEnabled, undefined);
+    // REST-only builds write the base policy and never read the extension.
+    const off = JSON.stringify({ ...previous, apiEnabled: false });
+    await control`update settings set value = ${off} where key = 'mcp_settings'`;
+    const [extension] = await control`select value from settings where key = 'mcp_extension_settings'`;
+    assert.equal(JSON.parse(extension.value).mcpEnabled, false);
+    await control`update settings set value = ${row.value} where key = 'mcp_settings'`;
+    const { settings } = await json(await admin('/api/admin/mcp'));
+    assert.equal(settings.apiEnabled, true);
+    assert.equal(settings.mcpEnabled, false);
+    assert.equal((await anonymous(discoveryPath)).status, 404);
+  } finally {
+    await control.end();
+  }
+}
+
+export async function runMcpSmoke(base, adminSession, memberSession, { databaseUrl } = {}) {
   assert.equal(new URL(base).hostname, '127.0.0.1');
   // The protocol is stateless. Use a fresh socket for each exchange in
   // this fixture so a closing pooled socket cannot interrupt the scenario.
@@ -445,7 +469,7 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.equal(discovery.resource, base + '/mcp');
   assert.equal(discovery.resource_documentation, MCP_DOCS);
 
-  const { access_token: restToken } = await connect(base, member, scopes, scopes);
+  const { access_token: restToken } = await connect(base, member, scopes, scopes, { omitResource: true });
   const { access_token: readToken } = await connect(base, member, ['account.read'], ['account.read'], { surface: 'mcp' });
   const { access_token: writeToken } = await connect(base, member, scopes, scopes, { surface: 'mcp' });
   assert.equal((await rpc(restToken, 'tools/list')).status, 401);
@@ -466,11 +490,17 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
 
   const listing = await result(await rpc(readToken, 'tools/list'));
   assert.deepEqual(listing.tools.map(({ name }) => name), ['get_my_profile']);
-  await json(await call(restActions + '/edit_my_profile', restToken,
-    { bio: 'MCP smoke fixture', privateProfile: false }));
-  const limited = await rpc(writeToken, 'tools/call', {
-    name: 'edit_my_profile', arguments: { bio: 'Over the shared write quota', privateProfile: false },
+  const biography = { bio: 'MCP smoke fixture', privateProfile: false };
+  await json(await call(restActions + '/edit_my_profile', restToken, biography));
+  const writeProfile = () => rpc(writeToken, 'tools/call', {
+    name: 'edit_my_profile', arguments: biography,
   });
+  let limited = await writeProfile();
+  if (limited.ok) {
+    // At an hourly boundary, this may be the first write in a new window.
+    await result(limited);
+    limited = await writeProfile();
+  }
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
   const profile = await result(await rpc(readToken, 'tools/call', { name: 'get_my_profile' }));
@@ -492,7 +522,12 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.equal((await member('/api/mcp/connections/' + readConnection.id, { method: 'DELETE' })).status, 204);
   assert.equal((await rpc(readToken, 'tools/list')).status, 401);
   await configure({ requestLimit: 1 });
-  const totalLimit = await call(restActions + '/get_my_profile', restToken, {});
+  const readProfile = () => call(restActions + '/get_my_profile', restToken, {});
+  let totalLimit = await readProfile();
+  if (totalLimit.ok) {
+    await json(totalLimit);
+    totalLimit = await readProfile();
+  }
   assert.equal(totalLimit.status, 429);
   assert.ok(Number(totalLimit.headers.get('retry-after')) > 0);
 
@@ -501,5 +536,9 @@ export async function runMcpSmoke(base, adminSession, memberSession) {
   assert.equal((await anonymous(discoveryPath)).status, 404);
   await configure({ apiEnabled: true });
   assert.equal((await anonymous(discoveryPath)).status, 404, 'Re-enabling REST leaves MCP off');
+  if (databaseUrl) {
+    await configure({ mcpEnabled: true });
+    await checkMcpShutdownAfterRollback(databaseUrl, admin, anonymous, discoveryPath);
+  }
   console.log('MCP smoke passed: opt-in discovery, separate OAuth audiences, scopes, documentation, shared REST quotas and revocation.');
 }

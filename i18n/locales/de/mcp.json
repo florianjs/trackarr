@@ -364,7 +364,7 @@
         "description": "MCP benötigt die REST-API. Beim Deaktivieren bleibt die REST-API für autorisierte Werkzeuge verfügbar."
       },
       "requiresApi": "Aktiviere die REST-API vor dem MCP.",
-      "needsConfiguration": "Konfiguriere Serveradresse und OAuth-Clients vor dem Aktivieren von MCP.",
+      "needsConfiguration": "Konfiguriere Serveradresse, OAuth-Cookie-Schlüssel und OAuth-Clients vor dem Aktivieren von MCP.",
       "usesApi": "MCP nutzt Rechte, Limits, Aktivität und Kontosperren der REST-API.",
       "saved": "MCP-Einstellungen gespeichert",
       "saveFailed": "MCP-Einstellungen konnten nicht gespeichert werden",

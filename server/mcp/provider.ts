@@ -170,7 +170,7 @@ export function getMcpProvider() {
       },
       resourceIndicators: {
         enabled: true,
-        defaultResource: () => config.resource,
+        defaultResource: () => config.restResource,
         useGrantedResource: () => true,
         getResourceServerInfo: async (ctx, resource) => {
           const clientId = (ctx as { oidc?: { client?: { clientId?: string } } }).oidc?.client?.clientId;

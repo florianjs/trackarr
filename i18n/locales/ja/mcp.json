@@ -364,7 +364,7 @@
         "description": "MCP には REST API が必要です。無効にしても REST API は承認済みツールに利用可能なままです。"
       },
       "requiresApi": "MCP を有効にする前に REST API を有効にしてください。",
-      "needsConfiguration": "MCP を有効にする前にサーバーのアドレスと OAuth クライアントを設定してください。",
+      "needsConfiguration": "MCP を有効にする前にサーバーのアドレス、OAuth Cookie キー、OAuth クライアントを設定してください。",
       "usesApi": "MCP は REST API の権限、制限、アクティビティ、アカウントブロックを使用します。",
       "saved": "MCP 設定を保存しました",
       "saveFailed": "MCP 設定を保存できませんでした",

@@ -28,6 +28,7 @@ describe('after-push hooks', () => {
     expect(statements.some(sql => sql.includes('federation_torrent_change'))).toBe(true);
     expect(statements.some(sql => sql.includes('torrent_poster_removal_hold') && sql.includes('torrent_banner_removal_hold'))).toBe(true);
     expect(statements.some(sql => sql.includes('CREATE OR REPLACE TRIGGER mcp_panic_cleanup'))).toBe(true);
+    expect(statements.some(sql => sql.includes('CREATE OR REPLACE TRIGGER mcp_disable_on_rest_shutdown'))).toBe(true);
   });
 });
 

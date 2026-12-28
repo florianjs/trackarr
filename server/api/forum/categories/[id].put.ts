@@ -2,6 +2,7 @@ import { db } from '~~/server/db';
 import { forumCategories } from '~~/server/db/schema';
 import { requireAdminSession } from '~~/server/utils/adminAuth';
 import { eq } from 'drizzle-orm';
+import { forumCategoryUpdateValues } from '~~/shared/utils/mcpForum';
 
 export default defineEventHandler(async (event) => {
   await requireAdminSession(event);
@@ -31,11 +32,7 @@ export default defineEventHandler(async (event) => {
   // Update category
   const updated = await db
     .update(forumCategories)
-    .set({
-      name: body.name ?? existing.name,
-      description: body.description ?? existing.description,
-      order: body.order ?? existing.order,
-    })
+    .set(forumCategoryUpdateValues(existing, body))
     .where(eq(forumCategories.id, id))
     .returning();
 

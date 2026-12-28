@@ -364,7 +364,7 @@
         "description": "MCP 需要 REST API。停用 MCP 后，REST API 仍可供已授权工具使用。"
       },
       "requiresApi": "启用 MCP 前请先启用 REST API。",
-      "needsConfiguration": "启用 MCP 前请配置服务器地址和 OAuth 客户端。",
+      "needsConfiguration": "启用 MCP 前请配置服务器地址、OAuth Cookie 密钥和 OAuth 客户端。",
       "usesApi": "MCP 使用 REST API 的权限、限额、活动记录和账户封锁。",
       "saved": "MCP 设置已保存",
       "saveFailed": "无法保存 MCP 设置",
