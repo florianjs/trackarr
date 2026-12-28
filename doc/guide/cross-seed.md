@@ -11,7 +11,7 @@ For a folder torrent, the save location is usually the **parent** of the torrent
 
 ## Find your personal announce URL
 
-Open the account menu, then **Integrations**. The **BitTorrent announce URL** card contains the personal URL used by your torrent client. It is hidden by default. Use **Copy** and keep it private: it identifies your account to the tracker.
+Open **Integrations** from the account menu or go to `/integrations` on your tracker. The **BitTorrent announce URL** card contains the personal URL used by your torrent client. It is hidden by default. Use **Copy** and keep it private: it identifies your account to the tracker.
 
 These addresses serve different applications:
 
