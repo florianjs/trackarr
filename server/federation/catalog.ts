@@ -20,7 +20,7 @@ export type Link = typeof links.$inferSelect;
 
 // Show provenance without disclosing the partner's hostname or identity.
 // Regular local uploads need no extra query.
-export async function importedIds(database: Database, rows: { id: string; uploaderId: string | null }[]) {
+export async function importedIds(database: Database | Tx, rows: { id: string; uploaderId: string | null }[]) {
   const ids = rows.filter(row => row.uploaderId === null).map(row => row.id);
   if (!ids.length) return new Set<string>();
   const matches = await database.select({ id: sources.torrentId }).from(sources)

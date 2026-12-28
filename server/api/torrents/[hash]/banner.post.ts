@@ -10,6 +10,6 @@ export default defineEventHandler(async (event) => {
     throw error;
   });
   const name = `banner-${randomBytes(8).toString('hex')}.webp`;
-  await replacePoster(torrent.id, { name, data }, 'banner');
+  await replacePoster(torrent, { name, data }, 'banner');
   return { banner: name };
 });

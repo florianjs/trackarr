@@ -73,6 +73,9 @@
         <button v-if="canEdit" type="button" class="btn btn-secondary" @click="showEditModal = true">
           <Icon name="ph:pencil-simple" aria-hidden="true" />{{ t('common.edit') }}
         </button>
+        <button v-if="canTransfer" type="button" class="btn btn-secondary" @click="showTransfer = true">
+          <Icon name="ph:user-switch" aria-hidden="true" />{{ t('torrents.transfer.action') }}
+        </button>
         <button type="button" class="btn btn-ghost !px-2" :title="t('torrents.detail.report')" :aria-label="t('torrents.detail.report')" @click="showReport = true">
           <Icon name="ph:flag" class="block" />
         </button>
@@ -287,6 +290,7 @@
     </div>
 
     <EditTorrentModal :is-open="showEditModal" :torrent="editableTorrent" @close="showEditModal = false" @saved="refresh" />
+    <TransferTorrentModal v-if="canTransfer" :is-open="showTransfer" :hash="torrent.infoHash" :name="torrent.name" @close="showTransfer = false" @saved="refresh" />
     <ReportModal :is-open="showReport" target-type="torrent" :target-id="torrent.id" @close="showReport = false" @submitted="showReport = false" />
 
     <!-- Delete confirmation -->
@@ -396,10 +400,13 @@ const playerReady = ref(false);
 const downloadHint = ref<{ dismiss: () => void } | null>(null);
 const isStaff = computed(() => Boolean(user.value?.isAdmin || user.value?.isModerator));
 const canEdit = computed(() => Boolean(user.value && (torrent.value?.uploaderId === user.value.id || isStaff.value)));
+// Imported listings belong to no member
+const canTransfer = computed(() => Boolean(user.value?.isAdmin && torrent.value && !torrent.value.federated));
 const canDeleteComment = (comment: Comment) => Boolean(user.value && (comment.authorId === user.value.id || isStaff.value));
 const canEditComment = (comment: Comment) => canEditContent(user.value, comment);
 
 const showEditModal = ref(false);
+const showTransfer = ref(false);
 const showReport = ref(false);
 const showDeleteConfirm = ref(false);
 const isDeleting = ref(false);

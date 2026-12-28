@@ -5,6 +5,7 @@ import { getArtworkHoldRevision, type ArtworkSlot } from './artworkHold';
 import { requestArtworkFromProvider } from './artworkEnrichment';
 import { optimizePoster } from './poster';
 import { replacePoster } from './posterAccess';
+import type { EditableTorrent } from './torrentWriter';
 import { downloadTmdbBackdrop, downloadTmdbPoster, findTmdbTitle, tmdbEnabled, type TmdbKind } from './tmdb';
 import { readSecret } from './secrets';
 import { nativeTmdbKind } from '../../shared/utils/artworkEnrichment';
@@ -159,7 +160,7 @@ export async function previewArtworkImage(torrent: TorrentForPreview, kind: Artw
  * Apply precisely the source that was inspected. The token binds all mutable
  * release fields, and replacePoster checks them again under the row lock.
  */
-export async function refreshExternalArtwork(torrent: TorrentForPreview, kind: ArtworkSlot, token: unknown) {
+export async function refreshExternalArtwork(torrent: TorrentForPreview & EditableTorrent, kind: ArtworkSlot, token: unknown) {
   const preview = parseArtworkPreviewToken(token);
   if (
     preview.torrentId !== torrent.id
@@ -173,7 +174,7 @@ export async function refreshExternalArtwork(torrent: TorrentForPreview, kind: A
   const data = await withArtworkCache(preview.cacheEpoch, () => redis.getBuffer(previewCacheKey(token as string)).catch(() => null));
   if (!data) throw createError({ statusCode: 409, message: 'Artwork preview has expired' });
   const name = `${kind}-${randomBytes(8).toString('hex')}.webp`;
-  await replacePoster(torrent.id, { name, data }, kind, {
+  await replacePoster(torrent, { name, data }, kind, {
     clearHold: true,
     expected: {
       artwork: preview.artwork,

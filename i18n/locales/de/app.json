@@ -292,6 +292,15 @@
       "confirmBulkDelete": "Die {count} ausgewählten Torrents löschen? Nicht umkehrbar.",
       "bulkPartial": "Nicht freigegeben, weiter ausstehend (erneut versuchen): {count}"
     },
+    "transfer": {
+      "action": "Besitzer ändern",
+      "title": "Besitzer ändern",
+      "text": "Der neue Besitzer kann diesen Torrent bearbeiten und löschen, und er zählt als dessen Upload. Bereits verdiente Punkte werden nicht übertragen.",
+      "newOwner": "Neuer Besitzer (Benutzername oder ID)",
+      "submit": "Besitzer ändern",
+      "done": "Dieser Torrent gehört jetzt {user}.",
+      "failed": "Der Besitzer konnte nicht geändert werden."
+    },
     "detail": {
       "versionHint": "Medien-IDs prüfen und Qualität, Sprache und Audio im Torrentnamen angeben.",
       "quality": "Qualität",

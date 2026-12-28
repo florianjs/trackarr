@@ -292,6 +292,15 @@
       "confirmBulkDelete": "Eliminare i {count} torrent selezionati? Azione irreversibile.",
       "bulkPartial": "Non approvati, ancora in attesa (riprova): {count}"
     },
+    "transfer": {
+      "action": "Cambia proprietario",
+      "title": "Cambia il proprietario",
+      "text": "Il nuovo proprietario potrà modificare ed eliminare questo torrent, che conterà tra i suoi caricamenti. I punti già guadagnati non vengono trasferiti.",
+      "newOwner": "Nuovo proprietario (nome utente o ID)",
+      "submit": "Cambia proprietario",
+      "done": "{user} è ora proprietario di questo torrent.",
+      "failed": "Impossibile cambiare il proprietario."
+    },
     "detail": {
       "versionHint": "Verifica gli ID e indica qualità, lingua e audio nel nome.",
       "quality": "Qualità",

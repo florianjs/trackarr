@@ -247,6 +247,16 @@ function requestIpHash(event: H3Event | null | undefined): string | null {
   }
 }
 
+/** Record a staff action with the change itself: a failed insert cancels both */
+export async function recordAdminAction(
+  executor: Pick<typeof db, 'insert'>,
+  event: H3Event | null | undefined,
+  actor: AdminActor | null | undefined,
+  entry: AdminLogEntry
+): Promise<void> {
+  await executor.insert(schema.adminActions).values(buildAdminLogRow(actor, entry, requestIpHash(event)));
+}
+
 /**
  * Record a staff action. Call it once the change is done. Never throws: a
  * failed insert is reported on the console and the admin's request goes on.
@@ -257,7 +267,7 @@ export async function logAdminAction(
   entry: AdminLogEntry
 ): Promise<void> {
   try {
-    await db.insert(schema.adminActions).values(buildAdminLogRow(actor, entry, requestIpHash(event)));
+    await recordAdminAction(db, event, actor, entry);
   } catch (err) {
     console.error(`[Audit] Action "${entry.action}" was not recorded:`, (err as Error).message);
   }

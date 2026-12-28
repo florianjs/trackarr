@@ -292,6 +292,15 @@
       "confirmBulkDelete": "Supprimer les {count} torrents sélectionnés ? Action irréversible.",
       "bulkPartial": "Non validés, toujours en attente (réessayez) : {count}"
     },
+    "transfer": {
+      "action": "Changer de propriétaire",
+      "title": "Changer le propriétaire",
+      "text": "Le nouveau propriétaire pourra modifier et supprimer ce torrent, qui comptera parmi ses uploads. Les points déjà gagnés ne sont pas transférés.",
+      "newOwner": "Nouveau propriétaire (nom ou ID)",
+      "submit": "Changer de propriétaire",
+      "done": "{user} est maintenant propriétaire de ce torrent.",
+      "failed": "Impossible de changer le propriétaire."
+    },
     "detail": {
       "versionHint": "Vérifiez les identifiants de l’œuvre et précisez la qualité, la langue et l’audio dans le nom du torrent.",
       "quality": "Qualité",
