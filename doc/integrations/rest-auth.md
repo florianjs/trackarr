@@ -11,7 +11,7 @@ entry or redirect URI to set up for this tool.
 
 ## Register a client
 
-Pass these settings to the Trackarr app process. The Compose files forward these environment variables. Restart the app after editing its environment.
+These settings are shared by REST and [MCP](./mcp.md). Pass them to the Trackarr app process. The Compose files forward these environment variables. Restart the app after editing its environment.
 
 | Variable | Value |
 | --- | --- |
@@ -49,10 +49,11 @@ For a tracker at `https://tracker.example`:
 | Device authorization endpoint | `POST /mcp/oauth/device/auth` for the built-in upload CLI. |
 | Token endpoint | `POST /mcp/oauth/token` |
 | Token revocation endpoint | `POST /mcp/oauth/token/revocation` |
+| MCP resource | `https://tracker.example/mcp` |
 
 Read the protected-resource metadata and follow its `authorization_servers` entry. The issuer metadata declares the authorization, token and revocation endpoints. A 401 from the REST resource also advertises its metadata URL in the `WWW-Authenticate` Bearer challenge. Validate the resource and issuer against the configured tracker origin. Pin the exact origin in your client.
 
-Use the tracker’s published issuer and a grant for the REST resource. [OAuth protected-resource metadata (RFC 9728)](https://www.rfc-editor.org/rfc/rfc9728.html) · [Resource indicators (RFC 8707)](https://www.rfc-editor.org/rfc/rfc8707.html)
+Use the tracker’s published issuer. REST and MCP use separate resource audiences. Request `/api/v1` for REST and `/mcp` for MCP. [OAuth protected-resource metadata (RFC 9728)](https://www.rfc-editor.org/rfc/rfc9728.html) · [Resource indicators (RFC 8707)](https://www.rfc-editor.org/rfc/rfc8707.html)
 
 ## Walk through authorization
 

@@ -18,6 +18,9 @@ export default defineEventHandler(async event => {
   if (next.apiEnabled && (next.audience === 'off' || !next.scopes.length)) {
     throw createError({ statusCode: 400, message: 'Select an API audience and at least one scope' });
   }
+  // Turning REST off also turns MCP off. Restoring REST later does not
+  // silently reopen the separate MCP endpoint.
+  if (!next.apiEnabled) next.mcpEnabled = false;
 
   const before = await db.transaction(async tx => {
     await checkPanic(tx);
@@ -37,6 +40,7 @@ export default defineEventHandler(async event => {
     metadata: {
       audience: next.audience,
       apiEnabled: next.apiEnabled,
+      mcpEnabled: next.mcpEnabled,
       legacyImportEnabled: next.legacyImportEnabled,
       scopeCount: next.scopes.length,
       requestLimit: next.requestLimit,
@@ -47,6 +51,7 @@ export default defineEventHandler(async event => {
   });
   return {
     settings: next, revision: mcpSettingsRevision(next), configured: !!mcpConfig,
+    endpoint: next.mcpEnabled ? mcpConfig?.resource ?? null : null,
     restEndpoint: mcpConfig?.restResource ?? null, clients: mcpClientNames(),
   };
 });

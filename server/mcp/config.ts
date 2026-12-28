@@ -5,8 +5,10 @@ import { CLI_IMPORT_CLIENT_ID, CLI_IMPORT_SCOPES, MCP_SCOPES } from '../../share
 
 export { CLI_IMPORT_CLIENT_ID } from '../../shared/utils/mcp';
 
+export const MCP_PATH = '/mcp';
 export const REST_PATH = '/api/v1';
 export const MCP_ISSUER_PATH = '/mcp/oauth';
+export const MCP_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/mcp';
 export const REST_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/api/v1';
 export const MCP_SERVER_METADATA_PATH = '/.well-known/oauth-authorization-server/mcp/oauth';
 export const MCP_CONSENT_PATH = '/integrations/mcp/consent';
@@ -63,6 +65,8 @@ const configured = (() => {
         origin,
         host: new URL(origin).host,
         issuer: origin + MCP_ISSUER_PATH,
+        resource: origin + MCP_PATH,
+        metadataUrl: origin + MCP_RESOURCE_METADATA_PATH,
         restResource: origin + REST_PATH,
         restMetadataUrl: origin + REST_RESOURCE_METADATA_PATH,
         cookieKey,

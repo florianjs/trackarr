@@ -88,6 +88,7 @@ export function useAdminNavigation() {
     '/admin/integrations': [
       section('metadata', 'enrichment.metadata.title', 'database', ['enrichment.tmdb.title', 'enrichment.posters', 'enrichment.banners', 'enrichment.rateLimit']),
       section('api', 'mcp.api.title', 'brackets-curly', ['mcp.api.audience.label', 'mcp.api.capabilities.label', 'mcp.api.rateLimit.label']),
+      section('mcp', 'mcp.nav', 'robot', ['mcp.mcp.status.label', 'mcp.mcp.description']),
     ],
   };
   const tabs = computed(() => sections[current.value?.to ?? ''] ?? []);

@@ -1,6 +1,7 @@
 {
   "mcp": {
     "docs": {
+      "mcp": "Documentazione MCP",
       "api": "Documentazione dell’API REST",
       "clients": "Registrare un’applicazione",
       "cli": "Configurare e automatizzare la CLI",
@@ -82,7 +83,9 @@
       "emptyHint": "Quando un’applicazione chiede l’accesso al tuo account, la autorizzi su questo sito e compare qui.",
       "neverUsed": "Mai usata",
       "period": "Connessa il {from}, scade il {to}",
-      "description": "Trova l’indirizzo dell’API REST e gestisci le applicazioni autorizzate."
+      "description": "Trova l’indirizzo dell’API REST e gestisci le applicazioni autorizzate.",
+      "title": "Agenti IA",
+      "url": "Indirizzo del server MCP"
     },
     "consent": {
       "restTitle": "Connetti un'applicazione",
@@ -104,7 +107,8 @@
       "subtitle": "Scegli cosa questa applicazione può leggere o modificare nel tuo account. Puoi revocare questa connessione, valida per un massimo di 30 giorni.",
       "client": "{name} chiede di accedere al tuo account su {site}.",
       "access": "Accesso richiesto",
-      "announcePasskey": "L’applicazione può ottenere la tua passkey BitTorrent personale. La passkey rimane valida dopo aver scollegato l’app. Per invalidarla, reimpostala in Integrazioni e aggiorna i torrent interessati nel tuo client."
+      "announcePasskey": "L’applicazione può ottenere la tua passkey BitTorrent personale. La passkey rimane valida dopo aver scollegato l’app. Per invalidarla, reimpostala in Integrazioni e aggiorna i torrent interessati nel tuo client.",
+      "title": "Connetti un agente IA"
     },
     "scopes": {
       "catalog": {
@@ -115,6 +119,9 @@
         "download": {
           "label": "Ottenere i link di download",
           "description": "Link che funzionano solo in un browser connesso a questo sito."
+        },
+        "comment": {
+          "label": "Commentare le release"
         }
       },
       "uploads": {
@@ -125,6 +132,9 @@
         "create": {
           "label": "Pubblicare una release",
           "description": "Caricare un torrent per moderazione o pubblicazione."
+        },
+        "edit": {
+          "label": "Modificare le mie release"
         }
       },
       "import": {
@@ -143,6 +153,85 @@
         "metadata": {
           "label": "Cercare metadati per l’importazione",
           "description": "Cercare nelle fonti di metadati configurate."
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Leggere il mio elenco"
+        },
+        "write": {
+          "label": "Modificare il mio elenco"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Leggere il forum"
+        },
+        "topic": {
+          "create": {
+            "label": "Creare una discussione"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Rispondere nel forum"
+          }
+        },
+        "edit": {
+          "label": "Modificare i miei post del forum"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Segnalare contenuti"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Leggere i miei messaggi privati"
+        },
+        "send": {
+          "label": "Inviare messaggi privati"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Leggere la shoutbox"
+        },
+        "write": {
+          "label": "Scrivere nella shoutbox"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Leggere il mio profilo"
+        },
+        "edit": {
+          "label": "Modificare il mio profilo"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Moderare il forum"
+        },
+        "releases": {
+          "label": "Moderare le release"
+        },
+        "reports": {
+          "label": "Gestire le segnalazioni"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Gestire le categorie del forum"
+        },
+        "tracker": {
+          "read": {
+            "label": "Leggere le impostazioni del tracker"
+          },
+          "write": {
+            "label": "Modificare i testi del tracker"
+          }
         }
       }
     },
@@ -228,7 +317,60 @@
     },
     "groups": {
       "releases": "Release ed elenco",
-      "import": "Strumenti di importazione"
-    }
+      "import": "Strumenti di importazione",
+      "community": "Forum e segnalazioni",
+      "messages": "Messaggi e shoutbox",
+      "account": "Il mio account",
+      "moderation": "Moderazione",
+      "administration": "Amministrazione"
+    },
+    "admin": {
+      "title": "Accesso MCP",
+      "description": "Consenti agli agenti approvati di connettersi con i permessi di ogni membro.",
+      "audience": {
+        "label": "Chi può connettersi",
+        "description": "MCP resta disattivato finché non scegli un pubblico.",
+        "off": "Disattivato",
+        "staff": "Solo staff",
+        "members": "Membri e staff"
+      },
+      "capabilities": {
+        "label": "Funzioni disponibili",
+        "description": "I membri possono autorizzare solo le funzioni abilitate qui."
+      },
+      "rateLimit": {
+        "label": "Limite richieste MCP",
+        "description": "Il limite vale per ogni account ed è condiviso da tutti i suoi agenti. È indipendente da Torznab.",
+        "requests": "Richieste totali",
+        "per": "per",
+        "seconds": "secondi",
+        "requestsDescription": "Limite condiviso dalle connessioni di un account per letture e scritture.",
+        "writes": "Azioni di scrittura",
+        "writesDescription": "Limite aggiuntivo per le azioni che modificano il tracker."
+      },
+      "saved": "Impostazioni MCP salvate",
+      "saveFailed": "Impossibile salvare le impostazioni MCP",
+      "unavailable": "Le impostazioni MCP non sono disponibili",
+      "needsConfiguration": "Configura l’origine OAuth e il segreto del cookie prima di attivare l’API REST.",
+      "conflict": "Le impostazioni sono cambiate. Ricaricale prima di salvare.",
+      "logging": "Registra le richieste MCP",
+      "loggingDescription": "Conserva un registro limitato delle richieste autenticate per un massimo di sette giorni."
+    },
+    "mcp": {
+      "title": "MCP",
+      "description": "Connette agenti compatibili tramite l'API REST con OAuth e i permessi configurati per ogni membro.",
+      "status": {
+        "label": "Abilita MCP",
+        "description": "MCP richiede l'API REST. Disabilitarlo lascia l'API REST disponibile agli strumenti autorizzati."
+      },
+      "requiresApi": "Abilita l'API REST prima di abilitare MCP.",
+      "needsConfiguration": "Configura l'indirizzo del server e i client OAuth prima di abilitare MCP.",
+      "usesApi": "MCP usa autorizzazioni, limiti, attività e blocco degli account dell'API REST.",
+      "saved": "Impostazioni MCP salvate",
+      "saveFailed": "Impossibile salvare le impostazioni MCP",
+      "unavailable": "Le impostazioni MCP non sono disponibili",
+      "conflict": "Le impostazioni sono cambiate. Ricaricale prima di salvare."
+    },
+    "nav": "MCP"
   }
 }

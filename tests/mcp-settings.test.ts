@@ -30,9 +30,12 @@ describe('REST API settings', () => {
     }).success).toBe(false);
   });
 
-  it('rejects scopes for operations that are not enabled in the REST import integration', () => {
+  it('accepts registered MCP scopes and rejects unknown scopes', () => {
     expect(mcpSettingsSchema.safeParse({
       ...DEFAULT_MCP_SETTINGS, scopes: ['moderation.releases'],
+    }).success).toBe(true);
+    expect(mcpSettingsSchema.safeParse({
+      ...DEFAULT_MCP_SETTINGS, scopes: ['unlisted.scope'],
     }).success).toBe(false);
   });
 

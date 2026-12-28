@@ -1,6 +1,7 @@
 {
   "mcp": {
     "docs": {
+      "mcp": "MCP-Dokumentation",
       "api": "REST-API-Dokumentation",
       "clients": "Anwendung registrieren",
       "cli": "CLI einrichten und automatisieren",
@@ -82,7 +83,9 @@
       "emptyHint": "Wenn eine Anwendung Zugriff auf dein Konto anfragt, gibst du sie auf dieser Seite frei und sie erscheint hier.",
       "neverUsed": "Nie verwendet",
       "period": "Verbunden am {from}, läuft ab am {to}",
-      "description": "Hier finden Sie die REST-API-Adresse und verwalten autorisierte Anwendungen."
+      "description": "Hier finden Sie die REST-API-Adresse und verwalten autorisierte Anwendungen.",
+      "title": "KI-Agenten",
+      "url": "MCP-Serveradresse"
     },
     "consent": {
       "restTitle": "Anwendung verbinden",
@@ -104,7 +107,8 @@
       "subtitle": "Wähle, was diese Anwendung in deinem Konto lesen oder ändern darf. Du kannst diese Verbindung widerrufen. Sie gilt höchstens 30 Tage.",
       "client": "{name} bittet um Zugriff auf dein Konto bei {site}.",
       "access": "Angeforderter Zugriff",
-      "announcePasskey": "Die Anwendung kann deinen persönlichen BitTorrent-Passkey abrufen. Er bleibt nach dem Trennen der Anwendung gültig. Setze ihn unter Integrationen zurück und aktualisiere die betroffenen Torrents in deinem Client, um ihn ungültig zu machen."
+      "announcePasskey": "Die Anwendung kann deinen persönlichen BitTorrent-Passkey abrufen. Er bleibt nach dem Trennen der Anwendung gültig. Setze ihn unter Integrationen zurück und aktualisiere die betroffenen Torrents in deinem Client, um ihn ungültig zu machen.",
+      "title": "KI-Agenten verbinden"
     },
     "scopes": {
       "catalog": {
@@ -115,6 +119,9 @@
         "download": {
           "label": "Download-Links abrufen",
           "description": "Links, die nur in einem auf dieser Seite angemeldeten Browser funktionieren."
+        },
+        "comment": {
+          "label": "Releases kommentieren"
         }
       },
       "uploads": {
@@ -125,6 +132,9 @@
         "create": {
           "label": "Release veröffentlichen",
           "description": "Einen Torrent zur Moderation oder Veröffentlichung hochladen."
+        },
+        "edit": {
+          "label": "Meine Releases bearbeiten"
         }
       },
       "import": {
@@ -143,6 +153,85 @@
         "metadata": {
           "label": "Metadaten für den Import suchen",
           "description": "Konfigurierte Metadatenquellen für einen Import durchsuchen."
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "Meine Merkliste lesen"
+        },
+        "write": {
+          "label": "Meine Merkliste bearbeiten"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "Forum lesen"
+        },
+        "topic": {
+          "create": {
+            "label": "Thema im Forum erstellen"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "Im Forum antworten"
+          }
+        },
+        "edit": {
+          "label": "Meine Forumsbeiträge bearbeiten"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "Inhalte melden"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "Meine privaten Nachrichten lesen"
+        },
+        "send": {
+          "label": "Private Nachrichten senden"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "Shoutbox lesen"
+        },
+        "write": {
+          "label": "In der Shoutbox schreiben"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "Mein Profil lesen"
+        },
+        "edit": {
+          "label": "Mein Profil bearbeiten"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "Forum moderieren"
+        },
+        "releases": {
+          "label": "Releases moderieren"
+        },
+        "reports": {
+          "label": "Meldungen bearbeiten"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "Forumkategorien verwalten"
+        },
+        "tracker": {
+          "read": {
+            "label": "Tracker-Einstellungen lesen"
+          },
+          "write": {
+            "label": "Tracker-Texte bearbeiten"
+          }
         }
       }
     },
@@ -228,7 +317,60 @@
     },
     "groups": {
       "releases": "Releases und Merkliste",
-      "import": "Importwerkzeuge"
-    }
+      "import": "Importwerkzeuge",
+      "community": "Forum und Meldungen",
+      "messages": "Nachrichten und Shoutbox",
+      "account": "Mein Konto",
+      "moderation": "Moderation",
+      "administration": "Verwaltung"
+    },
+    "admin": {
+      "title": "MCP-Zugriff",
+      "description": "Erlaube zugelassenen Agenten, sich mit den Rechten jedes Mitglieds zu verbinden.",
+      "audience": {
+        "label": "Wer sich verbinden darf",
+        "description": "MCP bleibt deaktiviert, bis du eine Zielgruppe auswählst.",
+        "off": "Deaktiviert",
+        "staff": "Nur Team",
+        "members": "Mitglieder und Team"
+      },
+      "capabilities": {
+        "label": "Verfügbare Funktionen",
+        "description": "Mitglieder können nur hier aktivierte Funktionen freigeben."
+      },
+      "rateLimit": {
+        "label": "MCP-Anfragelimit",
+        "description": "Das Limit gilt pro Konto und für alle seine Agenten zusammen. Es ist unabhängig von Torznab.",
+        "requests": "Alle Anfragen",
+        "per": "pro",
+        "seconds": "Sekunden",
+        "requestsDescription": "Alle Verbindungen eines Kontos teilen das Limit für Lese- und Schreibanfragen.",
+        "writes": "Schreibaktionen",
+        "writesDescription": "Zusätzliches Limit für Aktionen, die den Tracker ändern."
+      },
+      "saved": "MCP-Einstellungen gespeichert",
+      "saveFailed": "MCP-Einstellungen konnten nicht gespeichert werden",
+      "unavailable": "MCP-Einstellungen sind nicht verfügbar",
+      "needsConfiguration": "Konfigurieren Sie den OAuth-Ursprung und das Cookie-Geheimnis, bevor Sie die REST-API aktivieren.",
+      "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu.",
+      "logging": "MCP-Anfragen protokollieren",
+      "loggingDescription": "Speichert authentifizierte Anfragen bis zu sieben Tage in einem begrenzten Protokoll."
+    },
+    "mcp": {
+      "title": "MCP",
+      "description": "Verbindet kompatible Agenten über die REST-API mit OAuth und den Rechten jedes Mitglieds.",
+      "status": {
+        "label": "MCP aktivieren",
+        "description": "MCP benötigt die REST-API. Beim Deaktivieren bleibt die REST-API für autorisierte Werkzeuge verfügbar."
+      },
+      "requiresApi": "Aktiviere die REST-API vor dem MCP.",
+      "needsConfiguration": "Konfiguriere Serveradresse und OAuth-Clients vor dem Aktivieren von MCP.",
+      "usesApi": "MCP nutzt Rechte, Limits, Aktivität und Kontosperren der REST-API.",
+      "saved": "MCP-Einstellungen gespeichert",
+      "saveFailed": "MCP-Einstellungen konnten nicht gespeichert werden",
+      "unavailable": "MCP-Einstellungen sind nicht verfügbar",
+      "conflict": "Die Einstellungen wurden geändert. Lade sie vor dem Speichern neu."
+    },
+    "nav": "MCP"
   }
 }

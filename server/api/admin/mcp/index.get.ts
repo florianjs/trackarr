@@ -8,6 +8,7 @@ export default defineEventHandler(async event => {
   const settings = await readMcpSettings();
   return {
     settings, revision: mcpSettingsRevision(settings), configured: !!mcpConfig,
+    endpoint: settings.mcpEnabled ? mcpConfig?.resource ?? null : null,
     restEndpoint: mcpConfig?.restResource ?? null, clients: mcpClientNames(),
   };
 });

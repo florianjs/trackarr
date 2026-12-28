@@ -1,6 +1,7 @@
 {
   "mcp": {
     "docs": {
+      "mcp": "MCP ドキュメント",
       "api": "REST API のドキュメント",
       "clients": "アプリを登録する",
       "cli": "CLI の設定と自動化",
@@ -82,7 +83,9 @@
       "emptyHint": "アプリがアカウントへのアクセスを求めたとき、このサイトで承認するとここに表示されます。",
       "neverUsed": "未使用",
       "period": "接続日 {from}、有効期限 {to}",
-      "description": "REST API のアドレスを確認し、認可済みアプリケーションを管理します。"
+      "description": "REST API のアドレスを確認し、認可済みアプリケーションを管理します。",
+      "title": "AI エージェント",
+      "url": "MCP サーバーアドレス"
     },
     "consent": {
       "restTitle": "アプリケーションを接続",
@@ -104,7 +107,8 @@
       "subtitle": "このアプリケーションがアカウントで読み取りまたは変更できる内容を選んでください。接続の有効期間は最長30日で、いつでも取り消せます。",
       "client": "{name} が {site} のアカウントへのアクセスを求めています。",
       "access": "要求されたアクセス",
-      "announcePasskey": "アプリはあなたの BitTorrent パスキーを取得できます。アプリの接続を解除してもパスキーは有効です。無効にするには、連携ページでパスキーを再設定し、クライアントで該当するトレントを更新してください。"
+      "announcePasskey": "アプリはあなたの BitTorrent パスキーを取得できます。アプリの接続を解除してもパスキーは有効です。無効にするには、連携ページでパスキーを再設定し、クライアントで該当するトレントを更新してください。",
+      "title": "AI エージェントを接続"
     },
     "scopes": {
       "catalog": {
@@ -115,6 +119,9 @@
         "download": {
           "label": "ダウンロードリンクを取得",
           "description": "このサイトにログインしているブラウザでのみ使えるリンクです。"
+        },
+        "comment": {
+          "label": "リリースにコメントする"
         }
       },
       "uploads": {
@@ -125,6 +132,9 @@
         "create": {
           "label": "リリースを投稿する",
           "description": "モデレーションまたは公開のためにトレントを送信します。"
+        },
+        "edit": {
+          "label": "自分のリリースを編集する"
         }
       },
       "import": {
@@ -143,6 +153,85 @@
         "metadata": {
           "label": "インポート用のメタデータを検索する",
           "description": "設定済みのメタデータソースを検索します。"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "ウォッチリストを読む"
+        },
+        "write": {
+          "label": "ウォッチリストを編集する"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "フォーラムを読む"
+        },
+        "topic": {
+          "create": {
+            "label": "トピックを立てる"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "フォーラムで返信する"
+          }
+        },
+        "edit": {
+          "label": "自分の投稿を編集する"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "コンテンツを通報する"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "自分の非公開メッセージを読む"
+        },
+        "send": {
+          "label": "非公開メッセージを送信する"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "チャットを読む"
+        },
+        "write": {
+          "label": "チャットに投稿する"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "自分のプロフィールを読む"
+        },
+        "edit": {
+          "label": "自分のプロフィールを編集する"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "フォーラムを管理する"
+        },
+        "releases": {
+          "label": "リリースを審査する"
+        },
+        "reports": {
+          "label": "通報を処理する"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "フォーラムのカテゴリを管理する"
+        },
+        "tracker": {
+          "read": {
+            "label": "トラッカー設定を読む"
+          },
+          "write": {
+            "label": "トラッカーの文面を編集する"
+          }
         }
       }
     },
@@ -228,7 +317,60 @@
     },
     "groups": {
       "releases": "リリースとウォッチリスト",
-      "import": "インポートツール"
-    }
+      "import": "インポートツール",
+      "community": "フォーラムと通報",
+      "messages": "メッセージとチャット",
+      "account": "マイアカウント",
+      "moderation": "モデレーション",
+      "administration": "管理"
+    },
+    "admin": {
+      "title": "MCP アクセス",
+      "description": "承認済みエージェントが、各メンバー固有の権限で接続できるようにします。",
+      "audience": {
+        "label": "接続できる人",
+        "description": "対象を選ぶまで MCP は無効のままです。",
+        "off": "無効",
+        "staff": "スタッフのみ",
+        "members": "メンバーとスタッフ"
+      },
+      "capabilities": {
+        "label": "利用可能な機能",
+        "description": "メンバーが許可できるのは、ここで有効にした機能だけです。"
+      },
+      "rateLimit": {
+        "label": "MCP リクエスト上限",
+        "description": "この上限はアカウントごとに適用され、すべてのエージェントで共有されます。Torznab の上限とは別です。",
+        "requests": "総リクエスト数",
+        "per": "ごと",
+        "seconds": "秒",
+        "requestsDescription": "同じアカウントの接続で共有する上限です。読み取りと書き込みが含まれます。",
+        "writes": "書き込み操作",
+        "writesDescription": "トラッカーを変更する操作に適用する追加の上限です。"
+      },
+      "saved": "MCP 設定を保存しました",
+      "saveFailed": "MCP 設定を保存できませんでした",
+      "unavailable": "MCP 設定は利用できません",
+      "needsConfiguration": "REST API を有効にする前に、OAuth のオリジンと Cookie シークレットを設定してください。",
+      "conflict": "設定が変更されました。保存する前に再読み込みしてください。",
+      "logging": "MCP リクエストを記録する",
+      "loggingDescription": "認証済みリクエストを最大7日間、件数を制限して記録します。"
+    },
+    "mcp": {
+      "title": "MCP",
+      "description": "各メンバーに設定された OAuth と権限を使い、REST API 経由で対応エージェントを接続します。",
+      "status": {
+        "label": "MCP を有効にする",
+        "description": "MCP には REST API が必要です。無効にしても REST API は承認済みツールに利用可能なままです。"
+      },
+      "requiresApi": "MCP を有効にする前に REST API を有効にしてください。",
+      "needsConfiguration": "MCP を有効にする前にサーバーのアドレスと OAuth クライアントを設定してください。",
+      "usesApi": "MCP は REST API の権限、制限、アクティビティ、アカウントブロックを使用します。",
+      "saved": "MCP 設定を保存しました",
+      "saveFailed": "MCP 設定を保存できませんでした",
+      "unavailable": "MCP 設定は利用できません",
+      "conflict": "設定が変更されています。保存前に再読み込みしてください。"
+    },
+    "nav": "MCP"
   }
 }

@@ -3,6 +3,14 @@ import type { MultiPartData } from 'h3';
 import { MAX_TORRENT_BYTES } from '../../shared/utils/release/crossSeed';
 import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../shared/utils/release/uploadLimits';
 import { publishTorrent } from '../api/torrents/index.post';
+import edit from '../api/torrents/[hash]/index.patch';
+import updateTags from '../api/torrents/[hash]/tags.put';
+import addComment from '../api/torrents/[hash]/comments.post';
+import editComment from '../api/torrents/comments/[id].patch';
+import listWatchlist from '../api/watchlist/index.get';
+import saveWatch from '../api/watchlist/index.post';
+import removeWatch from '../api/watchlist/[id].delete';
+import approve from '../api/mod/torrents/[hash]/approve.post';
 import type { AddRestOperation, RestOperationInvoker } from './operations';
 
 const hash = z
@@ -10,6 +18,10 @@ const hash = z
   .regex(/^[a-fA-F0-9]{40}$/)
   .transform((value) => value.toLowerCase());
 const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+const page = z.number().int().min(1).max(100).default(1);
+const limit = z.number().int().min(1).max(25).default(10);
+const replacementTags = z.array(z.uuid()).max(10);
 
 function publicValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(publicValue);
@@ -84,4 +96,60 @@ export function appendReleaseOperations(
         return publicValue(await invoke(event => publishTorrent(event, parts), { method: 'POST', seedImport }));
       },
     });
+  if (hasScope('uploads.edit')) {
+    const editSchema = z.strictObject({
+      infoHash: hash, name: z.string().trim().min(1).max(255).optional(),
+      description: z.string().max(50_000).nullable().optional(),
+      categoryId: z.union([z.uuid(), z.literal('')]).nullable().optional(),
+      imdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
+      tmdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
+      tvdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
+    });
+    add('edit_my_release', {
+      description: 'Edit a release owned by the authenticated account.', inputSchema: editSchema, annotations: write,
+      run: async ({ infoHash, ...body }) => publicValue(await invoke(edit, { method: 'PATCH', params: { hash: infoHash }, body })),
+    });
+    add('set_my_release_tags', {
+      description: 'Replace tags of a release owned by the authenticated account.', inputSchema: z.strictObject({ infoHash: hash, tagIds: replacementTags }), annotations: write,
+      run: async ({ infoHash, tagIds }) => publicValue(await invoke(updateTags, { method: 'PUT', params: { hash: infoHash }, body: { tagIds } })),
+    });
+  }
+  if (hasScope('catalog.comment')) {
+    add('comment_on_release', {
+      description: 'Post one comment on a visible release.', inputSchema: z.strictObject({ infoHash: hash, content: z.string().trim().min(1).max(50_000), replyTo: z.uuid().nullable().optional() }), annotations: write,
+      run: async ({ infoHash, ...body }) => publicValue(await invoke(addComment, { method: 'POST', params: { hash: infoHash }, body })),
+    });
+    add('edit_my_release_comment', {
+      description: 'Edit a release comment written by the authenticated account.', inputSchema: z.strictObject({ commentId: z.uuid(), content: z.string().trim().min(1).max(50_000) }), annotations: write,
+      run: async ({ commentId, content }) => publicValue(await invoke(editComment, { method: 'PATCH', params: { id: commentId }, body: { content } })),
+    });
+  }
+  if (hasScope('watchlist.read')) add('get_watchlist', {
+    description: 'Read the authenticated account watchlist.', inputSchema: z.strictObject({ page, limit, onlyNew: z.boolean().default(false) }), annotations: read,
+    run: async ({ page, limit, onlyNew }) => publicValue(await invoke(listWatchlist, { method: 'GET', query: { type: 'torrent', page: String(page), limit: String(limit), onlyNew: onlyNew ? '1' : '0' } })),
+  });
+  if (hasScope('watchlist.write')) {
+    add('save_release', {
+      description: 'Save a visible release to the watchlist.', inputSchema: z.strictObject({ infoHash: hash }), annotations: { ...write, idempotentHint: true },
+      run: async ({ infoHash }) => publicValue(await invoke(saveWatch, { method: 'POST', body: { targetType: 'torrent', targetId: infoHash } })),
+    });
+    add('remove_saved_release', {
+      description: 'Remove one release from the watchlist.', inputSchema: z.strictObject({ watchlistEntryId: z.uuid() }), annotations: { ...write, idempotentHint: true },
+      run: async ({ watchlistEntryId }) => publicValue(await invoke(removeWatch, { method: 'DELETE', params: { id: watchlistEntryId } })),
+    });
+  }
+  if (hasScope('moderation.releases')) {
+    add('approve_release', {
+      description: 'Approve a pending release.', inputSchema: z.strictObject({ infoHash: hash }), annotations: { ...write, destructiveHint: true },
+      run: async ({ infoHash }) => publicValue(await invoke(approve, { method: 'POST', params: { hash: infoHash }, staffScope: 'moderation.releases' })),
+    });
+    add('edit_release_as_moderator', {
+      description: 'Edit a release as a moderator.', inputSchema: z.strictObject({
+        infoHash: hash, name: z.string().trim().min(1).max(255).optional(), description: z.string().max(50_000).nullable().optional(),
+        categoryId: z.union([z.uuid(), z.literal('')]).nullable().optional(), imdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
+        tmdbId: z.union([z.string().max(200), z.number()]).nullable().optional(), tvdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
+      }), annotations: { ...write, destructiveHint: true },
+      run: async ({ infoHash, ...body }) => publicValue(await invoke(edit, { method: 'PATCH', params: { hash: infoHash }, body, staffScope: 'moderation.releases' })),
+    });
+  }
 }

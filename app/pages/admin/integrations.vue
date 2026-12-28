@@ -1,5 +1,6 @@
 <template>
   <AdminApiRest v-if="selected === 'api'" />
+  <AdminMcp v-else-if="selected === 'mcp'" />
   <AdminEnrichment v-else />
 </template>
 

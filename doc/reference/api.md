@@ -1,6 +1,6 @@
 # API Reference
 
-Trackarr exposes several API endpoints for tracker operations and frontend interactions.
+Trackarr exposes several API endpoints for tracker operations and frontend interactions. For integrations, see [REST API v1](./rest-v1.md), [Torznab](../integrations/torznab.md) and [MCP](../integrations/mcp.md).
 
 ## Tracker Endpoints
 

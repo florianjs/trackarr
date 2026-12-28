@@ -4,12 +4,15 @@
       <h2 id="connected-apps" class="flex items-center gap-2 text-base font-semibold text-text-primary">
         <Icon name="ph:plugs-connected" />{{ t('mcp.member.connectionsTitle') }}
       </h2>
-      <span v-if="data?.restUrl" class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+      <span v-if="data?.restUrl || data?.url" class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
         <a :href="REST_API_DOCS" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:underline">
           <Icon name="ph:book-open" aria-hidden="true" />{{ t('mcp.docs.api') }}
         </a>
         <a :href="UPLOAD_CLI_DOCS" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:underline">
           <Icon name="ph:terminal-window" aria-hidden="true" />{{ t('mcp.docs.cli') }}
+        </a>
+        <a v-if="data?.url" :href="MCP_DOCS" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:underline">
+          <Icon name="ph:robot" aria-hidden="true" />{{ t('mcp.docs.mcp') }}
         </a>
       </span>
     </div>
@@ -19,7 +22,10 @@
         <li v-for="connection in data.connections" :key="connection.id" class="app">
           <McpAppMark :name="connection.clientName" />
           <div class="min-w-0 flex-1">
-            <p class="break-words text-sm font-semibold text-text-primary">{{ connection.clientName }}</p>
+            <p class="break-words text-sm font-semibold text-text-primary">
+              {{ connection.clientName }}
+              <span class="ms-1 text-xs font-normal text-text-muted">{{ t(connection.surface === 'mcp' ? 'mcp.mcp.title' : 'mcp.api.title') }}</span>
+            </p>
             <p class="mt-0.5 text-xs text-text-secondary">
               {{ connection.lastUsedAt ? t('mcp.member.lastUsed', { date: formatAge(connection.lastUsedAt) }) : t('mcp.member.neverUsed') }}
             </p>
@@ -38,15 +44,22 @@
         <Icon name="ph:plugs" class="mt-0.5 shrink-0 text-2xl text-text-muted" aria-hidden="true" />
         <div>
           <p class="text-sm font-medium text-text-primary">{{ t('mcp.member.empty') }}</p>
-          <p class="mt-1 max-w-prose text-sm text-text-secondary">{{ t(data.restUrl ? 'mcp.member.emptyHint' : 'mcp.member.unavailable') }}</p>
+          <p class="mt-1 max-w-prose text-sm text-text-secondary">{{ t(data.restUrl || data.url ? 'mcp.member.emptyHint' : 'mcp.member.unavailable') }}</p>
         </div>
       </div>
-      <p v-if="data.connections.length && !data.restUrl" class="border-t border-border px-5 py-3 text-sm text-warning">{{ t('mcp.member.unavailable') }}</p>
+      <p v-if="data.connections.length && !data.restUrl && !data.url" class="border-t border-border px-5 py-3 text-sm text-warning">{{ t('mcp.member.unavailable') }}</p>
       <div v-if="data.restUrl" class="address">
         <label for="integration-endpoint-rest" class="text-xs text-text-secondary">{{ t('mcp.member.restUrl') }}</label>
         <input id="integration-endpoint-rest" :value="data.restUrl" readonly dir="ltr" class="min-w-0 flex-1 bg-transparent font-mono text-xs text-text-primary" />
-        <button type="button" class="tap btn-ghost rounded p-2" :aria-label="t(copied ? 'integrations.copied' : 'integrations.copy')" @click="copyUrl(data.restUrl)">
-          <Icon :name="copied ? 'ph:check' : 'ph:copy'" class="block" />
+        <button type="button" class="tap btn-ghost rounded p-2" :aria-label="t(copied === 'rest' ? 'integrations.copied' : 'integrations.copy')" @click="copyUrl(data.restUrl, 'rest')">
+          <Icon :name="copied === 'rest' ? 'ph:check' : 'ph:copy'" class="block" />
+        </button>
+      </div>
+      <div v-if="data.url" class="address">
+        <label for="integration-endpoint-mcp" class="text-xs text-text-secondary">{{ t('mcp.member.url') }}</label>
+        <input id="integration-endpoint-mcp" :value="data.url" readonly dir="ltr" class="min-w-0 flex-1 bg-transparent font-mono text-xs text-text-primary" />
+        <button type="button" class="tap btn-ghost rounded p-2" :aria-label="t(copied === 'mcp' ? 'integrations.copied' : 'integrations.copy')" @click="copyUrl(data.url, 'mcp')">
+          <Icon :name="copied === 'mcp' ? 'ph:check' : 'ph:copy'" class="block" />
         </button>
       </div>
     </template>
@@ -56,18 +69,18 @@
 </template>
 
 <script setup lang="ts">
-import { REST_API_DOCS, UPLOAD_CLI_DOCS } from '~~/shared/utils/integrationDocs';
+import { MCP_DOCS, REST_API_DOCS, UPLOAD_CLI_DOCS } from '~~/shared/utils/integrationDocs';
 import { formatAge } from '~/utils/format';
 import { useNotificationStore } from '~/stores/notifications';
 import type { McpScope } from '~~/shared/utils/mcp';
 
-type Connection = { id: string; clientName: string; scopes: McpScope[]; createdAt: string; lastUsedAt: string | null; expiresAt: string };
-type Connections = { restUrl: string | null; connections: Connection[] };
+type Connection = { id: string; clientName: string; surface: 'rest' | 'mcp'; scopes: McpScope[]; createdAt: string; lastUsedAt: string | null; expiresAt: string };
+type Connections = { restUrl: string | null; url?: string | null; connections: Connection[] };
 
 const { t, locale } = useI18n();
 const notifications = useNotificationStore();
 const { data, error, refresh } = await useFetch<Connections>('/api/mcp/connections', { server: false });
-const copied = ref(false);
+const copied = ref<'rest' | 'mcp' | null>(null);
 let copyTimer: ReturnType<typeof setTimeout>;
 onBeforeUnmount(() => clearTimeout(copyTimer));
 const revoking = ref<string | null>(null);
@@ -75,12 +88,12 @@ const revoking = ref<string | null>(null);
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(value));
 }
-async function copyUrl(url: string) {
+async function copyUrl(url: string, surface: 'rest' | 'mcp') {
   try {
     await navigator.clipboard.writeText(url);
-    copied.value = true;
+    copied.value = surface;
     clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => { copied.value = false; }, 2000);
+    copyTimer = setTimeout(() => { copied.value = null; }, 2000);
   } catch {
     notifications.error(t('integrations.copyFailed'));
   }

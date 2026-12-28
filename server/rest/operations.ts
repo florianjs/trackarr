@@ -3,6 +3,9 @@ import { getMcpRelease, listMcpUploads, searchMcpCatalog } from '../utils/mcpCat
 import type { RestOperationInvoker } from './invoke';
 export type { RestOperationInvoker } from './invoke';
 import { appendReleaseOperations } from './releaseOperations';
+import { appendForumOperations } from './forumOperations';
+import { appendMemberOperations } from './memberOperations';
+import { appendStaffOperations } from './staffOperations';
 import { appendImportOperations } from './importOperations';
 import type { ApiSurface } from '../mcp/access';
 
@@ -98,6 +101,9 @@ export function createRestOperations(
   });
 
   appendReleaseOperations(add, hasScope, invoke);
+  appendForumOperations(add, hasScope, invoke);
+  appendMemberOperations(add, hasScope, invoke, userId);
+  appendStaffOperations(add, hasScope, invoke);
   if (surface === 'rest') appendImportOperations(add, hasScope, invoke, origin);
   return operations;
 }

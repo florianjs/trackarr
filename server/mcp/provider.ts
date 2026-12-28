@@ -170,11 +170,14 @@ export function getMcpProvider() {
       },
       resourceIndicators: {
         enabled: true,
-        defaultResource: () => config.restResource,
+        defaultResource: () => config.resource,
         useGrantedResource: () => true,
-        getResourceServerInfo: async (_ctx, resource) => {
+        getResourceServerInfo: async (ctx, resource) => {
+          const clientId = (ctx as { oidc?: { client?: { clientId?: string } } }).oidc?.client?.clientId;
+          if (clientId === CLI_IMPORT_CLIENT_ID && resource !== config.restResource) throw new errors.InvalidTarget();
           const settings = await readMcpSettings(queryExecutor());
-          if (!settings.apiEnabled || resource !== config.restResource) throw new errors.InvalidTarget();
+          if (!settings.apiEnabled || (resource !== config.restResource &&
+              (resource !== config.resource || !settings.mcpEnabled))) throw new errors.InvalidTarget();
           return { scope: MCP_SCOPES.join(' '), audience: resource, accessTokenFormat: 'opaque' };
         },
       },

@@ -64,7 +64,10 @@
             <td class="lead font-medium">{{ operationName(log) }}</td>
             <td :data-label="t('mcp.activity.result')"><span class="inline-flex items-center gap-1.5" :class="outcomes[log.outcome].tone"><Icon :name="outcomes[log.outcome].icon" />{{ t('mcp.activity.outcome.' + log.outcome) }}</span></td>
             <td :data-label="t('common.user')">{{ log.username ?? '-' }}</td>
-            <td :data-label="t('mcp.activity.client')">{{ clientName(log.clientId) }}</td>
+            <td :data-label="t('mcp.activity.client')">
+              {{ clientName(log.clientId) }}
+              <span class="text-xs text-text-muted">{{ t(log.surface === 'mcp' ? 'mcp.mcp.title' : 'mcp.api.title') }}</span>
+            </td>
             <td :data-label="t('mcp.activity.duration')">{{ number.format(log.durationMs) }} ms</td>
             <td :data-label="t('mcp.activity.date')" :title="formatDate(log.at)">{{ formatAge(log.at) }}</td>
           </tr>
@@ -89,7 +92,7 @@ type Stat = 'total' | 'reads' | 'writes' | 'errors' | 'limited' | 'avgMs' | 'acc
 type Activity = {
   stats: Record<Stat, number> | null;
   accounts: Account[];
-  logs: { at: string; username: string | null; clientId: string; tool?: string; surface?: 'rest'; kind?: 'read' | 'write' | 'other'; durationMs: number; outcome: 'ok' | 'error' | 'limited' }[];
+  logs: { at: string; username: string | null; clientId: string; tool?: string; surface?: 'rest' | 'mcp'; kind?: 'read' | 'write' | 'other'; durationMs: number; outcome: 'ok' | 'error' | 'limited' }[];
 };
 const props = defineProps<{ panel: 'config' | 'accounts' | 'logs'; clients?: { id: string; name: string }[] }>();
 const { t, locale } = useI18n();

@@ -6,6 +6,7 @@ Trackarr’s versioned REST API lets an application perform selected actions on 
 | --- | --- |
 | An application or script that acts for a member | [REST API v1](../reference/rest-v1.md) with an OAuth connection |
 | An indexer connection for Prowlarr or the *arr apps | [Torznab](./torznab.md) |
+| An agent connected to Trackarr | [MCP](./mcp.md) using the same account quotas |
 | Uploads, cross-seed or import automation from a terminal | [Upload CLI with OAuth](./rest-cli.md) |
 | An existing importer using a member key | [Legacy import API](#keep-existing-import-scripts) |
 

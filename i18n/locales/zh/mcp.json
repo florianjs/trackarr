@@ -1,6 +1,7 @@
 {
   "mcp": {
     "docs": {
+      "mcp": "MCP 文档",
       "api": "REST API 文档",
       "clients": "注册应用",
       "cli": "配置和自动化 CLI",
@@ -82,7 +83,9 @@
       "emptyHint": "当应用请求访问你的账户时，你在本站批准后，它就会显示在这里。",
       "neverUsed": "从未使用",
       "period": "连接于 {from}，{to} 到期",
-      "description": "查看 REST API 地址并管理已授权的应用。"
+      "description": "查看 REST API 地址并管理已授权的应用。",
+      "title": "AI 代理",
+      "url": "MCP 服务器地址"
     },
     "consent": {
       "restTitle": "连接应用",
@@ -104,7 +107,8 @@
       "subtitle": "选择此应用可读取或修改你账户中的哪些内容。此连接最长有效 30 天，你可以随时撤销。",
       "client": "{name} 请求访问你在 {site} 上的账户。",
       "access": "请求的访问权限",
-      "announcePasskey": "应用可获取你的个人 BitTorrent 密钥。断开应用后，密钥仍然有效。如需使其作废，请在「集成」中重置密钥并在客户端更新受影响的种子。"
+      "announcePasskey": "应用可获取你的个人 BitTorrent 密钥。断开应用后，密钥仍然有效。如需使其作废，请在「集成」中重置密钥并在客户端更新受影响的种子。",
+      "title": "连接 AI 代理"
     },
     "scopes": {
       "catalog": {
@@ -115,6 +119,9 @@
         "download": {
           "label": "获取下载链接",
           "description": "这些链接仅在已登录本站的浏览器中有效。"
+        },
+        "comment": {
+          "label": "评论资源"
         }
       },
       "uploads": {
@@ -125,6 +132,9 @@
         "create": {
           "label": "发布资源",
           "description": "上传种子以供审核或发布。"
+        },
+        "edit": {
+          "label": "编辑我发布的资源"
         }
       },
       "import": {
@@ -143,6 +153,85 @@
         "metadata": {
           "label": "搜索导入所需的元数据",
           "description": "搜索已配置的元数据来源。"
+        }
+      },
+      "watchlist": {
+        "read": {
+          "label": "查看我的关注列表"
+        },
+        "write": {
+          "label": "编辑我的关注列表"
+        }
+      },
+      "forum": {
+        "read": {
+          "label": "阅读论坛"
+        },
+        "topic": {
+          "create": {
+            "label": "发布论坛主题"
+          }
+        },
+        "reply": {
+          "create": {
+            "label": "回复论坛主题"
+          }
+        },
+        "edit": {
+          "label": "编辑我在论坛的帖子"
+        }
+      },
+      "community": {
+        "report": {
+          "label": "举报内容"
+        }
+      },
+      "messages": {
+        "read": {
+          "label": "查看我的私信"
+        },
+        "send": {
+          "label": "发送私信"
+        }
+      },
+      "shoutbox": {
+        "read": {
+          "label": "查看聊天室"
+        },
+        "write": {
+          "label": "在聊天室发言"
+        }
+      },
+      "account": {
+        "read": {
+          "label": "查看我的资料"
+        },
+        "edit": {
+          "label": "编辑我的资料"
+        }
+      },
+      "moderation": {
+        "forum": {
+          "label": "管理论坛内容"
+        },
+        "releases": {
+          "label": "审核资源"
+        },
+        "reports": {
+          "label": "处理举报"
+        }
+      },
+      "admin": {
+        "forum": {
+          "label": "管理论坛分类"
+        },
+        "tracker": {
+          "read": {
+            "label": "查看站点设置"
+          },
+          "write": {
+            "label": "编辑站点文案"
+          }
         }
       }
     },
@@ -228,7 +317,60 @@
     },
     "groups": {
       "releases": "资源和关注列表",
-      "import": "导入工具"
-    }
+      "import": "导入工具",
+      "community": "论坛和举报",
+      "messages": "私信和聊天室",
+      "account": "我的账户",
+      "moderation": "审核",
+      "administration": "管理"
+    },
+    "admin": {
+      "title": "MCP 访问",
+      "description": "允许已批准的代理使用每位成员自己的权限进行连接。",
+      "audience": {
+        "label": "可连接的对象",
+        "description": "选择访问对象前，MCP 保持禁用。",
+        "off": "已禁用",
+        "staff": "仅团队",
+        "members": "成员和团队"
+      },
+      "capabilities": {
+        "label": "可用功能",
+        "description": "成员只能授权此处已启用的功能。"
+      },
+      "rateLimit": {
+        "label": "MCP 请求限制",
+        "description": "同一账户的所有智能体共享此限额。此限额独立于 Torznab。",
+        "requests": "请求总数",
+        "per": "每",
+        "seconds": "秒",
+        "requestsDescription": "同一账户的所有连接共享此限额，包括读取和写入。",
+        "writes": "写入操作",
+        "writesDescription": "用于修改站点的操作还受此限额约束。"
+      },
+      "saved": "MCP 设置已保存",
+      "saveFailed": "无法保存 MCP 设置",
+      "unavailable": "MCP 设置不可用",
+      "needsConfiguration": "启用 REST API 前，请配置 OAuth 来源地址和 Cookie 密钥。",
+      "conflict": "设置已更改。请重新加载后再保存。",
+      "logging": "记录 MCP 请求",
+      "loggingDescription": "身份验证后的请求最多保留七天，日志条数有限。"
+    },
+    "mcp": {
+      "title": "MCP",
+      "description": "通过 REST API，使用 OAuth 和为每位成员配置的权限连接兼容的代理。",
+      "status": {
+        "label": "启用 MCP",
+        "description": "MCP 需要 REST API。停用 MCP 后，REST API 仍可供已授权工具使用。"
+      },
+      "requiresApi": "启用 MCP 前请先启用 REST API。",
+      "needsConfiguration": "启用 MCP 前请配置服务器地址和 OAuth 客户端。",
+      "usesApi": "MCP 使用 REST API 的权限、限额、活动记录和账户封锁。",
+      "saved": "MCP 设置已保存",
+      "saveFailed": "无法保存 MCP 设置",
+      "unavailable": "MCP 设置不可用",
+      "conflict": "设置已变更。请在保存前重新加载。"
+    },
+    "nav": "MCP"
   }
 }
