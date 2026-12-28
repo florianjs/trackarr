@@ -123,21 +123,26 @@
           "description": "包括仍在等待审核的资源。"
         },
         "create": {
-          "label": "发布资源"
+          "label": "发布资源",
+          "description": "上传种子以供审核或发布。"
         }
       },
       "import": {
         "prepare": {
-          "label": "读取导入设置"
+          "label": "读取导入设置",
+          "description": "读取分类、标签和站点公告地址。"
         },
         "match": {
-          "label": "比较种子以进行交叉做种"
+          "label": "比较种子以进行交叉做种",
+          "description": "匹配完全相同的种子哈希和兼容文件。"
         },
         "download": {
-          "label": "下载个性化的 .torrent 文件"
+          "label": "下载个性化的 .torrent 文件",
+          "description": "获取用于客户端的 passkey 和种子文件。"
         },
         "metadata": {
-          "label": "搜索导入所需的元数据"
+          "label": "搜索导入所需的元数据",
+          "description": "搜索已配置的元数据来源。"
         }
       }
     },

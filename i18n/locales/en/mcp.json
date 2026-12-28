@@ -123,21 +123,26 @@
           "description": "Including releases still waiting for approval."
         },
         "create": {
-          "label": "Publish a release"
+          "label": "Publish a release",
+          "description": "Upload a torrent for moderation or publication."
         }
       },
       "import": {
         "prepare": {
-          "label": "Read import settings"
+          "label": "Read import settings",
+          "description": "Read categories, tags and the tracker announce URL."
         },
         "match": {
-          "label": "Compare torrents for cross-seed"
+          "label": "Compare torrents for cross-seed",
+          "description": "Match exact torrent hashes and compatible files."
         },
         "download": {
-          "label": "Download personalized .torrent files"
+          "label": "Download personalized .torrent files",
+          "description": "Get your passkey and torrent files for a client."
         },
         "metadata": {
-          "label": "Search metadata for imports"
+          "label": "Search metadata for imports",
+          "description": "Search configured metadata sources for an import."
         }
       }
     },

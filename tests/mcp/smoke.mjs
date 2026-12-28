@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import bencode from 'bencode';
 import postgres from 'postgres';
 import sharp from 'sharp';
@@ -160,6 +161,9 @@ async function checkRestPolicyRollback(databaseUrl, admin) {
   assert.equal(new URL(databaseUrl).hostname, '127.0.0.1');
   const control = postgres(databaseUrl, { max: 1 });
   try {
+    const policy = await readFile(new URL('../../scripts/db-legacy-import-policy.sql', import.meta.url), 'utf8');
+    const [guard] = await control.unsafe(policy);
+    assert.equal(guard.legacy_imports_enabled, false);
     const [row] = await control`select value from settings where key = 'mcp_settings'`;
     const previous = JSON.parse(row.value);
     assert.deepEqual(previous, {

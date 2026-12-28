@@ -174,6 +174,10 @@ async function discover(base: string): Promise<OAuthEndpoints> {
 /** The stable profile pointer, kept for compatibility with existing CLI files. */
 function connectionPath(key: string) { return join(configDirectory(), `oauth-${key}.json`); }
 
+function connectionProfileGenerationPath(key: string, generation: number) {
+  return join(configDirectory(), `oauth-${key}.${generation}.profile.json`);
+}
+
 function connectionStatePath(key: string, connectionId: string) {
   return join(configDirectory(), `oauth-${key}-${connectionId}.json`);
 }
@@ -211,6 +215,34 @@ async function readStoredJson(path: string) {
   return JSON.parse(await readFile(path, 'utf8')) as unknown;
 }
 
+async function connectionProfileGenerationPaths(key: string) {
+  const prefix = `oauth-${key}.`;
+  const names = await readdir(configDirectory()).catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [] as string[];
+    throw error;
+  });
+  return names.flatMap(name => {
+    const suffix = name.startsWith(prefix) ? name.slice(prefix.length) : '';
+    if (!/^\d+\.profile\.json$/.test(suffix)) return [];
+    const generation = Number(suffix.slice(0, -'.profile.json'.length));
+    if (!Number.isSafeInteger(generation) || generation < 1) return [];
+    return [{ generation, path: join(configDirectory(), name) }];
+  }).sort((left, right) => right.generation - left.generation);
+}
+
+async function readActiveProfile(key: string) {
+  return readVersionedJson(() => connectionProfileGenerationPaths(key), connectionPath(key));
+}
+
+async function pruneOlderProfilePointers(key: string, generation: number) {
+  const versions = await connectionProfileGenerationPaths(key);
+  await Promise.all(versions.filter(version => version.generation < generation).map(version =>
+    unlink(version.path).catch(error => {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    })
+  ));
+}
+
 async function connectionStateGenerationPaths(key: string, connectionId: string) {
   const prefix = `oauth-${key}-${connectionId}.`;
   const names = await readdir(configDirectory()).catch(error => {
@@ -226,16 +258,20 @@ async function connectionStateGenerationPaths(key: string, connectionId: string)
   }).sort((left, right) => right.generation - left.generation);
 }
 
-async function readConnectionState(key: string, connectionId: string) {
-  const [version] = await connectionStateGenerationPaths(key, connectionId);
+async function readVersionedJson(versions: () => Promise<{ generation: number; path: string }[]>, legacyPath: string) {
+  const [version] = await versions();
   try {
-    return await readStoredJson(version?.path ?? connectionStatePath(key, connectionId));
+    return await readStoredJson(version?.path ?? legacyPath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    const [replacement] = await connectionStateGenerationPaths(key, connectionId);
+    const [replacement] = await versions();
     if (!replacement || version && replacement.generation < version.generation) throw error;
     return readStoredJson(replacement.path);
   }
+}
+
+function readConnectionState(key: string, connectionId: string) {
+  return readVersionedJson(() => connectionStateGenerationPaths(key, connectionId), connectionStatePath(key, connectionId));
 }
 
 async function pruneOlderConnectionStates(key: string, connectionId: string, generation: number) {
@@ -259,7 +295,7 @@ async function isRevoked(key: string, connectionId: string) {
 
 async function activeConnectionId(key: string, origin: string) {
   try {
-    const profile = await readStoredJson(connectionPath(key));
+    const profile = await readActiveProfile(key);
     if (validStored(profile, origin)) return profile.connectionId;
     if (validProfile(profile)) return profile.connectionId;
     throw new Error();
@@ -271,7 +307,7 @@ async function activeConnectionId(key: string, origin: string) {
 
 async function profileUsesInlineState(key: string, origin: string) {
   try {
-    return validStored(await readStoredJson(connectionPath(key)), origin);
+    return validStored(await readActiveProfile(key), origin);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
     throw cliError('saved OAuth connection cannot be read');
@@ -280,7 +316,7 @@ async function profileUsesInlineState(key: string, origin: string) {
 
 async function loadConnection(key: string, origin: string): Promise<StoredConnection | undefined> {
   try {
-    const profile = await readStoredJson(connectionPath(key));
+    const profile = await readActiveProfile(key);
     if (validStored(profile, origin)) return profile;
     if (!validProfile(profile) || await isRevoked(key, profile.connectionId)) return undefined;
     const connection = await readConnectionState(key, profile.connectionId);
@@ -294,7 +330,7 @@ async function loadConnection(key: string, origin: string): Promise<StoredConnec
 
 async function loadConnectionForLogout(key: string, origin: string): Promise<StoredConnection | undefined> {
   try {
-    const profile = await readStoredJson(connectionPath(key));
+    const profile = await readActiveProfile(key);
     if (validStored(profile, origin)) return profile;
     if (!validProfile(profile)) throw new Error();
     const connection = await readConnectionState(key, profile.connectionId);
@@ -317,20 +353,23 @@ async function writeJson(path: string, value: unknown) {
   }
 }
 
-async function saveConnectionState(key: string, connection: StoredConnection, lock?: RefreshLock) {
+async function saveConnectionState(key: string, connection: StoredConnection, lock: RefreshLock) {
   if (!connection.connectionId) throw cliError('saved OAuth connection is missing its identifier');
   const legacyPath = connectionStatePath(key, connection.connectionId);
-  if (!lock) return writeJson(legacyPath, connection);
   await writeJson(connectionStateGenerationPath(key, connection.connectionId, lock.generation), connection);
   await unlink(legacyPath).catch(error => {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   });
 }
 
-async function activateConnection(key: string, connection: StoredConnection) {
+async function activateConnection(key: string, connection: StoredConnection, lock: RefreshLock) {
   if (!connection.connectionId) throw cliError('saved OAuth connection is missing its identifier');
-  await saveConnectionState(key, connection);
-  await writeJson(connectionPath(key), { connectionId: connection.connectionId });
+  await saveConnectionState(key, connection, lock);
+  await writeJson(connectionProfileGenerationPath(key, lock.generation), { connectionId: connection.connectionId });
+  await unlink(connectionPath(key)).catch(error => {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  });
+  await pruneOlderProfilePointers(key, lock.generation);
 }
 
 async function revokeConnectionState(key: string, connectionId: string) {
@@ -358,6 +397,17 @@ async function cleanupConnectionFiles(key: string, connectionId: string | undefi
     discardConnectionState(key, connectionId),
     unlink(revokedConnectionPath(key, connectionId)).catch(() => {}),
   ]);
+}
+
+export async function hasCliProfile(base: string, profile: string) {
+  const key = connectionKey(normalOrigin(base), profileName(profile));
+  try {
+    await readActiveProfile(key);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw cliError('saved OAuth connection cannot be read');
+  }
 }
 
 function validStored(value: unknown, origin: string): value is StoredConnection {
@@ -589,7 +639,7 @@ async function identifiedConnection(key: string, origin: string) {
     }
     const identified = { ...current, connectionId: current.connectionId ?? randomUUID() };
     await lock.assertOwned();
-    await activateConnection(key, identified);
+    await activateConnection(key, identified, lock);
     return identified;
   } finally {
     await lock.release();
@@ -688,7 +738,11 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
     const previous = await loadConnection(key, endpoints.origin);
     await lock.assertOwned();
     const connection = { ...token, connectionId: randomUUID() };
-    await activateConnection(key, connection);
+    await activateConnection(key, connection, lock);
+    if (await activeConnectionId(key, endpoints.origin) !== connection.connectionId) {
+      await discardReplacedRefresh(endpoints, key, connection.connectionId, { refresh_token: connection.refreshToken });
+      throw changedConnection();
+    }
     await cleanupConnectionFiles(key, replacedConnectionId ?? previous?.connectionId);
     if (previous?.refreshToken && endpoints.revocationEndpoint) {
       await requestToken(endpoints.revocationEndpoint, {
@@ -816,7 +870,7 @@ export async function logoutCli(base: string, profile: string) {
     if (!saved.connectionId || await profileUsesInlineState(key, origin)) {
       saved = { ...saved, connectionId: saved.connectionId ?? randomUUID() };
       await lock.assertOwned();
-      await activateConnection(key, saved);
+      await activateConnection(key, saved, lock);
     }
     await lock.assertOwned();
     await revokeConnectionState(key, saved.connectionId);
@@ -839,6 +893,7 @@ export async function logoutCli(base: string, profile: string) {
 }
 
 export const __oauth = {
-  normalOrigin, connectionKey, connectionStatePath, connectionStateGenerationPath,
+  normalOrigin, connectionKey, connectionPath, connectionProfileGenerationPath,
+  connectionStatePath, connectionStateGenerationPath,
   configDirectory, safeDeviceAuthorization, validateToken,
 };

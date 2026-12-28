@@ -123,21 +123,26 @@
           "description": "Comprese le release ancora in attesa di approvazione."
         },
         "create": {
-          "label": "Pubblicare una release"
+          "label": "Pubblicare una release",
+          "description": "Caricare un torrent per moderazione o pubblicazione."
         }
       },
       "import": {
         "prepare": {
-          "label": "Leggi le impostazioni di importazione"
+          "label": "Leggi le impostazioni di importazione",
+          "description": "Leggere categorie, tag e URL di annuncio del tracker."
         },
         "match": {
-          "label": "Confrontare i torrent per il cross-seed"
+          "label": "Confrontare i torrent per il cross-seed",
+          "description": "Confrontare hash esatti e file compatibili."
         },
         "download": {
-          "label": "Scaricare file .torrent personalizzati"
+          "label": "Scaricare file .torrent personalizzati",
+          "description": "Ottenere passkey e file torrent per un client."
         },
         "metadata": {
-          "label": "Cercare metadati per l’importazione"
+          "label": "Cercare metadati per l’importazione",
+          "description": "Cercare nelle fonti di metadati configurate."
         }
       }
     },

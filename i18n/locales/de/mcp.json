@@ -123,21 +123,26 @@
           "description": "Auch Releases, die noch auf Freigabe warten."
         },
         "create": {
-          "label": "Release veröffentlichen"
+          "label": "Release veröffentlichen",
+          "description": "Einen Torrent zur Moderation oder Veröffentlichung hochladen."
         }
       },
       "import": {
         "prepare": {
-          "label": "Importeinstellungen lesen"
+          "label": "Importeinstellungen lesen",
+          "description": "Kategorien, Tags und die Announce-URL des Trackers lesen."
         },
         "match": {
-          "label": "Torrents für Cross-Seeding vergleichen"
+          "label": "Torrents für Cross-Seeding vergleichen",
+          "description": "Exakte Torrent-Hashes und kompatible Dateien abgleichen."
         },
         "download": {
-          "label": "Personalisierte .torrent-Dateien herunterladen"
+          "label": "Personalisierte .torrent-Dateien herunterladen",
+          "description": "Passkey und Torrent-Dateien für einen Client abrufen."
         },
         "metadata": {
-          "label": "Metadaten für den Import suchen"
+          "label": "Metadaten für den Import suchen",
+          "description": "Konfigurierte Metadatenquellen für einen Import durchsuchen."
         }
       }
     },

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, unlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loginCli, logoutCli, openCliSession } from '../tools/upload-cli/oauth';
+import { hasCliProfile, loginCli, logoutCli, openCliSession } from '../tools/upload-cli/oauth';
 import { sameTrackerOrigin } from '../tools/upload-cli/connection';
 
 const origin = 'https://tracker.example';
@@ -47,7 +47,13 @@ async function writeActiveConnection(profile: string, connection: Record<string,
 async function readActiveConnection(profile: string) {
   const { __oauth } = await import('../tools/upload-cli/oauth');
   const key = __oauth.connectionKey(origin, profile);
-  const pointer = JSON.parse(await readFile(join(directory!, `oauth-${key}.json`), 'utf8'));
+  const pointers = (await readdir(directory!))
+    .map(name => ({ name, match: new RegExp(`^oauth-${key}\\.(\\d+)\\.profile\\.json$`).exec(name) }))
+    .filter((entry): entry is { name: string; match: RegExpExecArray } => Boolean(entry.match))
+    .sort((left, right) => Number(right.match[1]) - Number(left.match[1]));
+  const pointer = JSON.parse(await readFile(pointers[0]
+    ? join(directory!, pointers[0].name)
+    : join(directory!, `oauth-${key}.json`), 'utf8'));
   const states = (await readdir(directory!))
     .map(name => ({ name, match: new RegExp(`^oauth-${key}-${pointer.connectionId}\\.(\\d+)\\.json$`).exec(name) }))
     .filter((entry): entry is { name: string; match: RegExpExecArray } => Boolean(entry.match))
@@ -56,6 +62,18 @@ async function readActiveConnection(profile: string) {
     ? join(directory!, states[0].name)
     : __oauth.connectionStatePath(key, pointer.connectionId);
   return JSON.parse(await readFile(path, 'utf8'));
+}
+
+async function readActiveProfile(profile: string) {
+  const { __oauth } = await import('../tools/upload-cli/oauth');
+  const key = __oauth.connectionKey(origin, profile);
+  const pointers = (await readdir(directory!))
+    .map(name => ({ name, match: new RegExp(`^oauth-${key}\\.(\\d+)\\.profile\\.json$`).exec(name) }))
+    .filter((entry): entry is { name: string; match: RegExpExecArray } => Boolean(entry.match))
+    .sort((left, right) => Number(right.match[1]) - Number(left.match[1]));
+  return JSON.parse(await readFile(pointers[0]
+    ? join(directory!, pointers[0].name)
+    : join(directory!, `oauth-${key}.json`), 'utf8'));
 }
 
 async function prepare() {
@@ -79,6 +97,48 @@ describe('upload CLI OAuth device flow', () => {
     expect(sameTrackerOrigin('https://other.example', origin)).toBe(false);
     expect(sameTrackerOrigin('https://tracker.example/old-path', origin)).toBe(false);
     expect(sameTrackerOrigin('not-a-url', origin)).toBe(false);
+  });
+
+  it('keeps a revoked profile visible to prevent a legacy-key fallback', async () => {
+    await prepare();
+    const key = await writeActiveConnection('revoked', {
+      connectionId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/token/revocation')) return response({});
+      throw new Error(`unexpected ${url}`);
+    }));
+    await logoutCli(origin, 'revoked');
+    expect(await hasCliProfile(origin, 'revoked')).toBe(true);
+    await expect(openCliSession(origin, 'revoked')).resolves.toBeNull();
+    expect(await readFile(join(directory!, `oauth-${key}.json`), 'utf8')).toContain('connectionId');
+  });
+
+  it('prefers a newer profile pointer over an older pointer written later', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = __oauth.connectionKey(origin, 'pointer-generations');
+    const older = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const newer = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    await writeActiveConnection('pointer-generations', {
+      connectionId: older, origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
+    });
+    await writeFile(__oauth.connectionStatePath(key, newer), JSON.stringify({
+      connectionId: newer, origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'b'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 's'.repeat(32),
+    }), { mode: 0o600 });
+    await writeFile(__oauth.connectionProfileGenerationPath(key, 2), JSON.stringify({ connectionId: newer }), { mode: 0o600 });
+    await writeFile(__oauth.connectionProfileGenerationPath(key, 1), JSON.stringify({ connectionId: older }), { mode: 0o600 });
+    const fetch = vi.fn(async () => response({ version: 1, actions: [] }));
+    vi.stubGlobal('fetch', fetch);
+    const session = await openCliSession(origin, 'pointer-generations');
+    await expect(session!.request('/api/v1/actions')).resolves.toMatchObject({ status: 200 });
+    expect(new Headers(fetch.mock.calls[0]![1]?.headers).get('authorization')).toBe(`Bearer ${'b'.repeat(32)}`);
   });
 
   it('stores a device-flow grant then rotates it before a REST call', async () => {
@@ -369,7 +429,7 @@ describe('upload CLI OAuth device flow', () => {
     ]);
     expect(first).not.toBeNull();
     expect(second).not.toBeNull();
-    const current = JSON.parse(await readFile(join(directory!, `oauth-${key}.json`), 'utf8'));
+    const current = await readActiveProfile('contended');
     expect(current.connectionId).toMatch(/^[0-9a-f-]{36}$/i);
     const slots = (await readdir(directory!)).filter(name => new RegExp(`^\\.refresh-${key}\\.\\d+\\.lock$`).test(name));
     expect(slots).toHaveLength(1);

@@ -1,6 +1,6 @@
 import { SeedRequestError, type SeedRestClient } from '../../shared/utils/release/seedClient';
 import type { SeedCategory } from '../../shared/utils/release/seedDraft';
-import { openCliSession } from './oauth';
+import { hasCliProfile, openCliSession } from './oauth';
 
 type ImportCapability = 'match' | 'download' | 'metadata' | 'publish';
 
@@ -58,7 +58,7 @@ export async function connectImport(
   if (savedKey && url.protocol === 'http:' && !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return legacy(savedKey);
   const rest = await openCliSession(base, profile);
   if (rest) return { base, rest };
-  if (savedKey) return legacy(savedKey);
+  if (savedKey && !await hasCliProfile(base, profile)) return legacy(savedKey);
   throw new Error('Authorize this profile first: node trackarr-upload.mjs auth login --url ' + base +
     (profile === 'default' ? '' : ' --profile ' + profile));
 }

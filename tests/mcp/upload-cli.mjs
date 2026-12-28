@@ -126,9 +126,17 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     env: { ...process.env, HOME: dir, USERPROFILE: dir, TRACKARR_CONFIG_DIR: join(dir, 'config'), TRACKARR_API_KEY: '', TRACKARR_PROFILE: '' },
     timeout: 15000,
   };
-  const common = ['--url', base, '--profile', 'smoke'];
+  const common = ['--url', base];
   let child;
   try {
+    const keyResponse = await member('/api/auth/api-key');
+    assert.equal(keyResponse.status, 200);
+    const { apiKey } = await keyResponse.json();
+    assert.ok(/^tk_/.test(apiKey));
+    const legacyDirectory = join(dir, '.config');
+    await mkdir(legacyDirectory, { mode: 0o700 });
+    await writeFile(join(legacyDirectory, 'trackarr-upload.json'), JSON.stringify({ url: base, key: apiKey }), { mode: 0o600 });
+
     child = spawn(process.execPath, [bundledCli, 'auth', 'login', ...common], {
       env: opts.env, stdio: ['ignore', 'ignore', 'pipe'],
     });
@@ -161,12 +169,12 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
       clearTimeout(complete);
     }
 
-    const profileName = (await readdir(opts.env.TRACKARR_CONFIG_DIR)).find(name => /^oauth-[a-f0-9]+\.json$/.test(name));
+    const profileName = (await readdir(opts.env.TRACKARR_CONFIG_DIR)).find(name => /^oauth-[a-f0-9]+\.\d+\.profile\.json$/.test(name));
     assert.ok(profileName);
     const profilePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName);
     const profile = JSON.parse(await readFile(profilePath, 'utf8'));
     assert.deepEqual(Object.keys(profile), ['connectionId']);
-    const stateName = profileName.replace(/\.json$/, '-' + profile.connectionId);
+    const stateName = profileName.replace(/\.\d+\.profile\.json$/, '-' + profile.connectionId);
     async function currentStatePath() {
       const versions = (await readdir(opts.env.TRACKARR_CONFIG_DIR))
         .filter(name => name.startsWith(stateName + '.') && /^\d+\.json$/.test(name.slice(stateName.length + 1)))
@@ -211,9 +219,12 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     assert.equal((await readdir(downloads)).filter(name => name.endsWith('.torrent')).length, 1);
     await previewMigration(admin, output, downloads, dir, common, opts);
     await run(process.execPath, [bundledCli, 'auth', 'logout', ...common], opts);
-    await assert.rejects(run(process.execPath, [
-      bundledCli, output, ...common, '--cross-seed', '--dry-run', '--non-interactive',
-    ], opts), /Authorize this profile first/);
+    const comparison = [bundledCli, output, ...common, '--cross-seed', '--dry-run', '--non-interactive'];
+    await assert.rejects(run(process.execPath, comparison, opts), /Authorize this profile first/);
+    const explicitLegacy = await run(process.execPath, comparison, {
+      ...opts, env: { ...opts.env, TRACKARR_API_KEY: apiKey },
+    });
+    assert.equal(JSON.parse(explicitLegacy.stdout.trim()).status, 'same');
   } finally {
     if (child?.exitCode === null) child.kill('SIGTERM');
     await rm(dir, { recursive: true, force: true });

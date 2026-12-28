@@ -101,7 +101,7 @@ The supported workflow is in [Upload assistant](../guide/upload-assistant.md) an
 
 If REST API is on, these calls use the shared account quota. Comparison is a read, even though its request uses POST. Publication uses both limits, and native route limits still apply. If REST API is off, the enabled legacy importer uses its native limits. You can turn off legacy key access without changing web session access or your Torznab settings.
 
-The read-only REST policy remains available during rollback. Import permissions, the write limit and the legacy import setting are kept for the next upgrade. While an older build is running, its original legacy-key behavior applies. Keep the import routes offline during that rollback if legacy keys must stay disabled.
+The read-only REST policy remains available during rollback. Import permissions, the write limit and the legacy import setting are kept for the next upgrade. The [rollback script](../guide/rollback.md#when-the-database-changed) requires a release that enforces the legacy import setting when those imports are disabled.
 
 ## Handle an error
 

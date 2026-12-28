@@ -242,8 +242,23 @@ show_list() {
 # =============================================================================
 # ROLLBACK
 # =============================================================================
+# Older builds still accept the legacy key. Refuse to start one while that
+# access is disabled, including when a backup would restore a disabled policy.
+supports_legacy_import_policy() {
+    git cat-file -e "refs/tags/$1:server/utils/restLegacyImport.ts" 2> /dev/null
+}
+
+require_legacy_imports_enabled() {
+    local legacy
+    legacy=$("${COMPOSE[@]}" exec -T postgres sh -c \
+        'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -v ON_ERROR_STOP=1 -Atq -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<< "$1") \
+        || die "Could not verify the current legacy import policy."
+    [[ $legacy == t ]] || die "Legacy imports are disabled. Choose a rollback target that supports the legacy import policy."
+}
+
 # Until the new images are ready, any failure puts the code and the image
-# names back as they were. The running containers were never touched.
+# names back as they were. The final legacy policy check runs with writers stopped.
+ROLLBACK_STOPPED_FOR_POLICY=false
 undo_preparation() {
     trap - EXIT
     local name
@@ -253,7 +268,11 @@ undo_preparation() {
         docker tag "$name:$HOLD_TAG" "$name:latest" || log_error "Could not put $name:latest back"
     done
     release_images
-    log_error "Rollback cancelled: the version that was running still is"
+    if [[ $ROLLBACK_STOPPED_FOR_POLICY == true ]]; then
+        log_error "Rollback cancelled. Check the original release and service status before restarting."
+    else
+        log_error "Rollback cancelled: the version that was running still is"
+    fi
 }
 
 # A second name for the current images: a build takes :latest away from them,
@@ -306,7 +325,7 @@ prepare_images() {
 }
 
 rollback() {
-    local current answer
+    local current answer legacy_policy_sql=''
     fetch_releases
     git rev-parse -q --verify "refs/tags/$TARGET^{commit}" > /dev/null \
         || die "There is no release $TARGET (see --list)"
@@ -320,6 +339,12 @@ rollback() {
         [[ $REBUILD == true ]] || die "$TARGET is the version running now (--rebuild to build it again)"
     elif version_lt "$current" "$TARGET"; then
         die "$TARGET is newer than $current. To update: git checkout main && git fetch --tags origin && git merge --ff-only \"\$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' origin/main 2> /dev/null || echo origin/main)\" && sudo ./scripts/install.sh"
+    fi
+
+    if ! supports_legacy_import_policy "$TARGET"; then
+        legacy_policy_sql=$(cat "$SCRIPT_DIR/db-legacy-import-policy.sql") \
+            || die "Could not read the legacy import safeguard."
+        require_legacy_imports_enabled "$legacy_policy_sql"
     fi
 
     if schema_changed "$TARGET" "$current"; then
@@ -367,10 +392,11 @@ rollback() {
         }
     fi
 
-    local restore_args=()
+    local restore_args=() verify_args=()
     [[ -z $IDENTITY ]] || restore_args+=(--identity "$IDENTITY")
     if [[ -n $BACKUP ]]; then
-        bash "$SCRIPT_DIR/restore.sh" --verify "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} \
+        [[ -z $legacy_policy_sql ]] || verify_args+=(--require-legacy-imports)
+        bash "$SCRIPT_DIR/restore.sh" --verify "$BACKUP" ${restore_args[@]+"${restore_args[@]}"} ${verify_args[@]+"${verify_args[@]}"} \
             || die "This backup cannot be restored: nothing was changed"
     elif [[ $KEEP_DATABASE == true ]]; then
         bash "$SCRIPT_DIR/backup.sh" > /dev/null || die "Could not dump the database first: nothing was changed"
@@ -383,6 +409,11 @@ rollback() {
     trap undo_preparation EXIT
     git checkout -q --detach "refs/tags/$TARGET"
     prepare_images
+    if [[ -n $legacy_policy_sql ]]; then
+        ROLLBACK_STOPPED_FOR_POLICY=true
+        "${COMPOSE[@]}" stop app tracker > /dev/null 2>&1 || die "Could not stop app and tracker for the final legacy import policy check."
+        require_legacy_imports_enabled "$legacy_policy_sql"
+    fi
     trap - EXIT
     release_images
 

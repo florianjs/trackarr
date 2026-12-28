@@ -37,6 +37,8 @@ sudo ./scripts/rollback.sh --save
 
 **Federation pilot** · Follow the [federation rollback procedure](./federation-release.md#pause-without-losing-writes) first. The script refuses an in-place rollback to a target that removes or changes federation SQL or source monitoring migrations. A pre-pilot dump would discard later withdrawals, moderation decisions and local activity.
 
+**Legacy imports** · When legacy imports are disabled, the script requires a target that supports the legacy import setting. For older targets it checks the live policy again with the app and tracker stopped, and checks the policy in any backup during scratch verification. In deployments with several app instances, keep traffic on versions that enforce the setting.
+
 Some releases change the database: a new table, a new column. `--list` marks them with *the database changed since*, and the script stops and asks you to choose, because an older version cannot simply run on a newer database.
 
 **Restore a dump for disaster recovery only.** Replacing the database discards all later writes, including accounts, torrents and ratio changes.
