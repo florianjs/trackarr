@@ -57,7 +57,7 @@ afterEach(async () => {
   deviceWaiters = [];
 });
 
-function installDeviceServer(options: { token?: ReturnType<typeof token>; revoke?: (value: string) => Response; refresh?: () => Response } = {}) {
+function installDeviceServer(options: { token?: ReturnType<typeof token>; revoke?: (value: string) => Response; refresh?: () => Response | Promise<Response> } = {}) {
   let deviceCalls = 0;
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
     const url = String(input);
@@ -130,6 +130,45 @@ describe('upload CLI OAuth device flow', () => {
     vi.useRealTimers();
     expect(revocations).toEqual(['r'.repeat(32)]);
     expect((await state('seedbox')).pendingRevocations).toHaveLength(1);
+  });
+
+  it('lets concurrent readers wait for a refresh instead of asking for a new login', async () => {
+    await prepare();
+    vi.useFakeTimers();
+    let finishRefresh!: (reply: Response) => void;
+    let refreshStarted!: () => void;
+    const tokenReply = new Promise<Response>(resolve => { finishRefresh = resolve; });
+    const refreshRequest = new Promise<void>(resolve => { refreshStarted = resolve; });
+    const refresh = vi.fn(() => {
+      refreshStarted();
+      return tokenReply;
+    });
+    installDeviceServer({ refresh });
+    const login = loginCli(origin, 'seedbox', ['uploads.create']);
+    await completeDeviceLogin(login);
+    vi.useRealTimers();
+
+    const key = __oauth.connectionKey(origin, 'seedbox');
+    const saved = await state('seedbox');
+    saved.connection.accessExpiresAt = Date.now() - 1;
+    await writeFile(__oauth.connectionPath(key), JSON.stringify(saved));
+    const first = await openCliSession(origin, 'seedbox');
+    const existing = await openCliSession(origin, 'seedbox');
+    const request = first!.request('/api/v1/actions');
+    await refreshRequest;
+    const opened = openCliSession(origin, 'seedbox');
+    const waiting = existing!.request('/api/v1/actions');
+    const complete = Promise.all([request, opened, waiting]);
+    // Attach assertions before releasing the token response so an early
+    // authentication failure cannot go unobserved by the test runner.
+    const expected = expect(complete).resolves.toEqual([
+      expect.any(Response), expect.objectContaining({ request: expect.any(Function) }), expect.any(Response),
+    ]);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    finishRefresh(response(token('b', 's')));
+    await expected;
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect((await state('seedbox')).connection.refreshToken).toBe('s'.repeat(32));
   });
 
   it('marks a refresh as needing a new login before an uncertain request', async () => {

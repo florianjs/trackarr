@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { CLI_IMPORT_CLIENT_ID } from '../../shared/utils/mcp';
@@ -9,7 +9,9 @@ const REST_PATH = '/api/v1';
 const RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/api/v1';
 const REFRESH_EARLY_MS = 60_000;
 const LOCK_WAIT_MS = 100;
-const LOCK_WAIT_ATTEMPTS = 100;
+const LOCK_TIMEOUT_MS = 10_000;
+const TOKEN_TIMEOUT_MS = 30_000;
+const REFRESH_WAIT_MS = TOKEN_TIMEOUT_MS + 5_000;
 
 export type CliSession = { request(path: string, init?: RequestInit): Promise<Response> };
 
@@ -120,12 +122,30 @@ async function readState(key: string, origin: string): Promise<ProfileState | un
   }
 }
 
+async function readAfterRefresh(key: string, origin: string) {
+  let state = await readState(key, origin);
+  const deadline = performance.now() + REFRESH_WAIT_MS;
+  // A refresh marks the profile before contacting the tracker. Wait for
+  // its lock holder to publish the result, with a bound for an abandoned lock.
+  while (state?.connection?.reauthRequired && !state.disabled && performance.now() < deadline) {
+    try {
+      await access(lockPath(key));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      return readState(key, origin);
+    }
+    await new Promise(resolve => setTimeout(resolve, LOCK_WAIT_MS));
+    state = await readState(key, origin);
+  }
+  return state;
+}
+
 async function saveState(key: string, state: ProfileState) { await writeJson(connectionPath(key), state); }
 
-async function acquireLock(key: string) {
+async function acquireLock(key: string, timeoutMs = LOCK_TIMEOUT_MS) {
   await ensureDirectory();
   const path = lockPath(key);
-  for (let attempt = 0; attempt < LOCK_WAIT_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < Math.ceil(timeoutMs / LOCK_WAIT_MS); attempt++) {
     try {
       const handle = await open(path, 'wx', 0o600);
       try {
@@ -159,7 +179,7 @@ async function requestJson(url: string, init: RequestInit, label: string) {
 async function requestToken(endpoint: string, values: Record<string, string>) {
   try {
     const response = await fetch(endpoint, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30_000),
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
       headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: form(values),
     });
     return { response, body: await response.json().catch(() => null) as Record<string, unknown> | null };
@@ -304,7 +324,7 @@ function changedConnection() {
 }
 
 async function refresh(endpoints: OAuthEndpoints, key: string, expectedId: string) {
-  const release = await acquireLock(key);
+  const release = await acquireLock(key, REFRESH_WAIT_MS);
   try {
     const state = await readState(key, endpoints.origin);
     if (!state?.connection || state.disabled || state.connection.connectionId !== expectedId) throw changedConnection();
@@ -331,12 +351,12 @@ async function refresh(endpoints: OAuthEndpoints, key: string, expectedId: strin
 export async function openCliSession(base: string, profile: string): Promise<CliSession | null> {
   const origin = normalOrigin(base);
   const key = connectionKey(origin, profileName(profile));
-  const initial = await readState(key, origin);
+  const initial = await readAfterRefresh(key, origin);
   if (!initial?.connection || initial.disabled || initial.connection.reauthRequired) return null;
   const { connectionId } = initial.connection;
   return {
     async request(path: string, init: RequestInit = {}) {
-      const state = await readState(key, origin);
+      const state = await readAfterRefresh(key, origin);
       if (!state?.connection || state.disabled || state.connection.reauthRequired || state.connection.connectionId !== connectionId) {
         if (state?.connection?.reauthRequired && state.connection.connectionId === connectionId) {
           throw cliError('authorization requires auth login before this profile can be used');
