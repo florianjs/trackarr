@@ -198,6 +198,28 @@ describe('batch client', () => {
     await expect(client.download(row!, signal)).rejects.toThrow('differs');
   });
 
+  it('honors Retry-After once for the legacy key without changing the request', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn()
+        .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '2' } }))
+        .mockResolvedValueOnce(Response.json([]));
+      vi.stubGlobal('fetch', fetch);
+      const waiting = vi.fn();
+      const client = new SeedClient('rescue', source, 10, '', 'test-key', false, waiting);
+      const pending = client.scan([input], signal);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(waiting).toHaveBeenCalledWith(2);
+      expect(fetch).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await pending)[0]?.status).toBe('missing');
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[0]?.[1].body).toBe(fetch.mock.calls[1]?.[1].body);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops on authentication failure instead of treating everything as missing', async () => {
     vi.stubGlobal('fetch', async () => new Response(null, { status: 403 }));
     await expect(new SeedClient('rescue', source, 10).scan([input], signal)).rejects.toThrow(SeedRequestError);

@@ -83,7 +83,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Check REST consent, revocation and panic mode on loopback
+      - name: Check REST consent, CLI import, revocation and panic mode on loopback
         run: npm run test:pages -- --rest-smoke
 
       # SQL queries, HTML size and API calls against tests/page-cost/budget.json.

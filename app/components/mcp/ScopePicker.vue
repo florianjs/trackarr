@@ -23,6 +23,11 @@ const icons: Record<McpScope, string> = {
   'catalog.read': 'ph:magnifying-glass',
   'catalog.download': 'ph:download-simple',
   'uploads.read': 'ph:upload-simple',
+  'uploads.create': 'ph:cloud-arrow-up',
+  'import.prepare': 'ph:gear',
+  'import.match': 'ph:link-simple',
+  'import.download': 'ph:download-simple',
+  'import.metadata': 'ph:magnifying-glass',
 };
 const scopes = computed(() => MCP_SCOPES.filter(scope => props.available.includes(scope)));
 </script>

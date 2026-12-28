@@ -9,7 +9,7 @@ const RESTORE = resolve('scripts/restore.sh');
 
 type Mode = 'create' | 'create-fails' | 'missing-tables' | 'load-and-cleanup-fail';
 
-function runVerify(mode: Mode) {
+function runVerify(mode: Mode, legacyPolicy?: 't' | 'f') {
   const root = mkdtempSync(join(tmpdir(), 'trackarr-restore-verify-'));
   const project = join(root, 'project');
   const scripts = join(project, 'scripts');
@@ -20,6 +20,7 @@ function runVerify(mode: Mode) {
   mkdirSync(scripts, { recursive: true });
   mkdirSync(bin);
   copyFileSync(RESTORE, join(scripts, 'restore.sh'));
+  copyFileSync(resolve('scripts/db-legacy-import-policy.sql'), join(scripts, 'db-legacy-import-policy.sql'));
   writeFileSync(join(project, 'docker-compose.prod.yml'), '');
   writeFileSync(join(project, '.env'), 'DB_USER=tracker\n');
   writeFileSync(backup, gzipSync('-- synthetic backup\n'));
@@ -60,7 +61,10 @@ if [[ "$args" == *" exec -T "* && "$args" == *" postgres sh -c "* ]]; then
     [[ "\${MOCK_MODE:?}" != load-and-cleanup-fail ]] || exit 43
     exit 0
   fi
-  if [[ "$payload" == *'information_schema.tables'* ]]; then
+  if [[ "$payload" == *'AS legacy_imports_enabled'* ]]; then
+    printf 'policy:%s\\n' "$target" >> "$trace"
+    printf '%s\\n' "$MOCK_LEGACY_POLICY"
+  elif [[ "$payload" == *'information_schema.tables'* ]]; then
     printf '4\\n'
   elif [[ "$payload" == *'FROM users'* || "$payload" == *'FROM torrents'* ]]; then
     [[ "\${MOCK_MODE:?}" != missing-tables ]] || exit 42
@@ -77,7 +81,8 @@ exit 90
 `);
   chmodSync(docker, 0o755);
 
-  const result = spawnSync('bash', [join(scripts, 'restore.sh'), '--verify', backup], {
+  const options = legacyPolicy ? ['--require-legacy-imports'] : [];
+  const result = spawnSync('bash', [join(scripts, 'restore.sh'), '--verify', ...options, backup], {
     cwd: project,
     encoding: 'utf8',
     env: {
@@ -86,6 +91,7 @@ exit 90
       TRACE: trace,
       MOCK_DATABASE: database,
       MOCK_MODE: mode,
+      MOCK_LEGACY_POLICY: legacyPolicy ?? 't',
     },
   });
   const lines = existsSync(trace) ? readFileSync(trace, 'utf8').trim().split('\n').filter(Boolean) : [];
@@ -132,5 +138,13 @@ describe('restore verification scratch database', () => {
     expect(lines).toEqual([`create:${created}`, `load:${created}`, `drop:${created}`]);
     expect(result.stdout).toContain(`Verifying the backup in scratch database '${created}'`);
     expect(result.stderr).toContain(`Could not remove the scratch database ${created}`);
+  });
+
+  it.each([['t', 0], ['f', 1]] as const)('checks the backup policy in scratch with legacy state %s', (policy, status) => {
+    const { lines, result } = runVerify('create', policy);
+    expect(result.status, result.stderr).toBe(status);
+    const created = lines.find(line => line.startsWith('create:'))?.slice('create:'.length);
+    expect(created).toBeDefined();
+    expect(lines).toEqual([`create:${created}`, `load:${created}`, `policy:${created}`, `drop:${created}`]);
   });
 });

@@ -27,6 +27,7 @@
 #                         afterwards.
 #   --no-safety-backup    do not dump the current database before replacing it
 #   --yes                 no confirmation question
+#   --require-legacy-imports   for --verify, check compatibility with older import routes
 #
 # Exit status: 0 done, 1 failed, 3 database restored but kept offline because
 # the backup holds federation state (without --isolated). Services are stopped
@@ -63,6 +64,7 @@ die() {
 }
 
 VERIFY=false
+REQUIRE_LEGACY_IMPORTS=false
 ISOLATE=false
 ASSUME_YES=false
 SAFETY_BACKUP=true
@@ -73,6 +75,7 @@ IDENTITY="${BACKUP_AGE_IDENTITY:-}"
 while [[ $# -gt 0 ]]; do
     case $1 in
         --verify) VERIFY=true ;;
+        --require-legacy-imports) REQUIRE_LEGACY_IMPORTS=true ;;
         --isolated) ISOLATE=true ;;
         --yes | -y) ASSUME_YES=true ;;
         --no-safety-backup) SAFETY_BACKUP=false ;;
@@ -87,7 +90,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h | --help)
-            sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         -*) die "Unknown option: $1 (see --help)" ;;
@@ -100,6 +103,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n $BACKUP ]] || die "Which backup? e.g. $0 --verify /var/backups/trackarr/trackarr-db-....sql.gz.age"
+[[ $REQUIRE_LEGACY_IMPORTS == false || $VERIFY == true ]] || die "--require-legacy-imports requires --verify"
 
 if [[ $ISOLATE == true && ( $VERIFY == true || -n $UPLOADS ) ]]; then
     die "Run --verify with the uploads archive separately before --isolated"
@@ -242,6 +246,11 @@ if [[ $VERIFY == true ]]; then
     TABLES=$(count_rows "$SCRATCH" "information_schema.tables WHERE table_schema = 'public'")
     USERS=$(count_rows "$SCRATCH" users)
     TORRENTS=$(count_rows "$SCRATCH" torrents)
+    if [[ $REQUIRE_LEGACY_IMPORTS == true ]]; then
+        legacy=$(db_psql "$SCRATCH" -q -At < "$SCRIPT_DIR/db-legacy-import-policy.sql") \
+            || die "Could not verify the legacy import policy in the backup."
+        [[ $legacy == t ]] || die "This backup disables legacy imports. Choose a target that supports the legacy import policy."
+    fi
     drop_scratch || die "Could not remove the scratch database $SCRATCH"
     trap - EXIT
 

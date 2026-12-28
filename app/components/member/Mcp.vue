@@ -4,9 +4,14 @@
       <h2 id="connected-apps" class="flex items-center gap-2 text-base font-semibold text-text-primary">
         <Icon name="ph:plugs-connected" />{{ t('mcp.member.connectionsTitle') }}
       </h2>
-      <a v-if="data?.restUrl" :href="REST_API_DOCS" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:underline">
-        <Icon name="ph:book-open" aria-hidden="true" />{{ t('mcp.docs.api') }}
-      </a>
+      <span v-if="data?.restUrl" class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+        <a :href="REST_API_DOCS" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:underline">
+          <Icon name="ph:book-open" aria-hidden="true" />{{ t('mcp.docs.api') }}
+        </a>
+        <a :href="UPLOAD_CLI_DOCS" class="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:underline">
+          <Icon name="ph:terminal-window" aria-hidden="true" />{{ t('mcp.docs.cli') }}
+        </a>
+      </span>
     </div>
 
     <template v-if="data">
@@ -51,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { REST_API_DOCS } from '~~/shared/utils/integrationDocs';
+import { REST_API_DOCS, UPLOAD_CLI_DOCS } from '~~/shared/utils/integrationDocs';
 import { formatAge } from '~/utils/format';
 import { useNotificationStore } from '~/stores/notifications';
 import type { McpScope } from '~~/shared/utils/mcp';
@@ -80,8 +85,10 @@ async function copyUrl(url: string) {
     notifications.error(t('integrations.copyFailed'));
   }
 }
-async function revoke({ id, clientName }: Connection) {
-  if (!await requestConfirmation(t('mcp.member.revokeConfirm', { name: clientName }))) return;
+async function revoke({ id, clientName, scopes }: Connection) {
+  const prompt = t('mcp.member.revokeConfirm', { name: clientName });
+  const message = scopes.includes('import.download') ? prompt + ' ' + t('mcp.consent.announcePasskey') : prompt;
+  if (!await requestConfirmation(message)) return;
   revoking.value = id;
   try {
     await $fetch(`/api/mcp/connections/${id}`, { method: 'DELETE' });

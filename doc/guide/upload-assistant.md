@@ -28,20 +28,18 @@ Once published, **Download the .torrent** and add it to your client, saving to t
 
 For large releases or batches, `trackarr-upload.mjs` does the same, faster. Download it from the assistant page (`/tools/trackarr-upload.mjs`). It needs **Node.js 20+**, **ffmpeg** and **mediainfo** in the `PATH` (without mediainfo it still works, with a shorter description).
 
-```bash
-# macOS: brew install ffmpeg mediainfo   Debian/Ubuntu: apt install ffmpeg mediainfo
-node trackarr-upload.mjs "/data/Movie.2024.1080p.WEB-DL-GROUP" \
-  --url https://tracker.example --key tk_... --save \
-  --category "Movies/HD" --lang fr --adult
+Authorize the CLI once using the browser link and code it prints:
+
+```sh
+node trackarr-upload.mjs auth login --url https://tracker.example
+node trackarr-upload.mjs "/data/Example release" \
+  --url https://tracker.example --category "Movies/HD" --lang fr
 ```
 
-The key is the API key of the **Integrations** page. `--save` remembers the address and key in `~/.config/trackarr-upload.json`; the next runs only need the path. `--dry-run` builds everything and writes `<name>.torrent` and `<name>.bbcode.txt` without publishing. `node trackarr-upload.mjs --help` lists every option.
-
-With ffmpeg built with zimg (most builds), HDR screenshots are tone-mapped so they do not look washed out.
-
-::: warning API key, uploads and passkey
-The CLI publishes with the same API key as Prowlarr or Sonarr (`Authorization: Bearer`). Anyone holding that key can upload in your name, and can read your passkey: it is in the announce URL of every `.torrent` the key downloads (Torznab) and in the assistant settings. If the key leaks, **regenerate it and reset your passkey**, both on the Integrations page, then download your seeding torrents again.
-:::
+`--dry-run` writes the `.torrent` and its description locally. Add `--yes` to
+an automated publication job. If ffmpeg is built with zimg, HDR screenshots
+are tone-mapped. For first-time login on a seedbox, automation and older
+scripts that use a key, see [Upload CLI with OAuth](../integrations/rest-cli.md).
 
 ## Descriptions in BBCode
 

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -159,7 +159,7 @@ describe('rollback --backup', () => {
     try {
       writeFileSync(join(dir, 'restore.sh'), `[[ $1 == --verify ]] || exit ${status}\n`);
       return bash(`
-        for name in fetch_releases git keep_images hold_images prepare_images release_images; do eval "$name() { :; }"; done
+        for name in fetch_releases git supports_legacy_import_policy keep_images hold_images prepare_images release_images; do eval "$name() { :; }"; done
         running_version() { echo v1.2.0; }
         schema_changed() { return 1; }
         wait_until_healthy() { echo waited; }
@@ -179,6 +179,108 @@ describe('rollback --backup', () => {
     const { status, out } = run(code);
     expect(status).toBe(code);
     expect(out).not.toContain('waited');
+  });
+});
+
+describe('rollback legacy import policy', () => {
+  function run(
+    live: 't' | 'f',
+    stopped: 't' | 'f',
+    backup?: 't' | 'f',
+    { running = ['app', 'tracker'], dumpExit = 0, restoreExit = 0 }: {
+      running?: string[];
+      dumpExit?: number;
+      restoreExit?: number;
+    } = {},
+  ) {
+    const root = mkdtempSync(join(tmpdir(), 'trackarr-rollback-legacy-'));
+    const trace = join(root, 'trace');
+    try {
+      writeFileSync(trace, '');
+      copyFileSync(resolve('scripts/db-legacy-import-policy.sql'), join(root, 'db-legacy-import-policy.sql'));
+      writeFileSync(join(root, 'restore.sh'), `
+        if [[ "$1" == --verify ]]; then
+          [[ "$*" == *--require-legacy-imports* ]] || exit 91
+          printf 'verify\\n' >> '${trace}'
+          [[ '${backup ?? ''}' == t ]]
+        else
+          [[ " $* " == *' --no-safety-backup '* ]] || exit 92
+          printf 'restore\\n' >> '${trace}'
+          exit '${restoreExit}'
+        fi
+      `);
+      writeFileSync(join(root, 'backup.sh'), `
+        printf 'backup:%s\\n' "$BACKUP_UPLOADS" >> '${trace}'
+        [[ "$BACKUP_UPLOADS" == false && "$BACKUP_RETENTION_DAYS" == 0 ]] || exit 93
+        exit '${dumpExit}'
+      `);
+      const { status } = bash(`
+        for name in fetch_releases git keep_images hold_images prepare_images release_images; do eval "$name() { :; }"; done
+        supports_legacy_import_policy() { return 1; }
+        running_version() { echo v2.6.1; }
+        schema_changed() { return 1; }
+        image_id() { return 1; }
+        wait_until_healthy() { return 0; }
+        mock_compose() {
+          case "$1" in
+            exec)
+              cat > /dev/null
+              printf 'policy\\n' >> '${trace}'
+              if [[ -e '${root}/stopped' ]]; then echo '${stopped}'; else echo '${live}'; fi ;;
+            ps) printf '%s\\n' ${running.map(service => `'${service}'`).join(' ')} ;;
+            stop) printf 'stop\\n' >> '${trace}'; touch '${root}/stopped' ;;
+            start) printf 'restart:%s\\n' "$*" >> '${trace}' ;;
+            up) printf 'start\\n' >> '${trace}' ;;
+            *) return 90 ;;
+          esac
+        }
+        SCRIPT_DIR='${root}' TARGET=v2.6.0 BACKUP='${backup ? 'archive' : ''}' IDENTITY= KEEP_DATABASE=false REBUILD=false ASSUME_YES=true
+        COMPOSE=(mock_compose) LOG_FILE='${root}/rollback.log'
+        export BACKUP_UPLOADS=true
+        rollback`);
+      return { status, steps: readFileSync(trace, 'utf8').trim().split('\n') };
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  it('refuses an older target before stopping services when legacy keys are disabled', () => {
+    expect(run('f', 'f')).toEqual({ status: 1, steps: ['policy'] });
+  });
+
+  it('rechecks after stopping writers and never starts a target that cannot enforce the policy', () => {
+    expect(run('t', 'f')).toEqual({ status: 1, steps: ['policy', 'stop', 'policy', 'restart:start app tracker'] });
+  });
+
+  it('only restarts containers that were already running when preparation is cancelled', () => {
+    expect(run('t', 'f', undefined, { running: ['app'] })).toEqual({ status: 1, steps: ['policy', 'stop', 'policy', 'restart:start app'] });
+    expect(run('t', 'f', undefined, { running: [] })).toEqual({ status: 1, steps: ['policy', 'stop', 'policy'] });
+  });
+
+  it('starts the older target after both checks pass', () => {
+    expect(run('t', 't')).toEqual({ status: 0, steps: ['policy', 'stop', 'policy', 'start'] });
+  });
+
+  it('requires an older-target policy check on a backup before stopping services', () => {
+    expect(run('t', 't', 'f')).toEqual({ status: 1, steps: ['policy', 'verify'] });
+  });
+
+  it('takes a database-only safety backup after stopping the app for an older target', () => {
+    expect(run('t', 't', 't')).toEqual({
+      status: 0, steps: ['policy', 'verify', 'stop', 'policy', 'backup:false', 'restore'],
+    });
+  });
+
+  it('restarts previous services if the safety backup fails before a restore', () => {
+    expect(run('t', 't', 't', { running: ['app'], dumpExit: 1 })).toEqual({
+      status: 1, steps: ['policy', 'verify', 'stop', 'policy', 'backup:false', 'restart:start app'],
+    });
+  });
+
+  it('leaves services stopped if restoration fails after the safety backup', () => {
+    expect(run('t', 't', 't', { restoreExit: 1 })).toEqual({
+      status: 1, steps: ['policy', 'verify', 'stop', 'policy', 'backup:false', 'restore'],
+    });
   });
 });
 

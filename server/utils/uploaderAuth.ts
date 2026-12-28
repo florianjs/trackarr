@@ -8,6 +8,7 @@ import { requireAuthSession, type AuthUserState } from './adminAuth';
 import { parseTorznabCredential } from './apiKey';
 import { isStaffTwoFactorRequired } from './settings';
 import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
+import { authorizeLegacyImport } from './restLegacyImport';
 
 export interface Uploader {
   id: string;
@@ -57,6 +58,7 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
     }
     // Same rule as with a session: no staff power without the required two-factor
     const staff = !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired());
+    await authorizeLegacyImport(event, user.id);
     return {
       id: user.id,
       isAdmin: user.isAdmin && staff,

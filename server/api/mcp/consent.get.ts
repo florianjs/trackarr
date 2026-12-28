@@ -16,11 +16,12 @@ export default defineEventHandler(async event => {
     return sendRedirect(event, destination, 303);
   }
   const { config, client, scopes, surface, review, session, interaction } = await inspectMcpConsent(event, id.data);
+  const redirectUri = interaction.params.redirect_uri;
   setHeader(event, 'Cache-Control', 'no-store');
   return {
     clientName: client.name, siteHost: config.host, scopes, surface, review,
     account: session.user.username,
-    // Checked by the provider against the redirect URIs of the client
-    returnHost: new URL(String(interaction.params.redirect_uri)).host,
+    // The provider validates browser callbacks. Device requests have no callback.
+    returnHost: typeof redirectUri === 'string' ? new URL(redirectUri).host : null,
   };
 });

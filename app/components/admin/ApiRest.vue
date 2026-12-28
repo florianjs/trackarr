@@ -71,6 +71,18 @@
         </ol>
       </section>
 
+      <section class="card" aria-labelledby="api-legacy-import">
+        <div class="card-body">
+          <div class="flex items-center justify-between gap-6">
+            <div>
+              <h3 id="api-legacy-import" class="panel-title">{{ t('mcp.api.legacyImport.label') }}</h3>
+              <p class="mt-1 max-w-prose text-sm text-text-secondary">{{ t('mcp.api.legacyImport.description') }}</p>
+            </div>
+            <ToggleSwitch v-model="configuration.legacyImportEnabled" :aria-label="t('mcp.api.legacyImport.label')" :disabled="saving" />
+          </div>
+        </div>
+      </section>
+
       <template v-if="settings.configured">
         <AdminMcpActivity panel="config" />
 
@@ -141,18 +153,19 @@ const selected = computed(() => apiRestAdminTabs.find(tab => tab.id === route.qu
 const { data: settings, error, refresh } = await useFetch<McpSettingsView>('/api/admin/mcp');
 const copyConfiguration = (value: Settings) => ({
   apiEnabled: value.apiEnabled,
+  legacyImportEnabled: value.legacyImportEnabled,
   audience: value.audience,
   scopes: [...value.scopes],
   enableLogging: value.enableLogging,
 });
 const copyQuota = (value: Settings): ApiRateLimitDraft => ({
   windowSeconds: value.windowSeconds,
-  requestLimit: value.requestLimit,
+  limits: { requests: value.requestLimit, writes: value.writeLimit },
 });
 const configuration = ref(copyConfiguration({
-  apiEnabled: false, audience: 'off', scopes: [], requestLimit: 60, windowSeconds: 60, enableLogging: false,
+  apiEnabled: false, legacyImportEnabled: true, audience: 'off', scopes: [], requestLimit: 60, writeLimit: 20, windowSeconds: 60, enableLogging: false,
 }));
-const quota = ref<ApiRateLimitDraft>({ windowSeconds: 60, requestLimit: 60 });
+const quota = ref<ApiRateLimitDraft>({ windowSeconds: 60, limits: { requests: 60, writes: 20 } });
 const saving = ref(false);
 const stale = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
@@ -183,7 +196,7 @@ async function save(panel: 'config' | 'limits') {
   const { settings: saved, revision } = settings.value;
   const next: Settings = panel === 'config'
     ? { ...saved, ...configuration.value }
-    : { ...saved, requestLimit: quota.value.requestLimit, windowSeconds: quota.value.windowSeconds };
+    : { ...saved, requestLimit: quota.value.limits.requests, writeLimit: quota.value.limits.writes, windowSeconds: quota.value.windowSeconds };
   saving.value = true;
   message.value = null;
   try {

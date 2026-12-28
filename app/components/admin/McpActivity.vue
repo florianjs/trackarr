@@ -61,7 +61,7 @@
         </tr></thead>
         <tbody>
           <tr v-for="(log, index) in data.logs" :key="log.at + ':' + index">
-            <td class="lead font-medium">{{ operationName(log.tool) }}</td>
+            <td class="lead font-medium">{{ operationName(log) }}</td>
             <td :data-label="t('mcp.activity.result')"><span class="inline-flex items-center gap-1.5" :class="outcomes[log.outcome].tone"><Icon :name="outcomes[log.outcome].icon" />{{ t('mcp.activity.outcome.' + log.outcome) }}</span></td>
             <td :data-label="t('common.user')">{{ log.username ?? '-' }}</td>
             <td :data-label="t('mcp.activity.client')">{{ clientName(log.clientId) }}</td>
@@ -85,11 +85,11 @@
 import { formatAge } from '~/utils/format';
 
 type Account = { id: string; username: string; connections: number; requests: number | null; limited: number | null; blocked: boolean; lastUsedAt: string | null };
-type Stat = 'total' | 'errors' | 'limited' | 'avgMs' | 'accounts';
+type Stat = 'total' | 'reads' | 'writes' | 'errors' | 'limited' | 'avgMs' | 'accounts';
 type Activity = {
   stats: Record<Stat, number> | null;
   accounts: Account[];
-  logs: { at: string; username: string | null; clientId: string; tool?: string; durationMs: number; outcome: 'ok' | 'error' | 'limited' }[];
+  logs: { at: string; username: string | null; clientId: string; tool?: string; surface?: 'rest'; kind?: 'read' | 'write' | 'other'; durationMs: number; outcome: 'ok' | 'error' | 'limited' }[];
 };
 const props = defineProps<{ panel: 'config' | 'accounts' | 'logs'; clients?: { id: string; name: string }[] }>();
 const { t, locale } = useI18n();
@@ -102,12 +102,20 @@ const outcomes = {
 const stats: { id: Stat; label: string }[] = [
   { id: 'total', label: 'mcp.activity.requests' },
   { id: 'accounts', label: 'mcp.activity.activeAccounts' },
+  { id: 'reads', label: 'mcp.activity.kind.read' },
+  { id: 'writes', label: 'mcp.activity.kind.write' },
   { id: 'avgMs', label: 'mcp.activity.average' },
   { id: 'limited', label: 'mcp.activity.overLimit' },
   { id: 'errors', label: 'mcp.activity.errors' },
 ];
-const operations = ['search_catalog', 'get_release', 'get_release_download_link', 'list_my_uploads'];
-const operationName = (tool?: string) => tool && operations.includes(tool) ? t('mcp.operations.' + tool) : tool ?? '-';
+const operations = [
+  'search_catalog', 'get_release', 'get_release_download_link', 'list_my_uploads',
+  'get_import_config', 'match_import_releases', 'download_import_torrent',
+  'search_import_metadata', 'upload_release',
+];
+const operationName = (log: Activity['logs'][number]) => log.tool && operations.includes(log.tool)
+  ? t('mcp.operations.' + log.tool)
+  : log.kind ? t('mcp.activity.kind.' + log.kind) : '-';
 const clientName = (id: string) => props.clients?.find(client => client.id === id)?.name ?? id;
 const pageSize = 25;
 const page = ref(0);

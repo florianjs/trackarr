@@ -1,8 +1,9 @@
 import { batchPoster } from '../../utils/tmdb';
 import { MAX_TORRENT_BYTES, prepareSeed } from '../../../shared/utils/release/crossSeed';
+import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../../shared/utils/release/uploadLimits';
 import { isDemoMode } from '../../utils/demo';
 import { requireRolePermission, lockRoleRules, refreshMemberRoles } from '~~/server/utils/memberRoles';
-import { inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { PANIC_LOCK_ID } from '../../utils/panic';
 import { MAX_MULTIPART_BODY_BYTES } from '../../utils/requestGuards';
 import { memberImage } from '../../utils/memberImage';
@@ -16,13 +17,17 @@ import { parseMediaIds } from '../../../shared/utils/mediaIds';
 import { awardUploadBonus } from '../../utils/bonus';
 import { recordApprovedUpload } from '../../utils/quests';
 import { requireUploader } from '../../utils/uploaderAuth';
+import { delegatedMembers } from '../../utils/delegatedRequest';
+import type { H3Event, MultiPartData } from 'h3';
 
 // Room for a full MediaInfo report (upload assistant)
 const MAX_DESCRIPTION_LENGTH = 50000;
 const MAX_NAME_LENGTH = 255;
-const tagIdsSchema = z.array(z.uuid()).max(20);
+const tagIdsSchema = z.array(z.uuid()).max(MAX_UPLOAD_TAGS);
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(event => publishTorrent(event));
+
+export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartData[]) {
   // Signed-in user, or API key for the upload CLI
   const user = await requireUploader(event);
 
@@ -40,7 +45,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, message: 'Uploads are disabled while the site is locked' });
   }
 
-  const contentLength = Number(getHeader(event, 'content-length') || 0);
+  const contentLength = delegatedForm
+    ? delegatedForm.reduce((total, part) => total + part.data.length, 0)
+    : Number(getHeader(event, 'content-length') || 0);
   if (!contentLength) {
     throw createError({ statusCode: 411, message: 'Content-Length required' });
   }
@@ -48,8 +55,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 413, message: 'Upload too large (max 11MB)' });
   }
 
-  // Read multipart form data
-  const formData = await readMultipartFormData(event);
+  // REST has already parsed and bounded the external body. Its decoded
+  // parts only enter here through the registered internal upload action.
+  const formData = delegatedForm ?? await readMultipartFormData(event);
 
   if (!formData || formData.length === 0) {
     throw createError({
@@ -88,8 +96,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const captures = formData.filter(f => f.name === 'screenshot');
-  if (file.data.length > MAX_TORRENT_BYTES || captures.length > 12 ||
-      captures.some(f => f.data.length > 1024 ** 2)) {
+  if (file.data.length > MAX_TORRENT_BYTES || captures.length > MAX_UPLOAD_SCREENSHOTS ||
+      captures.some(f => f.data.length > MAX_SCREENSHOT_BYTES)) {
     throw createError({ statusCode: 413, message: 'Maximum 5 MB per torrent and 12 screenshots of 1 MB each' });
   }
 
@@ -206,6 +214,7 @@ export default defineEventHandler(async (event) => {
     // be another user's pending torrent (description, uploader, status)
     return {
       success: true,
+      created: false,
       message: 'Torrent already exists',
       data: {
         id: existing.id,
@@ -256,6 +265,17 @@ export default defineEventHandler(async (event) => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
     const [state] = await tx.select().from(schema.panicState).limit(1);
     if (state?.isEncrypted) throw createError({ statusCode: 503, message: 'Uploads are disabled while the site is locked' });
+    const delegated = delegatedMembers.get(event);
+    if (delegated) {
+      // Artwork can take long enough for an OAuth connection to be revoked,
+      // including a complete lock and restore cycle.
+      const { mcpConnections } = schema;
+      const [connection] = await tx.select({ id: mcpConnections.id }).from(mcpConnections).where(and(
+        eq(mcpConnections.id, delegated.connectionId), eq(mcpConnections.userId, user.id),
+        eq(mcpConnections.sessionVersion, delegated.session.sessionVersion), gt(mcpConnections.expiresAt, new Date()),
+      )).limit(1).for('share');
+      if (!connection) throw createError({ statusCode: 401, message: 'OAuth connection was revoked or expired' });
+    }
     if (canBypassModeration) await lockRoleRules(tx);
     let versionGroup: string | null = null;
     if (versionOf) {
@@ -339,13 +359,14 @@ export default defineEventHandler(async (event) => {
 
   return {
     success: true,
+    created: true,
     message:
       (canBypassModeration
         ? 'Torrent created successfully.'
         : 'Torrent uploaded and pending moderation approval.') + seedHint,
     data: { ...torrent, madePrivate: normalized.madePrivate, posterFailed: !!posterKind && !poster },
   };
-});
+}
 
 function generateMagnetLink(infoHash: string, name: string): string {
   const trackerUrl =

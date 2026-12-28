@@ -2,21 +2,27 @@
   "mcp": {
     "docs": {
       "api": "Documentación de la API REST",
-      "clients": "Registrar una aplicación"
+      "clients": "Registrar una aplicación",
+      "cli": "Configurar y automatizar la CLI",
+      "legacy": "Clave antigua",
+      "login": "Si la API REST está habilitada, autoriza la CLI una vez abriendo el enlace que muestra."
     },
     "api": {
       "title": "API REST",
-      "description": "Las aplicaciones de terceros pueden leer el tracker en nombre de los miembros que las autorizan. No pueden publicar, modificar ni eliminar nada.",
+      "description": "Acceso versionado para herramientas de terceros.",
       "endpoint": "Dirección de la API",
       "status": {
-        "label": "Activar API REST"
+        "label": "Activar API REST",
+        "description": "El tracker rechaza las nuevas llamadas REST cuando el acceso está desactivado."
       },
       "audience": {
         "label": "Quién puede conectar aplicaciones",
         "staff": "Solo equipo",
         "members": "Miembros y equipo",
         "staffHint": "Administradores y moderadores. Útil para una primera prueba.",
-        "membersHint": "Todos los miembros sin restricciones, para su propia cuenta."
+        "membersHint": "Todos los miembros sin restricciones, para su propia cuenta.",
+        "description": "Elige quién puede autorizar clientes de la API REST.",
+        "off": "Desactivada"
       },
       "capabilities": {
         "label": "Qué pueden pedir las aplicaciones",
@@ -31,7 +37,10 @@
         "after": "A partir de ahí, la API rechaza solicitudes hasta que pasen los {seconds} segundos.",
         "bounds": "Elige entre 1 y 1000 solicitudes y entre 10 y 3600 segundos.",
         "presets": "Opciones habituales",
-        "perMinute": "{count} por minuto"
+        "perMinute": "{count} por minuto",
+        "requestsDescription": "Total de lecturas y escrituras de los clientes autorizados de la cuenta.",
+        "writes": "Acciones de escritura",
+        "writesDescription": "Límite adicional para acciones que modifican el tracker."
       },
       "logging": "Guardar un registro de solicitudes",
       "loggingDescription": "Quién llamó a qué y cuándo, durante 7 días como máximo. Las búsquedas no se guardan.",
@@ -52,7 +61,11 @@
       },
       "clients": "Aplicaciones registradas",
       "noClients": "Ninguna: no se puede conectar ninguna aplicación. Añade una en MCP_OAUTH_CLIENTS.",
-      "help": "Documentación"
+      "help": "Documentación",
+      "legacyImport": {
+        "label": "Permitir herramientas de importación históricas",
+        "description": "Mantiene la clave tk_ para importación CLI, comparación cross-seed y descargas personalizadas, tanto si la API REST está activada como desactivada."
+      }
     },
     "member": {
       "restUrl": "Dirección de la API REST",
@@ -68,7 +81,8 @@
       "revokeFailed": "No se pudo desconectar la aplicación",
       "emptyHint": "Cuando una aplicación pide acceso a tu cuenta, la autorizas en este sitio y aparece aquí.",
       "neverUsed": "Nunca usada",
-      "period": "Conectada el {from}, caduca el {to}"
+      "period": "Conectada el {from}, caduca el {to}",
+      "description": "Consulta la dirección de la API REST y administra las aplicaciones autorizadas."
     },
     "consent": {
       "restTitle": "Conectar una aplicación",
@@ -81,11 +95,16 @@
       "heading": "{name} quiere conectarse a {site}",
       "account": "Con tu cuenta {name}",
       "choose": "Elige qué puede hacer",
-      "never": "Solo puede leer. Nunca obtiene tu contraseña ni tu passkey.",
+      "never": "Nunca obtiene tu contraseña.",
       "duration": "El acceso termina a los 30 días, o antes si la desconectas en Integraciones.",
       "returnTo": "Después volverás a {host}",
+      "returnToTerminal": "Después de aprobar, vuelve a la terminal para continuar.",
       "invalidHint": "Vuelve a la aplicación e inicia la conexión de nuevo.",
-      "manage": "Ver mis aplicaciones"
+      "manage": "Ver mis aplicaciones",
+      "subtitle": "Elige lo que esta aplicación puede leer o modificar en tu cuenta. Puedes revocar esta conexión, que dura hasta 30 días.",
+      "client": "{name} solicita acceso a tu cuenta en {site}.",
+      "access": "Acceso solicitado",
+      "announcePasskey": "La aplicación puede obtener tu clave personal de BitTorrent. La clave seguirá siendo válida al desconectar la aplicación. Para invalidarla, restablécela en Integraciones y actualiza los torrents afectados en tu cliente."
     },
     "scopes": {
       "catalog": {
@@ -102,6 +121,28 @@
         "read": {
           "label": "Ver las subidas de la cuenta",
           "description": "Incluidas las releases que aún esperan aprobación."
+        },
+        "create": {
+          "label": "Publicar una release",
+          "description": "Enviar un torrent para moderación o publicación."
+        }
+      },
+      "import": {
+        "prepare": {
+          "label": "Leer los ajustes de importación",
+          "description": "Leer categorías, etiquetas y la URL de anuncio del tracker."
+        },
+        "match": {
+          "label": "Comparar torrents para cross-seed",
+          "description": "Comparar hashes exactos y archivos compatibles."
+        },
+        "download": {
+          "label": "Descargar archivos .torrent personalizados",
+          "description": "Obtener tu passkey y torrents para un cliente."
+        },
+        "metadata": {
+          "label": "Buscar metadatos para la importación",
+          "description": "Buscar en las fuentes de metadatos configuradas."
         }
       }
     },
@@ -141,7 +182,12 @@
       "quiet": "Aún no hay solicitudes. Las cifras aparecerán tras la primera llamada.",
       "never": "Nunca",
       "noneYet": "Ningún miembro ha conectado todavía una aplicación.",
-      "duration": "Duración"
+      "duration": "Duración",
+      "kind": {
+        "read": "Lecturas",
+        "write": "Escrituras",
+        "other": "Otras solicitudes"
+      }
     },
     "tabs": {
       "overview": "Resumen",
@@ -152,7 +198,37 @@
       "search_catalog": "Búsqueda en el catálogo",
       "get_release": "Detalles de una release",
       "get_release_download_link": "Enlace de descarga",
-      "list_my_uploads": "Subidas propias"
+      "list_my_uploads": "Subidas propias",
+      "get_import_config": "Configuración de importación",
+      "match_import_releases": "Coincidencia de torrents",
+      "download_import_torrent": "Descargar torrent de importación",
+      "search_import_metadata": "Búsqueda de metadatos",
+      "upload_release": "Publicar lanzamiento"
+    },
+    "device": {
+      "input": {
+        "title": "Conectar Trackarr upload",
+        "body": "Introduce el código que muestra Trackarr upload.",
+        "error": "El código no es válido, ha caducado o ya se usó. Comprueba la terminal e inténtalo de nuevo.",
+        "submit": "Continuar",
+        "hint": "Esto autoriza la terminal. No recibe tu contraseña ni la clave tk_."
+      },
+      "confirm": {
+        "title": "Verificar la conexión",
+        "body": "{name} solicita acceso.",
+        "match": "El código debe coincidir con el que muestra la terminal.",
+        "code": "Código de verificación",
+        "submit": "Continuar",
+        "abort": "Rechazar"
+      },
+      "success": {
+        "title": "Conexión autorizada",
+        "body": "{name} puede continuar. Puedes cerrar esta página y volver a la terminal."
+      }
+    },
+    "groups": {
+      "releases": "Releases y seguimiento",
+      "import": "Herramientas de importación"
     }
   }
 }

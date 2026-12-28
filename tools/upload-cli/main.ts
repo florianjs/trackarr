@@ -1,21 +1,15 @@
-import type { SeedCategory } from '../../shared/utils/release/seedDraft';
-/**
- * trackarr-upload: the upload assistant from a terminal.
- *   node trackarr-upload.mjs <file-or-folder> --url https://tracker.example --key tk_...
- * Builds the private .torrent, reads MediaInfo, takes screenshots with ffmpeg,
- * stores them on the tracker, writes the BBCode description and publishes, using
- * the API key of the Integrations page. Bundled into a single file served by
- * the tracker at /tools/trackarr-upload.mjs (scripts/build-cli.mjs).
- * Needs Node.js 20+, ffmpeg and mediainfo in the PATH.
- */
-
+/** Terminal counterpart of the upload assistant and cross-seed tools. */
+import { UPLOAD_CLI_DOCS } from '../../shared/utils/integrationDocs';
+import { CLI_IMPORT_SCOPES } from '../../shared/utils/mcp';
+import { loginCli, logoutCli } from './oauth';
+import { connectImport, importConfig, publishImport, requireImportCapabilities, sameTrackerOrigin, trackerOrigin } from './connection';
 import { runSeeds } from './seed';
 import { runMigration } from './migration';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, open, readFile, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs, promisify } from 'node:util';
 import { buildTorrent, isJunkFile } from '../../shared/utils/release/torrent';
@@ -29,6 +23,13 @@ const CONFIG_FILE = join(homedir(), '.config', 'trackarr-upload.json');
 const VIDEO = /\.(mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|webm|mpg|mpeg)$/i;
 
 const HELP = `Usage: node trackarr-upload.mjs <file-or-folder> [options]
+       node trackarr-upload.mjs auth login --url <origin> [--profile <name>] [--read-only]
+       node trackarr-upload.mjs auth logout --url <origin> [--profile <name>]
+
+First login
+  auth login             Print a browser URL and device code, then wait for approval
+  auth logout            Revoke the saved OAuth connection for this profile
+  --read-only            Omit publication permission (compare, metadata, download)
 
 Existing .torrent file or directory (recursive, no media tools needed)
   --cross-seed           Match or create an independent private torrent
@@ -44,10 +45,12 @@ Existing .torrent file or directory (recursive, no media tools needed)
   --dry-run              Compare only. --yes publishes missing releases
   --out <dir>            Personal .torrent files (default: ./trackarr-seeds)
 
-Connection (or TRACKARR_URL / TRACKARR_API_KEY, or saved with --save)
-  --url <url>            Tracker address, e.g. https://tracker.example
-  --key <api key>        API key from the Integrations page (tk_...)
-  --save                 Remember --url and --key in ${CONFIG_FILE}
+Connection
+  --url <url>            Tracker origin, or TRACKARR_URL
+  --profile <name>       Saved OAuth profile, or TRACKARR_PROFILE (default: default)
+  --non-interactive      Require an existing connection and explicit publish confirmation
+  --key <api key>        Legacy import key, or TRACKARR_API_KEY
+  --save                 Remember legacy --url and --key in ${CONFIG_FILE}
 
 Release
   --name <name>          Torrent name (default: the file or folder name)
@@ -63,7 +66,9 @@ Output
   --out <dir>            Where to write the .torrent and the description (default: .)
   --dry-run              Build everything, publish nothing
   -y, --yes              Publish without asking
-  -h, --help             Show this help`;
+  -h, --help             Show this help
+
+Docs: ${UPLOAD_CLI_DOCS}`;
 
 function fail(message: string): never {
   console.error(`\n✗ ${message}`);
@@ -132,15 +137,15 @@ async function scan(root: string): Promise<{ name: string; folder: boolean; file
   return { name: basename(resolve(root)), folder: true, files };
 }
 
-async function api<T>(base: string, key: string, path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${base}${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', ...(init.headers ?? {}) },
-    signal: AbortSignal.timeout(120_000),
-  }).catch((err: Error) => fail(`Cannot reach ${base}: ${err.message}`));
-  const body = (await res.json().catch(() => null)) as { message?: string } | null;
-  if (!res.ok) fail(`${path}: ${body?.message ?? `HTTP ${res.status}`}`);
-  return body as T;
+async function writePrivateFile(destination: string, value: string | Uint8Array) {
+  const dir = await mkdtemp(join(dirname(destination), '.trackarr-'));
+  const temp = join(dir, 'file');
+  try {
+    await writeFile(temp, value, { flag: 'wx', mode: 0o600 });
+    await rename(temp, destination);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 async function screenshot(file: string, time: number, out: string, hdr: boolean): Promise<void> {
@@ -179,6 +184,7 @@ async function main() {
       migrate: { type: 'boolean' }, from: { type: 'string' }, confirm: { type: 'string' },
       'catalog-only': { type: 'boolean' }, 'cross-seed': { type: 'boolean' }, rescue: { type: 'boolean' }, 'matches-only': { type: 'boolean' },
       url: { type: 'string' }, key: { type: 'string' }, save: { type: 'boolean' },
+      profile: { type: 'string' }, 'read-only': { type: 'boolean' }, 'non-interactive': { type: 'boolean' },
       name: { type: 'string' }, title: { type: 'string' }, category: { type: 'string' },
       tags: { type: 'string' }, imdb: { type: 'string' }, tmdb: { type: 'string' }, tvdb: { type: 'string' },
       notes: { type: 'string' }, lang: { type: 'string' }, screens: { type: 'string' },
@@ -186,42 +192,63 @@ async function main() {
       yes: { type: 'boolean', short: 'y' }, help: { type: 'boolean', short: 'h' },
     },
   });
-  if (values.help || positionals.length !== 1) {
+  const auth = positionals[0] === 'auth';
+  if (values.help || (auth ? positionals.length !== 2 : positionals.length !== 1)) {
     console.log(HELP);
     process.exit(values.help ? 0 : 1);
   }
 
-  if (values.migrate || values.from !== undefined || values.confirm !== undefined) {
-    if (!values.migrate || !values.from || !values.url ||
-        Object.keys(values).some(k => !['migrate', 'from', 'url', 'confirm'].includes(k))) {
-      fail('Use --migrate --from <old origin> --url <new origin> [--confirm <code>] alone');
-    }
-    return runMigration(positionals[0]!, values.from, values.url, values.confirm);
-  }
   const saved = await loadSaved();
-  const base = (values.url ?? process.env.TRACKARR_URL ?? saved.url ?? '').replace(/\/+$/, '');
-  const key = values.key ?? process.env.TRACKARR_API_KEY ?? saved.key ?? '';
-  if (!/^https?:\/\//.test(base)) fail('Tracker address missing: --url https://tracker.example');
-  if (!/^tk_[a-f0-9]{40}$/i.test(key)) fail('API key missing or malformed: --key tk_... (Integrations page)');
+  const urlFromEnv = process.env.TRACKARR_URL?.trim() || undefined;
+  const profileFromEnv = process.env.TRACKARR_PROFILE?.trim() || undefined;
+  const base = trackerOrigin(values.url ?? urlFromEnv ?? saved.url ?? '');
+  const profile = values.profile ?? profileFromEnv ?? 'default';
+
+  if (auth) {
+    const command = positionals[1];
+    if (Object.keys(values).some(key => !['url', 'profile', 'read-only'].includes(key)) ||
+        (command !== 'login' && command !== 'logout') || (command === 'logout' && values['read-only'])) {
+      fail('Use auth login [--read-only] or auth logout with --url and optional --profile');
+    }
+    if (command === 'logout') {
+      await logoutCli(base, profile);
+      return;
+    }
+    const scopes = CLI_IMPORT_SCOPES.filter(scope => !values['read-only'] || scope !== 'uploads.create');
+    await loginCli(base, profile, scopes);
+    return;
+  }
+  if (values['read-only']) fail('Use --read-only with auth login');
+  if (values.migrate || values.from !== undefined || values.confirm !== undefined) {
+    if (!values.migrate || !values.from ||
+        Object.keys(values).some(k => !['migrate', 'from', 'url', 'profile', 'key', 'confirm', 'non-interactive'].includes(k))) {
+      fail('Use --migrate --from <old origin> --url <new origin> [--confirm <code>]');
+    }
+  }
+
+  const seedMode = values.rescue || values['cross-seed'];
+  if (!values.migrate && !seedMode && !values['dry-run'] && !values.yes &&
+      (values['non-interactive'] || !process.stdin.isTTY || !process.stderr.isTTY)) {
+    fail('Pass --yes to publish without a terminal, or use --dry-run');
+  }
+
+  const selectedKey = values.key ?? (process.env.TRACKARR_API_KEY?.trim() || undefined);
+  const savedKey = !values.profile && !profileFromEnv && saved.url && saved.key &&
+    sameTrackerOrigin(saved.url, base) ? saved.key : undefined;
+  const connection = await connectImport(base, profile, selectedKey, savedKey);
+  if (values.migrate) return runMigration(positionals[0]!, values.from!, connection, values.confirm);
   if (values.save) {
-    await mkdir(join(homedir(), '.config'), { recursive: true });
-    await writeFile(CONFIG_FILE, JSON.stringify({ url: base, key }, null, 2), { mode: 0o600 });
-    step(`Saved the address and key in ${CONFIG_FILE}`);
+    if (!connection.key) fail('OAuth connections are already saved by auth login');
+    await mkdir(dirname(CONFIG_FILE), { recursive: true, mode: 0o700 });
+    await writePrivateFile(CONFIG_FILE, JSON.stringify({ url: base, key: connection.key } satisfies SavedConfig));
+    step(`Saved the legacy connection in ${CONFIG_FILE}`);
   }
   const lang = values.lang ?? 'en';
   if (!isDescriptionLanguage(lang)) fail(`Unknown language "${lang}": ${DESCRIPTION_LANGUAGES.join(', ')}`);
   const count = values.screens === undefined ? 6 : Number(values.screens);
   if (!Number.isInteger(count) || count < 0 || count > 12) fail('--screens takes 0 to 12');
 
-  const config = await api<{
-    siteName: string;
-    announceUrl: string;
-    source: string;
-    importPerMinute: number;
-    categories: SeedCategory[];
-    tmdbEnabled: boolean;
-    tags: { id: string; name: string }[];
-  }>(base, key, '/api/upload-assistant/config');
+  const config = await importConfig(connection);
   step(`Connected to ${config.siteName}`);
 
   // Category and tags by name
@@ -257,8 +284,14 @@ async function main() {
   if (values['catalog-only'] && values['matches-only']) fail('Choose either --catalog-only or --matches-only');
   if (values.rescue && values['cross-seed']) fail('Choose either --rescue or --cross-seed');
   if (values.rescue || values['cross-seed']) {
+    requireImportCapabilities(config, [
+      'match',
+      ...(!values['dry-run'] && !values['matches-only'] ? ['publish' as const] : []),
+      ...(!values['dry-run'] && !values['catalog-only'] ? ['download' as const] : []),
+      ...(values['tmdb-search'] ? ['metadata' as const] : []),
+    ]);
     return runSeeds({
-      base, key, lang, categories: config.categories, tmdb: !!values['tmdb-search'], qbittorrent: !!values.qbittorrent,
+      connection, lang, categories: config.categories, tmdb: !!values['tmdb-search'], qbittorrent: !!values.qbittorrent,
       source: config.source, budget: config.importPerMinute ?? 10,
       mode: values.rescue ? 'rescue' : 'cross-seed', path: positionals[0]!, out: values.out,
       catalogOnly: !!values['catalog-only'], categoryId, tags: tagIds, dryRun: !!values['dry-run'], yes: !!values.yes, onlyMatches: !!values['matches-only'],
@@ -266,6 +299,7 @@ async function main() {
   }
   if (values['matches-only'] || values['catalog-only']) fail('Use this option with --cross-seed or --rescue');
 
+  if (!values['dry-run']) requireImportCapabilities(config, ['publish']);
   const release = await scan(resolve(positionals[0]!));
   const totalSize = release.files.reduce((s, f) => s + f.size, 0);
   step(`${release.name}: ${release.files.length} file(s), ${formatSize(totalSize, lang)}`);
@@ -380,7 +414,7 @@ async function main() {
   await mkdir(outDir, { recursive: true });
   const safe = name.replace(/[\\/:*?"<>|]+/g, '_');
   const torrentPath = join(outDir, `${safe}.torrent`);
-  await writeFile(torrentPath, built.torrent);
+  await writePrivateFile(torrentPath, built.torrent);
   await writeFile(join(outDir, `${safe}.bbcode.txt`), description);
   step(`Written: ${torrentPath} (+ .bbcode.txt), info hash ${built.infoHash}`);
 
@@ -403,16 +437,19 @@ async function main() {
   form.append('name', name);
   form.append('description', description);
   if (categoryId) form.append('categoryId', categoryId);
-  if (tagIds.length) form.append('tags', JSON.stringify(tagIds));
+  if (tagIds.length) form.append(connection.rest ? 'tagIds' : 'tags', JSON.stringify(tagIds));
   if (values.imdb) form.append('imdbId', values.imdb);
   if (values.tmdb) form.append('tmdbId', values.tmdb);
   if (values.tvdb) form.append('tvdbId', values.tvdb);
-  const result = await api<{ message?: string; data: { infoHash: string } }>(base, key, '/api/torrents', {
-    method: 'POST',
-    body: form,
-  });
-  console.log(`\n✓ ${result.message === 'Torrent already exists' ? 'Already on the tracker' : 'Published'}: ${base}/torrents/${result.data.infoHash}`);
-  console.log(`  Seed it: add ${torrentPath} to your client, saving to ${resolve(positionals[0]!, '..')}`);
+  const result = await publishImport(connection, form);
+  const existing = result.created === false || result.message === 'Torrent already exists';
+  console.log(`\n✓ ${existing ? 'Already on the tracker' : 'Published'}: ${base}/torrents/${result.data.infoHash}`);
+  const seedPath = resolve(positionals[0]!, '..');
+  if (connection.rest && !config.capabilities?.download) {
+    console.log(`  Seed it: download your personalized .torrent from the release page and add it to your client, saving to ${seedPath}`);
+  } else {
+    console.log(`  Seed it: add ${torrentPath} to your client, saving to ${seedPath}`);
+  }
 }
 
 main().catch((err: Error) => fail(err.message));

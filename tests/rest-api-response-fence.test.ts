@@ -7,6 +7,12 @@ const state = vi.hoisted(() => ({
   reserve: vi.fn(),
   execute: vi.fn(),
   finish: vi.fn(),
+  send: vi.fn(),
+}));
+
+vi.mock('h3', async importOriginal => ({
+  ...await importOriginal<typeof import('h3')>(),
+  sendWebResponse: state.send,
 }));
 
 vi.mock('../server/mcp/access', () => ({
@@ -33,6 +39,7 @@ vi.mock('../server/rest/session', () => ({
     operations: new Map([
       ['search_catalog', { resourceOnly: false }],
       ['get_release', { resourceOnly: false }],
+      ['download_import_torrent', { resourceOnly: true }],
     ]),
     reserve: state.reserve,
     execute: state.execute,
@@ -58,6 +65,7 @@ afterEach(() => {
   state.reserve.mockReset();
   state.execute.mockReset();
   state.finish.mockReset();
+  state.send.mockReset();
 });
 
 async function handler(path = 'releases') {
@@ -116,5 +124,16 @@ describe('REST response fence', () => {
     expect(state.reserve).not.toHaveBeenCalled();
     expect(state.execute).not.toHaveBeenCalled();
     expect(state.finish).not.toHaveBeenCalled();
+  });
+
+  it('checks Panic Mode after recording the operation and before sending a torrent', async () => {
+    state.execute.mockResolvedValue(new Response(Uint8Array.of(1, 2, 3)));
+    state.finish.mockImplementation(async () => { state.generation = 'after-panic'; });
+    const path = 'import/torrents/' + 'a'.repeat(40);
+    const endpoint = await handler(path);
+
+    await expect(endpoint(event(path))).rejects.toMatchObject({ statusCode: 401 });
+    expect(state.finish).toHaveBeenCalledOnce();
+    expect(state.send).not.toHaveBeenCalled();
   });
 });

@@ -37,6 +37,8 @@ sudo ./scripts/rollback.sh --save
 
 **Federation pilot** · Follow the [federation rollback procedure](./federation-release.md#pause-without-losing-writes) first. The script refuses an in-place rollback to a target that removes or changes federation SQL or source monitoring migrations. A pre-pilot dump would discard later withdrawals, moderation decisions and local activity.
 
+**Legacy imports** · When legacy imports are disabled, the script requires a target that supports the legacy import setting. For older targets it checks the live policy again with the app and tracker stopped, and checks the policy in any backup during scratch verification. If the final check cancels the rollback, the script restores the original checkout and starts the original containers that were running. In deployments with several app instances, keep traffic on versions that enforce the setting.
+
 Some releases change the database: a new table, a new column. `--list` marks them with *the database changed since*, and the script stops and asks you to choose, because an older version cannot simply run on a newer database.
 
 **Restore a dump for disaster recovery only.** Replacing the database discards all later writes, including accounts, torrents and ratio changes.
@@ -45,7 +47,7 @@ Some releases change the database: a new table, a new column. `--list` marks the
 sudo ./scripts/rollback.sh v1.6.2 --backup /var/backups/trackarr/trackarr-db-20261217-101500.sql.gz
 ```
 
-The backup is loaded into a scratch database first, to prove that it restores, and the current database is dumped before it is replaced. For an encrypted backup, add `--identity FILE` with your [age private key](./backup-restore.md#encrypting-backups).
+The backup is loaded into a scratch database first, to prove that it restores, and the current database is dumped before it is replaced. When rollback stops the app for the legacy-import check, the safety backup covers the database and the uploads volume stays in place. For an encrypted backup, add `--identity FILE` with your [age private key](./backup-restore.md#encrypting-backups).
 
 **Keep the current data.** Going back to 2.5.5 or later, nothing is lost: what only the newer version uses, such as custom pages, stays in the database, unused, and is there again after the next update.
 

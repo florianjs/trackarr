@@ -21,6 +21,9 @@
             <li><Icon name="ph:shield-check" />{{ t('mcp.consent.never') }}</li>
             <li><Icon name="ph:clock-countdown" />{{ t('mcp.consent.duration') }}</li>
           </ul>
+          <p v-if="chosenScopes.includes('import.download')" role="status" class="mt-4 flex items-start gap-2 text-sm text-warning">
+            <Icon name="ph:warning" class="mt-0.5 shrink-0" />{{ t('mcp.consent.announcePasskey') }}
+          </p>
         </template>
         <p v-else class="mt-6 text-sm text-text-secondary">{{ t('mcp.consent.unavailable') }}</p>
 
@@ -32,7 +35,8 @@
           </button>
           <button type="button" class="btn btn-secondary" :disabled="submitting" @click="submit(false)">{{ t('mcp.consent.decline') }}</button>
         </div>
-        <p class="mt-4 text-center text-xs text-text-muted">{{ t('mcp.consent.returnTo', { host: request.returnHost }) }}</p>
+        <p v-if="request.returnHost" class="mt-4 text-center text-xs text-text-muted">{{ t('mcp.consent.returnTo', { host: request.returnHost }) }}</p>
+        <p v-else class="mt-4 text-center text-xs text-text-muted">{{ t('mcp.consent.returnToTerminal') }}</p>
       </template>
 
       <div v-else-if="error" class="py-6 text-center">
@@ -52,7 +56,7 @@ import { plainBrandingText, type AuthBranding } from '~/utils/authBranding';
 import type { McpScope } from '~~/shared/utils/mcp';
 
 definePageMeta({ layout: false });
-type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[]; review: string; account: string; returnHost: string };
+type ConsentRequest = { clientName: string; siteHost: string; scopes: McpScope[]; review: string; account: string; returnHost: string | null };
 
 const { t } = useI18n();
 const route = useRoute();

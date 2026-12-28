@@ -58,7 +58,7 @@ const env = {
   ...(restSmoke && {
     DB_POOL_MAX: '1',
     MCP_ORIGIN: base, MCP_OAUTH_COOKIE_KEY: secret(),
-    MCP_OAUTH_CLIENTS: JSON.stringify([{ id: 'mcp-smoke', name: 'CI REST client', redirectUris: [MCP_TEST_CALLBACK] }]),
+    MCP_OAUTH_CLIENTS: JSON.stringify([{ id: 'trackarr-upload', name: 'CI REST client', redirectUris: [MCP_TEST_CALLBACK] }]),
   }),
 };
 execFileSync('./scripts/db-push.sh', ['--force'], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -114,7 +114,7 @@ if (restSmoke) {
       convert_to('d4:infodee', 'UTF8'), true, true, now(), now()
     from users where username = 'member0'
   `);
-  await runRestSmoke(base, admin.cookie, members[0].cookie, panicPassword);
+  await runRestSmoke(base, admin.cookie, members[0].cookie, { databaseUrl: env.DATABASE_URL, panicPassword });
   process.exit(0);
 }
 

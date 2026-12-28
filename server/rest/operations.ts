@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { getMcpRelease, listMcpUploads, searchMcpCatalog } from '../utils/mcpCatalog';
+import type { RestOperationInvoker } from './invoke';
+export type { RestOperationInvoker } from './invoke';
+import { appendReleaseOperations } from './releaseOperations';
+import { appendImportOperations } from './importOperations';
+import type { ApiSurface } from '../mcp/access';
 
 export type RestOperationKind = 'read' | 'write';
 export type RestOperationAnnotations = {
@@ -54,6 +59,8 @@ export function createRestOperations(
   scopes: readonly string[],
   userId: string,
   origin: string,
+  invoke: RestOperationInvoker,
+  surface: ApiSurface = 'rest',
 ): RestOperationMap {
   const { operations, add } = operationMap();
   const hasScope = (scope: string) => scopes.includes(scope);
@@ -89,5 +96,8 @@ export function createRestOperations(
       return release ? { ...withLink(release), downloadUrl: new URL('/api/torrents/' + release.infoHash + '/download', origin).href } : null;
     },
   });
+
+  appendReleaseOperations(add, hasScope, invoke);
+  if (surface === 'rest') appendImportOperations(add, hasScope, invoke, origin);
   return operations;
 }
