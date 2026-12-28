@@ -181,20 +181,21 @@ existing_value() {
 }
 
 # Same, for a quoted value that may span several lines (JSON). As in Compose,
-# an escaped quote does not end the value.
+# an escaped quote does not end the value, and the last assignment wins: an
+# earlier one can hold a client that was removed since.
 existing_quoted_value() {
     if [[ -f "$INSTALL_DIR/.env" ]]; then
         awk -v name="$1=" -v single="'" '
             function closes(text) { gsub(/\\./, "", text); return index(text, quote) > 0 }
-            !found && index($0, name) == 1 {
-                found = 1
+            !open && index($0, name) == 1 {
                 $0 = substr($0, length(name) + 1)
-                print
+                value = $0 "\n"
                 quote = substr($0, 1, 1)
                 open = (quote == single || quote == "\"") && !closes(substr($0, 2))
                 next
             }
-            open { print; if (closes($0)) open = 0 }
+            open { value = value $0 "\n"; if (closes($0)) open = 0 }
+            END { printf "%s", value }
         ' "$INSTALL_DIR/.env"
     fi
 }

@@ -75,6 +75,10 @@ describe('OAuth clients read back from .env', () => {
     expect(read(`A=1\nMCP_OAUTH_CLIENTS=${value}\nB='2'\n`)).toBe(value + '\n');
   });
 
+  it('reads the last assignment, as Compose does', () => {
+    expect(read("MCP_OAUTH_CLIENTS='[\n{\"id\":\"removed\"}\n]'\nMCP_OAUTH_CLIENTS='[]'\n")).toBe("'[]'\n");
+  });
+
   it('is empty when unset or commented out', () => {
     expect(read("# MCP_OAUTH_CLIENTS='[]'\nB=2\n")).toBe('');
   });
