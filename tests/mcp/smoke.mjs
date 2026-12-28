@@ -17,12 +17,14 @@ const secret = () => randomBytes(32).toString('base64url');
 
 function browser(base, address, session = '') {
   const cookies = new Map(session ? [[session.split('=')[0], session]] : []);
-  return async (path, { method = 'GET', body, sessionOverride } = {}) => {
+  return async (path, { method = 'GET', body, sessionOverride, cookieOverrides = {}, acceptLanguage } = {}) => {
     const url = new URL(path, base);
     assert.equal(url.origin, base, 'send cookies only to the fixture app');
     const requestCookies = new Map(cookies);
     if (sessionOverride) requestCookies.set(sessionOverride.split('=')[0], sessionOverride);
+    for (const [name, value] of Object.entries(cookieOverrides)) requestCookies.set(name, `${name}=${value}`);
     const headers = { cookie: [...requestCookies.values()].join('; '), 'x-forwarded-for': address };
+    if (acceptLanguage) headers['accept-language'] = acceptLanguage;
     if (body && !(body instanceof URLSearchParams)) {
       headers.origin = base;
       headers['content-type'] = 'application/json';

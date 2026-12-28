@@ -18,18 +18,38 @@ function formText(html, name) {
   return match[1];
 }
 
-async function approveDevice(base, member, url, code, scopes) {
+function checkDevicePage(html, { theme, locale }) {
+  const root = /<html\b[^>]*>/.exec(html)?.[0] ?? '';
+  assert.ok(root.includes(`lang="${locale}"`), 'The site language wins over Accept-Language');
+  assert.ok(root.includes(`data-theme="${theme}"`), 'The device page uses the theme selected on the site');
+  if (locale === 'ar') assert.ok(root.includes('dir="rtl"'), 'Arabic device pages have RTL direction');
+  assert.doesNotMatch(html, /\son[a-z][a-z0-9_-]*\s*=/i, 'Inline event handlers are blocked by the tracker CSP');
+  assert.doesNotMatch(html, /placeholder="Enter code"/, 'The generated code field uses the site language');
+}
+
+async function approveDevice(base, member, url, code, scopes, { theme, locale }) {
   assert.equal(new URL(url).origin, base);
-  const input = await member(url);
+  const deviceRequest = (path, options) => member(path, {
+    ...options,
+    acceptLanguage: 'en-US',
+    cookieOverrides: {
+      trackarr_theme: encodeURIComponent(JSON.stringify(theme)),
+      trackarr_locale: encodeURIComponent(JSON.stringify(locale)),
+    },
+  });
+  const input = await deviceRequest(url);
   assert.equal(input.status, 200);
-  const xsrf = formText(await input.text(), 'xsrf');
-  const confirm = await member('/mcp/oauth/device', {
+  const inputForm = await input.text();
+  checkDevicePage(inputForm, { theme, locale });
+  const xsrf = formText(inputForm, 'xsrf');
+  const confirm = await deviceRequest('/mcp/oauth/device', {
     method: 'POST', body: new URLSearchParams({ user_code: code, xsrf }),
   });
   assert.equal(confirm.status, 200);
   const confirmedForm = await confirm.text();
+  checkDevicePage(confirmedForm, { theme, locale });
   assert.match(confirmedForm, /op\.deviceConfirmForm/, 'The displayed device code matches a pending login');
-  const accepted = await member('/mcp/oauth/device', {
+  const accepted = await deviceRequest('/mcp/oauth/device', {
     method: 'POST',
     body: new URLSearchParams({
       user_code: code, xsrf: formText(confirmedForm, 'xsrf'), confirm: 'yes',
@@ -56,9 +76,9 @@ async function approveDevice(base, member, url, code, scopes) {
   });
   assert.equal(consent.status, 200);
   const { redirect } = await consent.json();
-  const finished = await member(new URL(redirect, base));
+  const finished = await deviceRequest(new URL(redirect, base));
   assert.equal(finished.status, 200);
-  await finished.text();
+  checkDevicePage(await finished.text(), { theme, locale });
 }
 
 async function previewMigration(admin, archive, downloads, dir, common, opts) {
@@ -141,7 +161,8 @@ async function authorizeCli(base, member, common, opts, readOnly = false) {
   });
   try {
     const authorization = await prompt;
-    await approveDevice(base, member, authorization.url, authorization.code, scopes);
+    await approveDevice(base, member, authorization.url, authorization.code, scopes,
+      readOnly ? { theme: 'dark', locale: 'ar' } : { theme: 'light', locale: 'fr' });
     const complete = setTimeout(() => child.kill('SIGTERM'), 15000);
     try {
       assert.equal(await ended, 0, 'CLI saved the approved profile');
@@ -174,23 +195,18 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
 
     await authorizeCli(base, member, common, opts);
 
-    const profileName = (await readdir(opts.env.TRACKARR_CONFIG_DIR)).find(name => /^oauth-[a-f0-9]+\.\d+\.profile\.json$/.test(name));
-    assert.ok(profileName);
+    const profileFiles = () => readdir(opts.env.TRACKARR_CONFIG_DIR)
+      .then(names => names.filter(name => /^oauth-.*\.json$/.test(name)));
+    const [profileName] = await profileFiles();
+    assert.match(profileName, /^oauth-[a-f0-9]{64}\.json$/);
     const profilePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName);
-    const profile = JSON.parse(await readFile(profilePath, 'utf8'));
-    assert.ok(Object.keys(profile).every(key => ['connectionId', 'retireConnectionIds'].includes(key)));
-    assert.deepEqual(profile.retireConnectionIds ?? [], []);
-    const stateName = profileName.replace(/\.\d+\.profile\.json$/, '-' + profile.connectionId);
-    async function currentStatePath() {
-      const versions = (await readdir(opts.env.TRACKARR_CONFIG_DIR))
-        .filter(name => name.startsWith(stateName + '.') && /^\d+\.json$/.test(name.slice(stateName.length + 1)))
-        .sort((left, right) => Number(right.slice(stateName.length + 1, -5)) - Number(left.slice(stateName.length + 1, -5)));
-      return join(opts.env.TRACKARR_CONFIG_DIR, versions[0] ?? stateName + '.json');
-    }
-    const initialStatePath = await currentStatePath();
-    const beforeRefresh = JSON.parse(await readFile(initialStatePath, 'utf8'));
+    const initial = JSON.parse(await readFile(profilePath, 'utf8'));
+    const beforeRefresh = initial.connection;
+    assert.ok(beforeRefresh.connectionId);
     // Simulate expiry on disk without waiting for the real ten-minute lifetime.
-    await writeFile(initialStatePath, JSON.stringify({ ...beforeRefresh, accessExpiresAt: 1 }));
+    await writeFile(profilePath, JSON.stringify({
+      ...initial, connection: { ...beforeRefresh, accessExpiresAt: 1 },
+    }));
 
     const source = join(dir, 'cli-smoke.txt');
     const output = join(dir, 'exports');
@@ -202,10 +218,9 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
       bundledCli, source, ...common, '--yes', '--non-interactive', '--screens', '0', '--out', output,
     ], opts);
     assert.match(publication.stdout, /Published:/);
-    assert.deepEqual(JSON.parse(await readFile(profilePath, 'utf8')), profile);
-    const refreshedStatePath = await currentStatePath();
-    assert.notEqual(refreshedStatePath, initialStatePath, 'CLI commits rotated credentials to its refresh generation');
-    const afterRefresh = JSON.parse(await readFile(refreshedStatePath, 'utf8'));
+    assert.deepEqual(await profileFiles(), [profileName], 'CLI keeps one JSON file for the profile');
+    const afterRefresh = JSON.parse(await readFile(profilePath, 'utf8')).connection;
+    assert.equal(afterRefresh.connectionId, beforeRefresh.connectionId, 'Refresh keeps the same local authorization');
     assert.ok(afterRefresh.accessToken !== beforeRefresh.accessToken, 'CLI replaced the expired access token');
     assert.ok(afterRefresh.refreshToken !== beforeRefresh.refreshToken, 'CLI saved the rotated refresh token');
     const archive = (await readdir(output)).find(name => name.endsWith('.torrent'));
@@ -238,6 +253,10 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     assert.ok(!replacement[0].scopes.includes('uploads.create'));
     await run(process.execPath, [bundledCli, 'auth', 'logout', ...common], opts);
     assert.deepEqual(await connectedCli(), [], 'Logout retires the CLI connection on the tracker');
+    const loggedOut = JSON.parse(await readFile(profilePath, 'utf8'));
+    assert.equal(loggedOut.disabled, true, 'A local marker prevents implicit legacy fallback after logout');
+    assert.equal(loggedOut.connection, undefined, 'Confirmed logout removes the saved credentials');
+    assert.deepEqual(await profileFiles(), [profileName]);
     const comparison = [bundledCli, output, ...common, '--cross-seed', '--dry-run', '--non-interactive'];
     await assert.rejects(run(process.execPath, comparison, opts), /Authorize this profile first/);
     const explicitLegacy = await run(process.execPath, comparison, {
