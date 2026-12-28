@@ -189,6 +189,7 @@ existing_quoted_value() {
             function closes(text) { gsub(/\\./, "", text); return index(text, quote) > 0 }
             !open && index($0, name) == 1 {
                 $0 = substr($0, length(name) + 1)
+                sub(/^[ \t]+/, "")
                 value = $0 "\n"
                 quote = substr($0, 1, 1)
                 open = (quote == single || quote == "\"") && !closes(substr($0, 2))
@@ -877,13 +878,11 @@ create_env_file() {
         TRACKER_INTERVAL TRACKER_SEED_INTERVAL TRACKER_MEMORY_LIMIT CADDY_MEMORY_LIMIT \
         TRACKER_ALLOWED_CLIENTS TRACKER_ALLOWED_USER_AGENTS CADDY_PROTOCOLS TRACKARR_DEMO FEDERATION_PEERS FEDERATION_DISABLED \
         TRACKARR_PRESERVATION_REPORT MCP_ORIGIN MCP_OAUTH_COOKIE_KEY MCP_OAUTH_CLIENTS STAFF_VPN_EXITS TRUSTED_PROXIES; do
-        value=$(existing_value "$name")
+        value=$(existing_quoted_value "$name")
         if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
             value=$BACKUP_AGE_RECIPIENT
         elif [[ $name == TMDB_API_KEY ]]; then
             value=$TMDB_API_KEY
-        elif [[ $name == MCP_OAUTH_CLIENTS ]]; then
-            value=$(existing_quoted_value "$name")
         fi
         if [[ -n $value ]]; then
             OPTIONAL_ENV+="${name}=${value}"$'\n'
