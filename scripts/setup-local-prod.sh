@@ -102,6 +102,12 @@ else
     BESZEL_ENV=$(printf '# BESZEL_AGENT_KEY=\n# BESZEL_AGENT_TOKEN=\n# COMPOSE_PROFILES=monitoring')
 fi
 
+# Settings added by hand (TELEGRAM_BOT_TOKEN, TMDB_API_KEY...) survive a re-run
+EXISTING_SETTINGS=""
+if [ -f "$ENV_FILE" ]; then
+    EXISTING_SETTINGS=$(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$ENV_FILE" || true)
+fi
+
 # Older installs predate the tracker service: create its token once
 TRACKER_INTERNAL_TOKEN=${EXISTING_TRACKER_INTERNAL_TOKEN:-$(openssl rand -hex 32)}
 
@@ -156,6 +162,17 @@ TRACKER_HTTP_URL=http://localhost:8080/announce
 # =============================================================================
 ${BESZEL_ENV}
 EOF
+
+# Put back every setting this script does not write itself
+KEPT_SETTINGS=""
+while IFS= read -r line; do
+    if [ -n "$line" ] && ! grep -q "^${line%%=*}=" "$ENV_FILE"; then
+        KEPT_SETTINGS+="$line"$'\n'
+    fi
+done <<< "$EXISTING_SETTINGS"
+if [ -n "$KEPT_SETTINGS" ]; then
+    printf '\n# Your own settings, kept from the previous file\n%s' "$KEPT_SETTINGS" >> "$ENV_FILE"
+fi
 
 chmod 600 "$ENV_FILE"
 log_success "Environment file created: $ENV_FILE"

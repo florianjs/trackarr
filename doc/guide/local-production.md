@@ -94,7 +94,7 @@ This means another service is using port 3000 (likely your dev server).
 
 If the app cannot connect to the database, ensure the `.env.local-prod` file exists and contains the correct credentials. The script generates this automatically, but if you manually modified it, credentials might be out of sync.
 
-- **Solution**: Re-run `./scripts/setup-local-prod.sh` to regenerate everything and ensure consistency.
+- **Solution**: Re-run `./scripts/setup-local-prod.sh`. It rewrites the file with the same secrets and keeps the settings you added, such as `TELEGRAM_BOT_TOKEN`.
 
 ### "Permission denied" on scripts
 
