@@ -166,10 +166,17 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     const profilePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName);
     const profile = JSON.parse(await readFile(profilePath, 'utf8'));
     assert.deepEqual(Object.keys(profile), ['connectionId']);
-    const statePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName.replace(/\.json$/, '-' + profile.connectionId + '.json'));
-    const beforeRefresh = JSON.parse(await readFile(statePath, 'utf8'));
+    const stateName = profileName.replace(/\.json$/, '-' + profile.connectionId);
+    async function currentStatePath() {
+      const versions = (await readdir(opts.env.TRACKARR_CONFIG_DIR))
+        .filter(name => name.startsWith(stateName + '.') && /^\d+\.json$/.test(name.slice(stateName.length + 1)))
+        .sort((left, right) => Number(right.slice(stateName.length + 1, -5)) - Number(left.slice(stateName.length + 1, -5)));
+      return join(opts.env.TRACKARR_CONFIG_DIR, versions[0] ?? stateName + '.json');
+    }
+    const initialStatePath = await currentStatePath();
+    const beforeRefresh = JSON.parse(await readFile(initialStatePath, 'utf8'));
     // Simulate expiry on disk without waiting for the real ten-minute lifetime.
-    await writeFile(statePath, JSON.stringify({ ...beforeRefresh, accessExpiresAt: 1 }));
+    await writeFile(initialStatePath, JSON.stringify({ ...beforeRefresh, accessExpiresAt: 1 }));
 
     const source = join(dir, 'cli-smoke.txt');
     const output = join(dir, 'exports');
@@ -182,7 +189,9 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     ], opts);
     assert.match(publication.stdout, /Published:/);
     assert.deepEqual(JSON.parse(await readFile(profilePath, 'utf8')), profile);
-    const afterRefresh = JSON.parse(await readFile(statePath, 'utf8'));
+    const refreshedStatePath = await currentStatePath();
+    assert.notEqual(refreshedStatePath, initialStatePath, 'CLI commits rotated credentials to its refresh generation');
+    const afterRefresh = JSON.parse(await readFile(refreshedStatePath, 'utf8'));
     assert.ok(afterRefresh.accessToken !== beforeRefresh.accessToken, 'CLI replaced the expired access token');
     assert.ok(afterRefresh.refreshToken !== beforeRefresh.refreshToken, 'CLI saved the rotated refresh token');
     const archive = (await readdir(output)).find(name => name.endsWith('.torrent'));

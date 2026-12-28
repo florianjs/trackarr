@@ -95,7 +95,7 @@
       "heading": "{name} möchte sich mit {site} verbinden",
       "account": "Mit deinem Konto {name}",
       "choose": "Wähle, was sie darf",
-      "never": "Sie kann nur lesen. Sie erhält nie dein Passwort oder deinen Passkey.",
+      "never": "Sie erhält nie dein Passwort.",
       "duration": "Der Zugriff endet nach 30 Tagen, oder früher, wenn du sie unter Integrationen trennst.",
       "returnTo": "Danach geht es zurück zu {host}",
       "returnToTerminal": "Kehren Sie nach der Zustimmung zum Terminal zurück, um fortzufahren.",
@@ -193,7 +193,12 @@
       "search_catalog": "Katalogsuche",
       "get_release": "Release-Details",
       "get_release_download_link": "Download-Link",
-      "list_my_uploads": "Eigene Uploads"
+      "list_my_uploads": "Eigene Uploads",
+      "get_import_config": "Importeinstellungen",
+      "match_import_releases": "Torrent-Abgleich",
+      "download_import_torrent": "Import-Torrent herunterladen",
+      "search_import_metadata": "Metadatensuche",
+      "upload_release": "Release veröffentlichen"
     },
     "device": {
       "input": {

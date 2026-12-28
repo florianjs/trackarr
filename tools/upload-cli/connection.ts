@@ -34,6 +34,14 @@ export function trackerOrigin(value: string) {
   return url.origin;
 }
 
+export function sameTrackerOrigin(left: string, right: string) {
+  try {
+    return trackerOrigin(left) === trackerOrigin(right);
+  } catch {
+    return false;
+  }
+}
+
 export async function connectImport(
   base: string,
   profile: string,

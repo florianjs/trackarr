@@ -95,7 +95,7 @@
       "heading": "{name} が {site} への接続を求めています",
       "account": "使用するアカウント: {name}",
       "choose": "許可する内容を選んでください",
-      "never": "読み取りだけが可能です。パスワードやパスキーが渡されることはありません。",
+      "never": "パスワードが渡されることはありません。",
       "duration": "アクセスは 30 日後に終了します。「連携」で接続を解除すると、その時点で終了します。",
       "returnTo": "この後 {host} に戻ります",
       "returnToTerminal": "承認後、続行するにはターミナルに戻ってください。",
@@ -193,7 +193,12 @@
       "search_catalog": "カタログ検索",
       "get_release": "リリースの詳細",
       "get_release_download_link": "ダウンロードリンク",
-      "list_my_uploads": "自分のアップロード"
+      "list_my_uploads": "自分のアップロード",
+      "get_import_config": "インポート設定",
+      "match_import_releases": "トレント照合",
+      "download_import_torrent": "インポート用トレントをダウンロード",
+      "search_import_metadata": "メタデータ検索",
+      "upload_release": "リリースを公開"
     },
     "device": {
       "input": {

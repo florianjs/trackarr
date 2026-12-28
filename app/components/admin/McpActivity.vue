@@ -108,7 +108,11 @@ const stats: { id: Stat; label: string }[] = [
   { id: 'limited', label: 'mcp.activity.overLimit' },
   { id: 'errors', label: 'mcp.activity.errors' },
 ];
-const operations = ['search_catalog', 'get_release', 'get_release_download_link', 'list_my_uploads', 'prepare_import', 'match_import', 'download_import_torrent', 'lookup_import_metadata', 'create_upload'];
+const operations = [
+  'search_catalog', 'get_release', 'get_release_download_link', 'list_my_uploads',
+  'get_import_config', 'match_import_releases', 'download_import_torrent',
+  'search_import_metadata', 'upload_release',
+];
 const operationName = (log: Activity['logs'][number]) => log.tool && operations.includes(log.tool)
   ? t('mcp.operations.' + log.tool)
   : log.kind ? t('mcp.activity.kind.' + log.kind) : '-';

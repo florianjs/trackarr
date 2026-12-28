@@ -95,7 +95,7 @@
       "heading": "{name} wants to connect to {site}",
       "account": "With your account {name}",
       "choose": "Choose what it can do",
-      "never": "It only reads. It never gets your password or your passkey.",
+      "never": "It never gets your password.",
       "duration": "Access ends after 30 days, or sooner if you disconnect it in Integrations.",
       "returnTo": "You will then go back to {host}",
       "returnToTerminal": "After you approve, return to the terminal to continue.",
@@ -193,7 +193,12 @@
       "search_catalog": "Catalogue search",
       "get_release": "Release details",
       "get_release_download_link": "Download link",
-      "list_my_uploads": "Own uploads"
+      "list_my_uploads": "Own uploads",
+      "get_import_config": "Import settings",
+      "match_import_releases": "Torrent matching",
+      "download_import_torrent": "Download import torrent",
+      "search_import_metadata": "Metadata search",
+      "upload_release": "Publish release"
     },
     "device": {
       "input": {

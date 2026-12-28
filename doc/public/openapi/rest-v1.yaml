@@ -340,7 +340,7 @@ paths:
           schema: { type: string, pattern: '^[a-z]{2}(-[A-Z]{2})?$', default: en-US }
       responses:
         '200':
-          description: Matching titles, without image paths or credentials.
+          description: Matching titles, optionally with a backdrop path. The response excludes provider credentials.
           content:
             application/json:
               schema:
@@ -349,7 +349,10 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { type: object }
+                    items:
+                      type: object
+                      properties:
+                        backdropPath: { type: string, description: TMDb image path when available. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/Limited' }
         default: { $ref: '#/components/responses/Error' }

@@ -95,7 +95,7 @@
       "heading": "{name} quiere conectarse a {site}",
       "account": "Con tu cuenta {name}",
       "choose": "Elige qué puede hacer",
-      "never": "Solo puede leer. Nunca obtiene tu contraseña ni tu passkey.",
+      "never": "Nunca obtiene tu contraseña.",
       "duration": "El acceso termina a los 30 días, o antes si la desconectas en Integraciones.",
       "returnTo": "Después volverás a {host}",
       "returnToTerminal": "Después de aprobar, vuelve a la terminal para continuar.",
@@ -193,7 +193,12 @@
       "search_catalog": "Búsqueda en el catálogo",
       "get_release": "Detalles de una release",
       "get_release_download_link": "Enlace de descarga",
-      "list_my_uploads": "Subidas propias"
+      "list_my_uploads": "Subidas propias",
+      "get_import_config": "Configuración de importación",
+      "match_import_releases": "Coincidencia de torrents",
+      "download_import_torrent": "Descargar torrent de importación",
+      "search_import_metadata": "Búsqueda de metadatos",
+      "upload_release": "Publicar lanzamiento"
     },
     "device": {
       "input": {

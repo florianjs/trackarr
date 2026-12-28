@@ -2,7 +2,7 @@
 import { UPLOAD_CLI_DOCS } from '../../shared/utils/integrationDocs';
 import { CLI_IMPORT_SCOPES } from '../../shared/utils/mcp';
 import { loginCli, logoutCli } from './oauth';
-import { connectImport, importConfig, publishImport, requireImportCapabilities, trackerOrigin } from './connection';
+import { connectImport, importConfig, publishImport, requireImportCapabilities, sameTrackerOrigin, trackerOrigin } from './connection';
 import { runSeeds } from './seed';
 import { runMigration } from './migration';
 import { execFile } from 'node:child_process';
@@ -233,7 +233,8 @@ async function main() {
   }
 
   const selectedKey = values.key ?? (process.env.TRACKARR_API_KEY?.trim() || undefined);
-  const savedKey = !values.profile && !profileFromEnv && saved.url?.replace(/\/+$/, '') === base ? saved.key : undefined;
+  const savedKey = !values.profile && !profileFromEnv && saved.url && saved.key &&
+    sameTrackerOrigin(saved.url, base) ? saved.key : undefined;
   const connection = await connectImport(base, profile, selectedKey, savedKey);
   if (values.migrate) return runMigration(positionals[0]!, values.from!, connection, values.confirm);
   if (values.save) {

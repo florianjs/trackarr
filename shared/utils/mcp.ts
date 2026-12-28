@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
 export const CLI_IMPORT_SCOPES = ['import.prepare', 'import.match', 'import.download', 'import.metadata', 'uploads.create'] as const;
+export const REST_READ_ONLY_SCOPES = ['catalog.read', 'catalog.download', 'uploads.read'] as const;
 
 export const MCP_GROUPS = [
-  { id: 'releases', scopes: ['catalog.read', 'catalog.download', 'uploads.read', 'uploads.create'] },
+  { id: 'releases', scopes: [...REST_READ_ONLY_SCOPES, 'uploads.create'] },
   { id: 'import', scopes: ['import.prepare', 'import.match', 'import.download', 'import.metadata'] },
 ] as const;
 

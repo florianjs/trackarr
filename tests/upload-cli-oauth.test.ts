@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, unlink, utimes, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loginCli, logoutCli, openCliSession } from '../tools/upload-cli/oauth';
+import { sameTrackerOrigin } from '../tools/upload-cli/connection';
 
 const origin = 'https://tracker.example';
 let directory: string | undefined;
@@ -43,6 +44,20 @@ async function writeActiveConnection(profile: string, connection: Record<string,
   return key;
 }
 
+async function readActiveConnection(profile: string) {
+  const { __oauth } = await import('../tools/upload-cli/oauth');
+  const key = __oauth.connectionKey(origin, profile);
+  const pointer = JSON.parse(await readFile(join(directory!, `oauth-${key}.json`), 'utf8'));
+  const states = (await readdir(directory!))
+    .map(name => ({ name, match: new RegExp(`^oauth-${key}-${pointer.connectionId}\\.(\\d+)\\.json$`).exec(name) }))
+    .filter((entry): entry is { name: string; match: RegExpExecArray } => Boolean(entry.match))
+    .sort((left, right) => Number(right.match[1]) - Number(left.match[1]));
+  const path = states[0]
+    ? join(directory!, states[0].name)
+    : __oauth.connectionStatePath(key, pointer.connectionId);
+  return JSON.parse(await readFile(path, 'utf8'));
+}
+
 async function prepare() {
   directory = await mkdtemp(join(tmpdir(), 'trackarr-cli-oauth-'));
   process.env.TRACKARR_CONFIG_DIR = directory;
@@ -58,6 +73,14 @@ afterEach(async () => {
 });
 
 describe('upload CLI OAuth device flow', () => {
+  it('recognizes canonical spellings of the same saved tracker origin', () => {
+    expect(sameTrackerOrigin('https://TRACKER.example:443', origin)).toBe(true);
+    expect(sameTrackerOrigin('https://tracker.example', origin)).toBe(true);
+    expect(sameTrackerOrigin('https://other.example', origin)).toBe(false);
+    expect(sameTrackerOrigin('https://tracker.example/old-path', origin)).toBe(false);
+    expect(sameTrackerOrigin('not-a-url', origin)).toBe(false);
+  });
+
   it('stores a device-flow grant then rotates it before a REST call', async () => {
     await prepare();
     vi.useFakeTimers();
@@ -103,9 +126,7 @@ describe('upload CLI OAuth device flow', () => {
     expect(concurrent.status).toBe(200);
     const request = calls.find(([url]) => url.endsWith('/api/v1/actions'))?.[1];
     expect(new Headers(request?.headers).get('authorization')).toBe(`Bearer ${'b'.repeat(32)}`);
-    const { __oauth } = await import('../tools/upload-cli/oauth');
-    const profile = JSON.parse(await readFile(join(directory!, `oauth-${__oauth.connectionKey(origin, 'seedbox')}.json`), 'utf8'));
-    const connection = JSON.parse(await readFile(__oauth.connectionStatePath(__oauth.connectionKey(origin, 'seedbox'), profile.connectionId), 'utf8'));
+    const connection = await readActiveConnection('seedbox');
     expect(JSON.stringify(connection)).toContain('s'.repeat(32));
     expect(JSON.stringify(connection)).not.toContain('r'.repeat(32));
     expect(connection.connectionId).toMatch(/^[0-9a-f-]{36}$/i);
@@ -168,6 +189,73 @@ describe('upload CLI OAuth device flow', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(openCliSession(origin, 'uncertain')).rejects.toThrow('requires auth login');
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps an uncertain refresh marker after a server error', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = await writeActiveConnection('server-error', {
+      connectionId: '88888888-8888-4888-8888-888888888888', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() - 1, refreshToken: 'r'.repeat(32),
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/token')) return response({ error: 'server_error' }, 500);
+      throw new Error(`unexpected ${url}`);
+    }));
+    const session = await openCliSession(origin, 'server-error');
+    await expect(session!.request('/api/v1/actions')).rejects.toThrow('HTTP 500');
+    const stored = await readActiveConnection('server-error');
+    expect(stored.refreshPendingAt).toEqual(expect.any(Number));
+    expect(stored.refreshId).toMatch(/^[0-9a-f-]{36}$/i);
+    await expect(readFile(__oauth.connectionStatePath(key, stored.connectionId), 'utf8'))
+      .rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('clears a refresh marker after a rate limit response', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const key = await writeActiveConnection('rate-limit', {
+      connectionId: '99999999-9999-4999-8999-999999999999', origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() - 1, refreshToken: 'r'.repeat(32),
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
+      if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
+      if (url.endsWith('/token')) return response({ error: 'slow_down' }, 429);
+      throw new Error(`unexpected ${url}`);
+    }));
+    const session = await openCliSession(origin, 'rate-limit');
+    await expect(session!.request('/api/v1/actions')).rejects.toThrow('HTTP 429');
+    const stored = await readActiveConnection('rate-limit');
+    expect(stored.refreshPendingAt).toBeUndefined();
+    expect(stored.refreshId).toBeUndefined();
+  });
+
+  it('prefers a newer generation state over an older state written later', async () => {
+    await prepare();
+    const { __oauth } = await import('../tools/upload-cli/oauth');
+    const connectionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const key = await writeActiveConnection('generations', {
+      connectionId, origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'legacy'.repeat(6), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
+    });
+    await writeFile(__oauth.connectionStateGenerationPath(key, connectionId, 2), JSON.stringify({
+      connectionId, origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'newer'.repeat(6), accessExpiresAt: Date.now() + 600_000, refreshToken: 's'.repeat(32),
+    }), { mode: 0o600 });
+    await writeFile(__oauth.connectionStateGenerationPath(key, connectionId, 1), JSON.stringify({
+      connectionId, origin, resource: origin + '/api/v1', scopes: [],
+      accessToken: 'older'.repeat(6), accessExpiresAt: Date.now() + 600_000, refreshToken: 't'.repeat(32),
+    }), { mode: 0o600 });
+    const fetch = vi.fn(async (_input: string | URL, _init?: RequestInit) => response({ version: 1, actions: [] }));
+    vi.stubGlobal('fetch', fetch);
+    const session = await openCliSession(origin, 'generations');
+    await expect(session!.request('/api/v1/actions')).resolves.toMatchObject({ status: 200 });
+    expect(new Headers(fetch.mock.calls[0]![1]?.headers).get('authorization')).toBe(`Bearer ${'newer'.repeat(6)}`);
   });
 
   it('waits for another process to finish a refresh before rejecting the saved profile', async () => {

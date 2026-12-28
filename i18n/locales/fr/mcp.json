@@ -95,7 +95,7 @@
       "heading": "{name} veut se connecter à {site}",
       "account": "Avec votre compte {name}",
       "choose": "Choisissez ce qu’elle peut faire",
-      "never": "Elle peut seulement lire. Elle n’obtient jamais votre mot de passe ni votre passkey.",
+      "never": "Elle n’obtient jamais votre mot de passe.",
       "duration": "L’accès s’arrête après 30 jours, ou avant si vous la déconnectez dans Intégrations.",
       "returnTo": "Vous retournerez ensuite sur {host}",
       "returnToTerminal": "Après votre approbation, retournez au terminal pour continuer.",
@@ -193,7 +193,12 @@
       "search_catalog": "Recherche dans le catalogue",
       "get_release": "Détails d’une release",
       "get_release_download_link": "Lien de téléchargement",
-      "list_my_uploads": "Ses propres envois"
+      "list_my_uploads": "Ses propres envois",
+      "get_import_config": "Paramètres d’import",
+      "match_import_releases": "Correspondance de torrents",
+      "download_import_torrent": "Télécharger un torrent d’import",
+      "search_import_metadata": "Recherche de métadonnées",
+      "upload_release": "Publier une release"
     },
     "device": {
       "input": {

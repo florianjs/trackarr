@@ -40,7 +40,7 @@ the release is absent. The matching resource route returns 404.
 
 ### Catalogue and uploads
 
-- `query` is required on `GET /api/v1/releases`. Send 1–120 characters after trimming, either a 40-character v1 info hash or words from the release name. Up to the first twelve words are used, and each must match. An empty query is rejected.
+- `query` is required on `GET /api/v1/releases`. Send 1–120 characters after trimming, either a 40-character v1 info hash or words from the release name. Every search word must match. An empty query is rejected.
 - `limit` defaults to 10 and accepts 1–25. `offset` defaults to 0 and accepts 0–500. Both apply to search and the upload list. Results are ordered newest first, with a stable tie break. Offset pagination can shift when releases change between requests.
 - A path `{hash}` is a 40-digit hexadecimal BitTorrent v1 info hash. Uppercase input is accepted and normalized.
 

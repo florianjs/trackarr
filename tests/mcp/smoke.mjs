@@ -156,6 +156,30 @@ async function revokeDuringPublication(databaseUrl, connectionId, sendUpload) {
   }
 }
 
+async function checkRestPolicyRollback(databaseUrl, admin) {
+  assert.equal(new URL(databaseUrl).hostname, '127.0.0.1');
+  const control = postgres(databaseUrl, { max: 1 });
+  try {
+    const [row] = await control`select value from settings where key = 'mcp_settings'`;
+    const previous = JSON.parse(row.value);
+    assert.deepEqual(previous, {
+      apiEnabled: true, audience: 'members', scopes: ['catalog.read', 'uploads.read'],
+      requestLimit: 60, windowSeconds: 3600, enableLogging: true,
+    });
+
+    // An older build can update its policy without overwriting import preferences.
+    const readOnlyUpdate = { ...previous, requestLimit: 61 };
+    await control`update settings set value = ${JSON.stringify(readOnlyUpdate)} where key = 'mcp_settings'`;
+    const { settings } = await json(await admin('/api/admin/mcp'));
+    assert.deepEqual(settings, {
+      ...readOnlyUpdate, scopes: [...previous.scopes, 'uploads.create'],
+      legacyImportEnabled: false, writeLimit: 10,
+    });
+  } finally {
+    await control.end();
+  }
+}
+
 export async function runRestSmoke(base, adminSession, memberSession, { databaseUrl, panicPassword } = {}) {
   assert.equal(new URL(base).hostname, '127.0.0.1');
   // The trusted loopback proxy represents separate test clients. The real CLI
@@ -277,6 +301,7 @@ export async function runRestSmoke(base, adminSession, memberSession, { database
   await configure({ legacyImportEnabled: false });
   assert.equal((await legacy()).status, 403);
   assert.equal((await member('/api/upload-assistant/config')).status, 200);
+  if (databaseUrl) await checkRestPolicyRollback(databaseUrl, admin);
   const { accounts } = await json(await admin('/api/admin/mcp/activity?panel=accounts'));
   assert.equal(accounts.length, 1);
   const accountPath = '/api/admin/mcp/accounts/' + accounts[0].id;

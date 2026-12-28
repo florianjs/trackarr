@@ -95,7 +95,7 @@
       "heading": "يريد {name} الاتصال بموقع {site}",
       "account": "باستخدام حسابك {name}",
       "choose": "اختر ما يمكنه فعله",
-      "never": "يمكنه القراءة فقط. لا يحصل أبدًا على كلمة مرورك أو مفتاح المرور الخاص بك.",
+      "never": "لا يحصل أبدًا على كلمة مرورك.",
       "duration": "ينتهي الوصول بعد 30 يومًا، أو قبل ذلك إذا فصلته من صفحة التكاملات.",
       "returnTo": "ستعود بعد ذلك إلى {host}",
       "returnToTerminal": "بعد الموافقة، عُد إلى الطرفية للمتابعة.",
@@ -193,7 +193,12 @@
       "search_catalog": "البحث في الفهرس",
       "get_release": "تفاصيل إصدار",
       "get_release_download_link": "رابط تنزيل",
-      "list_my_uploads": "المرفوعات الخاصة"
+      "list_my_uploads": "المرفوعات الخاصة",
+      "get_import_config": "إعدادات الاستيراد",
+      "match_import_releases": "مطابقة ملفات التورنت",
+      "download_import_torrent": "تنزيل ملف تورنت للاستيراد",
+      "search_import_metadata": "بحث البيانات الوصفية",
+      "upload_release": "نشر إصدار"
     },
     "device": {
       "input": {

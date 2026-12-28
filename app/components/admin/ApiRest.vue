@@ -71,6 +71,18 @@
         </ol>
       </section>
 
+      <section class="card" aria-labelledby="api-legacy-import">
+        <div class="card-body">
+          <div class="flex items-center justify-between gap-6">
+            <div>
+              <h3 id="api-legacy-import" class="panel-title">{{ t('mcp.api.legacyImport.label') }}</h3>
+              <p class="mt-1 max-w-prose text-sm text-text-secondary">{{ t('mcp.api.legacyImport.description') }}</p>
+            </div>
+            <ToggleSwitch v-model="configuration.legacyImportEnabled" :aria-label="t('mcp.api.legacyImport.label')" :disabled="saving" />
+          </div>
+        </div>
+      </section>
+
       <template v-if="settings.configured">
         <AdminMcpActivity panel="config" />
 
@@ -94,13 +106,6 @@
               <p class="mb-3 mt-1 text-sm text-text-secondary">{{ t('mcp.api.capabilities.description') }}</p>
               <McpScopePicker v-model="configuration.scopes" role="group" aria-labelledby="api-scopes" :available="MCP_SCOPES" :disabled="saving" />
               <p v-if="configuration.apiEnabled && !configuration.scopes.length" role="alert" class="mt-2 text-sm text-error">{{ t('mcp.api.capabilities.required') }}</p>
-            </div>
-            <div class="flex items-center justify-between gap-6">
-              <div>
-                <h3 class="panel-title">{{ t('mcp.api.legacyImport.label') }}</h3>
-                <p class="mt-1 max-w-prose text-sm text-text-secondary">{{ t('mcp.api.legacyImport.description') }}</p>
-              </div>
-              <ToggleSwitch v-model="configuration.legacyImportEnabled" :aria-label="t('mcp.api.legacyImport.label')" :disabled="saving" />
             </div>
             <div class="flex items-center justify-between gap-6">
               <div>

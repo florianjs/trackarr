@@ -95,7 +95,7 @@
       "heading": "{name} 想要连接到 {site}",
       "account": "使用你的账户 {name}",
       "choose": "选择允许它做什么",
-      "never": "它只能读取，永远不会获得你的密码或 passkey。",
+      "never": "它永远不会获得你的密码。",
       "duration": "访问权限会在 30 天后结束，你也可以在“集成”中提前断开。",
       "returnTo": "之后你将返回 {host}",
       "returnToTerminal": "批准后，请返回终端继续。",
@@ -193,7 +193,12 @@
       "search_catalog": "目录搜索",
       "get_release": "资源详情",
       "get_release_download_link": "下载链接",
-      "list_my_uploads": "自己的上传"
+      "list_my_uploads": "自己的上传",
+      "get_import_config": "导入设置",
+      "match_import_releases": "种子匹配",
+      "download_import_torrent": "下载导入种子",
+      "search_import_metadata": "元数据搜索",
+      "upload_release": "发布资源"
     },
     "device": {
       "input": {
