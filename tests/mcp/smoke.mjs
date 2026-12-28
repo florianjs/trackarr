@@ -491,13 +491,17 @@ export async function runMcpSmoke(base, adminSession, memberSession, { databaseU
   const listing = await result(await rpc(readToken, 'tools/list'));
   assert.deepEqual(listing.tools.map(({ name }) => name), ['get_my_profile']);
   const biography = { bio: 'MCP smoke fixture', privateProfile: false };
+  const writeWindow = () => Math.floor(Date.now() / (settings.windowSeconds * 1000));
+  const restWriteWindow = writeWindow();
   await json(await call(restActions + '/edit_my_profile', restToken, biography));
   const writeProfile = () => rpc(writeToken, 'tools/call', {
     name: 'edit_my_profile', arguments: biography,
   });
   let limited = await writeProfile();
   if (limited.ok) {
-    // At an hourly boundary, this may be the first write in a new window.
+    // A successful MCP write is valid only when the REST write used the prior
+    // fixed window. Otherwise separate REST and MCP counters would pass here.
+    assert.notEqual(writeWindow(), restWriteWindow);
     await result(limited);
     limited = await writeProfile();
   }

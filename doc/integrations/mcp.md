@@ -44,6 +44,14 @@ services:
 
 Start the site with the standard HA file and this override. Store the values in that site’s private environment file, outside version control.
 
+Keep the override selected for every later Compose command on that site. Add the following to the site's private `.env`, next to its existing HA configuration:
+
+```dotenv
+COMPOSE_FILE=compose.yml:site-mcp.override.yml
+```
+
+Then `docker compose up -d`, upgrades and recreations continue to load both files. Run those commands from that site's `docker/ha/` directory. Do not remove `COMPOSE_FILE` while MCP is enabled, or a later `docker compose up -d` can recreate `app` without the REST and MCP configuration.
+
 ## Documentation for agents
 
 The MCP server identifies the official Trackarr documentation when a client
