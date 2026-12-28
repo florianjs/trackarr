@@ -180,6 +180,22 @@ existing_value() {
     fi
 }
 
+# Same, for a value in single quotes that may span several lines (JSON)
+existing_quoted_value() {
+    if [[ -f "$INSTALL_DIR/.env" ]]; then
+        awk -v name="$1=" -v quote="'" '
+            !found && index($0, name) == 1 {
+                found = 1
+                $0 = substr($0, length(name) + 1)
+                print
+                open = substr($0, 1, 1) == quote && !index(substr($0, 2), quote)
+                next
+            }
+            open { print; if (index($0, quote)) open = 0 }
+        ' "$INSTALL_DIR/.env"
+    fi
+}
+
 random_string() {
     tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$1" || true
 }
@@ -846,6 +862,8 @@ create_env_file() {
             value=$BACKUP_AGE_RECIPIENT
         elif [[ $name == TMDB_API_KEY ]]; then
             value=$TMDB_API_KEY
+        elif [[ $name == MCP_OAUTH_CLIENTS ]]; then
+            value=$(existing_quoted_value "$name")
         fi
         if [[ -n $value ]]; then
             OPTIONAL_ENV+="${name}=${value}"$'\n'

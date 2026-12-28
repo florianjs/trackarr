@@ -155,7 +155,7 @@ See [Upload Assistant](/guide/upload-assistant).
 
 ## REST API, Upload CLI and MCP
 
-The three settings below serve the REST API, the upload CLI and MCP. Without a valid origin and cookie key, all three stay unavailable. See [API authentication](../integrations/rest-auth.md).
+The three settings below serve the REST API, the upload CLI and MCP. Without a valid origin and cookie key, the REST API, MCP and the CLI browser sign-in stay unavailable. The CLI still accepts a member key while **Allow legacy import tools** is on. See [API authentication](../integrations/rest-auth.md).
 
 | Variable | Description | Default |
 | --- | --- | --- |

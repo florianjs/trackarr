@@ -11,7 +11,7 @@ entry or redirect URI to set up for this tool.
 
 ## Register a client
 
-These settings are shared by REST and [MCP](./mcp.md). Pass them to the Trackarr app process. The Compose files forward these environment variables. Recreate the app container after editing `.env`: `docker compose -f docker-compose.prod.yml up -d app`. A restart is not enough.
+These settings are shared by REST and [MCP](./mcp.md). Pass them to the Trackarr app process. The Compose files forward these environment variables. On a single server, recreate the app container after editing `.env`: `docker compose -f docker-compose.prod.yml up -d app`. A restart is not enough. For several servers, follow the [high-availability steps](./mcp.md#high-availability-deployment).
 
 | Variable | Value |
 | --- | --- |

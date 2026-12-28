@@ -56,6 +56,28 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(work, { recursive: true, force: true }));
 
+describe('OAuth clients read back from .env', () => {
+  const read = (env: string) => {
+    writeFileSync(join(work, '.env'), env);
+    return execFileSync('bash', ['-c', 'source "$1"; existing_quoted_value MCP_OAUTH_CLIENTS', 'bash', SCRIPT], {
+      encoding: 'utf8',
+      env: { ...process.env, INSTALL_DIR: work },
+    });
+  };
+
+  it.each([
+    ['one line', `'[{"id":"a"}]'`],
+    ['several lines', `'[\n  {\n    "id": "a"\n  }\n]'`],
+    ['no quotes', '[{"id":"a"}]'],
+  ])('keeps the whole value: %s', (_case, value) => {
+    expect(read(`A=1\nMCP_OAUTH_CLIENTS=${value}\nB='2'\n`)).toBe(value + '\n');
+  });
+
+  it('is empty when unset or commented out', () => {
+    expect(read("# MCP_OAUTH_CLIENTS='[]'\nB=2\n")).toBe('');
+  });
+});
+
 describe('version set up by install.sh', () => {
   it('installs the latest release, on the main branch', () => {
     expect(setup().status).toBe(0);
