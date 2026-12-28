@@ -291,8 +291,16 @@ export async function runRestSmoke(base, adminSession, memberSession, { database
     return apiRequest('/api/v1/uploads', uploadToken, form);
   }
 
+  const writeWindow = () => Math.floor(Date.now() / (desired.windowSeconds * 1000));
+  const firstWriteWindow = writeWindow();
   assert.equal((await upload(true)).status, 403, 'Restoring an export requires an explicit import permission');
-  const limited = await upload(false);
+  let limited = await upload(true);
+  // A rollover can give the forbidden request a fresh quota slot, but this
+  // grant cannot publish the seed import. The later upload stays untouched.
+  if (limited.status === 403 && writeWindow() !== firstWriteWindow) {
+    await limited.body?.cancel();
+    limited = await upload(true);
+  }
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
   await configure({ writeLimit: 10 });

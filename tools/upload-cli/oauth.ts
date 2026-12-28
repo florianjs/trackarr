@@ -205,11 +205,19 @@ async function ensureDirectory() {
   await mkdir(configDirectory(), { recursive: true, mode: 0o700 });
 }
 
-type StoredProfile = { connectionId: string };
+type StoredProfile = {
+  connectionId: string;
+  retireConnectionIds?: string[];
+};
 
 function validProfile(value: unknown): value is StoredProfile {
-  return Boolean(value) && typeof value === 'object' && typeof (value as StoredProfile).connectionId === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test((value as StoredProfile).connectionId);
+  const profile = value as Partial<StoredProfile>;
+  return Boolean(profile) && typeof profile === 'object' && typeof profile.connectionId === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profile.connectionId) &&
+    (profile.retireConnectionIds === undefined || Array.isArray(profile.retireConnectionIds) &&
+      new Set(profile.retireConnectionIds).size === profile.retireConnectionIds.length &&
+      profile.retireConnectionIds.every(id => typeof id === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)));
 }
 
 async function readStoredJson(path: string) {
@@ -295,10 +303,17 @@ async function isRevoked(key: string, connectionId: string) {
 }
 
 async function activeConnectionId(key: string, origin: string) {
+  const profile = await activeProfile(key, origin);
+  return profile?.connectionId;
+}
+
+async function activeProfile(key: string, origin: string): Promise<StoredProfile | undefined> {
   try {
     const profile = await readActiveProfile(key);
-    if (validStored(profile, origin)) return profile.connectionId;
-    if (validProfile(profile)) return profile.connectionId;
+    if (validStored(profile, origin)) {
+      return profile.connectionId ? { connectionId: profile.connectionId } : undefined;
+    }
+    if (validProfile(profile)) return profile;
     throw new Error();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
@@ -363,14 +378,23 @@ async function saveConnectionState(key: string, connection: StoredConnection, lo
   });
 }
 
-async function activateConnection(key: string, connection: StoredConnection, lock: RefreshLock) {
-  if (!connection.connectionId) throw cliError('saved OAuth connection is missing its identifier');
-  await saveConnectionState(key, connection, lock);
-  await writeJson(connectionProfileGenerationPath(key, lock.generation), { connectionId: connection.connectionId });
+async function saveProfilePointer(key: string, profile: StoredProfile, lock: RefreshLock) {
+  await writeJson(connectionProfileGenerationPath(key, lock.generation), profile);
   await unlink(connectionPath(key)).catch(error => {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   });
   await pruneOlderProfilePointers(key, lock.generation);
+}
+
+async function activateConnection(
+  key: string,
+  connection: StoredConnection,
+  lock: RefreshLock,
+  retireConnectionIds: string[] = [],
+) {
+  if (!connection.connectionId) throw cliError('saved OAuth connection is missing its identifier');
+  await saveConnectionState(key, connection, lock);
+  await saveProfilePointer(key, { connectionId: connection.connectionId, ...(retireConnectionIds.length && { retireConnectionIds }) }, lock);
 }
 
 async function revokeConnectionState(key: string, connectionId: string) {
@@ -378,7 +402,6 @@ async function revokeConnectionState(key: string, connectionId: string) {
   await writeFile(revokedConnectionPath(key, connectionId), '', { mode: 0o600, flag: 'wx' }).catch(error => {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   });
-  await discardConnectionState(key, connectionId, true);
 }
 
 async function discardConnectionState(key: string, connectionId: string | undefined, strict = false) {
@@ -392,12 +415,25 @@ async function discardConnectionState(key: string, connectionId: string | undefi
   })));
 }
 
-async function cleanupConnectionFiles(key: string, connectionId: string | undefined) {
-  if (!connectionId) return;
-  await Promise.all([
-    discardConnectionState(key, connectionId),
-    unlink(revokedConnectionPath(key, connectionId)).catch(() => {}),
-  ]);
+async function retirementConnection(key: string, origin: string, connectionId: string) {
+  try {
+    const connection = await readConnectionState(key, connectionId);
+    return validStored(connection, origin) && connection.connectionId === connectionId ? connection : undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw cliError('saved OAuth connection cannot be read');
+  }
+}
+
+async function canRetireConnection(
+  key: string,
+  origin: string,
+  activeConnectionId: string,
+  retireConnectionId: string,
+) {
+  const profile = await activeProfile(key, origin);
+  return profile?.connectionId === activeConnectionId &&
+    profile.retireConnectionIds?.includes(retireConnectionId) === true;
 }
 
 export async function hasCliProfile(base: string, profile: string) {
@@ -666,6 +702,50 @@ async function requestToken(endpoint: string, values: Record<string, string>) {
   return { response, body };
 }
 
+async function revokeRemote(endpoints: OAuthEndpoints, connection: StoredConnection) {
+  if (!endpoints.revocationEndpoint) return false;
+  const result = await requestToken(endpoints.revocationEndpoint, {
+    client_id: CLIENT_ID,
+    token: connection.refreshToken ?? connection.accessToken,
+    token_type_hint: connection.refreshToken ? 'refresh_token' : 'access_token',
+  }).catch(() => undefined);
+  return Boolean(result?.response.ok);
+}
+
+async function settleRetirements(
+  endpoints: OAuthEndpoints,
+  key: string,
+  origin: string,
+  lock: RefreshLock,
+  activeConnectionId: string,
+) {
+  const active = await activeProfile(key, origin);
+  if (!active || active.connectionId !== activeConnectionId) throw changedConnection();
+  let unresolved = [...(active.retireConnectionIds ?? [])];
+  for (const retireConnectionId of [...unresolved]) {
+    const previous = await retirementConnection(key, origin, retireConnectionId);
+    if (!previous) continue;
+    if (!await canRetireConnection(key, origin, activeConnectionId, retireConnectionId)) {
+      throw changedConnection();
+    }
+    await lock.assertOwned();
+    const confirmed = await revokeRemote(endpoints, previous);
+    await lock.assertOwned();
+    if (!await canRetireConnection(key, origin, activeConnectionId, retireConnectionId)) {
+      throw changedConnection();
+    }
+    if (confirmed) {
+      unresolved = unresolved.filter(id => id !== retireConnectionId);
+      await saveProfilePointer(key, {
+        connectionId: activeConnectionId,
+        ...(unresolved.length && { retireConnectionIds: unresolved }),
+      }, lock);
+      await discardConnectionState(key, retireConnectionId, true);
+    }
+  }
+  return unresolved;
+}
+
 async function discardReplacedRefresh(
   endpoints: OAuthEndpoints, key: string, connectionId: string | undefined, body: Record<string, unknown> | null,
  ) {
@@ -735,25 +815,26 @@ export async function loginCli(base: string, profile: string, scopes: readonly s
   const lock = await acquireRefreshLock(key);
   try {
     await lock.assertOwned();
-    const replacedConnectionId = await activeConnectionId(key, endpoints.origin);
-    const previous = await loadConnection(key, endpoints.origin);
-    const connection = { ...token, connectionId: randomUUID() };
-    let revocationConfirmed = !previous;
-    if (previous && endpoints.revocationEndpoint) {
-      const result = await requestToken(endpoints.revocationEndpoint, {
-        client_id: CLIENT_ID, token: previous.refreshToken ?? previous.accessToken,
-        token_type_hint: previous.refreshToken ? 'refresh_token' : 'access_token',
-      }).catch(() => undefined);
-      revocationConfirmed = Boolean(result?.response.ok);
+    const priorProfile = await activeProfile(key, endpoints.origin);
+    let previous = await loadConnectionForLogout(key, endpoints.origin);
+    if (previous && !previous.connectionId) {
+      previous = { ...previous, connectionId: randomUUID() };
+      await lock.assertOwned();
+      await saveConnectionState(key, previous, lock);
     }
+    const connection = { ...token, connectionId: randomUUID() };
+    const retireConnectionIds = [...new Set([
+      ...(priorProfile?.retireConnectionIds ?? []),
+      ...(previous?.connectionId ? [previous.connectionId] : []),
+    ])];
     await lock.assertOwned();
-    await activateConnection(key, connection, lock);
+    await activateConnection(key, connection, lock, retireConnectionIds);
     if (await activeConnectionId(key, endpoints.origin) !== connection.connectionId) {
       await discardReplacedRefresh(endpoints, key, connection.connectionId, { refresh_token: connection.refreshToken });
       throw changedConnection();
     }
-    await cleanupConnectionFiles(key, replacedConnectionId ?? previous?.connectionId);
-    if (!revocationConfirmed) {
+    const unresolved = await settleRetirements(endpoints, key, endpoints.origin, lock, connection.connectionId);
+    if (unresolved.length) {
       process.stderr.write('New authorization is active. Revoke the previous authorization in Connected applications because server revocation could not be confirmed.\n');
     }
   } finally {
@@ -870,32 +951,43 @@ export async function logoutCli(base: string, profile: string) {
   const key = connectionKey(origin, cleanProfile);
   const lock = await acquireRefreshLock(key);
   let saved: StoredConnection | undefined;
+  let unresolved: string[] = [];
   try {
     await lock.assertOwned();
+    const active = await activeProfile(key, origin);
     saved = await loadConnectionForLogout(key, origin);
-    if (!saved) return;
-    if (!saved.connectionId || await profileUsesInlineState(key, origin)) {
-      saved = { ...saved, connectionId: saved.connectionId ?? randomUUID() };
+    if (!saved) {
+      if (active?.retireConnectionIds?.length) {
+        const endpoints = await discover(base).catch(() => undefined);
+        unresolved = endpoints
+          ? await settleRetirements(endpoints, key, origin, lock, active.connectionId)
+          : active.retireConnectionIds;
+      }
+    } else {
+      if (!saved.connectionId || await profileUsesInlineState(key, origin)) {
+        saved = { ...saved, connectionId: saved.connectionId ?? randomUUID() };
+        await lock.assertOwned();
+        await activateConnection(key, saved, lock);
+      }
       await lock.assertOwned();
-      await activateConnection(key, saved, lock);
+      await revokeConnectionState(key, saved.connectionId);
+      const currentProfile = await activeProfile(key, origin);
+      if (!currentProfile || currentProfile.connectionId !== saved.connectionId) throw changedConnection();
+      const retireConnectionIds = [...new Set([
+        ...(currentProfile.retireConnectionIds ?? []),
+        saved.connectionId,
+      ])];
+      await saveProfilePointer(key, { connectionId: saved.connectionId, retireConnectionIds }, lock);
+      const endpoints = await discover(base).catch(() => undefined);
+      unresolved = endpoints
+        ? await settleRetirements(endpoints, key, origin, lock, saved.connectionId)
+        : retireConnectionIds;
     }
-    await lock.assertOwned();
-    await revokeConnectionState(key, saved.connectionId);
   } finally {
     await lock.release();
   }
-  if (!saved) return;
-  const endpoints = await discover(base).catch(() => undefined);
-  if (endpoints?.revocationEndpoint) {
-    const result = await requestToken(endpoints.revocationEndpoint, {
-      client_id: CLIENT_ID, token: saved.refreshToken ?? saved.accessToken,
-      token_type_hint: saved.refreshToken ? 'refresh_token' : 'access_token',
-    }).catch(() => undefined);
-    if (!result?.response.ok) {
-      process.stderr.write('Local authorization was deleted. Server revocation could not be confirmed.\n');
-    }
-  } else {
-    process.stderr.write('Local authorization was deleted. Server revocation could not be confirmed.\n');
+  if (unresolved.length) {
+    process.stderr.write('Local authorization is disabled. Server revocation could not be confirmed. Run logout again or revoke it in Connected applications.\n');
   }
 }
 

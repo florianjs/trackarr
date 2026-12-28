@@ -259,17 +259,29 @@ require_legacy_imports_enabled() {
 # Until the new images are ready, any failure puts the code and the image
 # names back as they were. The final legacy policy check runs with writers stopped.
 ROLLBACK_STOPPED_FOR_POLICY=false
+ROLLBACK_RUNNING_SERVICES=()
 undo_preparation() {
     trap - EXIT
-    local name
-    git checkout -q "$ORIGINAL_REF" || log_error "Could not go back to $ORIGINAL_REF: git checkout $ORIGINAL_REF"
+    local name restored=true
+    git checkout -q "$ORIGINAL_REF" || {
+        restored=false
+        log_error "Could not go back to $ORIGINAL_REF: git checkout $ORIGINAL_REF"
+    }
     for name in trackarr trackarr-tracker; do
         image_id "$name:$HOLD_TAG" > /dev/null || continue
-        docker tag "$name:$HOLD_TAG" "$name:latest" || log_error "Could not put $name:latest back"
+        docker tag "$name:$HOLD_TAG" "$name:latest" || {
+            restored=false
+            log_error "Could not put $name:latest back"
+        }
     done
     release_images
     if [[ $ROLLBACK_STOPPED_FOR_POLICY == true ]]; then
-        log_error "Rollback cancelled. Check the original release and service status before restarting."
+        if [[ $restored == true && ${ROLLBACK_RUNNING_SERVICES[0]+recorded} ]] &&
+            "${COMPOSE[@]}" start "${ROLLBACK_RUNNING_SERVICES[@]}" > /dev/null 2>&1; then
+            log_error "Rollback cancelled. Original containers started."
+        else
+            log_error "Rollback cancelled. Check the original release and service status before restarting."
+        fi
     else
         log_error "Rollback cancelled: the version that was running still is"
     fi
@@ -410,6 +422,14 @@ rollback() {
     git checkout -q --detach "refs/tags/$TARGET"
     prepare_images
     if [[ -n $legacy_policy_sql ]]; then
+        local running_services service
+        running_services=$("${COMPOSE[@]}" ps --services --status running app tracker) \
+            || die "Could not check which services are running before the final legacy import policy check."
+        while IFS= read -r service; do
+            case "$service" in
+                app | tracker) ROLLBACK_RUNNING_SERVICES+=("$service") ;;
+            esac
+        done <<< "$running_services"
         ROLLBACK_STOPPED_FOR_POLICY=true
         "${COMPOSE[@]}" stop app tracker > /dev/null 2>&1 || die "Could not stop app and tracker for the final legacy import policy check."
         require_legacy_imports_enabled "$legacy_policy_sql"

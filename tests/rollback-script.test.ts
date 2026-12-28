@@ -183,7 +183,7 @@ describe('rollback --backup', () => {
 });
 
 describe('rollback legacy import policy', () => {
-  function run(live: 't' | 'f', stopped: 't' | 'f', backup?: 't' | 'f') {
+  function run(live: 't' | 'f', stopped: 't' | 'f', backup?: 't' | 'f', running = ['app', 'tracker']) {
     const root = mkdtempSync(join(tmpdir(), 'trackarr-rollback-legacy-'));
     const trace = join(root, 'trace');
     try {
@@ -213,7 +213,9 @@ describe('rollback legacy import policy', () => {
               cat > /dev/null
               printf 'policy\\n' >> '${trace}'
               if [[ -e '${root}/stopped' ]]; then echo '${stopped}'; else echo '${live}'; fi ;;
+            ps) printf '%s\\n' ${running.map(service => `'${service}'`).join(' ')} ;;
             stop) printf 'stop\\n' >> '${trace}'; touch '${root}/stopped' ;;
+            start) printf 'restart:%s\\n' "$*" >> '${trace}' ;;
             up) printf 'start\\n' >> '${trace}' ;;
             *) return 90 ;;
           esac
@@ -233,7 +235,12 @@ describe('rollback legacy import policy', () => {
   });
 
   it('rechecks after stopping writers and never starts a target that cannot enforce the policy', () => {
-    expect(run('t', 'f')).toEqual({ status: 1, steps: ['policy', 'stop', 'policy'] });
+    expect(run('t', 'f')).toEqual({ status: 1, steps: ['policy', 'stop', 'policy', 'restart:start app tracker'] });
+  });
+
+  it('only restarts containers that were already running when preparation is cancelled', () => {
+    expect(run('t', 'f', undefined, ['app'])).toEqual({ status: 1, steps: ['policy', 'stop', 'policy', 'restart:start app'] });
+    expect(run('t', 'f', undefined, [])).toEqual({ status: 1, steps: ['policy', 'stop', 'policy'] });
   });
 
   it('starts the older target after both checks pass', () => {

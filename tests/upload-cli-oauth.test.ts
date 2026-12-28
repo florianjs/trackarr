@@ -101,7 +101,7 @@ describe('upload CLI OAuth device flow', () => {
 
   it('keeps a revoked profile visible to prevent a legacy-key fallback', async () => {
     await prepare();
-    const key = await writeActiveConnection('revoked', {
+    await writeActiveConnection('revoked', {
       connectionId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', origin, resource: origin + '/api/v1', scopes: [],
       accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
     });
@@ -117,7 +117,7 @@ describe('upload CLI OAuth device flow', () => {
     await expect(openCliSession(origin, 'revoked')).resolves.toBeNull();
     await expect(connectImport(origin, 'revoked', undefined, 'tk_' + 'a'.repeat(40)))
       .rejects.toThrow('Authorize this profile first');
-    expect(await readFile(join(directory!, `oauth-${key}.json`), 'utf8')).toContain('connectionId');
+    expect((await readActiveProfile('revoked')).connectionId).toBe('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
   });
 
   it('prefers a newer profile pointer over an older pointer written later', async () => {
@@ -194,13 +194,16 @@ describe('upload CLI OAuth device flow', () => {
     expect(connection.connectionId).toMatch(/^[0-9a-f-]{36}$/i);
   });
 
-  it('keeps a replacement login when prior server-side revocation is uncertain', async () => {
+  it.each([false, true])('keeps a replacement login when revocation is uncertain with an inline profile = %s', async inline => {
     await prepare();
     const { __oauth } = await import('../tools/upload-cli/oauth');
-    const key = await writeActiveConnection('replace-warning', {
-      connectionId: 'abababab-abab-4bab-8bab-abababababab', origin, resource: origin + '/api/v1', scopes: [],
+    const key = __oauth.connectionKey(origin, 'replace-warning');
+    const previous = {
+      origin, resource: origin + '/api/v1', scopes: [],
       accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 600_000, refreshToken: 'r'.repeat(32),
-    });
+    };
+    if (inline) await writeConnection('replace-warning', previous);
+    else await writeActiveConnection('replace-warning', { ...previous, connectionId: 'abababab-abab-4bab-8bab-abababababab' });
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
       const url = String(input);
@@ -225,8 +228,12 @@ describe('upload CLI OAuth device flow', () => {
     expect(current.connectionId).not.toBe('abababab-abab-4bab-8bab-abababababab');
     expect(current.accessToken).toBe('b'.repeat(32));
     expect(output).toHaveBeenCalledWith(expect.stringContaining('Revoke the previous authorization in Connected applications'));
-    await expect(readFile(__oauth.connectionStatePath(key, 'abababab-abab-4bab-8bab-abababababab'), 'utf8'))
-      .rejects.toMatchObject({ code: 'ENOENT' });
+    const { retireConnectionIds } = await readActiveProfile('replace-warning');
+    expect(retireConnectionIds).toHaveLength(1);
+    expect(retireConnectionIds[0]).not.toBe(current.connectionId);
+    const pendingFile = (await readdir(directory!)).find(name => name.startsWith(`oauth-${key}-${retireConnectionIds[0]}.`));
+    expect(pendingFile).toBeDefined();
+    expect(await readFile(join(directory!, pendingFile!), 'utf8')).toContain('a'.repeat(32));
   });
 
   it('does not save a denied device authorization', async () => {
@@ -250,7 +257,7 @@ describe('upload CLI OAuth device flow', () => {
     await expect(openCliSession(origin, 'remote')).resolves.toBeNull();
   });
 
-  it('removes local credentials even when revocation cannot be reached', async () => {
+  it('keeps locally disabled credentials for a repeated uncertain logout', async () => {
     await prepare();
     const directoryPath = directory!;
     const { __oauth } = await import('../tools/upload-cli/oauth');
@@ -260,15 +267,28 @@ describe('upload CLI OAuth device flow', () => {
         origin, resource: origin + '/api/v1', scopes: [], accessToken: 'a'.repeat(32), accessExpiresAt: Date.now() + 60_000,
         refreshToken: 'r'.repeat(32), refreshPendingAt: Date.now(), reauthRequired: true,
       }), { mode: 0o600 })));
+    let revocations = 0;
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
       const url = String(input);
       if (url.endsWith('/.well-known/oauth-protected-resource/api/v1')) return metadata()[0]!;
       if (url.endsWith('/.well-known/oauth-authorization-server/mcp/oauth')) return metadata()[1]!;
-      return new Response(null, { status: 503 });
+      if (url.endsWith('/token/revocation')) {
+        revocations++;
+        return response({}, revocations === 1 ? 503 : 200);
+      }
+      throw new Error(`unexpected ${url}`);
     }));
-    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const output = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     await logoutCli(origin, 'saved');
     await expect(openCliSession(origin, 'saved')).resolves.toBeNull();
+    const profile = await readActiveProfile('saved');
+    await expect(readFile(__oauth.connectionStateGenerationPath(key, profile.connectionId, 1), 'utf8'))
+      .resolves.toContain('refreshToken');
+    expect(output).toHaveBeenCalledWith(expect.stringContaining('Run logout again'));
+    await logoutCli(origin, 'saved');
+    await expect(readFile(__oauth.connectionStateGenerationPath(key, profile.connectionId, 1), 'utf8'))
+      .rejects.toMatchObject({ code: 'ENOENT' });
+    expect(revocations).toBe(2);
   });
 
   it('requires a fresh login for a connection marked after an uncertain refresh', async () => {

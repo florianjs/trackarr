@@ -68,9 +68,9 @@ The CLI refreshes access while a long job runs and saves the rotated token for t
 
 ## Disconnect or keep an existing legacy script
 
-Run `node trackarr-upload.mjs auth logout --url https://tracker.example --profile seedbox` to remove the local connection. The CLI attempts server-side revocation. When you need to revoke access from another machine, open **Integrations → Connected applications** and disconnect the profile’s application.
+Run `node trackarr-upload.mjs auth logout --url https://tracker.example --profile seedbox` to disable the local connection and revoke it on the tracker. If server revocation is unconfirmed, the CLI retains the inactive credentials in its private directory for a retry. Run the same logout command again, or disconnect the application in **Integrations → Connected applications**.
 
-A replacement login also attempts to revoke the previous connection. If the CLI reports that revocation could not be confirmed, revoke the old connection in **Integrations → Connected applications**.
+A replacement login makes the new connection available while retiring the old one. If the CLI reports that revocation could not be confirmed, retry with `auth logout` or during a later `auth login`. You can also disconnect the old connection in **Integrations → Connected applications**.
 
 Existing scripts can keep using `--key`, `TRACKARR_API_KEY` or a previously saved legacy connection while **Allow legacy import tools** is enabled. An explicit key selects the legacy importer. An OAuth authorization failure does not retry the operation with a key. The legacy key and every personalized `.torrent` are sensitive. [Legacy import API](./rest.md#keep-existing-import-scripts)
 

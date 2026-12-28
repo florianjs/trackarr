@@ -18,7 +18,7 @@ function formText(html, name) {
   return match[1];
 }
 
-async function approveDevice(base, member, url, code) {
+async function approveDevice(base, member, url, code, scopes) {
   assert.equal(new URL(url).origin, base);
   const input = await member(url);
   assert.equal(input.status, 200);
@@ -50,9 +50,9 @@ async function approveDevice(base, member, url, code) {
   const details = await inspection.json();
   assert.equal(details.surface, 'rest');
   assert.equal(details.returnHost, null);
-  assert.deepEqual(details.scopes, importScopes);
+  assert.deepEqual(details.scopes, scopes);
   const consent = await member('/api/mcp/consent', {
-    method: 'POST', body: { request, review: details.review, scopes: importScopes, approve: true },
+    method: 'POST', body: { request, review: details.review, scopes, approve: true },
   });
   assert.equal(consent.status, 200);
   const { redirect } = await consent.json();
@@ -118,6 +118,42 @@ async function previewMigration(admin, archive, downloads, dir, common, opts) {
   }
 }
 
+async function authorizeCli(base, member, common, opts, readOnly = false) {
+  const flags = readOnly ? ['--read-only'] : [];
+  const scopes = readOnly ? importScopes.filter(scope => scope !== 'uploads.create') : importScopes;
+  const child = spawn(process.execPath, [bundledCli, 'auth', 'login', ...common, ...flags], {
+    env: opts.env, stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let text = '';
+  const ended = new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', resolve);
+  });
+  let timer;
+  const prompt = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('CLI did not issue its device prompt')), 10000);
+    child.stderr.on('data', chunk => {
+      text += chunk;
+      const match = /Open this URL on any device: (\S+)\s+Enter this code: ([-a-zA-Z0-9]+)/.exec(text);
+      if (match) resolve({ url: match[1], code: match[2] });
+    });
+    ended.then(code => reject(new Error(`CLI stopped before approval (exit ${code})`)), reject);
+  });
+  try {
+    const authorization = await prompt;
+    await approveDevice(base, member, authorization.url, authorization.code, scopes);
+    const complete = setTimeout(() => child.kill('SIGTERM'), 15000);
+    try {
+      assert.equal(await ended, 0, 'CLI saved the approved profile');
+    } finally {
+      clearTimeout(complete);
+    }
+  } finally {
+    clearTimeout(timer);
+    if (child.exitCode === null) child.kill('SIGTERM');
+  }
+}
+
 export async function runUploadCliSmoke(base, member, admin, configure) {
   assert.equal(new URL(base).hostname, '127.0.0.1');
   await configure({ scopes: importScopes, requestLimit: 80, writeLimit: 20 });
@@ -127,7 +163,6 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     timeout: 15000,
   };
   const common = ['--url', base];
-  let child;
   try {
     const keyResponse = await member('/api/auth/api-key');
     assert.equal(keyResponse.status, 200);
@@ -137,43 +172,14 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     await mkdir(legacyDirectory, { mode: 0o700 });
     await writeFile(join(legacyDirectory, 'trackarr-upload.json'), JSON.stringify({ url: base, key: apiKey }), { mode: 0o600 });
 
-    child = spawn(process.execPath, [bundledCli, 'auth', 'login', ...common], {
-      env: opts.env, stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    let text = '';
-    const ended = new Promise((resolve, reject) => {
-      child.once('error', reject);
-      child.once('exit', resolve);
-    });
-    let timer;
-    const prompt = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('CLI did not issue its device prompt')), 10000);
-      child.stderr.on('data', chunk => {
-        text += chunk;
-        const match = /Open this URL on any device: (\S+)\s+Enter this code: ([-a-zA-Z0-9]+)/.exec(text);
-        if (match) resolve({ url: match[1], code: match[2] });
-      });
-      ended.then(code => reject(new Error(`CLI stopped before approval (exit ${code})`)), reject);
-    });
-    let authorization;
-    try {
-      authorization = await prompt;
-    } finally {
-      clearTimeout(timer);
-    }
-    await approveDevice(base, member, authorization.url, authorization.code);
-    const complete = setTimeout(() => child.kill('SIGTERM'), 15000);
-    try {
-      assert.equal(await ended, 0, 'CLI saved the approved profile');
-    } finally {
-      clearTimeout(complete);
-    }
+    await authorizeCli(base, member, common, opts);
 
     const profileName = (await readdir(opts.env.TRACKARR_CONFIG_DIR)).find(name => /^oauth-[a-f0-9]+\.\d+\.profile\.json$/.test(name));
     assert.ok(profileName);
     const profilePath = join(opts.env.TRACKARR_CONFIG_DIR, profileName);
     const profile = JSON.parse(await readFile(profilePath, 'utf8'));
-    assert.deepEqual(Object.keys(profile), ['connectionId']);
+    assert.ok(Object.keys(profile).every(key => ['connectionId', 'retireConnectionIds'].includes(key)));
+    assert.deepEqual(profile.retireConnectionIds ?? [], []);
     const stateName = profileName.replace(/\.\d+\.profile\.json$/, '-' + profile.connectionId);
     async function currentStatePath() {
       const versions = (await readdir(opts.env.TRACKARR_CONFIG_DIR))
@@ -218,7 +224,20 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     assert.ok(['matched', 'pending'].includes(JSON.parse(restored.stdout.trim()).status));
     assert.equal((await readdir(downloads)).filter(name => name.endsWith('.torrent')).length, 1);
     await previewMigration(admin, output, downloads, dir, common, opts);
+    async function connectedCli() {
+      const response = await member('/api/mcp/connections');
+      assert.equal(response.status, 200);
+      return (await response.json()).connections.filter(connection => connection.clientName === 'Trackarr upload CLI');
+    }
+    const previous = await connectedCli();
+    assert.equal(previous.length, 1, 'The tracker lists the active CLI connection');
+    await authorizeCli(base, member, common, opts, true);
+    const replacement = await connectedCli();
+    assert.equal(replacement.length, 1, 'A replacement login retires the previous server connection');
+    assert.notEqual(replacement[0].id, previous[0].id);
+    assert.ok(!replacement[0].scopes.includes('uploads.create'));
     await run(process.execPath, [bundledCli, 'auth', 'logout', ...common], opts);
+    assert.deepEqual(await connectedCli(), [], 'Logout retires the CLI connection on the tracker');
     const comparison = [bundledCli, output, ...common, '--cross-seed', '--dry-run', '--non-interactive'];
     await assert.rejects(run(process.execPath, comparison, opts), /Authorize this profile first/);
     const explicitLegacy = await run(process.execPath, comparison, {
@@ -226,7 +245,6 @@ export async function runUploadCliSmoke(base, member, admin, configure) {
     });
     assert.equal(JSON.parse(explicitLegacy.stdout.trim()).status, 'same');
   } finally {
-    if (child?.exitCode === null) child.kill('SIGTERM');
     await rm(dir, { recursive: true, force: true });
   }
 }
