@@ -292,6 +292,15 @@
       "confirmBulkDelete": "¿Eliminar los {count} torrents seleccionados? No se puede deshacer.",
       "bulkPartial": "No aprobados, siguen pendientes (reintenta): {count}"
     },
+    "transfer": {
+      "action": "Cambiar propietario",
+      "title": "Cambiar el propietario",
+      "text": "El nuevo propietario podrá editar y eliminar este torrent, que contará entre sus subidas. Los puntos ya ganados no se transfieren.",
+      "newOwner": "Nuevo propietario (nombre o ID)",
+      "submit": "Cambiar propietario",
+      "done": "{user} es ahora propietario de este torrent.",
+      "failed": "No se pudo cambiar el propietario."
+    },
     "detail": {
       "versionHint": "Comprueba los identificadores e indica calidad, idioma y audio en el nombre.",
       "quality": "Calidad",

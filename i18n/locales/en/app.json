@@ -292,6 +292,15 @@
       "confirmBulkDelete": "Delete the {count} selected torrents? This cannot be undone.",
       "bulkPartial": "Not approved, still pending (retry): {count}"
     },
+    "transfer": {
+      "action": "Change owner",
+      "title": "Change the owner",
+      "text": "The new owner can edit and delete this torrent, and it counts as their upload. Points already earned do not move.",
+      "newOwner": "New owner (username or user ID)",
+      "submit": "Change owner",
+      "done": "{user} now owns this torrent.",
+      "failed": "Could not change the owner."
+    },
     "detail": {
       "versionHint": "Check the media IDs and include quality, language and audio in the torrent name.",
       "quality": "Quality",

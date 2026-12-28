@@ -9,6 +9,17 @@ Moderators review what enters the catalogue and respond to concerns from members
 3. Choose **Approve** if the listing belongs in the catalogue. Otherwise choose **Reject** and enter a specific reason. For example, “This recording is already listed under Audio. Please add the missing track details to that listing.”
 4. Refresh the queue. For an approval, check the listing in the local catalogue.
 
+## Change the owner of a torrent
+
+An administrator can move a torrent to another member, for example when an uploader leaves. Open the listing, select **Change owner** and enter a username or user ID.
+
+- The new owner can edit and delete the torrent. It counts as their upload, including for [automatic roles](./roles.md), which are recalculated for both members.
+- Points and activity already earned stay with the previous owner. If the torrent is still pending, the upload bonus goes to the new owner on approval.
+- The previous owner follows the same ratio and seeding rules as any other member on this torrent.
+- Banned or deleted accounts cannot receive a torrent. Listings imported through [federation](./federation.md) have no owner to change.
+
+The admin log records both members.
+
 ## Handle a report
 
 Open **Moderation → Reports** and filter for pending reports. Read the original content in context. Keep the reporter's details private.

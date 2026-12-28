@@ -292,6 +292,15 @@
       "confirmBulkDelete": "删除所选的 {count} 个种子？此操作不可撤销。",
       "bulkPartial": "未批准，仍待审核（请重试）：{count}"
     },
+    "transfer": {
+      "action": "更改所有者",
+      "title": "更改所有者",
+      "text": "新所有者可以编辑和删除此种子，并计入其上传数。已获得的积分不会转移。",
+      "newOwner": "新所有者（用户名或用户 ID）",
+      "submit": "更改所有者",
+      "done": "{user} 现在是此种子的所有者。",
+      "failed": "无法更改所有者。"
+    },
     "detail": {
       "versionHint": "请检查作品编号并在种子名称中注明画质、语言和音频。",
       "quality": "画质",
