@@ -153,6 +153,22 @@ See [Upload Assistant](/guide/upload-assistant).
 | ----------------- | ------------------------------------------- | ------------------------------- |
 | `PIXHOST_API_URL` | Image upload endpoint, for a proxy or tests | `https://api.pixhost.to/images` |
 
+## REST API, Upload CLI and MCP
+
+The three settings below serve the REST API, the upload CLI and MCP. Without a valid origin and cookie key, all three stay unavailable. See [API authentication](../integrations/rest-auth.md).
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `MCP_ORIGIN` | Public origin of the tracker, for example `https://tracker.example`, with no path or trailing slash | Empty (unavailable) |
+| `MCP_OAUTH_COOKIE_KEY` | Separate random secret of at least 32 characters, the same on every app replica | Empty (unavailable) |
+| `MCP_OAUTH_CLIENTS` | JSON array of the third-party OAuth clients you accept. The upload CLI is registered already | Empty (upload CLI only) |
+
+## Staff VPN
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `STAFF_VPN_EXITS` | Exact exit addresses for the [staff VPN check](../guide/staff-vpn.md), comma-separated | Empty (no check) |
+
 ## Monitoring
 
 Production only. See [Monitoring](/guide/monitoring).
