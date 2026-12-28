@@ -72,6 +72,14 @@ describe('optional production settings', () => {
     expect(reference).toContain(`\`${name}\``);
   });
 
+  // Asked, generated or carried over: a name the installer never mentions is
+  // lost when it rewrites .env
+  it('knows every variable the production Compose file reads', () => {
+    const names = [...new Set([...compose.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map(match => match[1]!))];
+    expect(names.length).toBeGreaterThan(20);
+    expect(names.filter(name => !new RegExp(`\\b${name}\\b`).test(install.replace(/^\s*#.*$/gm, '')))).toEqual([]);
+  });
+
   it('preserves the default container ceilings unless explicitly tuned', () => {
     expect(trackerService).toContain('memory: ${TRACKER_MEMORY_LIMIT:-1G}');
     expect(service(compose, 'caddy')).toContain('memory: ${CADDY_MEMORY_LIMIT:-1G}');
