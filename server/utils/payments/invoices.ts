@@ -34,20 +34,36 @@ const XNO_AMOUNT_LOCK_ID = 7_202_612;
 // A Nano amount is not handed out again for this long after its invoice was made
 const XNO_AMOUNT_REUSE_MS = 7 * 86_400_000;
 
+const OPEN_STATUSES = ['pending', 'confirming'] as const;
+
 /**
- * Nano invoices whose amount is still reserved: made, checked or closed within
- * the last week. Closing an invoice stamps `checkedAt`, so a send made just
- * before the closure can never fall inside a later invoice's payment window.
+ * Nano invoices whose amount is still reserved: every open one, and every one
+ * made or closed within the last week. Closing an invoice stamps `checkedAt`
+ * and a closed invoice is never checked again, so for a closed invoice it is
+ * the closure time: a send made just before the closure can never fall inside
+ * a later invoice's payment window. Routine checks of an open invoice also
+ * stamp `checkedAt`, which is why it only counts once the invoice is closed.
  */
 function xnoAmountReserved() {
   const cutoff = new Date(Date.now() - XNO_AMOUNT_REUSE_MS);
   return and(
     eq(registrationPayments.currency, 'xno'),
-    or(gt(registrationPayments.createdAt, cutoff), gt(registrationPayments.checkedAt, cutoff))
+    or(
+      inArray(registrationPayments.status, [...OPEN_STATUSES]),
+      gt(registrationPayments.createdAt, cutoff),
+      gt(registrationPayments.checkedAt, cutoff),
+      gt(registrationPayments.paidAt, cutoff)
+    )
   )!;
 }
 
-const OPEN_STATUSES = ['pending', 'confirming'] as const;
+/**
+ * Lock the account's row. Every transaction that changes an account's invoices
+ * takes this lock first, so two of them never wait on each other's invoices.
+ */
+async function lockUser(tx: Tx, userId: string): Promise<void> {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+}
 
 /** Coins a new account can pay with right now */
 export function offeredCurrencies(config: PaidRegistrationConfig): PaymentCurrency[] {
@@ -300,6 +316,7 @@ async function closeInvoicesAndUnlock(
   invoiceId: string | null,
   approvedBy: string | null
 ): Promise<void> {
+  await lockUser(tx, userId);
   if (invoiceId) {
     await tx
       .update(registrationPayments)
@@ -331,6 +348,7 @@ async function storeNanoReceipt(
   status: ReturnType<typeof invoiceStatus>
 ): Promise<RegistrationPayment | null> {
   return db.transaction(async (tx) => {
+    await lockUser(tx, invoice.userId);
     const [open] = await tx
       .select({ id: registrationPayments.id })
       .from(registrationPayments)
@@ -441,15 +459,48 @@ export async function purgeUnpaidAccounts(
   skipUserIds: string[] = []
 ): Promise<number> {
   const cutoff = new Date(Date.now() - pendingDays * 86_400_000);
+  const accountExpired = and(
+    eq(users.paymentPending, true),
+    lt(users.createdAt, cutoff),
+    sql`(${users.reservedUntil} is null or ${users.reservedUntil} < ${cutoff.getTime()})`,
+    skipUserIds.length > 0 ? notInArray(users.id, skipUserIds) : undefined
+  );
+
+  // Accounts with money on the way, or paid, are kept for an admin to settle
+  const nothingSeen = sql`not exists (
+    select 1 from ${registrationPayments}
+    where ${registrationPayments.userId} = ${users.id}
+      and (${registrationPayments.received} <> '0'
+        or ${registrationPayments.unconfirmed} <> '0'
+        or ${registrationPayments.status} in ('confirming', 'paid'))
+  )`;
+
+  // An expired account's unpaid Nano invoice is closed first, without the
+  // account: the closure starts the week its amount stays reserved, and the
+  // account is deleted once that week is over.
+  await db
+    .update(registrationPayments)
+    .set({ status: 'cancelled', checkedAt: new Date() })
+    .where(
+      and(
+        eq(registrationPayments.currency, 'xno'),
+        eq(registrationPayments.status, 'pending'),
+        eq(registrationPayments.received, '0'),
+        eq(registrationPayments.unconfirmed, '0'),
+        lt(registrationPayments.createdAt, cutoff),
+        inArray(
+          registrationPayments.userId,
+          db.select({ id: users.id }).from(users).where(and(accountExpired, nothingSeen))
+        )
+      )
+    );
+
   const stale = await db
     .select({ id: users.id })
     .from(users)
     .where(
       and(
-        eq(users.paymentPending, true),
-        lt(users.createdAt, cutoff),
-        sql`(${users.reservedUntil} is null or ${users.reservedUntil} < ${cutoff.getTime()})`,
-        skipUserIds.length > 0 ? notInArray(users.id, skipUserIds) : undefined,
+        accountExpired,
         // A Nano amount stays reserved for a week (see xnoAmountReserved); the
         // invoice row is the reservation, so it must outlive that week
         sql`not exists (
@@ -457,13 +508,7 @@ export async function purgeUnpaidAccounts(
           where ${registrationPayments.userId} = ${users.id}
             and ${xnoAmountReserved()}
         )`,
-        sql`not exists (
-          select 1 from ${registrationPayments}
-          where ${registrationPayments.userId} = ${users.id}
-            and (${registrationPayments.received} <> '0'
-              or ${registrationPayments.unconfirmed} <> '0'
-              or ${registrationPayments.status} in ('confirming', 'paid'))
-        )`
+        nothingSeen
       )
     )
     .limit(500);
@@ -473,7 +518,8 @@ export async function purgeUnpaidAccounts(
     try {
       const deleted = await db.transaction(async (tx) => {
         // Row lock: an unlock running now waits, so the check below holds
-        // until the delete (paid in the meantime means kept, invite included)
+        // until the delete (paid in the meantime means kept, invite included).
+        // The user row is locked before any invoice row, as everywhere else.
         const [locked] = await tx
           .select({ id: users.id })
           .from(users)
