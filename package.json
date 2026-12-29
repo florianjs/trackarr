@@ -32,7 +32,7 @@
     "@ffmpeg/util": "^0.12.2",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
-    "@fontsource/inter": "^5.3.2",
+    "@fontsource/inter": "^6.0.0",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
     "@fontsource/source-serif-4": "5.3.2",
