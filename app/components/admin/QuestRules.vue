@@ -26,6 +26,9 @@
         <label>{{ unitName || t('quests.milestonePoints') }}
           <input v-model.number="step.rewardPoints" class="input" type="number" min="0" required :max="STREAK_MILESTONE_REWARD_POINTS_MAX" />
         </label>
+        <label>{{ t('tokens.name') }}
+          <input v-model.number="step.rewardTokens" class="input" type="number" min="0" step="1" required :max="MILESTONE_REWARD_TOKENS_MAX" />
+        </label>
         <label>{{ t('quests.builder.prize') }}
           <select v-model="step.trophyId" class="input">
             <option :value="null">{{ t('quests.noTrophy') }}</option>
@@ -43,6 +46,7 @@
 
 <script setup lang="ts">
 import { STREAK_MILESTONE_REWARD_POINTS_MAX } from '~~/shared/utils/quests';
+import { MILESTONE_REWARD_TOKENS_MAX } from '~~/shared/utils/freeleechTokens';
 import { takenTrophies, type QuestRules, type AdminQuest, type QuestPrize } from '~/utils/questAdmin';
 import { duration } from '~/utils/questDisplay';
 const route = useRoute();
@@ -66,10 +70,10 @@ h2 { font-size:18px; font-weight:600 }
 hr { border-color:rgb(var(--line)) }
 p,.step label,a { font-size:13px; color:rgb(var(--ink-2)) }
 a { color:var(--accent) }
-.step { display:grid; grid-template-columns:1fr 1fr 2fr; align-items:center; gap:14px; padding-top:10px; border-top:1px solid rgb(var(--line)) }
+.step { display:grid; grid-template-columns:1fr 1fr 1fr 2fr; align-items:center; gap:14px; padding-top:10px; border-top:1px solid rgb(var(--line)) }
 label { min-width:0 }
 .input { display:block; width:100%; margin-top:5px; font-size:14px; color:rgb(var(--ink)) }
 button.btn { justify-self:start }
 @container (max-width:970px) { form { grid-template-columns:minmax(0,1fr) } }
-@container (max-width:540px) { .step { grid-template-columns:1fr 2fr } strong { grid-column:1/-1 } }
+@container (max-width:540px) { .step { grid-template-columns:1fr 1fr } strong,.step label:last-child { grid-column:1/-1 } }
 </style>

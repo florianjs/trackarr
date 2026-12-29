@@ -98,6 +98,8 @@ export const SETTINGS_KEYS = {
   // Global freeleech
   FREELEECH_ENABLED: 'freeleech_enabled',
   FREELEECH_UNTIL: 'freeleech_until',
+  // How long a member's token lasts on a torrent
+  FREELEECH_TOKEN_HOURS: 'freeleech_token_hours',
   // Legacy disk uploads copied into the database (done once, by any node)
   UPLOADS_IMPORTED: 'uploads_imported',
   // Shoutbox

@@ -1,3 +1,4 @@
+import { torrentTokenState } from '../../utils/freeleechTokens';
 import { playableHash, playerSettings } from '../../media/policy';
 import type { H3Event } from 'h3';
 import { hasRolePermission } from '../../utils/memberRoles';
@@ -58,7 +59,7 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
   }
 
   // Get live data from Redis
-  const [stats, peers, total, versions, imported, quotes] = await Promise.all([
+  const [stats, peers, total, versions, imported, quotes, freeleechToken] = await Promise.all([
     getStats(infoHash),
     getPeers(infoHash),
     value == null ? undefined : db.select({ n: count() }).from(schema.torrentComments)
@@ -66,6 +67,7 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
     torrent.isApproved && torrent.isActive ? otherVersions(torrent) : [],
     importedIds(db, [torrent]),
     commentQuotes(torrent.comments, value == null ? undefined : slice.limit),
+    torrentTokenState(user.id, torrent.id),
   ]);
 
   // Extract tags from torrentTags relation
@@ -79,6 +81,7 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
       && await hasRolePermission(user, 'canWatch'),
     strictHold: isStaffActor(user) && !!storageHold,
     federated: imported.has(torrent.id),
+    freeleechToken,
     versions,
     ...(total && { commentPagination: slice.pagination(total[0]?.n ?? 0) }),
     tags,

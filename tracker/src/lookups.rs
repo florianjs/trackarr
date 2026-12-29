@@ -33,6 +33,15 @@ pub struct TrackerUser {
     pub is_staff: bool,
     pub uploaded: i64,
     pub downloaded: i64,
+    /// Torrents this member spent a freeleech token on, still running when
+    /// loaded: an expired one lasts at most `TTL` longer
+    pub token_torrents: Vec<String>,
+}
+
+impl TrackerUser {
+    pub fn has_token_on(&self, torrent: &TrackerTorrent) -> bool {
+        self.token_torrents.iter().any(|id| **id == *torrent.id)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -167,7 +176,10 @@ impl Lookups {
         let rows = batch_query(
             &pool,
             "SELECT u.id, u.is_banned, u.is_admin, u.is_moderator, u.uploaded, u.downloaded,
-                    u.ip_hold, u.payment_pending
+                    u.ip_hold, u.payment_pending,
+                    ARRAY(SELECT f.torrent_id FROM freeleech_token_uses f
+                          WHERE f.user_id = u.id
+                            AND f.expires_at > extract(epoch from now()) * 1000)
              FROM unnest($1::text[]) WITH ORDINALITY AS k(passkey, n)
              LEFT JOIN users u ON u.passkey = k.passkey
                AND (u.reserved_until IS NULL OR u.reserved_until <= extract(epoch from now()) * 1000)
@@ -193,6 +205,7 @@ impl Lookups {
                         || row.try_get::<_, bool>(3).map_err(db_error)?,
                     uploaded: row.try_get(4).map_err(db_error)?,
                     downloaded: row.try_get(5).map_err(db_error)?,
+                    token_torrents: row.try_get(8).map_err(db_error)?,
                 })))
             })
             .collect()

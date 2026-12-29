@@ -7,6 +7,7 @@ export interface QuestDraft {
   metric: QuestMetric;
   target: number;
   rewardPoints: number;
+  rewardTokens: number;
   rewardTrophyId: string | null;
   enabled: boolean;
   sortOrder: number;
@@ -33,7 +34,7 @@ export function questDraft(metric: QuestMetric, source?: QuestDraft): QuestDraft
   return {
     metric, name: source?.name ?? '', description: source?.description ?? '',
     cadence: source?.cadence ?? 'daily', target: source?.target ?? template.target,
-    rewardPoints: source?.rewardPoints ?? template.bonus, rewardTrophyId: source?.rewardTrophyId ?? null,
+    rewardPoints: source?.rewardPoints ?? template.bonus, rewardTokens: source?.rewardTokens ?? 0, rewardTrophyId: source?.rewardTrophyId ?? null,
     enabled: source?.enabled ?? true, sortOrder: source?.sortOrder ?? 0,
   };
 }

@@ -25,6 +25,16 @@ The first person to register on a new installation becomes the administrator. Op
 
 Members can watch or listen to a release on its page, without downloading it first. The player starts disabled. Before you turn it on, read what it [costs in ratio](./media-player.md#choose-what-playback-costs) and what it [needs from the server](./media-player.md#check-the-server).
 
+## Give freeleech tokens
+
+A member spends a token on one torrent. Until it expires, their downloads there do not count and the minimum ratio does not block them.
+
+- **Give them yourself** in **Settings > Global freeleech**, to one member or to every active member, or from a member's profile. This page also sets how long a token lasts (7 days by default).
+- **Let members earn them** as a reward for daily or weekly quests and for streak milestones. Quests give no tokens in **Trophies only** mode, or while bonus points are off.
+- **Sell them** as an item in the bonus shop.
+
+A token cannot be used during a global freeleech, so that nobody wastes one.
+
 ## Decide what to delegate
 
 | If someone needs to… | Start here |

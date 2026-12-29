@@ -26,6 +26,7 @@
           </div>
           <div class="rewards">
             <span v-if="quest.effectiveRewards.points"><Icon name="ph:coins-duotone" />+{{ bonusAmount(quest.effectiveRewards.points) }}</span>
+            <span v-if="quest.effectiveRewards.tokens"><Icon name="ph:ticket-duotone" />{{ t('tokens.count', { n: quest.effectiveRewards.tokens }) }}</span>
             <span v-if="quest.effectiveRewards.trophyId" :title="t('quests.trophyReward')">
               <Icon name="ph:trophy-duotone" />{{ rewardName(quest.effectiveRewards.trophyId) }}
             </span>

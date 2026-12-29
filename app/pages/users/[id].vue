@@ -66,6 +66,8 @@
         </div>
       </section>
 
+      <FreeleechTokenWallet v-if="me?.id === user.id" />
+
       <UserModerationPanel
         v-if="canModerate"
         :key="user.id"

@@ -2,7 +2,10 @@
   <div>
     <AdminRegistration v-show="selected === 'registration'" />
     <AdminAnnouncements v-show="selected === 'announcements'" />
-    <AdminFreeleech v-show="selected === 'freeleech'" />
+    <div v-show="selected === 'freeleech'">
+      <AdminFreeleech />
+      <AdminFreeleechTokens />
+    </div>
     <AdminMedia v-if="selected === 'media'" />
     <AdminTelegram v-show="selected === 'telegram'" />
   </div>

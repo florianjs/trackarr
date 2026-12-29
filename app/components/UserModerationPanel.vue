@@ -26,6 +26,7 @@
         <span v-if="state.bonusPoints !== null" class="num text-text-muted">
           {{ t('users.moderation.bonus.points', { points: Math.floor(state.bonusPoints) }) }}
         </span>
+        <span v-if="state.freeleechTokens !== null" class="num text-text-muted">{{ t('tokens.name') }} {{ state.freeleechTokens }}</span>
         <span v-if="state.invitesRemaining !== null" class="num text-text-muted">
           {{ t('users.moderation.edit.invitesLeft', { count: state.invitesRemaining }) }}
         </span>
@@ -178,6 +179,18 @@
         </button>
       </form>
 
+      <!-- Freeleech tokens -->
+      <form v-if="open === 'tokens'" class="panel flex flex-wrap gap-2" @submit.prevent="run('tokens')">
+        <input v-model.number="form.tokenAmount" name="tokens" type="number" step="1" min="-1000" max="1000" class="input text-xs w-32 num"
+          :aria-label="t('bonus.admin.grantAmount')" />
+        <input v-model="form.tokenReason" name="token-reason" type="text" maxlength="200" class="input text-xs flex-1 min-w-48"
+          :placeholder="t('users.moderation.reasonPlaceholder')" :aria-label="t('users.moderation.reason')" />
+        <button type="submit" class="btn btn-primary text-xs"
+          :disabled="busy || !Number.isInteger(form.tokenAmount) || form.tokenAmount === 0 || !form.tokenReason.trim()">
+          {{ t('users.moderation.bonus.confirm') }}
+        </button>
+      </form>
+
       <!-- Delete -->
       <form v-if="open === 'delete'" class="panel space-y-3" @submit.prevent="run('delete')">
         <p class="text-xs text-text-muted">{{ t('users.moderation.delete.hint') }}</p>
@@ -220,6 +233,7 @@ interface ModerationState {
   appeal: { message: string; createdAt: string } | null;
   lastIp: string | null;
   bonusPoints: number | null;
+  freeleechTokens: number | null;
   invitesRemaining: number | null;
   // Two-factor on (admins only, null for moderators)
   twoFactor: boolean | null;
@@ -243,6 +257,7 @@ type ActionKey =
   | 'roles'
   | 'ratio'
   | 'bonus'
+  | 'tokens'
   | 'passkey'
   | 'twofactor'
   | 'delete';
@@ -291,6 +306,8 @@ const form = reactive({
   roleId: '',
   bonusAmount: 0,
   bonusReason: '',
+  tokenAmount: 1,
+  tokenReason: '',
   deleteConfirm: '',
 });
 
@@ -306,6 +323,8 @@ function resetForm() {
     roleId: s?.roleId ?? '',
     bonusAmount: 0,
     bonusReason: '',
+    tokenAmount: 1,
+    tokenReason: '',
     deleteConfirm: '',
   });
 }
@@ -374,6 +393,7 @@ const actions = computed(() => {
   add(r.edit && !props.directory, 'roles', 'ph:user-gear');
   add(r.edit, 'ratio', 'ph:scales');
   add(r.edit, 'bonus', 'ph:coins');
+  add(r.edit, 'tokens', 'ph:ticket');
   add(r.edit, 'passkey', 'ph:key');
   // Lost authenticator and recovery codes: only an admin can let them back in
   add(r.edit && !!s.twoFactor, 'twofactor', 'ph:lock-open');
@@ -419,6 +439,8 @@ function request(key: ActionKey): Promise<unknown> {
       return saveRoles();
     case 'bonus':
       return call(`/api/admin/users/${id}/bonus`, 'POST', { amount: form.bonusAmount, reason: form.bonusReason.trim() });
+    case 'tokens':
+      return call(`/api/admin/users/${id}/tokens`, 'POST', { amount: form.tokenAmount, reason: form.tokenReason.trim() });
     case 'passkey':
       return call(`/api/admin/users/${id}/passkey`, 'POST');
     case 'twofactor':

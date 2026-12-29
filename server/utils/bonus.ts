@@ -34,7 +34,7 @@ export function computeSeedPoints(
 
 import { cosmeticTypes, isCosmetic, validVariant, type CosmeticType } from '../../shared/utils/cosmetics';
 
-export const SHOP_ITEM_TYPES = ['upload_credit', 'gif_avatar', 'invite', ...cosmeticTypes] as const;
+export const SHOP_ITEM_TYPES = ['upload_credit', 'gif_avatar', 'invite', 'freeleech_token', ...cosmeticTypes] as const;
 export type ShopItemType = (typeof SHOP_ITEM_TYPES)[number];
 
 export interface PurchaseTarget {
@@ -45,7 +45,8 @@ export type PurchaseEffect =
   | { kind: 'cosmetic'; type: CosmeticType; variant: number }
   | { kind: 'upload_credit'; bytes: number }
   | { kind: 'gif_avatar' }
-  | { kind: 'invite'; count: number };
+  | { kind: 'invite'; count: number }
+  | { kind: 'freeleech_token'; count: number };
 
 /**
  * Resolve what buying an item does, or why it cannot be bought.
@@ -66,6 +67,9 @@ export function resolvePurchase(
     case 'invite':
       if (!(item.value > 0)) return { ok: false, reason: 'Invalid item' };
       return { ok: true, effect: { kind: 'invite', count: item.value } };
+    case 'freeleech_token':
+      if (!(item.value > 0)) return { ok: false, reason: 'Invalid item' };
+      return { ok: true, effect: { kind: 'freeleech_token', count: item.value } };
     case 'gif_avatar':
       if (target.canUseGifAvatar) {
         return { ok: false, reason: 'You already own this item' };

@@ -42,6 +42,7 @@ export default defineEventHandler(async (event) => {
     appeal: appeal ?? null,
     lastIp: actor.isAdmin ? target.lastIp : null,
     bonusPoints: actor.isAdmin ? target.bonusPoints : null,
+    freeleechTokens: actor.isAdmin ? target.freeleechTokens : null,
     invitesRemaining: actor.isAdmin ? target.invitesRemaining : null,
     // Whether there is a two-factor setup an admin could reset
     twoFactor: actor.isAdmin ? target.totpEnabled : null,

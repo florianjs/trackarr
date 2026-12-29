@@ -13,6 +13,7 @@
             <span v-if="state.next.effectivePoints">+{{ bonusAmount(state.next.effectivePoints) }}</span>
           </div>
           <progress :value="state.streak.current" :max="state.next.days" :aria-label="t('quests.next', { days: state.next.days })" />
+          <span v-if="state.next.effectiveTokens" class="prize"><Icon name="ph:ticket-fill" />{{ t('tokens.count', { n: state.next.effectiveTokens }) }}</span>
           <span v-if="state.next.effectiveTrophyId" class="prize"><Icon name="ph:trophy-fill" />{{ rewardName(state.next.effectiveTrophyId) }}</span>
         </template>
         <span v-else class="prize"><Icon name="ph:medal-fill" />{{ t('quests.allMilestones') }}</span>

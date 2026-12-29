@@ -153,9 +153,9 @@ describe('milestone ladder and reward visibility', () => {
       { days: 30, rewardPoints: 1000, trophyId: null },
     ]);
     expect(ladder.map(step => step.days)).toEqual([3, 7, 14, 30, 60, 100, 365]);
-    expect(ladder.find(step => step.days === 7)).toEqual({ days: 7, rewardPoints: 50, trophyId: 't1' });
-    expect(ladder.find(step => step.days === 30)).toEqual({ days: 30, rewardPoints: 0, trophyId: null });
-    expect(parseMilestoneLadder('{bad json')).toEqual(ladder.map(step => ({ ...step })).map(step => step.days === 7 ? { days: 7, rewardPoints: 0, trophyId: null } : step));
+    expect(ladder.find(step => step.days === 7)).toEqual({ days: 7, rewardPoints: 50, rewardTokens: 0, trophyId: 't1' });
+    expect(ladder.find(step => step.days === 30)).toEqual({ days: 30, rewardPoints: 0, rewardTokens: 0, trophyId: null });
+    expect(parseMilestoneLadder('{bad json')).toEqual(ladder.map(step => ({ ...step })).map(step => step.days === 7 ? { days: 7, rewardPoints: 0, rewardTokens: 0, trophyId: null } : step));
     expect(parseMilestoneLadder(serializeMilestoneLadder(ladder))).toEqual(ladder);
   });
 
@@ -176,13 +176,22 @@ describe('milestone ladder and reward visibility', () => {
 
   it('computes effective rewards per mode', () => {
     expect(effectiveReward({ rewardPoints: 25, trophyId: 't1', trophyAvailable: true }, 'full'))
-      .toEqual({ points: 25, rewardPoints: 25, trophyId: 't1', hasReward: true });
+      .toEqual({ points: 25, rewardPoints: 25, tokens: 0, trophyId: 't1', hasReward: true });
     expect(effectiveReward({ rewardPoints: 25, trophyId: 't1', trophyAvailable: true }, 'trophies_only'))
-      .toEqual({ points: 0, rewardPoints: 0, trophyId: 't1', hasReward: true });
+      .toEqual({ points: 0, rewardPoints: 0, tokens: 0, trophyId: 't1', hasReward: true });
     expect(effectiveReward({ rewardPoints: 25, trophyId: null }, 'trophies_only').hasReward).toBe(false);
     expect(effectiveReward({ rewardPoints: 25, trophyId: 'gone', trophyAvailable: false }, 'full'))
-      .toEqual({ points: 25, rewardPoints: 25, trophyId: null, hasReward: true });
+      .toEqual({ points: 25, rewardPoints: 25, tokens: 0, trophyId: null, hasReward: true });
     expect(effectiveReward({ rewardPoints: 0, trophyId: null }, 'full').hasReward).toBe(false);
+  });
+
+  it('gives freeleech tokens on their own, but not in trophies-only mode', () => {
+    const reward = { rewardPoints: 0, rewardTokens: 2, trophyId: null };
+    expect(effectiveReward(reward, 'full')).toMatchObject({ tokens: 2, points: 0, hasReward: true });
+    expect(effectiveReward(reward, 'trophies_only')).toMatchObject({ tokens: 0, hasReward: false });
+    const ladder = normalizeMilestoneLadder([{ days: 3, rewardTokens: 1 }, { days: 7, rewardTokens: 51 }]);
+    expect(pendingMilestoneGrants(ladder, 10, [], 'full', () => true))
+      .toEqual([{ days: 3, rewardPoints: 0, rewardTokens: 1, trophyId: null }]);
   });
 
   it('grants reached configured milestones once and skips ineffective ones', () => {
@@ -194,19 +203,19 @@ describe('milestone ladder and reward visibility', () => {
     ]);
     const available = (id: string) => id !== 't2';
     const due = pendingMilestoneGrants(ladder, 20, [3, 14], 'full', available);
-    expect(due).toEqual([{ days: 7, rewardPoints: 0, trophyId: 't1' }]);
+    expect(due).toEqual([{ days: 7, rewardPoints: 0, rewardTokens: 0, trophyId: 't1' }]);
     expect(pendingMilestoneGrants(ladder, 20, [3], 'full', available)).toEqual([
-      { days: 7, rewardPoints: 0, trophyId: 't1' },
-      { days: 14, rewardPoints: 50, trophyId: null },
+      { days: 7, rewardPoints: 0, rewardTokens: 0, trophyId: 't1' },
+      { days: 14, rewardPoints: 50, rewardTokens: 0, trophyId: null },
     ]);
     // In trophies-only mode point-only steps write no grant row
     expect(pendingMilestoneGrants(ladder, 5, [], 'trophies_only', available)).toEqual([]);
     expect(pendingMilestoneGrants(ladder, 8, [], 'trophies_only', available)).toEqual([
-      { days: 7, rewardPoints: 0, trophyId: 't1' },
+      { days: 7, rewardPoints: 0, rewardTokens: 0, trophyId: 't1' },
     ]);
     // Unavailable trophies and unreached steps are skipped
     expect(pendingMilestoneGrants(ladder, 20, [], 'trophies_only', available)).toEqual([
-      { days: 7, rewardPoints: 0, trophyId: 't1' },
+      { days: 7, rewardPoints: 0, rewardTokens: 0, trophyId: 't1' },
     ]);
   });
 });

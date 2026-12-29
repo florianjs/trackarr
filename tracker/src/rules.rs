@@ -49,7 +49,7 @@ pub fn check(
         _ => return Access::Denied("Torrent not found or inactive".into()),
     }
 
-    // Suspended during a global freeleech: downloads do not count anyway
+    // Suspended during a freeleech, global or by token: downloads do not count anyway
     if min_ratio > 0.0 && !is_uploader && !freeleech && user.downloaded > 0 {
         let ratio = user.uploaded as f64 / user.downloaded as f64;
         if ratio < min_ratio {
@@ -77,6 +77,7 @@ mod tests {
             is_staff: false,
             uploaded,
             downloaded,
+            token_torrents: Vec::new(),
         }
     }
 
