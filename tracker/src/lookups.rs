@@ -5,7 +5,10 @@
 //! Ownerless torrents are evicted after each lookup to enforce withdrawals.
 //! Writes that matter clear the caches through `tracker:invalidate`.
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
 use std::time::Duration;
 
 use deadpool_postgres::{Client, Pool};
@@ -67,7 +70,7 @@ pub struct Lookups {
     user_reads: Batch<String, Option<Arc<TrackerUser>>>,
     torrent_reads: Batch<Hash, Option<Arc<TrackerTorrent>>>,
     snatch_reads: Batch<Snatch, bool>,
-    users: Cache<String, Option<Arc<TrackerUser>>>,
+    users: Generations<String, Option<Arc<TrackerUser>>>,
     torrents: Cache<Hash, Option<Arc<TrackerTorrent>>>,
     snatches: Cache<Snatch, bool>,
 }
@@ -81,6 +84,52 @@ where
         .max_capacity(capacity)
         .time_to_live(TTL)
         .build()
+}
+
+/// A cache whose reads never outlive `invalidate_all`. Moka alone keeps what a
+/// load brings back even if the cache was cleared while it ran: a ban or a
+/// token spent at that moment would be ignored until the entry expires.
+struct Generations<K, V> {
+    entries: Cache<K, (u64, V)>,
+    current: AtomicU64,
+}
+
+impl<K, V> Generations<K, V>
+where
+    K: std::hash::Hash + Eq + Clone + Send + Sync + 'static,
+    V: Clone + Send + Sync + 'static,
+{
+    fn new(capacity: u64) -> Self {
+        Generations {
+            entries: cache(capacity),
+            current: AtomicU64::new(0),
+        }
+    }
+
+    /// `load` must start a read of its own at each call
+    async fn get<F>(&self, key: K, load: impl Fn() -> F) -> Result<V, LookupError>
+    where
+        F: Future<Output = Result<V, String>>,
+    {
+        let wanted = self.current.load(Ordering::SeqCst);
+        loop {
+            // Numbered before the read starts: too old at worst, never too new
+            let read = async {
+                let generation = self.current.load(Ordering::SeqCst);
+                Ok::<_, String>((generation, load().await?))
+            };
+            let (generation, value) = self.entries.try_get_with(key.clone(), read).await?;
+            if generation >= wanted {
+                return Ok(value);
+            }
+            self.entries.invalidate(&key).await;
+        }
+    }
+
+    fn invalidate_all(&self) {
+        self.current.fetch_add(1, Ordering::SeqCst);
+        self.entries.invalidate_all();
+    }
 }
 
 fn db_error(err: impl std::fmt::Display) -> String {
@@ -123,8 +172,10 @@ impl Lookups {
         hash: Hash,
         torrent: TrackerTorrent,
     ) {
+        let generation = self.users.current.load(Ordering::SeqCst);
         self.users
-            .insert(key.to_owned(), Some(Arc::new(user)))
+            .entries
+            .insert(key.to_owned(), (generation, Some(Arc::new(user))))
             .await;
         self.torrents.insert(hash, Some(Arc::new(torrent))).await;
     }
@@ -140,7 +191,7 @@ impl Lookups {
             }),
             torrent_reads: Batch::new(move |keys| Self::load_torrents(torrents.clone(), keys)),
             snatch_reads: Batch::new(move |keys| Self::load_snatches(snatches.clone(), keys)),
-            users: cache(capacity),
+            users: Generations::new(capacity),
             torrents: cache(capacity),
             snatches: cache(capacity * 2),
         }
@@ -158,7 +209,7 @@ impl Lookups {
         #[cfg(feature = "announce-timing")]
         let _read = Read::start(Kind::User);
         self.users
-            .try_get_with(passkey.to_owned(), async {
+            .get(passkey.to_owned(), || async {
                 #[cfg(feature = "announce-timing")]
                 timing::loading(Kind::User);
                 self.user_reads.get(passkey.to_owned()).await
@@ -352,7 +403,45 @@ impl Lookups {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::sync::Notify;
     use tokio::time::timeout;
+
+    #[tokio::test]
+    async fn a_load_running_during_an_invalidation_is_not_kept() {
+        let users = Generations::<&str, u64>::new(10);
+        let reads = AtomicU64::new(0);
+        let (reading, release) = (Notify::new(), Notify::new());
+        // Each read returns its number; only the first one is held back
+        let load = || async {
+            let n = reads.fetch_add(1, Ordering::SeqCst) + 1;
+            if n == 1 {
+                reading.notify_one();
+                release.notified().await;
+            }
+            Ok(n)
+        };
+        let during = async {
+            reading.notified().await;
+            users.invalidate_all();
+            // Joins the running load, which began before the change
+            let late = users.get("key", load);
+            let (late, ()) = tokio::join!(late, async { release.notify_one() });
+            late
+        };
+        let (_, late) = tokio::join!(users.get("key", load), during);
+        assert_eq!(late, Ok(2));
+        // Kept from then on
+        assert_eq!(users.get("key", load).await, Ok(2));
+        assert_eq!(reads.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn a_stale_load_nobody_waited_for_is_read_again() {
+        let users = Generations::<&str, u64>::new(10);
+        users.invalidate_all();
+        users.entries.insert("key", (0, 1)).await;
+        assert_eq!(users.get("key", || async { Ok(2) }).await, Ok(2));
+    }
 
     #[tokio::test]
     #[ignore = "requires a disposable PostgreSQL database"]
