@@ -65,8 +65,15 @@ export async function runSeeds(options: {
             await client.publish(row, options.categoryId ?? '', options.tags, signal, showThrottle);
           }
           if (row.hash && qb) {
-            injection = row.status === 'pending' ? 'pending-approval'
-              : await qb.add(row.preview!, row.hash, await client.download(row, signal));
+            if (row.status === 'pending') {
+              injection = 'pending-approval';
+            } else if (await qb.hasTarget(row.hash)) {
+              injection = 'already-present';
+            } else {
+              // Another run may add the target during download. add() checks again.
+              const bytes = await client.download(row, signal);
+              injection = await qb.add(row.preview!, row.hash, bytes);
+            }
           } else if (row.hash && !options.catalogOnly) {
             const bytes = await client.download(row, signal);
             await mkdir(out, { recursive: true, mode: 0o700 });

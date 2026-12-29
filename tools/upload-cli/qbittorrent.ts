@@ -73,6 +73,9 @@ export async function connectQbit(address: string, username: string, password: s
   }
 
   return {
+    async hasTarget(hash: string) {
+      return (await list(hash)).some(task => task.hash === hash);
+    },
     // Read-only intake for the optional local preservation agent. Never
     // follow a path supplied by the WebUI outside the approved library.
     async completed(original: SeedPreview, torrent: Uint8Array, library: string) {

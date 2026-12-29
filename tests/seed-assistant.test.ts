@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import bencode from 'bencode';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runSeeds } from '../tools/upload-cli/seed';
 import { missingCategories } from '../server/db/defaultCategories';
 import { prepareSeed } from '../shared/utils/release/crossSeed';
 import { createSeedDraft, needsReview, pickSeedTitle, suggestSeedTitle } from '../shared/utils/release/seedDraft';
@@ -166,6 +170,48 @@ describe('qBittorrent 5 handoff', () => {
     });
     return actions;
   }
+
+  it.each([
+    { scenario: 'already present', existing: true, downloads: 0, injection: 'already-present' },
+    { scenario: 'added during download', existing: false, downloads: 1, injection: 'already-present' },
+    { scenario: 'awaiting approval', existing: false, downloads: 0, injection: 'pending-approval' },
+    { scenario: 'new target', existing: false, downloads: 1, injection: 'recheck-requested' },
+  ])('handles a cross-seed target: $scenario', async ({ scenario, existing, downloads, injection }) => {
+    const dir = await mkdtemp(join(tmpdir(), 'trackarr-cross-seed-'));
+    const report = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const options = { existing };
+    const actions = mock(options);
+    const requests: string[] = [];
+    const rest = {
+      async request(path: string) {
+        requests.push(path);
+        if (path === '/api/v1/import/matches') {
+          return Response.json({ data: [{ hash: item.hash, approved: scenario !== 'awaiting approval' }] });
+        }
+        if (scenario === 'added during download') options.existing = true;
+        return new Response(new Uint8Array(item.torrent));
+      },
+    };
+    try {
+      vi.stubEnv('QBITTORRENT_URL', 'http://localhost:8080');
+      vi.stubEnv('QBITTORRENT_USERNAME', 'member');
+      vi.stubEnv('QBITTORRENT_PASSWORD', 'test');
+      await writeFile(join(dir, 'demo.torrent'), file(item.name));
+      await runSeeds({
+        connection: { base: 'https://new.example', rest }, source, budget: 10, mode: 'cross-seed',
+        path: dir, tags: [], categories, lang: 'en', tmdb: false, qbittorrent: true,
+        catalogOnly: false, dryRun: false, onlyMatches: true, yes: false,
+      });
+      expect(requests).toEqual(['/api/v1/import/matches', ...(downloads ? ['/api/v1/import/torrents/' + item.hash] : [])]);
+      expect(JSON.parse(report.mock.calls[0]![0])).toMatchObject({ target: item.hash, injection });
+      expect(actions).toEqual(injection === 'recheck-requested'
+        ? ['torrents/add', 'torrents/recheck', 'auth/logout'] : ['auth/logout']);
+    } finally {
+      report.mockRestore();
+      vi.unstubAllEnvs();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 
   it('adds stopped at the original location and requests a recheck of only the new hash', async () => {
     const actions = mock();
