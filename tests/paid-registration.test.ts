@@ -389,7 +389,7 @@ describe('nano', () => {
           action === 'receivable'
             ? { blocks: received ? '' : { [HASH]: { amount: raw, source: OTHER } } }
             : action === 'account_history'
-              ? (history ?? { history: received ? [{ type: 'receive', amount: raw, link: HASH }] : [] })
+              ? (history ?? { history: received ? [{ type: 'state', subtype: 'receive', amount: raw, link: HASH }] : [] })
               : {
                   blocks: {
                     [HASH]: {

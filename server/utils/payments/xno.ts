@@ -99,7 +99,7 @@ export async function checkNanoPayment(
     if (info.amount === raw) candidates.add(hash);
   }
 
-  let history: { type: string; amount: string; link?: string }[] = [];
+  let history: { type: string; subtype?: string; amount: string; link?: string }[] = [];
   try {
     const answer = await nanoRpc<{ history: typeof history | '' }>(rpcUrl, 'account_history', {
       account: address,
@@ -112,7 +112,9 @@ export async function checkNanoPayment(
     if (!/Account not found/i.test((err as Error).message)) throw err;
   }
   for (const entry of history) {
-    if ((entry.type === 'receive' || entry.type === 'open') && entry.amount === raw && entry.link) {
+    // With raw: true a state block reads type 'state', subtype 'receive' or 'open'
+    const kind = entry.subtype ?? entry.type;
+    if ((kind === 'receive' || kind === 'open') && entry.amount === raw && entry.link) {
       candidates.add(entry.link);
     }
   }
