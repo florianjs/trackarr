@@ -278,27 +278,76 @@ export async function activateAccount(
   invoiceId: string | null,
   approvedBy: string | null = null
 ): Promise<void> {
-  const now = new Date();
-  await db.transaction(async (tx) => {
-    if (invoiceId) {
-      await tx
-        .update(registrationPayments)
-        .set({ status: 'paid', paidAt: now, approvedBy })
-        .where(eq(registrationPayments.id, invoiceId));
-    }
-    await tx
-      .update(registrationPayments)
-      .set({ status: 'cancelled' })
-      .where(
-        and(
-          eq(registrationPayments.userId, userId),
-          inArray(registrationPayments.status, [...OPEN_STATUSES])
-        )
-      );
-    await tx.update(users).set({ paymentPending: false }).where(eq(users.id, userId));
-  });
+  await db.transaction((tx) => closeInvoicesAndUnlock(tx, userId, invoiceId, approvedBy));
   // The tracker refuses unpaid accounts: let this one announce at once
   invalidateTrackerUsers();
+}
+
+/** The writes of activateAccount, inside the caller's transaction */
+async function closeInvoicesAndUnlock(
+  tx: Tx,
+  userId: string,
+  invoiceId: string | null,
+  approvedBy: string | null
+): Promise<void> {
+  if (invoiceId) {
+    await tx
+      .update(registrationPayments)
+      .set({ status: 'paid', paidAt: new Date(), approvedBy })
+      .where(eq(registrationPayments.id, invoiceId));
+  }
+  await tx
+    .update(registrationPayments)
+    .set({ status: 'cancelled' })
+    .where(
+      and(
+        eq(registrationPayments.userId, userId),
+        inArray(registrationPayments.status, [...OPEN_STATUSES])
+      )
+    );
+  await tx.update(users).set({ paymentPending: false }).where(eq(users.id, userId));
+}
+
+/**
+ * Store a Nano reading only while the invoice is still open, and unlock in the
+ * same transaction. A Nano amount can be handed out again once its invoice is
+ * closed and a week old, so a reading taken for an invoice that has closed
+ * since may be another invoice's payment: it must not claim the block.
+ */
+async function storeNanoReceipt(
+  invoice: RegistrationPayment,
+  receipt: ChainReceipt,
+  status: ReturnType<typeof invoiceStatus>
+): Promise<RegistrationPayment | null> {
+  return db.transaction(async (tx) => {
+    const [open] = await tx
+      .select({ id: registrationPayments.id })
+      .from(registrationPayments)
+      .where(
+        and(
+          eq(registrationPayments.id, invoice.id),
+          inArray(registrationPayments.status, [...OPEN_STATUSES])
+        )
+      )
+      .for('update');
+    if (!open) return null;
+    const [updated] = await tx
+      .update(registrationPayments)
+      .set({
+        received: receipt.confirmed.toString(),
+        unconfirmed: receipt.unconfirmed.toString(),
+        txids: receipt.txids,
+        checkedAt: new Date(),
+        ...(status !== 'paid' && { status }),
+      })
+      .where(eq(registrationPayments.id, invoice.id))
+      .returning();
+    if (status === 'paid') {
+      await closeInvoicesAndUnlock(tx, invoice.userId, invoice.id, null);
+      return { ...updated!, status: 'paid' };
+    }
+    return updated!;
+  });
 }
 
 /** Read the chain for one open invoice, store the amounts, unlock if paid */
@@ -310,6 +359,24 @@ export async function refreshInvoice(
 
   const receipt = await readChain(invoice, config);
   const status = invoiceStatus(BigInt(invoice.amount), receipt.confirmed, receipt.unconfirmed);
+
+  if (invoice.currency === 'xno') {
+    const stored = await storeNanoReceipt(invoice, receipt, status);
+    if (!stored) {
+      // Closed since it was listed: leave it as it is
+      const [current] = await db
+        .select()
+        .from(registrationPayments)
+        .where(eq(registrationPayments.id, invoice.id));
+      return current ?? invoice;
+    }
+    if (stored.status === 'paid') {
+      invalidateTrackerUsers();
+      console.log(`[Payments] Account ${invoice.userId} unlocked (${invoice.currency} ${invoice.id})`);
+    }
+    return stored;
+  }
+
   const [updated] = await db
     .update(registrationPayments)
     .set({
@@ -372,6 +439,14 @@ export async function purgeUnpaidAccounts(
         lt(users.createdAt, cutoff),
         sql`(${users.reservedUntil} is null or ${users.reservedUntil} < ${cutoff.getTime()})`,
         skipUserIds.length > 0 ? notInArray(users.id, skipUserIds) : undefined,
+        // A Nano amount stays reserved for a week after its invoice was made;
+        // the invoice row is the reservation, so it must outlive that week
+        sql`not exists (
+          select 1 from ${registrationPayments}
+          where ${registrationPayments.userId} = ${users.id}
+            and ${registrationPayments.currency} = 'xno'
+            and ${registrationPayments.createdAt} > ${new Date(Date.now() - XNO_AMOUNT_REUSE_MS).toISOString()}
+        )`,
         sql`not exists (
           select 1 from ${registrationPayments}
           where ${registrationPayments.userId} = ${users.id}

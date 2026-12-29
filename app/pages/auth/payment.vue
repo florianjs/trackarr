@@ -91,7 +91,7 @@
           </div>
 
           <div
-            v-if="invoice.currency === 'xno'"
+            v-if="invoice.currency === 'xno' && invoice.status === 'pending'"
             class="p-3 bg-amber-500/10 border border-amber-500/20 rounded text-amber-400 text-xs"
           >
             {{ t('payments.page.nanoExactAmount') }}

@@ -53,7 +53,7 @@
       "solRpcUrl": "Solana RPC",
       "xnoAddress": "收款地址",
       "xnoRpcUrl": "Nano 节点 RPC",
-      "xnoHint": "每张账单都有独立的金额：价格加上几百万分之一 XNO。价格最多 3 位小数。",
+      "xnoHint": "每张账单都有独立的金额：价格加上 0.000001 至 0.000999 XNO 的标记。价格最多 3 位小数。",
       "saveFailed": "无法保存设置",
       "pendingTitle": "锁定的账户",
       "noPending": "没有等待付款的账户",

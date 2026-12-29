@@ -65,6 +65,26 @@ export async function nanoRpc<T>(url: string, action: string, params: Record<str
   return body;
 }
 
+/** Receivable blocks read at once; a full page means the scan was cut short */
+const RECEIVABLE_LIMIT = 1000;
+/** History is read in pages of this size, at most this many pages back */
+const HISTORY_PAGE = 200;
+const HISTORY_MAX_PAGES = 25;
+
+interface HistoryEntry {
+  type: string;
+  subtype?: string;
+  amount: string;
+  link?: string;
+  local_timestamp?: string;
+}
+
+/** One page of account_history; `previous` is where the next, older page starts */
+interface HistoryPage {
+  history: HistoryEntry[] | '';
+  previous?: string;
+}
+
 interface BlockInfo {
   amount: string;
   confirmed: string | boolean;
@@ -89,34 +109,53 @@ export async function checkNanoPayment(
   const raw = amount.toString();
   const candidates = new Set<string>();
 
+  // Not yet received by the wallet. `threshold` also returns larger amounts:
+  // a full page may have left the payment out, so it is an error, not "unpaid"
   const receivable = await nanoRpc<{ blocks: Record<string, { amount: string }> | '' }>(rpcUrl, 'receivable', {
     account: address,
-    count: '100',
+    count: String(RECEIVABLE_LIMIT),
     threshold: raw,
     source: 'true',
   });
-  for (const [hash, info] of Object.entries(receivable.blocks || {})) {
+  const waiting = Object.entries(receivable.blocks || {});
+  if (waiting.length >= RECEIVABLE_LIMIT) {
+    throw new Error(`receivable: ${RECEIVABLE_LIMIT} or more blocks at or above the amount, receive them in the wallet`);
+  }
+  for (const [hash, info] of waiting) {
     if (info.amount === raw) candidates.add(hash);
   }
 
-  let history: { type: string; subtype?: string; amount: string; link?: string }[] = [];
-  try {
-    const answer = await nanoRpc<{ history: typeof history | '' }>(rpcUrl, 'account_history', {
-      account: address,
-      count: '200',
-      raw: 'true',
-    });
-    history = answer.history || [];
-  } catch (err) {
-    // An address that never received anything has no account yet
-    if (!/Account not found/i.test((err as Error).message)) throw err;
-  }
-  for (const entry of history) {
-    // With raw: true a state block reads type 'state', subtype 'receive' or 'open'
-    const kind = entry.subtype ?? entry.type;
-    if ((kind === 'receive' || kind === 'open') && entry.amount === raw && entry.link) {
-      candidates.add(entry.link);
+  // Already received: the account's blocks, newest first, back to the invoice.
+  // A receive comes after its send, so older blocks cannot hold the payment.
+  let head: string | undefined;
+  for (let page = 0; ; page++) {
+    if (page === HISTORY_MAX_PAGES) {
+      throw new Error(`account_history: more than ${HISTORY_MAX_PAGES * HISTORY_PAGE} blocks since the invoice`);
     }
+    let answer: HistoryPage;
+    try {
+      answer = await nanoRpc<HistoryPage>(rpcUrl, 'account_history', {
+        account: address,
+        count: String(HISTORY_PAGE),
+        raw: 'true',
+        ...(head ? { head } : {}),
+      });
+    } catch (err) {
+      // An address that never received anything has no account yet
+      if (!head && /Account not found/i.test((err as Error).message)) break;
+      throw err;
+    }
+    const history = answer.history || [];
+    for (const entry of history) {
+      // With raw: true a state block reads type 'state', subtype 'receive' or 'open'
+      const kind = entry.subtype ?? entry.type;
+      if ((kind === 'receive' || kind === 'open') && entry.amount === raw && entry.link) {
+        candidates.add(entry.link);
+      }
+    }
+    const oldest = history[history.length - 1];
+    if (!answer.previous || !oldest || Number(oldest.local_timestamp ?? 0) < notBefore) break;
+    head = answer.previous;
   }
 
   const receipt: ChainReceipt = { confirmed: 0n, unconfirmed: 0n, txids: [] };

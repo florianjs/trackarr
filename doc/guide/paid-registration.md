@@ -80,7 +80,7 @@ The public RPC (`https://api.mainnet-beta.solana.com`) is rate limited: use a de
 
 ### Nano
 
-Paste your **receiving address** (`nano_…`; its checksum is checked when you save). The price takes at most 3 decimals: each invoice adds a tag of 0.000001 to 0.000999 XNO, so its amount is unique among open invoices and those of the last 7 days, and this amount is how the payment is matched to the account. The payment page and the wallet link (`nano:` URI) give the exact amount. A different amount cannot be matched (unlock it from the admin page), so underpayments are not added up for Nano. Up to 999 invoices can be open at one price.
+Paste your **receiving address** (`nano_…`; its checksum is checked when you save). The price takes at most 3 decimals: each invoice adds a tag of 0.000001 to 0.000999 XNO, so its amount is unique among open invoices and those of the last 7 days, and this amount is how the payment is matched to the account. The payment page and the wallet link (`nano:` URI) give the exact amount. A different amount cannot be matched (unlock it from the admin page), so underpayments are not added up for Nano. Up to 999 invoices can be open at one price. An unpaid account with a Nano invoice is not deleted until that invoice is a week old, so its amount stays reserved for the whole week.
 
 A payment counts once the network has confirmed a send block of exactly that amount to your address, made after the invoice was created, whether your wallet has received it yet or not. Nano confirms in about a second and has no fees, so there are no confirmations to set. One block can unlock one account only. The node is only read; use your own node's RPC URL instead of the public default if you run one.
 

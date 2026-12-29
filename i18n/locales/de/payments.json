@@ -53,7 +53,7 @@
       "solRpcUrl": "Solana-RPC",
       "xnoAddress": "Empfangsadresse",
       "xnoRpcUrl": "Nano-Node-RPC",
-      "xnoHint": "Jede Rechnung erhält ihren eigenen Betrag: den Preis plus einige Millionstel XNO. Der Preis hat höchstens 3 Nachkommastellen.",
+      "xnoHint": "Jede Rechnung erhält ihren eigenen Betrag: den Preis plus einen Aufschlag von 0,000001 bis 0,000999 XNO. Der Preis hat höchstens 3 Nachkommastellen.",
       "saveFailed": "Einstellungen konnten nicht gespeichert werden",
       "pendingTitle": "Gesperrte Konten",
       "noPending": "Kein Konto wartet auf Zahlung",

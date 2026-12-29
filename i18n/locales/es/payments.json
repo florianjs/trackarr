@@ -53,7 +53,7 @@
       "solRpcUrl": "RPC de Solana",
       "xnoAddress": "Dirección de recepción",
       "xnoRpcUrl": "RPC del nodo Nano",
-      "xnoHint": "Cada factura recibe su propio importe: el precio más unas millonésimas de XNO. El precio admite como máximo 3 decimales.",
+      "xnoHint": "Cada factura recibe su propio importe: el precio más una marca de 0,000001 a 0,000999 XNO. El precio admite como máximo 3 decimales.",
       "saveFailed": "No se pudieron guardar los ajustes",
       "pendingTitle": "Cuentas bloqueadas",
       "noPending": "Ninguna cuenta espera un pago",

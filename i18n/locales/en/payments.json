@@ -53,7 +53,7 @@
       "solRpcUrl": "Solana RPC",
       "xnoAddress": "Receiving address",
       "xnoRpcUrl": "Nano node RPC",
-      "xnoHint": "Each invoice gets its own amount: the price plus a few millionths of XNO. The price takes at most 3 decimals.",
+      "xnoHint": "Each invoice gets its own amount: the price plus a tag of 0.000001 to 0.000999 XNO. The price takes at most 3 decimals.",
       "saveFailed": "Could not save the settings",
       "pendingTitle": "Locked accounts",
       "noPending": "No account is waiting for payment",

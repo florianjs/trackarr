@@ -446,5 +446,55 @@ describe('nano', () => {
       node({}, true, { error: 'Unable to parse JSON' });
       await expect(check()).rejects.toThrow('account_history: Unable to parse JSON');
     });
+
+    it('follows the history back to the invoice, and no further', async () => {
+      const heads: (string | undefined)[] = [];
+      const other = { type: 'state', subtype: 'receive', amount: '1', link: 'X', local_timestamp: String(NOW) };
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+        const { action, head } = JSON.parse(String(init?.body)) as { action: string; head?: string };
+        if (action === 'receivable') return new Response(JSON.stringify({ blocks: '' }));
+        if (action === 'account_history') {
+          heads.push(head);
+          const body = head
+            ? { history: [{ type: 'state', subtype: 'receive', amount: raw, link: HASH, local_timestamp: String(NOW) }] }
+            : { history: Array(200).fill(other), previous: 'NEXT' };
+          return new Response(JSON.stringify(body));
+        }
+        return new Response(
+          JSON.stringify({
+            blocks: {
+              [HASH]: {
+                amount: raw,
+                confirmed: 'true',
+                subtype: 'send',
+                local_timestamp: String(NOW),
+                contents: { link_as_account: SHOP },
+              },
+            },
+          })
+        );
+      });
+      await expect(check()).resolves.toEqual({ confirmed: amount, unconfirmed: 0n, txids: [HASH] });
+      expect(heads).toEqual([undefined, 'NEXT']);
+
+      // A page that already reaches back before the invoice is the last one read
+      vi.restoreAllMocks();
+      heads.length = 0;
+      node({}, true, { history: [{ ...other, local_timestamp: String(NOW - 3600) }], previous: 'NEXT' });
+      const fetchMock = vi.mocked(globalThis.fetch);
+      await expect(check()).resolves.toEqual({ confirmed: 0n, unconfirmed: 0n, txids: [] });
+      const historyCalls = fetchMock.mock.calls.filter(([, init]) => String(init?.body).includes('account_history'));
+      expect(historyCalls).toHaveLength(1);
+    });
+
+    it('throws instead of reading unpaid when the receivable list is cut short', async () => {
+      const blocks = Object.fromEntries(
+        Array.from({ length: 1000 }, (_, i) => [`B${i}`, { amount: (amount + 1n).toString(), source: OTHER }])
+      );
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () => new Response(JSON.stringify({ blocks }))
+      );
+      await expect(check()).rejects.toThrow('receivable:');
+    });
   });
 });

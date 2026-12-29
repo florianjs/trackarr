@@ -53,7 +53,7 @@
       "solRpcUrl": "RPC Solana",
       "xnoAddress": "Adresse de réception",
       "xnoRpcUrl": "RPC du nœud Nano",
-      "xnoHint": "Chaque facture reçoit son propre montant : le prix plus quelques millionièmes de XNO. Le prix accepte au plus 3 décimales.",
+      "xnoHint": "Chaque facture reçoit son propre montant : le prix plus une marque de 0,000001 à 0,000999 XNO. Le prix accepte au plus 3 décimales.",
       "saveFailed": "Impossible d'enregistrer les réglages",
       "pendingTitle": "Comptes verrouillés",
       "noPending": "Aucun compte en attente de paiement",
