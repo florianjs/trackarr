@@ -53,6 +53,12 @@ Settings go in `.env` (or in the environment):
 | `BACKUP_RETENTION_DAYS` | `14` | Days a backup is kept. `0` keeps everything |
 | `BACKUP_UPLOADS` | `false` | `true` also archives the uploads volume (same as `--uploads`) |
 
+For a [local production](/guide/local-production) install, add `--local`: the scripts then use `docker-compose.local.yml` and `.env.local-prod`.
+
+::: tip "required variable ... is missing a value"
+The `.env` in this folder was never filled, so your site most likely runs from another folder or from the local production stack. `docker compose ls` shows which one. Do not generate new secrets to make the error go away: use the ones the site already has.
+:::
+
 ## Encrypting Backups
 
 A dump holds every account, passkey and login verifier. Unencrypted, whoever gets a copy of the file gets all of it, which is why the script warns on every run until a key is set, and why it only copies `.env` when it can encrypt it.
