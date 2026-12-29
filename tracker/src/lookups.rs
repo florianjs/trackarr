@@ -71,7 +71,7 @@ pub struct Lookups {
     torrent_reads: Batch<Hash, Option<Arc<TrackerTorrent>>>,
     snatch_reads: Batch<Snatch, bool>,
     users: Generations<String, Option<Arc<TrackerUser>>>,
-    torrents: Cache<Hash, Option<Arc<TrackerTorrent>>>,
+    torrents: Generations<Hash, Option<Arc<TrackerTorrent>>>,
     snatches: Cache<Snatch, bool>,
 }
 
@@ -86,12 +86,18 @@ where
         .build()
 }
 
-/// A cache whose reads never outlive `invalidate_all`. Moka alone keeps what a
-/// load brings back even if the cache was cleared while it ran: a ban or a
-/// token spent at that moment would be ignored until the entry expires.
+/// A cache whose reads never outlive an invalidation. Moka alone keeps what a
+/// load brings back even if the entry was cleared while it ran: a ban, a spent
+/// token or a withdrawn torrent would be ignored until the entry expires.
 struct Generations<K, V> {
     entries: Cache<K, (u64, V)>,
+    /// Goes up at each clearing, of everything or of one key
     current: AtomicU64,
+    /// Generation of the last clearing of everything
+    all: AtomicU64,
+    /// Generation of the last clearing of one key. No size limit, which could
+    /// drop one too early: they outlive any entry read before them, then expire.
+    keys: Cache<K, u64>,
 }
 
 impl<K, V> Generations<K, V>
@@ -103,6 +109,8 @@ where
         Generations {
             entries: cache(capacity),
             current: AtomicU64::new(0),
+            all: AtomicU64::new(0),
+            keys: Cache::builder().time_to_live(TTL * 2).build(),
         }
     }
 
@@ -111,7 +119,8 @@ where
     where
         F: Future<Output = Result<V, String>>,
     {
-        let wanted = self.current.load(Ordering::SeqCst);
+        let all = self.all.load(Ordering::SeqCst);
+        let current = self.current.load(Ordering::SeqCst);
         loop {
             // Numbered before the read starts: too old at worst, never too new
             let read = async {
@@ -119,7 +128,10 @@ where
                 Ok::<_, String>((generation, load().await?))
             };
             let (generation, value) = self.entries.try_get_with(key.clone(), read).await?;
-            if generation >= wanted {
+            // Most entries stop at the first test: nothing cleared since
+            if generation >= current
+                || (generation >= all && self.keys.get(&key).await.is_none_or(|k| generation >= k))
+            {
                 return Ok(value);
             }
             self.entries.invalidate(&key).await;
@@ -127,8 +139,21 @@ where
     }
 
     fn invalidate_all(&self) {
-        self.current.fetch_add(1, Ordering::SeqCst);
+        let generation = self.current.fetch_add(1, Ordering::SeqCst) + 1;
+        self.all.fetch_max(generation, Ordering::SeqCst);
         self.entries.invalidate_all();
+    }
+
+    async fn invalidate(&self, key: &K) {
+        let generation = self.current.fetch_add(1, Ordering::SeqCst) + 1;
+        self.keys.insert(key.clone(), generation).await;
+        self.entries.invalidate(key).await;
+    }
+
+    #[cfg(test)]
+    async fn insert(&self, key: K, value: V) {
+        let generation = self.current.load(Ordering::SeqCst);
+        self.entries.insert(key, (generation, value)).await;
     }
 }
 
@@ -172,10 +197,8 @@ impl Lookups {
         hash: Hash,
         torrent: TrackerTorrent,
     ) {
-        let generation = self.users.current.load(Ordering::SeqCst);
         self.users
-            .entries
-            .insert(key.to_owned(), (generation, Some(Arc::new(user))))
+            .insert(key.to_owned(), Some(Arc::new(user)))
             .await;
         self.torrents.insert(hash, Some(Arc::new(torrent))).await;
     }
@@ -192,7 +215,7 @@ impl Lookups {
             torrent_reads: Batch::new(move |keys| Self::load_torrents(torrents.clone(), keys)),
             snatch_reads: Batch::new(move |keys| Self::load_snatches(snatches.clone(), keys)),
             users: Generations::new(capacity),
-            torrents: cache(capacity),
+            torrents: Generations::new(capacity),
             snatches: cache(capacity * 2),
         }
     }
@@ -280,15 +303,18 @@ impl Lookups {
     ) -> Result<Option<Arc<TrackerTorrent>>, LookupError> {
         #[cfg(feature = "announce-timing")]
         let _read = Read::start(Kind::Torrent);
-        let load = self.torrent_reads.get(*info_hash);
-        #[cfg(feature = "announce-timing")]
-        let load = timing::loader(Kind::Torrent, load);
-        let row = self.torrents.try_get_with(*info_hash, load).await?;
+        let load = || {
+            let load = self.torrent_reads.get(*info_hash);
+            #[cfg(feature = "announce-timing")]
+            let load = timing::loader(Kind::Torrent, load);
+            load
+        };
+        let row = self.torrents.get(*info_hash, load).await?;
         // Imported listings have no local uploader. Keep batching concurrent
         // reads, but never rely on Pub/Sub delivery for their next announce:
         // the last permitted source may have disappeared in the meantime.
         if row.as_ref().is_some_and(|t| t.uploader_id.is_none()) {
-            self.torrents.invalidate(info_hash).await;
+            self.torrents.entries.invalidate(info_hash).await;
         }
         Ok(row)
     }
@@ -408,31 +434,53 @@ mod tests {
 
     #[tokio::test]
     async fn a_load_running_during_an_invalidation_is_not_kept() {
-        let users = Generations::<&str, u64>::new(10);
-        let reads = AtomicU64::new(0);
-        let (reading, release) = (Notify::new(), Notify::new());
-        // Each read returns its number; only the first one is held back
-        let load = || async {
-            let n = reads.fetch_add(1, Ordering::SeqCst) + 1;
-            if n == 1 {
-                reading.notify_one();
-                release.notified().await;
-            }
-            Ok(n)
-        };
-        let during = async {
-            reading.notified().await;
-            users.invalidate_all();
-            // Joins the running load, which began before the change
-            let late = users.get("key", load);
-            let (late, ()) = tokio::join!(late, async { release.notify_one() });
-            late
-        };
-        let (_, late) = tokio::join!(users.get("key", load), during);
-        assert_eq!(late, Ok(2));
-        // Kept from then on
-        assert_eq!(users.get("key", load).await, Ok(2));
-        assert_eq!(reads.load(Ordering::SeqCst), 2);
+        for one_key in [false, true] {
+            let cache = Generations::<&str, u64>::new(10);
+            let reads = AtomicU64::new(0);
+            let (reading, release) = (Notify::new(), Notify::new());
+            // Each read returns its number; only the first one is held back
+            let load = || async {
+                let n = reads.fetch_add(1, Ordering::SeqCst) + 1;
+                if n == 1 {
+                    reading.notify_one();
+                    release.notified().await;
+                }
+                Ok(n)
+            };
+            let during = async {
+                reading.notified().await;
+                if one_key {
+                    cache.invalidate(&"key").await;
+                } else {
+                    cache.invalidate_all();
+                }
+                // Joins the running load, which began before the change
+                let late = cache.get("key", load);
+                let (late, ()) = tokio::join!(late, async { release.notify_one() });
+                late
+            };
+            let (_, late) = tokio::join!(cache.get("key", load), during);
+            assert_eq!(late, Ok(2), "one key: {one_key}");
+            // Kept from then on
+            assert_eq!(cache.get("key", load).await, Ok(2));
+            assert_eq!(reads.load(Ordering::SeqCst), 2);
+        }
+    }
+
+    #[tokio::test]
+    async fn clearing_one_key_keeps_the_others() {
+        let cache = Generations::<&str, u64>::new(10);
+        cache.insert("kept", 1).await;
+        cache.insert("cleared", 1).await;
+        cache.invalidate(&"cleared").await;
+        let read = || async { Ok(2) };
+        assert_eq!(cache.get("kept", read).await, Ok(1));
+        assert_eq!(cache.get("cleared", read).await, Ok(2));
+        // A later clearing of everything still reaches both
+        cache.invalidate_all();
+        let read = || async { Ok(3) };
+        assert_eq!(cache.get("kept", read).await, Ok(3));
+        assert_eq!(cache.get("cleared", read).await, Ok(3));
     }
 
     #[tokio::test]
