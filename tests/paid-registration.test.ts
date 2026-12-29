@@ -329,3 +329,122 @@ describe('monero keys', () => {
     expect(isMoneroViewKey('xy'.repeat(32))).toBe(false);
   });
 });
+
+describe('nano', () => {
+  const SHOP = 'nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3';
+  const OTHER = 'nano_1111111111111111111111111111111111111111111111111111hifc8npp';
+  const HASH = '991CF190094C00F0B68E2E5F75F6BEE95A2E0BD93CEAA4A6734DB9F19B728948';
+  const NOW = 1_800_000_000;
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('keeps prices to 3 decimals and amounts in raw', () => {
+    expect(isValidPrice('1.25', 'xno')).toBe(true);
+    expect(isValidPrice('1.2345', 'xno')).toBe(false); // the tag needs decimals 4 to 6
+    expect(toAtomic('1.25', 'xno')).toBe(1_250_000_000_000_000_000_000_000_000_000n);
+    expect(fromAtomic(1_250_007_000_000_000_000_000_000_000_000n, 'xno')).toBe('1.250007');
+    expect(paymentUri('xno', SHOP, '1.250007')).toBe(`nano:${SHOP}?amount=1250007000000000000000000000000`);
+  });
+
+  it('is offered with a valid price and an address', () => {
+    const config = parsePaidRegistration({ enabled: true, xno: { enabled: true, price: '2', address: SHOP } });
+    expect(availableCurrencies(config)).toEqual(['xno']);
+    expect(config.xno.rpcUrl).toBe('https://rainstorm.city/api');
+    expect(availableCurrencies(parsePaidRegistration({ xno: { enabled: true, price: '2' } }))).toEqual([]);
+  });
+
+  it('checks the address checksum', async () => {
+    const { isNanoAddress } = await import('../server/utils/payments/xno');
+    expect(isNanoAddress(SHOP)).toBe(true);
+    expect(isNanoAddress(OTHER)).toBe(true);
+    expect(isNanoAddress(SHOP.replace('nano_', 'xrb_'))).toBe(true);
+    expect(isNanoAddress(SHOP.slice(0, -1) + '4')).toBe(false); // checksum
+    expect(isNanoAddress(SHOP.replace('cm736', 'cm737'))).toBe(false); // key
+    expect(isNanoAddress(SHOP.toUpperCase())).toBe(false);
+    expect(isNanoAddress('nano_4' + SHOP.slice(6))).toBe(false);
+    expect(isNanoAddress('')).toBe(false);
+  });
+
+  it('gives every invoice of a price its own amount', async () => {
+    const { freeNanoTag, nanoInvoiceAmount } = await import('../server/utils/payments/xno');
+    const price = toAtomic('2', 'xno');
+    expect(fromAtomic(nanoInvoiceAmount(price, 7), 'xno')).toBe('2.000007');
+    expect(() => nanoInvoiceAmount(price, 1000)).toThrow();
+
+    const used = new Set<string>();
+    for (let tag = 1; tag <= 999; tag++) if (tag !== 500) used.add(nanoInvoiceAmount(price, tag).toString());
+    expect(freeNanoTag(price, used, () => 0)).toBe(500);
+    used.add(nanoInvoiceAmount(price, 500).toString());
+    expect(freeNanoTag(price, used, () => 0)).toBeNull();
+  });
+
+  describe('payment check', () => {
+    const amount = toAtomic('2.000007', 'xno');
+    const raw = amount.toString();
+
+    function node(block: Record<string, unknown> = {}, received = false, history?: unknown) {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+        const { action } = JSON.parse(String(init?.body)) as { action: string };
+        const body =
+          action === 'receivable'
+            ? { blocks: received ? '' : { [HASH]: { amount: raw, source: OTHER } } }
+            : action === 'account_history'
+              ? (history ?? { history: received ? [{ type: 'receive', amount: raw, link: HASH }] : [] })
+              : {
+                  blocks: {
+                    [HASH]: {
+                      amount: raw,
+                      confirmed: 'true',
+                      subtype: 'send',
+                      local_timestamp: String(NOW),
+                      contents: { link_as_account: SHOP },
+                      ...block,
+                    },
+                  },
+                };
+        return new Response(JSON.stringify(body));
+      });
+    }
+
+    async function check(claimed = false) {
+      const { checkNanoPayment } = await import('../server/utils/payments/xno');
+      return checkNanoPayment('https://node', SHOP, amount, NOW - 120, async () => claimed);
+    }
+
+    it('counts a confirmed send of exactly the amount, received or not', async () => {
+      node();
+      await expect(check()).resolves.toEqual({ confirmed: amount, unconfirmed: 0n, txids: [HASH] });
+      vi.restoreAllMocks();
+      node({}, true);
+      await expect(check()).resolves.toEqual({ confirmed: amount, unconfirmed: 0n, txids: [HASH] });
+    });
+
+    it('shows an unconfirmed send as on the way', async () => {
+      node({ confirmed: 'false' });
+      await expect(check()).resolves.toEqual({ confirmed: 0n, unconfirmed: amount, txids: [HASH] });
+    });
+
+    it.each([
+      ['of another amount', { amount: '1' }],
+      ['made before the invoice', { local_timestamp: String(NOW - 3600) }],
+      ['to another address', { contents: { link_as_account: OTHER } }],
+      ['that is not a send', { subtype: 'receive' }],
+    ])('ignores a block %s', async (_name, block) => {
+      node(block);
+      await expect(check()).resolves.toEqual({ confirmed: 0n, unconfirmed: 0n, txids: [] });
+    });
+
+    it('never counts a block another invoice already counted', async () => {
+      node();
+      await expect(check(true)).resolves.toEqual({ confirmed: 0n, unconfirmed: 0n, txids: [] });
+    });
+
+    it('reads an address that never received anything as unpaid, and throws on other node errors', async () => {
+      node({}, true, { error: 'Account not found' });
+      await expect(check()).resolves.toEqual({ confirmed: 0n, unconfirmed: 0n, txids: [] });
+      vi.restoreAllMocks();
+      node({}, true, { error: 'Unable to parse JSON' });
+      await expect(check()).rejects.toThrow('account_history: Unable to parse JSON');
+    });
+  });
+});

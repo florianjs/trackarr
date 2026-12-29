@@ -5,7 +5,8 @@
  * the account is unlocked (users.payment_pending = false).
  */
 
-import { and, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { randomInt } from 'node:crypto';
+import { and, eq, gt, inArray, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { invitations, registrationPayments, settings, users } from '../../db/schema';
 import {
@@ -21,12 +22,17 @@ import type { ChainReceipt } from './http';
 import { checkBtcAddress, deriveBtcAddress, nextReceiveIndex } from './btc';
 import { checkXmrSubaddress, createXmrSubaddress, moneroRpcUrl } from './xmr';
 import { checkSolReference, newSolReference } from './sol';
+import { checkNanoPayment, freeNanoTag, nanoInvoiceAmount } from './xno';
 import { invalidateTrackerUsers } from '../../tracker/client';
 
 export type RegistrationPayment = typeof registrationPayments.$inferSelect;
 
 // Serializes BTC index allocation across requests and nodes
 const BTC_INDEX_LOCK_ID = 7_202_611;
+// Serializes the choice of Nano amounts: two invoices must never share one
+const XNO_AMOUNT_LOCK_ID = 7_202_612;
+// A Nano amount is not handed out again for this long after its invoice was made
+const XNO_AMOUNT_REUSE_MS = 7 * 86_400_000;
 
 const OPEN_STATUSES = ['pending', 'confirming'] as const;
 
@@ -125,6 +131,44 @@ export async function openInvoice(
     });
   }
 
+  if (currency === 'xno') {
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${XNO_AMOUNT_LOCK_ID})`);
+      const raced = await findOpenInvoice(tx, userId, currency);
+      if (raced) return raced;
+
+      // The amount is what identifies the payment: never one an open invoice
+      // has, nor one handed out recently
+      const used = await tx
+        .select({ amount: registrationPayments.amount })
+        .from(registrationPayments)
+        .where(
+          and(
+            eq(registrationPayments.currency, 'xno'),
+            or(
+              inArray(registrationPayments.status, [...OPEN_STATUSES]),
+              gt(registrationPayments.createdAt, new Date(Date.now() - XNO_AMOUNT_REUSE_MS))
+            )
+          )
+        );
+      const tag = freeNanoTag(BigInt(amount), new Set(used.map((row) => row.amount)), (max) => randomInt(max));
+      if (tag === null) {
+        throw createError({ statusCode: 503, message: 'Too many open Nano invoices, please try again later' });
+      }
+      const [created] = await tx
+        .insert(registrationPayments)
+        .values({
+          id,
+          userId,
+          currency,
+          address: config.xno.address,
+          amount: nanoInvoiceAmount(BigInt(amount), tag).toString(),
+        })
+        .returning();
+      return created!;
+    });
+  }
+
   const values =
     currency === 'xmr'
       ? await createXmrSubaddress(`trackarr:${userId}`).then((sub) => ({
@@ -157,6 +201,22 @@ export async function openInvoice(
   const winner = await findOpenInvoice(db, userId, currency);
   if (!winner) throw new Error(`Could not create the ${currency} invoice`);
   return winner;
+}
+
+/** True when another Nano invoice already counted this block */
+async function isNanoBlockClaimed(hash: string, invoiceId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: registrationPayments.id })
+    .from(registrationPayments)
+    .where(
+      and(
+        eq(registrationPayments.currency, 'xno'),
+        ne(registrationPayments.id, invoiceId),
+        sql`${hash} = any(${registrationPayments.txids})`
+      )
+    )
+    .limit(1);
+  return Boolean(row);
 }
 
 /** True when one of these Solana keys is the reference of an invoice */
@@ -194,6 +254,15 @@ async function readChain(
         invoice.address,
         invoice.solReference,
         isSolReference
+      );
+    case 'xno':
+      // The node's own receive time, not a miner's: a short margin is enough
+      return checkNanoPayment(
+        config.xno.rpcUrl,
+        invoice.address,
+        BigInt(invoice.amount),
+        Math.floor(invoice.createdAt.getTime() / 1000) - 120,
+        (hash) => isNanoBlockClaimed(hash, invoice.id)
       );
     default:
       throw new Error(`Unknown currency: ${invoice.currency}`);

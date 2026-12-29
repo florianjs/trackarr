@@ -831,13 +831,13 @@ export const registrationPayments = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    currency: text('currency').notNull(), // btc | xmr | sol
-    // Where to pay: unique per invoice for BTC/XMR, the shop address for SOL
+    currency: text('currency').notNull(), // btc | xmr | sol | xno
+    // Where to pay: unique per invoice for BTC/XMR, the shop address for SOL/XNO
     address: text('address').notNull(),
     btcIndex: integer('btc_index'), // BIP84 receive index
     xmrIndex: integer('xmr_index'), // Subaddress index (account 0)
     solReference: text('sol_reference'), // Solana Pay reference key
-    // Amounts in the smallest unit (satoshi, piconero, lamport) as decimal text
+    // Amounts in the smallest unit (satoshi, piconero, lamport, raw) as decimal text
     amount: text('amount').notNull(),
     received: text('received').default('0').notNull(),
     unconfirmed: text('unconfirmed').default('0').notNull(),

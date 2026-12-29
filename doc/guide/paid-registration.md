@@ -1,32 +1,34 @@
 # Paid Registration
 
-Trackarr can charge a sign-up fee in **Bitcoin**, **Monero** or **Solana**. The account is created at once but stays **locked**: its owner only sees the payment page, and the API, RSS feeds and Torznab refuse it. Once the payment is confirmed on the blockchain, the account is unlocked automatically.
+Trackarr can charge a sign-up fee in **Bitcoin**, **Monero**, **Solana** or **Nano**. The account is created at once but stays **locked**: its owner only sees the payment page, and the API, RSS feeds and Torznab refuse it. Once the payment is confirmed on the blockchain, the account is unlocked automatically.
 
-Verification is self-hosted: no payment processor, and **no spend key on the server**: nothing on it can move your funds. Bitcoin and Solana only need public keys. Monero needs your **private view key**, sent once to the server to create a view-only wallet: it reveals incoming payments, not the ability to spend.
+Verification is self-hosted: no payment processor, and **no spend key on the server**: nothing on it can move your funds. Bitcoin, Solana and Nano only need public keys. Monero needs your **private view key**, sent once to the server to create a view-only wallet: it reveals incoming payments, not the ability to spend.
 
 | Coin    | Receiving side                                    | How the payment is found                                  |
 | ------- | ------------------------------------------------- | --------------------------------------------------------- |
 | Bitcoin | A new address per invoice, from your **zpub/xpub** | Esplora API (`mempool.space` by default, or self-hosted)  |
 | Monero  | A new subaddress per invoice                      | Your view-only `monero-wallet-rpc`                        |
 | Solana  | Your address, with a Solana Pay `reference` key   | Solana JSON-RPC (`getSignaturesForAddress`)               |
+| Nano    | Your address, with a unique amount per invoice    | Nano node RPC (`receivable`, `account_history`, `blocks_info`) |
 
 ## Privacy
 
-The three coins do not protect you and your members the same way:
+The coins do not protect you and your members the same way:
 
 | Coin    | What anyone can see |
 | ------- | ------------------- |
 | Bitcoin | A public ledger: every payment to an address stays visible forever. Each invoice gets its own address, but all of them come from your extended public key: whoever reads it (it is stored in the settings, in clear even in [panic mode](./panic-mode.md#what-stays-in-clear)) can list every sign-up payment |
 | Solana  | A public ledger, and one receiving address for everyone: whoever knows it sees every sign-up payment, with its amount and the wallet that paid |
+| Nano    | The same as Solana: a public ledger and one receiving address, so every sign-up payment, its amount and the paying account are visible to whoever knows the address |
 | Monero  | Amounts, senders and receiving subaddresses are hidden on the chain. The node the wallet uses sees its requests, not its keys |
 
-When payments must not be traceable, **accept Monero only**: each coin has its own switch in **Admin → Payments**, leave Bitcoin and Solana off, and point the wallet at your own node.
+When payments must not be traceable, **accept Monero only**: each coin has its own switch in **Admin → Payments**, leave Bitcoin, Solana and Nano off, and point the wallet at your own node.
 
-The server also asks other services whether a payment arrived, and they learn its address and what it watches: the Esplora API for Bitcoin (`mempool.space` by default), the JSON-RPC endpoint for Solana. Both URLs can be replaced with your own in the admin panel.
+The server also asks other services whether a payment arrived, and they learn its address and what it watches: the Esplora API for Bitcoin (`mempool.space` by default), the JSON-RPC endpoint for Solana, the node RPC for Nano (`rainstorm.city` by default). These URLs can be replaced with your own in the admin panel.
 
 ## Setup
 
-Bitcoin and Solana need nothing on the server: everything is set in the admin panel, and the database schema is updated when the app starts. Monero runs one extra container, a view-only wallet, which the [installer](#installer) sets up.
+Bitcoin, Solana and Nano need nothing on the server: everything is set in the admin panel, and the database schema is updated when the app starts. Monero runs one extra container, a view-only wallet, which the [installer](#installer) sets up.
 
 Open **Admin → Payments**:
 
@@ -76,10 +78,16 @@ Paste your **receiving address**. Each invoice gets a random Solana Pay `referen
 
 The public RPC (`https://api.mainnet-beta.solana.com`) is rate limited: use a dedicated RPC provider for a busy tracker. An account is unlocked once the transaction is finalized.
 
+### Nano
+
+Paste your **receiving address** (`nano_…`; its checksum is checked when you save). The price takes at most 3 decimals: each invoice adds a tag of 0.000001 to 0.000999 XNO, so its amount is unique among open invoices and those of the last 7 days, and this amount is how the payment is matched to the account. The payment page and the wallet link (`nano:` URI) give the exact amount. A different amount cannot be matched (unlock it from the admin page), so underpayments are not added up for Nano. Up to 999 invoices can be open at one price.
+
+A payment counts once the network has confirmed a send block of exactly that amount to your address, made after the invoice was created, whether your wallet has received it yet or not. Nano confirms in about a second and has no fees, so there are no confirmations to set. One block can unlock one account only. The node is only read; use your own node's RPC URL instead of the public default if you run one.
+
 ## How it works
 
 - **Invoices**: one per account and coin, created when the user picks the coin. The amount is locked at creation: changing the price later does not affect it.
-- **Underpayment**: what arrives is added up; the user can send the difference to the same address.
+- **Underpayment**: what arrives is added up; the user can send the difference to the same address (not for Nano, where the exact amount identifies the payment).
 - **Watcher**: every `PAYMENT_CHECK_INTERVAL` ms (60 s by default) one app node checks every open invoice, unlocks paid accounts and deletes expired ones. An account whose check failed (chain API or wallet down) is never deleted in that cycle. The payment page also asks for a check every 30 s (at most once per 20 s per account).
 - **Manual unlock**: *Admin → Payments → Locked accounts → Unlock*, for a late or off-chain payment. Recorded as manual.
 

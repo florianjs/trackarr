@@ -105,7 +105,7 @@ Watch or listen on the torrent page, streamed from the seeders without downloadi
 | --- | --- |
 | ⚖️ **[Set the rules](https://florianjs.github.io/trackarr/guide/admin)** | Ratio, hit and run, freeleech, invitations and upload moderation |
 | 🎨 **[Make it yours](https://florianjs.github.io/trackarr/guide/appearance)** | Custom appearance, light and dark themes, 9 interface languages |
-| 🪙 **[Charge for sign-up](https://florianjs.github.io/trackarr/guide/paid-registration)** | Optional, in Bitcoin, Monero or Solana, without a payment processor |
+| 🪙 **[Charge for sign-up](https://florianjs.github.io/trackarr/guide/paid-registration)** | Optional, in Bitcoin, Monero, Solana or Nano, without a payment processor |
 | 📈 **[Watch the server](https://florianjs.github.io/trackarr/guide/monitoring)** | Host and container stats with alerts, through Beszel |
 | 🤝 **[Federate](https://florianjs.github.io/trackarr/guide/federation)** | Share a catalogue with a partner site (admin pilot) |
 
