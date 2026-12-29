@@ -34,6 +34,19 @@ const XNO_AMOUNT_LOCK_ID = 7_202_612;
 // A Nano amount is not handed out again for this long after its invoice was made
 const XNO_AMOUNT_REUSE_MS = 7 * 86_400_000;
 
+/**
+ * Nano invoices whose amount is still reserved: made, checked or closed within
+ * the last week. Closing an invoice stamps `checkedAt`, so a send made just
+ * before the closure can never fall inside a later invoice's payment window.
+ */
+function xnoAmountReserved() {
+  const cutoff = new Date(Date.now() - XNO_AMOUNT_REUSE_MS);
+  return and(
+    eq(registrationPayments.currency, 'xno'),
+    or(gt(registrationPayments.createdAt, cutoff), gt(registrationPayments.checkedAt, cutoff))
+  )!;
+}
+
 const OPEN_STATUSES = ['pending', 'confirming'] as const;
 
 /** Coins a new account can pay with right now */
@@ -143,12 +156,9 @@ export async function openInvoice(
         .select({ amount: registrationPayments.amount })
         .from(registrationPayments)
         .where(
-          and(
-            eq(registrationPayments.currency, 'xno'),
-            or(
-              inArray(registrationPayments.status, [...OPEN_STATUSES]),
-              gt(registrationPayments.createdAt, new Date(Date.now() - XNO_AMOUNT_REUSE_MS))
-            )
+          or(
+            and(eq(registrationPayments.currency, 'xno'), inArray(registrationPayments.status, [...OPEN_STATUSES])),
+            xnoAmountReserved()
           )
         );
       const tag = freeNanoTag(BigInt(amount), new Set(used.map((row) => row.amount)), (max) => randomInt(max));
@@ -298,7 +308,8 @@ async function closeInvoicesAndUnlock(
   }
   await tx
     .update(registrationPayments)
-    .set({ status: 'cancelled' })
+    // checkedAt marks the closure: a Nano amount stays reserved a week past it
+    .set({ status: 'cancelled', checkedAt: new Date() })
     .where(
       and(
         eq(registrationPayments.userId, userId),
@@ -439,13 +450,12 @@ export async function purgeUnpaidAccounts(
         lt(users.createdAt, cutoff),
         sql`(${users.reservedUntil} is null or ${users.reservedUntil} < ${cutoff.getTime()})`,
         skipUserIds.length > 0 ? notInArray(users.id, skipUserIds) : undefined,
-        // A Nano amount stays reserved for a week after its invoice was made;
-        // the invoice row is the reservation, so it must outlive that week
+        // A Nano amount stays reserved for a week (see xnoAmountReserved); the
+        // invoice row is the reservation, so it must outlive that week
         sql`not exists (
           select 1 from ${registrationPayments}
           where ${registrationPayments.userId} = ${users.id}
-            and ${registrationPayments.currency} = 'xno'
-            and ${registrationPayments.createdAt} > ${new Date(Date.now() - XNO_AMOUNT_REUSE_MS).toISOString()}
+            and ${xnoAmountReserved()}
         )`,
         sql`not exists (
           select 1 from ${registrationPayments}
@@ -470,6 +480,24 @@ export async function purgeUnpaidAccounts(
           .where(and(eq(users.id, id), eq(users.paymentPending, true)))
           .for('update');
         if (!locked) return false;
+        // The list above was read before the lock: an invoice opened or paid
+        // since then keeps the account (and its reserved Nano amount)
+        const [kept] = await tx
+          .select({ id: registrationPayments.id })
+          .from(registrationPayments)
+          .where(
+            and(
+              eq(registrationPayments.userId, id),
+              or(
+                xnoAmountReserved(),
+                ne(registrationPayments.received, '0'),
+                ne(registrationPayments.unconfirmed, '0'),
+                inArray(registrationPayments.status, ['confirming', 'paid'])
+              )
+            )
+          )
+          .limit(1);
+        if (kept) return false;
         await tx
           .update(invitations)
           .set({ usedBy: null, usedAt: null })
