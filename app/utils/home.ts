@@ -16,6 +16,7 @@ export interface HomeBranding {
   questsEnabled?: boolean;
   watchlistEnabled?: boolean;
   shoutboxEnabled?: boolean;
+  rulesEnabled?: boolean;
 }
 
 export interface DashboardAccount {

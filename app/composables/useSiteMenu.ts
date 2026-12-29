@@ -35,6 +35,7 @@ export function useSiteMenu(branding: () => HomeBranding | null | undefined, pre
     const site = branding();
     if (id === 'watchlist') return site?.watchlistEnabled !== false;
     if (id === 'shoutbox') return Boolean(site?.shoutboxEnabled);
+    if (id === 'rules') return Boolean(site?.rulesEnabled);
     if (id === 'trophies') return site?.trophiesEnabled !== false;
     if (id === 'profile') return Boolean(user.value) || preview;
     if (id === 'mod') return Boolean(user.value?.isAdmin || user.value?.isModerator);
