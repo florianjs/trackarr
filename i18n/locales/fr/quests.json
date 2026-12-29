@@ -128,7 +128,7 @@
       "max": "Max. {n}",
       "range": "Indique une valeur supérieure à zéro, jusqu’à {max}.",
       "seconds": "secondes",
-      "required": "Offre des {unit}, un trophée ou les deux.",
+      "required": "Offre des {unit}, des jetons de freeleech, un trophée ou plusieurs à la fois.",
       "prize": "Trophée de quête",
       "newPrize": "Créer un trophée de quête",
       "used": "Déjà attribué",

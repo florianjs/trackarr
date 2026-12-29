@@ -55,6 +55,7 @@ async fn population() {
                     is_staff: false,
                     uploaded: 0,
                     downloaded: 0,
+                    token_torrents: Vec::new(),
                 },
                 hash,
                 TrackerTorrent {

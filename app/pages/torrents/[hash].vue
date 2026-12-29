@@ -63,6 +63,7 @@
         <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary" @click="downloadHint?.dismiss()">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
         </TorrentDownload>
+        <FreeleechTokenUse v-if="torrent.isActive" :hash="torrent.infoHash" v-bind="torrent.freeleechToken" @spent="refresh()" />
         <button v-if="torrent.playerEnabled" class="btn btn-secondary" :aria-expanded="playerOpen" @click="playerOpen = !playerOpen">
           <Icon :name="playerOpen ? 'ph:x' : 'ph:play-fill'" />{{ t(playerOpen ? 'common.close' : 'media.title') }}
         </button>
@@ -354,6 +355,7 @@ interface TorrentDetail {
   description: string | null;
   uploaderId: string | null;
   federated: boolean;
+  freeleechToken: { balance: number; expiresAt: number | null };
   playerEnabled: boolean;
   strictHold: boolean;
   uploader: { id: string; username: string } | null;

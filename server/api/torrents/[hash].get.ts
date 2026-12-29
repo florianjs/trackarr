@@ -1,3 +1,5 @@
+import { tokenExtras } from '../../utils/freeleechTokens';
+import { tokenRunning } from '../../../shared/utils/freeleechTokens';
 import { playableHash, playerSettings } from '../../media/policy';
 import type { H3Event } from 'h3';
 import { hasRolePermission } from '../../utils/memberRoles';
@@ -17,6 +19,7 @@ const detailQuery = (paged: boolean) => db.query.torrents.findFirst({
   where: eq(schema.torrents.infoHash, sql.placeholder('infoHash')),
   // Raw .torrent blob embeds the uploader's announce URL (passkey)
   columns: { torrentData: false },
+  extras: tokenExtras,
   with: {
     category: true,
     uploader: { columns: { id: true, username: true } },
@@ -46,8 +49,8 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
 
   // Get torrent from DB
   const torrent = value == null
-    ? await detail.execute({ infoHash })
-    : await detailPage.execute({ infoHash, limit: slice.limit, offset: slice.offset });
+    ? await detail.execute({ infoHash, userId: user.id })
+    : await detailPage.execute({ infoHash, userId: user.id, limit: slice.limit, offset: slice.offset });
 
   // Staff retain access to the moderation record after withdrawal.
   if (!torrent || (!isStaffActor(user) && !canAccessTorrent(user, torrent))) {
@@ -71,7 +74,7 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
   // Extract tags from torrentTags relation
   const tags = torrent.torrentTags?.map((tt) => tt.tag) || [];
 
-  const {storageHold,...publicTorrent}=torrent;
+  const { storageHold, tokenBalance, tokenUntil, ...publicTorrent } = torrent;
   return {
     ...publicTorrent,
     comments: torrent.comments.map((comment) => ({ ...comment, quote: comment.replyTo ? quotes.get(comment.replyTo) : undefined })),
@@ -79,6 +82,7 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
       && await hasRolePermission(user, 'canWatch'),
     strictHold: isStaffActor(user) && !!storageHold,
     federated: imported.has(torrent.id),
+    freeleechToken: { balance: tokenBalance ?? 0, expiresAt: tokenRunning(tokenUntil) ? tokenUntil : null },
     versions,
     ...(total && { commentPagination: slice.pagination(total[0]?.n ?? 0) }),
     tags,

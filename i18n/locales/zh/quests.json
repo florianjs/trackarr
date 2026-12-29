@@ -128,7 +128,7 @@
       "max": "最多 {n}",
       "range": "输入大于零且不超过 {max} 的值。",
       "seconds": "秒",
-      "required": "发放{unit}、奖杯或两者。",
+      "required": "发放{unit}、免费下载令牌、奖杯，或多项组合。",
       "prize": "任务奖杯",
       "newPrize": "创建任务奖杯",
       "used": "已分配",

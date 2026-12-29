@@ -15,6 +15,8 @@ import {
   type Quest,
 } from '../db/schema';
 import { changeBonusPoints, type Tx } from './bonus';
+import { changeFreeleechTokens } from './freeleechTokens';
+import { QUEST_REWARD_TOKENS_MAX } from '../../shared/utils/freeleechTokens';
 import {
   SETTINGS_KEYS,
   questResumePreference,
@@ -95,10 +97,11 @@ export const questInputSchema = z.object({
   metric: questMetricSchema,
   target: z.number().finite().positive().max(1_000_000_000),
   rewardPoints: z.number().int().min(0).max(QUEST_REWARD_POINTS_MAX).default(0),
+  rewardTokens: z.number().int().min(0).max(QUEST_REWARD_TOKENS_MAX).default(0),
   rewardTrophyId: z.preprocess(value => value === '' ? null : value, z.string().trim().min(1).max(64).nullable().default(null)),
   enabled: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(100_000).default(0),
-}).strict().refine(quest => quest.rewardPoints > 0 || !!quest.rewardTrophyId, 'A quest needs a reward')
+}).strict().refine(quest => quest.rewardPoints > 0 || quest.rewardTokens > 0 || !!quest.rewardTrophyId, 'A quest needs a reward')
   // Seed time is real time, whatever the number of torrents
   .refine(quest => quest.metric !== 'seed_seconds' || quest.target <= (quest.cadence === 'daily' ? 1 : 7) * 86400,
     'More seed time than the period holds');
@@ -304,12 +307,13 @@ type AvailableTrophies = Awaited<ReturnType<typeof availableTrophies>>;
 // ============================================================================
 
 function questReward(
-  quest: { rewardPoints: number; rewardTrophyId: string | null },
+  quest: { rewardPoints: number; rewardTokens: number; rewardTrophyId: string | null },
   mode: 'full' | 'trophies_only',
   available: AvailableTrophies
 ) {
   return effectiveReward({
     rewardPoints: quest.rewardPoints,
+    rewardTokens: quest.rewardTokens,
     trophyId: quest.rewardTrophyId,
     trophyAvailable: quest.rewardTrophyId ? available.has(quest.rewardTrophyId) : false,
   }, mode);
@@ -360,6 +364,15 @@ async function claimCompletedQuest(
       refId: `${quest.id}:${bounds.startKey}`,
     });
   }
+  if (reward.tokens > 0) {
+    await changeFreeleechTokens(tx, {
+      userId,
+      amount: reward.tokens,
+      type: 'quest_reward',
+      description: quest.name,
+      refId: `${quest.id}:${bounds.startKey}`,
+    });
+  }
   if (reward.trophyId) {
     await tx.insert(memberTrophies).values({ userId, trophyId: reward.trophyId }).onConflictDoNothing();
   }
@@ -388,12 +401,13 @@ export interface QuestState {
     rewardPoints: number;
     trophyId: string | null;
     effectivePoints: number;
+    effectiveTokens: number;
     effectiveTrophyId: string | null;
     hasReward: boolean;
     reached: boolean;
     granted: boolean;
   }[];
-  next: { days: number; effectivePoints: number; effectiveTrophyId: string | null; hasReward: boolean } | null;
+  next: { days: number; effectivePoints: number; effectiveTokens: number; effectiveTrophyId: string | null; hasReward: boolean } | null;
   grants: number[];
   trophies: { id: string; name: string; nameKey?: string }[];
   quests: {
@@ -412,7 +426,7 @@ export interface QuestState {
     periodStart: string;
     rewardPoints: number;
     rewardTrophyId: string | null;
-    effectiveRewards: { points: number; trophyId: string | null; hasReward: boolean };
+    effectiveRewards: { points: number; tokens: number; trophyId: string | null; hasReward: boolean };
   }[];
 }
 
@@ -451,6 +465,15 @@ export async function evaluateMemberQuests(
       await changeBonusPoints(tx, {
         userId,
         amount: grant.rewardPoints,
+        type: 'streak_milestone',
+        description: `Streak milestone: ${grant.days} days`,
+        refId: `streak:${grant.days}`,
+      });
+    }
+    if (grant.rewardTokens > 0) {
+      await changeFreeleechTokens(tx, {
+        userId,
+        amount: grant.rewardTokens,
         type: 'streak_milestone',
         description: `Streak milestone: ${grant.days} days`,
         refId: `streak:${grant.days}`,
@@ -510,6 +533,7 @@ export async function evaluateMemberQuests(
   const ladder = settings.ladder.map(step => {
     const reward = effectiveReward({
       rewardPoints: step.rewardPoints,
+      rewardTokens: step.rewardTokens,
       trophyId: step.trophyId,
       trophyAvailable: step.trophyId ? available.has(step.trophyId) : false,
     }, mode);
@@ -518,6 +542,7 @@ export async function evaluateMemberQuests(
       rewardPoints: step.rewardPoints,
       trophyId: step.trophyId,
       effectivePoints: reward.points,
+      effectiveTokens: reward.tokens,
       effectiveTrophyId: reward.trophyId,
       hasReward: reward.hasReward,
       reached: streaks.longest >= step.days,
@@ -530,6 +555,7 @@ export async function evaluateMemberQuests(
     return {
       days: step.days,
       effectivePoints: step.effectivePoints,
+      effectiveTokens: step.effectiveTokens,
       effectiveTrophyId: step.effectiveTrophyId,
       hasReward: step.hasReward,
     };
@@ -560,6 +586,7 @@ export async function evaluateMemberQuests(
       rewardTrophyId: reward.trophyId,
       effectiveRewards: {
         points: reward.points,
+        tokens: reward.tokens,
         trophyId: reward.trophyId,
         hasReward: reward.hasReward,
       },

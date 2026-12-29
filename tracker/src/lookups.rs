@@ -33,6 +33,17 @@ pub struct TrackerUser {
     pub is_staff: bool,
     pub uploaded: i64,
     pub downloaded: i64,
+    /// Torrents this member spent a freeleech token on, and when each token
+    /// ends (Unix ms): it can end while the member is cached
+    pub token_torrents: Vec<(String, i64)>,
+}
+
+impl TrackerUser {
+    pub fn has_token_on(&self, torrent: &TrackerTorrent, now: u64) -> bool {
+        self.token_torrents
+            .iter()
+            .any(|(id, until)| **id == *torrent.id && *until > now as i64)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -167,7 +178,15 @@ impl Lookups {
         let rows = batch_query(
             &pool,
             "SELECT u.id, u.is_banned, u.is_admin, u.is_moderator, u.uploaded, u.downloaded,
-                    u.ip_hold, u.payment_pending
+                    u.ip_hold, u.payment_pending,
+                    ARRAY(SELECT f.torrent_id FROM freeleech_token_uses f
+                          WHERE f.user_id = u.id
+                            AND f.expires_at > extract(epoch from now()) * 1000
+                          ORDER BY f.torrent_id),
+                    ARRAY(SELECT f.expires_at FROM freeleech_token_uses f
+                          WHERE f.user_id = u.id
+                            AND f.expires_at > extract(epoch from now()) * 1000
+                          ORDER BY f.torrent_id)
              FROM unnest($1::text[]) WITH ORDINALITY AS k(passkey, n)
              LEFT JOIN users u ON u.passkey = k.passkey
                AND (u.reserved_until IS NULL OR u.reserved_until <= extract(epoch from now()) * 1000)
@@ -193,6 +212,12 @@ impl Lookups {
                         || row.try_get::<_, bool>(3).map_err(db_error)?,
                     uploaded: row.try_get(4).map_err(db_error)?,
                     downloaded: row.try_get(5).map_err(db_error)?,
+                    token_torrents: row
+                        .try_get::<_, Vec<String>>(8)
+                        .map_err(db_error)?
+                        .into_iter()
+                        .zip(row.try_get::<_, Vec<i64>>(9).map_err(db_error)?)
+                        .collect(),
                 })))
             })
             .collect()

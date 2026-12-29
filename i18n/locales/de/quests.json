@@ -128,7 +128,7 @@
       "max": "Max. {n}",
       "range": "Positiver Wert bis {max} erforderlich.",
       "seconds": "Sekunden",
-      "required": "Vergib {unit}, eine Trophäe oder beides.",
+      "required": "Vergib {unit}, Freeleech-Token, eine Trophäe oder mehreres davon.",
       "prize": "Quest-Trophäe",
       "newPrize": "Quest-Trophäe erstellen",
       "used": "Schon vergeben",

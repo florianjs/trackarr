@@ -98,6 +98,8 @@ export const SETTINGS_KEYS = {
   // Global freeleech
   FREELEECH_ENABLED: 'freeleech_enabled',
   FREELEECH_UNTIL: 'freeleech_until',
+  // How long a member's token lasts on a torrent
+  FREELEECH_TOKEN_HOURS: 'freeleech_token_hours',
   // Legacy disk uploads copied into the database (done once, by any node)
   UPLOADS_IMPORTED: 'uploads_imported',
   // Shoutbox
@@ -719,18 +721,27 @@ export async function getBonusSettings(executor?: SettingsExecutor): Promise<Bon
 // Global freeleech
 // ============================================================================
 
-export async function getFreeleechState(): Promise<
-  FreeleechState & { active: boolean }
-> {
-  const [enabled, until] = await Promise.all([
-    getSetting(SETTINGS_KEYS.FREELEECH_ENABLED),
-    getSetting(SETTINGS_KEYS.FREELEECH_UNTIL),
-  ]);
+function freeleechState(enabled?: string | null, until?: string | null): FreeleechState & { active: boolean } {
   const state: FreeleechState = {
     enabled: enabled === 'true',
     until: until || null,
   };
   return { ...state, active: isFreeleechActive(state) };
+}
+
+export async function getFreeleechState() {
+  const [enabled, until] = await Promise.all([
+    getSetting(SETTINGS_KEYS.FREELEECH_ENABLED),
+    getSetting(SETTINGS_KEYS.FREELEECH_UNTIL),
+  ]);
+  return freeleechState(enabled, until);
+}
+
+/** Past the one-minute cache: another app node may just have switched it on */
+export async function getFreeleechStateFresh() {
+  const { FREELEECH_ENABLED, FREELEECH_UNTIL } = SETTINGS_KEYS;
+  const values = await getSettingsFresh([FREELEECH_ENABLED, FREELEECH_UNTIL]);
+  return freeleechState(values.get(FREELEECH_ENABLED), values.get(FREELEECH_UNTIL));
 }
 
 // ============================================================================

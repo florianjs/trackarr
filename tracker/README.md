@@ -11,7 +11,7 @@ Same rules as the former Node tracker:
 
 - Passkey required; banned accounts, accounts held by the multi-account guard (`ip_hold`) and accounts awaiting payment (`payment_pending`) are rejected
 - Pending torrents only for the uploader and staff
-- Minimum ratio enforced, except for the uploader, global freeleech, or a proven snatch (`left=0`). Ratio checks include credit not yet flushed to the database.
+- Minimum ratio enforced, except for the uploader, global freeleech, a freeleech token the member spent on the torrent, or a proven snatch (`left=0`). Ratio checks include credit not yet flushed to the database.
 - Credited upload/download capped by elapsed time × `TRACKER_MAX_RATE_MIBPS`; no upload credited when there is no other leecher (see the [Anti-Cheat guide](https://florianjs.github.io/trackarr/guide/anti-cheat))
 - Duplicate announces within 2 s ignored
 - Bonus points and Hit & Run seed time, accrued once per user and torrent whatever the number of peers

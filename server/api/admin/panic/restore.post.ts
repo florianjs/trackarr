@@ -13,6 +13,7 @@ import {
   shoutMessages,
   reports,
   bonusTransactions,
+  freeleechTokenTransactions,
   statAdjustments,
   bounties,
   registrationPayments,
@@ -404,6 +405,14 @@ export default defineEventHandler(async (event) => {
             description: decryptOrKeep(transaction.description, key, legacyIv),
           })
           .where(eq(bonusTransactions.id, transaction.id));
+      }
+
+      const tokenMoves = await tx.select().from(freeleechTokenTransactions);
+      for (const move of tokenMoves) {
+        await tx
+          .update(freeleechTokenTransactions)
+          .set({ description: decryptOrKeep(move.description, key, legacyIv) })
+          .where(eq(freeleechTokenTransactions.id, move.id));
       }
 
       const allAdjustments = await tx.select().from(statAdjustments);

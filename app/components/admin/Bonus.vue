@@ -80,6 +80,10 @@
               <span class="text-xs font-bold text-text-muted">{{ t('bonus.admin.valueInvites') }}</span>
               <input v-model.number="draft.valueInvites" type="number" min="1" class="input w-full !py-2 text-xs font-mono" />
             </label>
+            <label v-else-if="draft.type === 'freeleech_token'" class="space-y-1">
+              <span class="text-xs font-bold text-text-muted">{{ t('tokens.admin.amount') }}</span>
+              <input v-model.number="draft.valueTokens" type="number" min="1" max="1000" class="input w-full !py-2 text-xs font-mono" />
+            </label>
             <label class="space-y-1 sm:col-span-2">
               <span class="text-xs font-bold text-text-muted">{{ t('bonus.admin.description') }}</span>
               <input v-model="draft.description" type="text" maxlength="500" class="input w-full !py-2 text-xs" />
@@ -204,7 +208,7 @@ interface ShopItem {
   id: string;
   name: string;
   description: string | null;
-  type: 'upload_credit' | 'invite' | 'gif_avatar' | CosmeticType;
+  type: 'upload_credit' | 'invite' | 'gif_avatar' | 'freeleech_token' | CosmeticType;
   price: number;
   value: number;
   isActive: boolean;
@@ -220,12 +224,13 @@ interface Draft {
   valueGb: number;
   variant: number;
   valueInvites: number;
+  valueTokens: number;
   isActive: boolean;
   sortOrder: number;
 }
 
 const GB = 1024 ** 3;
-const itemTypes = ['upload_credit', 'invite', 'gif_avatar', ...cosmeticTypes] as const;
+const itemTypes = ['upload_credit', 'invite', 'freeleech_token', 'gif_avatar', ...cosmeticTypes] as const;
 const numberFields = ['pointsPerSeedDay', 'maxSeedingTorrents', 'pointsPerUpload', 'bountyMinPoints'] as const;
 
 const { t } = useI18n();
@@ -254,7 +259,7 @@ async function run(fn: () => Promise<string | void>) {
 function describeValue(item: ShopItem): string {
   if (isCosmetic(item.type)) return variants[item.type][item.value-1] ?? '';
   if (item.type === 'upload_credit') return formatSize(item.value);
-  if (item.type === 'invite') return `×${item.value}`;
+  if (item.type === 'invite' || item.type === 'freeleech_token') return `×${item.value}`;
   return '';
 }
 
@@ -276,6 +281,7 @@ function editItem(item?: ShopItem) {
     valueGb: item?.type === 'upload_credit' ? item.value / GB : 10,
     variant: item && isCosmetic(item.type) ? item.value : 1,
     valueInvites: item?.type === 'invite' ? item.value : 1,
+    valueTokens: item?.type === 'freeleech_token' ? item.value : 1,
     isActive: item?.isActive ?? true,
     sortOrder: item?.sortOrder ?? 0,
   };
@@ -335,7 +341,7 @@ async function addCollection(d: {type:ShopItem['type']|'all';price:number;isActi
 function saveItem() {
   const d = draft.value!;
   const value =
-    d.type === 'upload_credit' ? Math.round(d.valueGb * GB) : d.type === 'invite' ? d.valueInvites : isCosmetic(d.type) ? d.variant : 0;
+    d.type === 'upload_credit' ? Math.round(d.valueGb * GB) : d.type === 'invite' ? d.valueInvites : d.type === 'freeleech_token' ? d.valueTokens : isCosmetic(d.type) ? d.variant : 0;
   const body = {
     name: d.name.trim(),
     description: d.description.trim() || null,

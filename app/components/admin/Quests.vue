@@ -46,6 +46,7 @@
                   <small v-else-if="onlyTrophies && !prizes.some(item => item.enabled && item.id === row.rewardTrophyId)">{{ t('quests.builder.only') }}</small>
                 </div>
                 <span v-if="row.rewardPoints" class="amount"><Icon name="ph:coins-duotone" />+{{ bonusAmount(row.rewardPoints) }}</span>
+                <span v-if="row.rewardTokens" class="amount"><Icon name="ph:ticket-duotone" />{{ t('tokens.count', { n: row.rewardTokens }) }}</span>
                 <div class="operations">
                   <ToggleSwitch :aria-label="row.name" :model-value="row.enabled" :disabled="busy" @update:model-value="toggle(row, $event)" />
                   <button v-for="action in actions" :key="action.icon" class="tool" :disabled="busy"

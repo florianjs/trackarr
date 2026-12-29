@@ -13,6 +13,7 @@ import {
   shoutMessages,
   reports,
   bonusTransactions,
+  freeleechTokenTransactions,
   statAdjustments,
   bounties,
   registrationPayments,
@@ -305,6 +306,14 @@ export async function encryptEverything(key: Buffer, run: PanicRunState): Promis
         .update(bonusTransactions)
         .set({ description: encryptField(transaction.description, key) })
         .where(eq(bonusTransactions.id, transaction.id));
+    }
+
+    const tokenMoves = await tx.select().from(freeleechTokenTransactions);
+    for (const move of tokenMoves) {
+      await tx
+        .update(freeleechTokenTransactions)
+        .set({ description: encryptField(move.description, key) })
+        .where(eq(freeleechTokenTransactions.id, move.id));
     }
 
     const allAdjustments = await tx.select().from(statAdjustments);

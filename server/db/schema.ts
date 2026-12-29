@@ -219,6 +219,8 @@ export const users = pgTable(
     panicPasswordHash: text('panic_password_hash'), // Only set for first admin
     // Bonus points & profile (issue #48)
     bonusPoints: doublePrecision('bonus_points').default(0).notNull(),
+    // Personal freeleech tokens (server/utils/freeleechTokens.ts)
+    freeleechTokens: integer('freeleech_tokens').default(0).notNull(),
     avatarUrl: text('avatar_url'),
     canUseGifAvatar: boolean('can_use_gif_avatar').default(false).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -1024,6 +1026,45 @@ export const bonusTransactions = pgTable(
   (table) => [index('bonus_tx_user_idx').on(table.userId, table.createdAt)]
 );
 
+/** Ledger of every freeleech token movement */
+export const freeleechTokenTransactions = pgTable(
+  'freeleech_token_transactions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(), // Positive = received
+    type: text('type').notNull(), // admin | quest_reward | streak_milestone | purchase | use
+    description: text('description'),
+    refId: text('ref_id'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('freeleech_token_tx_user_idx').on(table.userId, table.createdAt)]
+);
+
+/**
+ * Torrents a member spent a token on. The tracker reads the rows still running
+ * and does not count what that member downloads there (tracker/src/lookups.rs).
+ */
+export const freeleechTokenUses = pgTable(
+  'freeleech_token_uses',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    torrentId: text('torrent_id')
+      .notNull()
+      .references(() => torrents.id, { onDelete: 'cascade' }),
+    expiresAt: bigint('expires_at', { mode: 'number' }).notNull(), // UTC milliseconds
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('freeleech_token_uses_pk').on(table.userId, table.torrentId),
+    index('freeleech_token_uses_torrent_idx').on(table.torrentId),
+  ]
+);
+
 /**
  * Admin corrections of a member's uploaded/downloaded totals, with who and why.
  * Deltas are the amounts actually applied (totals never go below 0).
@@ -1074,9 +1115,9 @@ export const shopItems = pgTable('shop_items', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description'),
-  type: text('type').notNull(), // upload_credit | gif_avatar | invite
+  type: text('type').notNull(), // upload_credit | gif_avatar | invite | freeleech_token
   price: integer('price').notNull(),
-  // upload_credit: bytes; invite: number of invites; gif_avatar: unused
+  // upload_credit: bytes; invite, freeleech_token: how many; gif_avatar: unused
   value: bigint('value', { mode: 'number' }).default(0).notNull(),
   isActive: boolean('is_active').default(true).notNull(),
   sortOrder: integer('sort_order').default(0).notNull(),
@@ -1421,6 +1462,7 @@ export const quests = pgTable('quests', {
   metric: text('metric').$type<import('../../shared/utils/quests').QuestMetric>().notNull(),
   target: doublePrecision('target').notNull(),
   rewardPoints: integer('reward_points').notNull().default(0),
+  rewardTokens: integer('reward_tokens').notNull().default(0),
   rewardTrophyId: text('reward_trophy_id').references(() => trophies.id, { onDelete: 'set null' }),
   enabled: boolean('enabled').notNull().default(true),
   sortOrder: integer('sort_order').notNull().default(0),
