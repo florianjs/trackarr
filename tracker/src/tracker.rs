@@ -203,7 +203,7 @@ impl Tracker {
             && settings.freeleech_active(OffsetDateTime::now_utc()))
             || torrent
                 .as_deref()
-                .is_some_and(|t| user.has_token_on(t, started));
+                .is_some_and(|t| user.has_token_on(t, now_ms()));
 
         // Credit not flushed yet still counts towards the ratio
         let adjusted = (settings.min_ratio > 0.0 && !freeleech).then(|| {
