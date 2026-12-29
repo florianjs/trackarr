@@ -1308,6 +1308,7 @@
       "torrents": "种子",
       "bounties": "悬赏",
       "forum": "论坛",
+      "rules": "规则",
       "shop": "魔力商城",
       "invites": "邀请",
       "profile": "个人资料",
@@ -1540,5 +1541,10 @@
     "artworkTitle": "电影和剧集图片",
     "tmdbNotice": "本产品使用 TMDb API，但未获得 TMDb 的认可或认证。",
     "empty": "未显示公开署名。"
+  },
+  "rules": {
+    "empty": "尚未发布任何规则。",
+    "error": "无法加载规则。",
+    "open": "打开"
   }
 }

@@ -12,6 +12,8 @@ const { t } = useI18n();
 const demo = useDemoMode();
 useHead({ title: () => t('upload.title') });
 const { data: categories } = await useSharedFetch<CategoryNode[]>('/api/categories');
+const { data: branding } = await useSharedFetch<{ rulesEnabled?: boolean }>('/api/branding');
+const { data: rules } = await useFetch<{ html: string | null }>('/api/rules', { immediate: !!branding.value?.rulesEnabled });
 const categoryId = ref('');
 const subcategoryId = ref('');
 const category = computed(() => categories.value?.find(c => c.id === categoryId.value));
@@ -191,6 +193,14 @@ async function upload() {
         </div>
 
         <aside>
+          <section v-if="rules?.html" class="card site-rules">
+            <h2>
+              <Icon name="ph:scales" /><span id="site-rules">{{ t('shell.nav.rules') }}</span>
+              <NuxtLink to="/rules" target="_blank" class="btn btn-ghost ms-auto">{{ t('rules.open') }}<Icon name="ph:arrow-up-right" class="rtl:-scale-x-100" /></NuxtLink>
+            </h2>
+            <!-- Sanitized by the server. Focusable so the keyboard can scroll it -->
+            <div class="forum-prose" role="region" aria-labelledby="site-rules" tabindex="0" v-html="rules.html" />
+          </section>
           <UploadArtwork v-model:poster="poster" v-model:banner="banner" :title="title" :category="category?.name"
             :imdb-id="mediaIds.imdbId" :tmdb-id="mediaIds.tmdbId" @tmdb="mediaIds.tmdbId = $event" />
 
@@ -230,6 +240,8 @@ h1 { font:600 clamp(26px,2.4vw,36px)/1.16 var(--display,var(--font-heading)); le
 .columns,.fields,aside,.info,.announce,.taxonomy { display:grid; min-width:0; align-content:start; gap:20px }
 .columns { grid-template-columns:minmax(0,1.65fr) minmax(340px,1fr); gap:clamp(18px,2vw,32px) }
 .card { padding:var(--pad); min-width:0 }
+.site-rules .btn { font-size:13px }
+.site-rules .forum-prose { max-height:280px; margin-top:14px; overflow-y:auto; font-size:14px; line-height:1.6 }
 h2 { font:600 18px/1.3 var(--display,var(--font-heading)); letter-spacing:-.025em }
 .drop { position:relative; isolation:isolate; overflow:hidden; min-width:0; border-radius:var(--room-radius,10px); color:var(--tone); border:1px dashed color-mix(in srgb,currentColor 48%,transparent); background:linear-gradient(115deg,color-mix(in srgb,currentColor 10%,transparent),transparent),rgb(var(--surface)/.55); transition:background-color .2s,border-color .2s }
 .drop::before { content:''; position:absolute; inset:0; background:radial-gradient(currentColor 1px,transparent 1.1px) 0 0/14px 14px; opacity:.2; z-index:-1; mask-image:linear-gradient(90deg,transparent 40%,black) }

@@ -1308,6 +1308,7 @@
       "torrents": "Torrents",
       "bounties": "Bounties",
       "forum": "Forum",
+      "rules": "Règles",
       "shop": "Boutique bonus",
       "invites": "Invitations",
       "profile": "Mon profil",
@@ -1550,5 +1551,10 @@
     "artworkTitle": "Affiches de films et de séries",
     "tmdbNotice": "Ce produit utilise l’API TMDb, mais n’est ni approuvé ni certifié par TMDb.",
     "empty": "Aucun crédit public n’est affiché."
+  },
+  "rules": {
+    "empty": "Aucune règle n'a encore été publiée.",
+    "error": "Impossible de charger les règles.",
+    "open": "Ouvrir"
   }
 }
