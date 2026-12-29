@@ -59,6 +59,12 @@ exit 90
     encoding: 'utf8',
     env: {
       ...process.env,
+      // Empty falls back to .env: secrets exported in the shell must not leak in
+      NUXT_SESSION_SECRET: '',
+      DB_PASSWORD: '',
+      REDIS_PASSWORD: '',
+      IP_HASH_SECRET: '',
+      TRACKER_INTERNAL_TOKEN: '',
       BACKUP_DIR: backups,
       BACKUP_RETENTION_DAYS: '0',
       BACKUP_UPLOADS: 'false',
