@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gt, gte, lte, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { db } from '../db';
 import { freeleechTokenTransactions, freeleechTokenUses, torrents, users } from '../db/schema';
 import { canAccessTorrent } from '../../shared/utils/contentRights';
-import { parseTokenHours, tokenRunning } from '../../shared/utils/freeleechTokens';
+import { parseTokenHours } from '../../shared/utils/freeleechTokens';
 import type { Tx } from './bonus';
-import { SETTINGS_KEYS, getFreeleechState, getSetting } from './settings';
+import { SETTINGS_KEYS, getFreeleechStateFresh, getSetting } from './settings';
 
 export type TokenMovement = 'admin' | 'quest_reward' | 'streak_milestone' | 'purchase' | 'use';
 
@@ -43,7 +44,7 @@ export async function spendFreeleechToken(
   now = Date.now()
 ): Promise<{ balance: number; expiresAt: number }> {
   // The token would run out for nothing meanwhile
-  if ((await getFreeleechState()).active) {
+  if ((await getFreeleechStateFresh()).active) {
     throw createError({ statusCode: 409, message: 'Freeleech is already on for everyone' });
   }
   const expiresAt = now + await getTokenHours() * 3_600_000;
@@ -75,18 +76,19 @@ export async function spendFreeleechToken(
   });
 }
 
-/** What the torrent page needs: the balance and the token running there, if any */
-export async function torrentTokenState(userId: string, torrentId: string) {
-  const [row] = await db.select({ balance: users.freeleechTokens, expiresAt: freeleechTokenUses.expiresAt })
-    .from(users)
-    .leftJoin(freeleechTokenUses, and(
-      eq(freeleechTokenUses.userId, users.id),
-      eq(freeleechTokenUses.torrentId, torrentId)
-    ))
-    .where(eq(users.id, userId));
-  const expiresAt = row?.expiresAt;
-  return { balance: row?.balance ?? 0, expiresAt: expiresAt && tokenRunning(expiresAt) ? expiresAt : null };
-}
+/**
+ * Read with a torrent, in the same query: the balance of the member given as
+ * the `userId` placeholder and the end of their token there, running or not.
+ * In `extras`, Drizzle binds every column object to the torrent, hence the plain
+ * names, and drops `mapWith`, hence the cast (a bigint would come as text).
+ */
+export const tokenExtras = (torrent: { id: AnyPgColumn }) => ({
+  tokenBalance: sql<number | null>`(SELECT u.freeleech_tokens FROM users u WHERE u.id = ${sql.placeholder('userId')})`
+    .as('token_balance'),
+  tokenUntil: sql<number | null>`(SELECT f.expires_at::float8 FROM freeleech_token_uses f
+    WHERE f.user_id = ${sql.placeholder('userId')} AND f.torrent_id = ${torrent.id})`
+    .as('token_until'),
+});
 
 export async function memberTokens(userId: string) {
   const [hours, account, active, history] = await Promise.all([

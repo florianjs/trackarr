@@ -431,14 +431,24 @@ async fn restored_counters_credit_only_new_bytes_after_a_restart() {
 
 #[tokio::test]
 async fn token_frees_only_its_member_and_torrent() {
-    for (token_on, counted) in [(None, 500), (Some("other"), 500), (Some("torrent"), 0)] {
+    let later = now_ms() as i64 + 60_000;
+    for (token_on, counted) in [
+        (None, 500),
+        (Some(("other", later)), 500),
+        // Ended while the member was still cached
+        (Some(("torrent", now_ms() as i64 - 1)), 500),
+        (Some(("torrent", later)), 0),
+    ] {
         let (t, mut req, ip) = fixture(None).await;
         let user = t.lookups.user(KEY).await.unwrap().unwrap();
         let torrent = t.lookups.torrent(&HASH).await.unwrap().unwrap();
         // Far below the minimum ratio: only a token lets this download start
         let member = TrackerUser {
             downloaded: if counted == 0 { 1_000 } else { 0 },
-            token_torrents: token_on.into_iter().map(String::from).collect(),
+            token_torrents: token_on
+                .into_iter()
+                .map(|(id, until)| (id.to_owned(), until))
+                .collect(),
             ..(*user).clone()
         };
         t.lookups.prime(KEY, member, HASH, (*torrent).clone()).await;

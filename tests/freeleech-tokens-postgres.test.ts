@@ -7,7 +7,7 @@ const url = process.env.PAGES_TEST_DATABASE_URL;
 
 vi.mock('../server/utils/settings', async (original) => ({
   ...await original<typeof import('../server/utils/settings')>(),
-  getFreeleechState: async () => ({ enabled: false, until: null, active: globalFreeleech }),
+  getFreeleechStateFresh: async () => ({ enabled: false, until: null, active: globalFreeleech }),
   getSetting: async () => '24',
 }));
 let globalFreeleech = false;
@@ -38,8 +38,14 @@ it.skipIf(!url)('spends, expires and grants freeleech tokens', async () => {
     vi.stubGlobal('createError', (error: unknown) => error);
     const { db, closeDatabase } = await import('../server/db');
     close = closeDatabase;
-    const { changeFreeleechTokens, memberTokens, spendFreeleechToken, torrentTokenState } = await import('../server/utils/freeleechTokens');
+    const { changeFreeleechTokens, memberTokens, spendFreeleechToken, tokenExtras } = await import('../server/utils/freeleechTokens');
     const { giveTokensToAll } = await import('../server/utils/adminTokenGrant');
+    const torrentTokenState = async (userId: string, id: string) => {
+      const row = await db.query.torrents.findFirst({
+        where: (t, { eq }) => eq(t.id, id), columns: { id: true }, extras: tokenExtras,
+      }).prepare('token_state').execute({ userId });
+      return { balance: row?.tokenBalance, expiresAt: row?.tokenUntil };
+    };
     const member = { id: 'a', isAdmin: false, isModerator: false };
     const balance = async (id = 'a') => (await sql`select freeleech_tokens from users where id = ${id}`)[0]!.freeleech_tokens;
     const lines = async () => Number((await sql`select count(*) from freeleech_token_transactions where user_id = 'a'`)[0]!.count);
@@ -68,7 +74,7 @@ it.skipIf(!url)('spends, expires and grants freeleech tokens', async () => {
 
     // Once over, the same torrent can take another one
     await sql`update freeleech_token_uses set expires_at = ${now - 1}`;
-    expect((await torrentTokenState('a', 't')).expiresAt).toBeNull();
+    expect((await torrentTokenState('a', 't')).expiresAt).toBe(now - 1);
     expect((await spendFreeleechToken(member, 'hash')).balance).toBe(1);
     expect(await sql`select * from freeleech_token_uses`).toHaveLength(1);
 

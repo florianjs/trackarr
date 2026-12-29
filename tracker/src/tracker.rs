@@ -201,7 +201,9 @@ impl Tracker {
         // For everyone, or for this member who spent a token on this torrent
         let freeleech = (settings.freeleech_enabled
             && settings.freeleech_active(OffsetDateTime::now_utc()))
-            || torrent.as_deref().is_some_and(|t| user.has_token_on(t));
+            || torrent
+                .as_deref()
+                .is_some_and(|t| user.has_token_on(t, started));
 
         // Credit not flushed yet still counts towards the ratio
         let adjusted = (settings.min_ratio > 0.0 && !freeleech).then(|| {
