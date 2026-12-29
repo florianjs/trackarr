@@ -477,23 +477,39 @@ export async function purgeUnpaidAccounts(
 
   // An expired account's unpaid Nano invoice is closed first, without the
   // account: the closure starts the week its amount stays reserved, and the
-  // account is deleted once that week is over.
-  await db
-    .update(registrationPayments)
-    .set({ status: 'cancelled', checkedAt: new Date() })
-    .where(
-      and(
-        eq(registrationPayments.currency, 'xno'),
-        eq(registrationPayments.status, 'pending'),
-        eq(registrationPayments.received, '0'),
-        eq(registrationPayments.unconfirmed, '0'),
-        lt(registrationPayments.createdAt, cutoff),
-        inArray(
-          registrationPayments.userId,
-          db.select({ id: users.id }).from(users).where(and(accountExpired, nothingSeen))
-        )
+  // account is deleted once that week is over. Each account is closed under
+  // its own row lock, with the conditions read again, like the delete below.
+  const unpaidNano = (userId?: string) =>
+    and(
+      eq(registrationPayments.currency, 'xno'),
+      eq(registrationPayments.status, 'pending'),
+      eq(registrationPayments.received, '0'),
+      eq(registrationPayments.unconfirmed, '0'),
+      lt(registrationPayments.createdAt, cutoff),
+      userId ? eq(registrationPayments.userId, userId) : undefined,
+      inArray(
+        registrationPayments.userId,
+        db.select({ id: users.id }).from(users).where(and(accountExpired, nothingSeen))
       )
     );
+  const expiring = await db
+    .selectDistinct({ userId: registrationPayments.userId })
+    .from(registrationPayments)
+    .where(unpaidNano())
+    .limit(500);
+  for (const { userId } of expiring) {
+    try {
+      await db.transaction(async (tx) => {
+        await lockUser(tx, userId);
+        await tx
+          .update(registrationPayments)
+          .set({ status: 'cancelled', checkedAt: new Date() })
+          .where(unpaidNano(userId));
+      });
+    } catch (err) {
+      console.error(`[Payments] Could not close the Nano invoice of ${userId}:`, (err as Error).message);
+    }
+  }
 
   const stale = await db
     .select({ id: users.id })
