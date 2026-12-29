@@ -7,7 +7,10 @@
 # writes it outside the repository. Old backups are removed after a number of
 # days. Safe to run from cron or a systemd timer.
 #
-# Usage: sudo ./scripts/backup.sh [--uploads]
+# Usage: sudo ./scripts/backup.sh [--uploads] [--local]
+#
+#   --uploads   also archive the uploads volume
+#   --local     local production stack (docker-compose.local.yml, .env.local-prod)
 #
 # Settings: environment variables, or the same names in .env
 #   BACKUP_DIR             where backups go (default: /var/backups/trackarr)
@@ -27,6 +30,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 ENV_FILE="$PROJECT_DIR/.env"
 COMPOSE_FILE="docker-compose.prod.yml"
+COMPOSE=(docker compose -f "$COMPOSE_FILE")
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
     RED='\033[0;31m'
@@ -87,16 +91,41 @@ seal() {
     fi
 }
 
+# Compose names every missing variable, not the reason: usually the site runs
+# from another folder or stack, and this .env was never filled
+explain_compose_failure() {
+    local name missing=""
+    for name in NUXT_SESSION_SECRET DB_PASSWORD REDIS_PASSWORD IP_HASH_SECRET TRACKER_INTERNAL_TOKEN; do
+        [[ -n $(setting "$name") ]] || missing+=" $name"
+    done
+    [[ -n $missing ]] || return 0
+    log_error "$ENV_FILE has no value for:$missing"
+    log_info "Is this the folder your site runs from? To see it: ${CYAN}docker compose ls${NC}" >&2
+    if [[ $COMPOSE_FILE == docker-compose.prod.yml && -f "$PROJECT_DIR/.env.local-prod" ]]; then
+        log_info "For the local production stack, add ${CYAN}--local${NC}" >&2
+    fi
+    log_info "Do not invent new values: a backup needs the ones the site already uses" >&2
+}
+
 INCLUDE_UPLOADS=""
-case "${1:-}" in
-    --uploads) INCLUDE_UPLOADS=true ;;
-    -h | --help)
-        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
-        exit 0
-        ;;
-    "") ;;
-    *) die "Unknown option: $1 (see --help)" ;;
-esac
+LOCAL_FLAG=""
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --uploads) INCLUDE_UPLOADS=true ;;
+        --local)
+            LOCAL_FLAG=" --local"
+            COMPOSE_FILE="docker-compose.local.yml"
+            ENV_FILE="$PROJECT_DIR/.env.local-prod"
+            COMPOSE=(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE")
+            ;;
+        -h | --help)
+            sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) die "Unknown option: $1 (see --help)" ;;
+    esac
+    shift
+done
 
 BACKUP_DIR=$(setting BACKUP_DIR /var/backups/trackarr)
 RECIPIENT=$(setting BACKUP_AGE_RECIPIENT)
@@ -131,9 +160,10 @@ chmod 700 "$BACKUP_DIR"
 [[ -w $BACKUP_DIR ]] || die "Cannot write to $BACKUP_DIR (run with sudo?)"
 
 cd "$PROJECT_DIR"
-COMPOSE=(docker compose -f "$COMPOSE_FILE")
-POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps --status running -q postgres) \
-    || die "Could not query Docker Compose for the database container"
+POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps --status running -q postgres) || {
+    explain_compose_failure
+    die "Could not query Docker Compose for the database container"
+}
 [[ -n $POSTGRES_CONTAINER ]] \
     || die "The database container is not running: ${COMPOSE[*]} up -d postgres"
 
@@ -184,7 +214,7 @@ log_success "Database: $DB_FILE ($(human_size "$DB_FILE"))"
 if [[ -n $RECIPIENT && -f $ENV_FILE ]]; then
     ENV_COPY="$BACKUP_DIR/trackarr-env-${STAMP}.age"
     PARTIAL="${ENV_COPY}.partial"
-    seal < "$ENV_FILE" > "$PARTIAL" || die "Could not encrypt the copy of .env"
+    seal < "$ENV_FILE" > "$PARTIAL" || die "Could not encrypt the copy of $ENV_FILE"
     mv "$PARTIAL" "$ENV_COPY"
     PARTIAL=""
     log_success "Configuration: $ENV_COPY"
@@ -218,10 +248,10 @@ fi
 echo ""
 if [[ -z $RECIPIENT ]]; then
     log_warn "${BOLD}NOT ENCRYPTED.${NC} This dump holds every account, passkey and login verifier in clear,"
-    log_warn "and .env was not copied for that reason. Set BACKUP_AGE_RECIPIENT in .env"
+    log_warn "and ${ENV_FILE##*/} was not copied for that reason. Set BACKUP_AGE_RECIPIENT in it"
     log_warn "(an age public key: ${CYAN}age-keygen${NC} on your own computer) before copying it anywhere."
 fi
 log_info "A backup on this server dies with this server: copy $BACKUP_DIR elsewhere (rclone, rsync, scp)."
-log_info "Test it from time to time: ${CYAN}${SCRIPT_DIR}/restore.sh --verify $DB_FILE${NC}"
+log_info "Test it from time to time: ${CYAN}${SCRIPT_DIR}/restore.sh${LOCAL_FLAG} --verify $DB_FILE${NC}"
 echo ""
 exit "$STATUS"
