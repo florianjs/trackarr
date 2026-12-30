@@ -1,4 +1,5 @@
 import { logAdminAction } from '~~/server/utils/adminLog';
+import { contentActor } from '~~/server/utils/contentActor';
 import { canMergeTorrents, mergeTorrents, unmergeTorrents } from '~~/server/utils/mergeTorrents';
 import { listCounts } from '~~/server/utils/torrentListCount';
 import { rateLimit, RATE_LIMITS } from '~~/server/utils/rateLimit';
@@ -13,7 +14,7 @@ import { torrentMergeSchema } from '~~/shared/utils/bulk';
 export default defineEventHandler(async (event) => {
   await rateLimit(event, RATE_LIMITS.mutation);
   const { user } = await requireAuthSession(event);
-  if (!await canMergeTorrents(user)) {
+  if (!await canMergeTorrents(contentActor(event, user))) {
     throw createError({ statusCode: 403, message: 'Your role does not allow this action', data: { code: 'ROLE_DENIED' } });
   }
   const body = await validateBody(event, torrentMergeSchema);

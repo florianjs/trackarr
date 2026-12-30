@@ -1,14 +1,16 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
+import type { ContentActor } from '../../shared/utils/contentRights';
 import type { Tx } from './bonus';
 
-const { torrents: t, roles, users } = schema;
+const { torrents: t, roles } = schema;
 
 /** Staff always may. Other members need the permission on their role, off by default. */
-export async function canMergeTorrents(member: { id: string; isAdmin?: boolean; isModerator?: boolean }) {
-  if (member.isAdmin || member.isModerator) return true;
-  const [role] = await db.select({ allowed: roles.canMergeTorrents }).from(users)
-    .innerJoin(roles, eq(roles.id, users.roleId)).where(eq(users.id, member.id));
+export async function canMergeTorrents(actor: ContentActor) {
+  if (actor.isAdmin || actor.isModerator) return true;
+  // The session already read the role id: no query for members without a role
+  if (!actor.roleId) return false;
+  const [role] = await db.select({ allowed: roles.canMergeTorrents }).from(roles).where(eq(roles.id, actor.roleId));
   return role?.allowed ?? false;
 }
 

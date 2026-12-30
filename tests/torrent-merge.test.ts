@@ -46,4 +46,24 @@ describe('ranking by live counters', () => {
     expect(await rank({ sortBy: 'seeders' })).toEqual([2, ['alone', 'main']]);
     expect(await rank({ sortBy: 'seeders', minSeeders: 1 })).toEqual([2, ['other', 'alone']]);
   });
+
+  it('falls back to the newest release, whatever the sort', async () => {
+    const [old, recent] = [1, 2].map(day => ({ infoHash: 'v' + day, id: 'v' + day, group: 'gone', createdAt: new Date(2026, 0, day) }));
+    const counters = async (hashes: string[]) => new Map(hashes.map(hash => [hash, { seeders: 5, leechers: 0, completed: 0 }]));
+    for (const order of [[old!, recent!], [recent!, old!]]) {
+      const result = await rankCatalog(order, torrentQuerySchema.parse({ sortBy: 'size', minSeeders: 1 }), counters);
+      expect([...result.stats.keys()]).toEqual(['v2']);
+    }
+  });
+
+  it('chooses and filters with the same counters', async () => {
+    // The main release loses its last seeder between two reads
+    let reads = 0;
+    const swarms = async (hashes: string[]) => {
+      const main = reads++ ? 0 : 1;
+      return new Map(hashes.map(hash => [hash, { seeders: hash === 'main' ? main : 9, leechers: 0 }]));
+    };
+    const result = await rankCatalog(candidates.slice(0, 2), torrentQuerySchema.parse({ sortBy: 'seeders', minSeeders: 1 }), load, swarms);
+    expect([result.total, [...result.stats.keys()]]).toEqual([1, ['main']]);
+  });
 });

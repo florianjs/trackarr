@@ -97,7 +97,7 @@ export async function listTorrents(event: H3Event, readQuery: () => z.output<typ
   // The uploader join is only needed to order by username.
   const candidates = (where: SQL | undefined) => {
     const rows = db.select({
-      infoHash: t.infoHash, id: t.id, group: sql<string | null>`case when ${t.isApproved} then ${t.mergeGroup} end`,
+      infoHash: t.infoHash, id: t.id, createdAt: t.createdAt, group: sql<string | null>`case when ${t.isApproved} then ${t.mergeGroup} end`,
     }).from(t);
     return query.sortBy === 'uploader'
       ? rows.leftJoin(users, eq(t.uploaderId, users.id)).where(where).orderBy(direction(users.username), asc(t.id))
@@ -158,7 +158,7 @@ export async function listTorrents(event: H3Event, readQuery: () => z.output<typ
   const [counts, total, statsByHash, canMerge] = await Promise.all([
     versionCounts(torrents.filter(row => row.isActive && row.isApproved)),
     totalCount(), ranked?.stats ?? getStatsMany(torrents.map(torrent => torrent.infoHash)),
-    canMergeTorrents(user),
+    canMergeTorrents(actor),
   ]);
 
   const enriched = torrents.map((torrent) => {

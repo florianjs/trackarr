@@ -17,11 +17,9 @@ it.skipIf(!url)('merges releases into one row, and splits them again', async () 
     await sql.unsafe('set search_path to ' + namespace);
     await sql.unsafe(`
       create table roles (id text primary key, can_merge_torrents boolean not null default false);
-      create table users (id text primary key, role_id text);
       create table torrents (id text primary key, info_hash text, name text, is_active boolean default true,
         is_approved boolean default true, merge_group text, created_at timestamp);
       insert into roles values ('plain', false), ('curator', true);
-      insert into users values ('none', null), ('plain', 'plain'), ('curator', 'curator');
       insert into torrents (id, info_hash, name, created_at) values
         ('1', 'h1', 'Film 1080p', '2026-01-01'), ('2', 'h2', 'Film 2160p', '2026-01-02'),
         ('3', 'h3', 'Film 720p', '2026-01-03'), ('4', 'h4', 'Other', '2026-01-04');
@@ -34,8 +32,8 @@ it.skipIf(!url)('merges releases into one row, and splits them again', async () 
     const { mergedOnce } = await import('../server/utils/catalogPage');
 
     // Off by default, on for the chosen role, always for staff
-    expect(await Promise.all([{ id: 'none' }, { id: 'plain' }, { id: 'curator' }, { id: 'none', isModerator: true }]
-      .map(canMergeTorrents))).toEqual([false, false, true, true]);
+    expect(await Promise.all([null, 'plain', 'curator'].map(roleId => canMergeTorrents({ id: 'member', roleId }))
+      .concat(canMergeTorrents({ id: 'staff', roleId: null, isModerator: true })))).toEqual([false, false, true, true]);
 
     const list = async (filter = raw`true`) => {
       const where = and(eq(t.isActive, true), filter);
