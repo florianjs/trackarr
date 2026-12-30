@@ -247,12 +247,6 @@ trackarr@cake.cash
 TF4LhiyE4QcSS2c5fD1PTRGR6NP49TK31o
 ```
 
-<img src="doc/public/readme/crypto/polygon.svg" width="20" height="20" align="top" alt=""> **Polygon**
-
-```text
-0x90de727BA1da3356e7cD982a54654e0103C3ce9e
-```
-
 </details>
 
 ## License
