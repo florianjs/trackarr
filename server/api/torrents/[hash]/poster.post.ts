@@ -1,5 +1,7 @@
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
+import { animationProviders } from '../../../../shared/utils/animation';
+import { downloadAnimationPoster } from '../../../utils/animationPosters';
 import { optimizePoster, PosterError } from '../../../utils/poster';
 import { readArtwork, replacePoster, requirePosterEditor } from '../../../utils/posterAccess';
 import { downloadTmdbPoster, findTmdbTitle } from '../../../utils/tmdb';
@@ -11,11 +13,17 @@ const tmdbSchema = z.object({
   kind: z.enum(['movie', 'tv']).optional(),
 });
 
+const providerSchema = z.union([tmdbSchema, z.object({
+  source: z.enum(animationProviders),
+  providerId: z.number().int().positive().max(2_147_483_647),
+})]);
+
 /**
  * POST /api/torrents/:hash/poster (issue #168)
  * - multipart `image` (PNG, JPEG, WebP, 10 MB max): the uploaded picture
  * - JSON { source: 'tmdb', tmdbId?, kind? }: fetched once from TMDB
- * Either way the image is re-encoded (WebP, 500 px) and stored here; the
+ * - JSON { source: 'anilist' | 'tvmaze', providerId }: explicit poster selection
+ * In all cases the image is re-encoded (WebP, 500 px) and stored here; the
  * previous poster is deleted. Returns { poster }.
  */
 export default defineEventHandler(async (event) => {
@@ -26,15 +34,19 @@ export default defineEventHandler(async (event) => {
   if (type.startsWith('multipart/form-data')) {
     input = await readArtwork(event);
   } else {
-    const body = tmdbSchema.safeParse(await readBody(event));
+    const body = providerSchema.safeParse(await readBody(event));
     if (!body.success) throw createError({ statusCode: 400, message: 'Invalid request' });
-    const title = await findTmdbTitle(
-      body.data.tmdbId
-        ? { tmdbId: body.data.tmdbId, kind: body.data.kind }
-        : { tmdbId: torrent.tmdbId, imdbId: torrent.imdbId }
-    );
-    if (!title?.posterPath) throw createError({ statusCode: 404, message: 'No poster found on TMDB' });
-    input = await downloadTmdbPoster(title.posterPath);
+    if (body.data.source !== 'tmdb') {
+      input = await downloadAnimationPoster(body.data.source, body.data.providerId);
+    } else {
+      const title = await findTmdbTitle(
+        body.data.tmdbId
+          ? { tmdbId: body.data.tmdbId, kind: body.data.kind }
+          : { tmdbId: torrent.tmdbId, imdbId: torrent.imdbId }
+      );
+      if (!title?.posterPath) throw createError({ statusCode: 404, message: 'No poster found on TMDB' });
+      input = await downloadTmdbPoster(title.posterPath);
+    }
   }
 
   let webp: Buffer;

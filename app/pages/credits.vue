@@ -8,6 +8,10 @@
           <img src="/credits/tmdb.svg" alt="The Movie Database" width="116" height="15">
         </a>
         <p class="text-sm text-text-muted">{{ t('creditsPage.tmdbNotice') }}</p>
+        <div class="flex flex-wrap gap-4 text-sm underline">
+          <a href="https://anilist.co/" rel="noopener noreferrer">AniList</a>
+          <a href="https://www.tvmaze.com/" rel="noopener noreferrer">TVmaze (CC BY-SA)</a>
+        </div>
       </div>
     </section>
     <p v-else class="text-sm text-text-muted">{{ t('creditsPage.empty') }}</p>
