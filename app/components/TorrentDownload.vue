@@ -4,6 +4,12 @@
     <Icon name="ph:lock-simple-bold" aria-hidden="true" />
     <span v-if="!name">{{ t('torrents.detail.download') }}</span>
   </button>
+  <!-- Icon only, but still focusable: the reason stays reachable by keyboard and screen reader -->
+  <button v-else-if="canDownload === false && compact" type="button" aria-disabled="true" class="opacity-60 cursor-not-allowed"
+    :title="t('torrents.detail.downloadRestrictedHint')"
+    :aria-label="name ? t('torrents.detail.downloadRestrictedHint') + ' ' + name : t('torrents.detail.downloadRestrictedHint')">
+    <Icon name="ph:lock-simple-bold" aria-hidden="true" />
+  </button>
   <button v-else-if="canDownload === false" type="button" disabled class="opacity-60 cursor-not-allowed"
     :title="t('torrents.detail.downloadRestrictedHint')"
     :aria-label="name ? t('torrents.detail.downloadRestrictedHint') + ' ' + name : t('torrents.detail.downloadRestrictedHint')">
@@ -18,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{ hash: string; name?: string; canDownload?: boolean }>(), {
+withDefaults(defineProps<{ hash: string; name?: string; canDownload?: boolean; compact?: boolean }>(), {
   canDownload: true,
 });
 const demo = useDemoMode();

@@ -76,13 +76,14 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
   // Extract tags from torrentTags relation
   const tags = torrent.torrentTags?.map((tt) => tt.tag) || [];
 
+  const canDownload = canDownloadTorrent(actor, torrent);
   const { storageHold, tokenBalance, tokenUntil, ...publicTorrent } = torrent;
   return {
     ...publicTorrent,
     comments: torrent.comments.map((comment) => ({ ...comment, quote: comment.replyTo ? quotes.get(comment.replyTo) : undefined })),
-    playerEnabled: playableHash(infoHash) && torrent.isActive && torrent.isApproved && (await playerSettings(false)).enabled
+    playerEnabled: canDownload && playableHash(infoHash) && torrent.isActive && torrent.isApproved && (await playerSettings(false)).enabled
       && await hasRolePermission(user, 'canWatch'),
-    canDownload: canDownloadTorrent(actor, torrent),
+    canDownload,
     strictHold: isStaffActor(user) && !!storageHold,
     federated: imported.has(torrent.id),
     freeleechToken: { balance: tokenBalance ?? 0, expiresAt: tokenRunning(tokenUntil) ? tokenUntil : null },
