@@ -91,11 +91,11 @@
     "vitest": "^5.0.5"
   },
   "overrides": {
-    "minimatch@10": "^11.0.12",
+    "minimatch@10": "^11.0.25",
     "@esbuild-kit/core-utils": {
       "esbuild": "$esbuild"
     },
-    "tar": "^8.1.6",
+    "tar": "^8.2.3",
     "replace-in-file": {
       "glob": "^14.0.6"
     }
