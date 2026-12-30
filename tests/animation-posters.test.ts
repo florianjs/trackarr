@@ -96,6 +96,11 @@ describe('manual animation poster search', () => {
     expect(await searchAnimation('anilist', 'Example')).toMatchObject([{ englishTitle: 'Example', overview: 'Story\ntext' }]);
   });
 
+  it('decodes synopsis entities exactly once', async () => {
+    fetcher.mockResolvedValueOnce(page({ ...anime, description: 'A &lt; B &gt; C &amp; D &amp;lt; E' }));
+    expect(await searchAnimation('anilist', 'Example')).toMatchObject([{ overview: 'A < B > C & D &lt; E' }]);
+  });
+
   it('handles GraphQL errors and rate limits without trying a second provider', async () => {
     fetcher.mockResolvedValueOnce(Response.json({ errors: [{}], data: { Page: { media: [] } } }))
       .mockResolvedValueOnce(new Response(null, { status: 429 }));

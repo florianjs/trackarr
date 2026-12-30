@@ -33,7 +33,7 @@ function cover(source: AnimationProvider, ...urls: (string | null | undefined)[]
 function overview(html: string | null | undefined) {
   if (!html) return undefined;
   const text = sanitizeHtml(html.replace(/<br\s*\/?>|<\/p>/gi, '\n'), { allowedTags: [], allowedAttributes: {} })
-    .replaceAll('&amp;', '&').trim();
+    .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').trim();
   return text.slice(0, 4000) || undefined;
 }
 

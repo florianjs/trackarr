@@ -97,6 +97,33 @@ describe('batch release metadata', () => {
     expect(draft('Film - 2020 [1080p].mkv').kind).toBe('movie');
   });
 
+  it('leaves later AniList seasons for review unless the search names the season', () => {
+    const show = { ...film, kind: 'tv' as const, title: 'Light', malId: 99 };
+    const second = { ...show, id: 22, title: 'Light Season 2' };
+    const d = draft('Light.S02E05.1080p.mkv');
+    suggestSeedTitle(d, [show], 'anilist');
+    expect(d.title).toBeUndefined();
+    expect(d.poster).toBe(false);
+    expect(needsReview(d)).toBe(true);
+    d.query = 'Light Season 2';
+    suggestSeedTitle(d, [show, second], 'anilist');
+    expect(d.title?.id).toBe(22);
+    expect(matchReleaseTitle([show], 'mal:99', null, 'tv', 'anilist', 2)).toBe(show);
+    expect(matchReleaseTitle([show], 'Light', null, 'tv', 'anilist', 1)).toBe(show);
+    for (const provider of ['tmdb', 'tvmaze'] as const) {
+      expect(matchReleaseTitle([show], 'Light', null, 'tv', provider, 2)).toBe(show);
+    }
+  });
+
+  it.each([
+    ['Movie Title - 1080p.mkv', null, 'movie'], ['Movie Title - 2160p.mkv', null, 'movie'],
+    ['Show - 05 1080p.mkv', 5, 'tv'], ['Show - 05v2 [1080p].mkv', 5, 'tv'],
+  ])('does not read a resolution as an episode in %s', (name, episode, kind) => {
+    const d = draft(name);
+    expect(d.release.episode).toBe(episode);
+    expect(d.kind).toBe(kind);
+  });
+
   it.each(['anilist', 'tvmaze'] as const)('matches episodes once on %s and keeps provider IDs out of TMDB', async provider => {
     const name = '[Group] Light - 03v2 [1080p] [123ABC].mkv';
     const item = preview(name);

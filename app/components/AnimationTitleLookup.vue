@@ -48,7 +48,7 @@ async function search(provider: AnimationProvider) {
     results.value = matches;
     const release = parseReleaseName(props.filename);
     const kind = release.season !== null || release.episode !== null ? 'tv' : undefined;
-    pick(matchReleaseTitle(matches, q, release.year, kind));
+    pick(matchReleaseTitle(matches, q, release.year, kind, provider, release.season));
   } catch {
     if (current === requestId) error.value = t('poster.providerFailed', { source: animationNames[provider] });
   } finally {

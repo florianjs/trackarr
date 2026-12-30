@@ -133,9 +133,15 @@ export function pickSeedTitle(draft: SeedDraft, title?: SeedTitle) {
 }
 
 /** A unique title match only. An explicit MAL reference identifies one anime. */
-export function matchReleaseTitle(results: SeedTitle[], query: string, year: number | null, kind?: SeedTitle['kind']) {
+export function matchReleaseTitle(
+  results: SeedTitle[], query: string, year: number | null, kind?: SeedTitle['kind'],
+  source?: TitleSource, season?: number | null,
+) {
   const q = normalize(query);
   const mal = myAnimeListId(query);
+  // AniList lists each season separately: a bare title would match the first one.
+  if (source === 'anilist' && mal === null && season && season > 1
+    && !new RegExp(`\\b${season}(?:st|nd|rd|th)?\\b`, 'i').test(query)) return undefined;
   const matches = results.filter(r => {
     if ((kind && r.kind !== kind) || (year != null && r.year !== year)) return false;
     if (mal !== null) return r.malId === mal;
@@ -147,7 +153,7 @@ export function matchReleaseTitle(results: SeedTitle[], query: string, year: num
 export function suggestSeedTitle(draft: SeedDraft, results: SeedTitle[], source: TitleSource = 'tmdb') {
   draft.resultSource = source;
   draft.results = results.filter(r => r.kind === draft.kind);
-  pickSeedTitle(draft, matchReleaseTitle(draft.results, draft.query, draft.release.year, draft.kind));
+  pickSeedTitle(draft, matchReleaseTitle(draft.results, draft.query, draft.release.year, draft.kind, source, draft.release.season));
 }
 
 export function needsReview(draft: SeedDraft) {

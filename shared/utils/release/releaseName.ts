@@ -37,7 +37,7 @@ export function parseReleaseName(input: string): ReleaseName {
   // Fansub releases often have an absolute episode number and a leading group.
   const fansub = name.match(/^\[([^\]]+)\]\s*(.+)$/);
   const spaced = (fansub?.[2] ?? name).replace(/[._]+/g, ' ');
-  const absolute = spaced.match(/\s+-\s+((?!(?:19|20)\d\d\b)\d{1,4})(?:v\d+)?(?=\s*(?:$|\[|\(|\d{3,4}p\b))/i);
+  const absolute = spaced.match(/\s+-\s+((?!(?:19|20)\d\d\b)\d{1,4})(?:v\d+)?(?=\s*(?:$|\[|\()|\s+\d{3,4}p\b)/i);
 
   const groupMatch = name.match(/-([A-Za-z0-9]+)(?:\[[^\]]*\])?$/);
   const group = fansub?.[1] ?? (groupMatch && !/^\d+p$/i.test(groupMatch[1]!) ? groupMatch[1]! : null);
