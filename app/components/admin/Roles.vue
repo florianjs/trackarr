@@ -4,7 +4,7 @@
       <NuxtLink class="btn btn-secondary" to="/admin/users"><Icon name="ph:users" />{{ t('admin.nav.users.label') }}</NuxtLink>
       <button class="btn btn-primary" :disabled="busy" @click="edit()"><Icon name="ph:plus" />{{ t('admin.roles.createTitle') }}</button>
     </div>
-    <p v-if="error || noRoleError" role="alert">{{ t('common.error') }}</p>
+    <p v-if="error || noRoleError || defaultError" role="alert">{{ t('common.error') }}</p>
     <div v-if="noRole || roles?.length" class="card divide-y divide-border">
       <div v-if="noRole" id="no-role-permissions" class="flex gap-4 flex-wrap p-5 items-center">
         <div class="flex-1 min-w-40">
@@ -14,6 +14,17 @@
         <button ref="noRoleTrigger" class="btn btn-secondary" :disabled="busy" :aria-expanded="editingNoRole"
           :aria-controls="editingNoRole ? 'role-editor' : undefined" aria-labelledby="no-role-edit-label no-role-label"
           @click="editNoRole"><span id="no-role-edit-label">{{ t('common.edit') }}</span></button>
+      </div>
+      <div v-if="defaultRole && roles?.length" class="flex gap-4 flex-wrap p-5 items-center">
+        <div class="flex-1 min-w-40">
+          <label for="default-role" class="flex items-center gap-2 font-bold"><Icon name="ph:user-plus" />{{ t('admin.roles.defaultTitle') }}</label>
+          <p id="default-role-hint" class="text-sm text-text-secondary">{{ t('admin.roles.defaultHint') }}</p>
+        </div>
+        <select id="default-role" class="input w-auto" :value="defaultRole.roleId ?? ''" :disabled="busy"
+          aria-describedby="default-role-hint" @change="saveDefault($event.target as HTMLSelectElement)">
+          <option value="">{{ t('admin.users.noRole') }}</option>
+          <option v-for="role in roles" :key="role.id" :value="role.id">{{ role.name }}</option>
+        </select>
       </div>
       <div v-for="role in roles" :key="role.id" class="flex gap-4 flex-wrap p-5 items-center">
         <div class="flex-1 min-w-40">
@@ -110,6 +121,7 @@ const { t } = useI18n();
 const notices = useNotificationStore();
 const {data: roles, refresh, error} = await useFetch<Role[]>('/api/admin/roles?counts=1');
 const { data: noRole, error: noRoleError } = await useFetch<NoRolePermissions>('/api/admin/roles/no-role-permissions');
+const { data: defaultRole, refresh: refreshDefault, error: defaultError } = await useFetch<{ roleId: string | null }>('/api/admin/roles/default');
 const noRoleDraft = reactive<NoRolePermissions>({ ...defaultNoRolePermissions });
 watch(noRole, (value) => {
   if (value) Object.assign(noRoleDraft, value);
@@ -171,13 +183,25 @@ async function saveNoRole() {
   } catch { notices.error(t('admin.roles.noRoleFailed')); }
   finally { busy.value = false; }
 }
+async function saveDefault(select: HTMLSelectElement) {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    defaultRole.value = await $fetch<{ roleId: string | null }>('/api/admin/roles/default', { method: 'PUT', body: { roleId: select.value || null } });
+    notices.success(t('common.saved'));
+  } catch {
+    select.value = defaultRole.value?.roleId ?? '';
+    notices.error(t('admin.roles.updateFailed'));
+  }
+  finally { busy.value = false; }
+}
 async function remove(role: Role) {
   if (!await requestConfirmation(t('admin.roles.confirmDelete', {name:role.name}))) return;
   busy.value = true;
   try {
     await $fetch('/api/admin/roles/'+role.id, {method:'DELETE'});
     if (draft.value?.id === role.id) draft.value = null;
-    await refresh();
+    await Promise.all([refresh(), refreshDefault()]);
   } catch { notices.error(t('admin.roles.deleteFailed')); }
   finally { busy.value = false; }
 }

@@ -118,6 +118,8 @@ export const SETTINGS_KEYS = {
   STAFF_TWO_FACTOR_REQUIRED: 'staff_two_factor_required',
   // Baseline permissions for members without a custom role. Absent preserves the historic permissive defaults.
   NO_ROLE_PERMISSIONS: 'no_role_permissions',
+  // Role id given at sign-up. Absent or empty: no role
+  DEFAULT_ROLE: 'default_role',
   // Theme, fonts, login design, images, text overrides (shared/utils/appearance.ts)
   APPEARANCE: 'appearance',
   // Paid sign-up: JSON (shared/utils/paidRegistration.ts)

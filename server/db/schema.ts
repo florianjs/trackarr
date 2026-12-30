@@ -209,6 +209,8 @@ export const users = pgTable(
     totpRecoveryCodes: text('totp_recovery_codes').array().default(sql`'{}'::text[]`).notNull(),
     roleId: text('role_id'),
     roleManual: boolean('role_manual').default(false).notNull(),
+    // Role received at sign-up (#387): automatic rules fall back to it
+    defaultRoleId: text('default_role_id'),
     lastIp: text('last_ip'),
     // Address whose IP ban this account's ban created: unban uses it after
     // last_ip is cleared under STORE_LAST_LOGIN_IP=false

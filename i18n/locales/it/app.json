@@ -1217,6 +1217,8 @@
       "updateFailed": "Aggiornamento del ruolo non riuscito",
       "confirmDelete": "Vuoi davvero eliminare il ruolo \"{name}\"?",
       "deleteFailed": "Eliminazione del ruolo non riuscita",
+      "defaultTitle": "Ruolo dei nuovi membri",
+      "defaultHint": "Assegnato alla registrazione, anche con invito. I membri esistenti non cambiano. Le regole automatiche possono comunque promuovere.",
       "noRoleTitle": "Membri senza ruolo",
       "noRoleHint": "Questi permessi si applicano a tutti i membri attuali e futuri senza ruolo. I ruoli e lo staff mantengono i propri permessi.",
       "noRoleFailed": "Impossibile aggiornare i permessi predefiniti"

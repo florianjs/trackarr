@@ -1217,6 +1217,8 @@
       "updateFailed": "No se pudo actualizar el rol",
       "confirmDelete": "¿Seguro que quieres eliminar el rol \"{name}\"?",
       "deleteFailed": "No se pudo eliminar el rol",
+      "defaultTitle": "Rol de los nuevos miembros",
+      "defaultHint": "Se asigna al registrarse, también con invitación. Los miembros existentes no cambian. Las reglas automáticas aún pueden promover.",
       "noRoleTitle": "Miembros sin rol",
       "noRoleHint": "Estos permisos se aplican a todos los miembros actuales y futuros sin rol. Los roles y el equipo mantienen sus propios permisos.",
       "noRoleFailed": "No se pudieron actualizar los permisos predeterminados"
