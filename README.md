@@ -214,6 +214,47 @@ Trackarr is free and open source, and we are open to sponsors. Your support help
 
 [Sponsor on GitHub](https://github.com/sponsors/florianjs), or [talk to us on Discord](https://discord.gg/pC5J6aPmsU) to help in another way, for example with server time or hosting credit.
 
+<details>
+<summary>Crypto addresses</summary>
+
+<img src="doc/public/readme/crypto/bitcoin.svg" width="20" height="20" align="top" alt=""> **Bitcoin**
+
+```text
+bc1qaka8u90wdvwnzqkk6nn5taxc7f9fv3cdhdyad5
+```
+
+<img src="doc/public/readme/crypto/lightning.svg" width="20" height="20" align="top" alt=""> **Lightning**
+
+```text
+trackarr@cake.cash
+```
+
+<img src="doc/public/readme/crypto/monero.svg" width="20" height="20" align="top" alt=""> **Monero**
+
+```text
+45WLthgtZFQZVqDuWspyb9BksbKYND18tRWiHyfkWhkNPXjsyxMMyaNSKEzmb1fosP9fpsev2H2KfDPmTEHsvTQ89ixGodv
+```
+
+<img src="doc/public/readme/crypto/solana.svg" width="20" height="20" align="top" alt=""> **Solana**
+
+```text
+864bH1F54cHfDYQ72RLUdxTrivXizd26yLaz7Z8pBAFu
+```
+
+<img src="doc/public/readme/crypto/tron.svg" width="20" height="20" align="top" alt=""> **Tron (TRX)**
+
+```text
+TF4LhiyE4QcSS2c5fD1PTRGR6NP49TK31o
+```
+
+<img src="doc/public/readme/crypto/polygon.svg" width="20" height="20" align="top" alt=""> **Polygon**
+
+```text
+0x90de727BA1da3356e7cD982a54654e0103C3ce9e
+```
+
+</details>
+
 ## License
 
 [MIT](LICENSE), by [Florian ARGAUD](https://florianargaud.com)
