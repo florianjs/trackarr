@@ -1482,7 +1482,7 @@
   },
   "enrichment": {
     "animation": {
-      "caution": "注意！这些海报搜索使用第三方服务",
+      "caution": "注意！标题和海报搜索使用第三方服务",
       "disclosure": "搜索时，所选服务可以看到搜索词和服务器的 IP 地址。保存海报时，该服务会收到所选 ID，其图片托管方也可以看到服务器的 IP 地址。这可能会暴露目录中的作品名称。自动扫描不会使用这两项服务。",
       "anilist": "通过标题或 MyAnimeList ID 在 AniList 搜索动漫，无需 API 密钥。",
       "tvmaze": "通过标题在 TVmaze 搜索动画剧集，无需 API 密钥。",

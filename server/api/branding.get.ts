@@ -4,6 +4,8 @@ import demo from '../media/demo.json';
 import { db, schema } from '../db';
 import { eq } from 'drizzle-orm';
 import {
+  getSetting,
+  SETTINGS_KEYS,
   getSiteName,
   getSiteLogo,
   getSiteLogoImage,
@@ -50,13 +52,14 @@ export default defineEventHandler(async () => {
   const authSubtitle = await getAuthSubtitle();
   const footerText = await getFooterText();
   const pageTitleSuffix = await getPageTitleSuffix();
-  const [footerLinks, footerIconSize, footerTagline, plugins, canary, artwork, rules] = await Promise.all([
+  const [footerLinks, footerIconSize, footerTagline, plugins, canary, artwork, tvmazeCredit, rules] = await Promise.all([
     getFooterLinks(),
     getFooterIconSize(),
     getFooterTagline(),
     getBrandingPluginSettings(),
     getWarrantCanary(),
     artworkCreditsVisible(),
+    getSetting(SETTINGS_KEYS.TVMAZE_CREDIT),
     getSiteRules(),
   ]);
 
@@ -82,6 +85,7 @@ export default defineEventHandler(async () => {
     footerIconSize, // Pixels: whole number from 12 to 32
     footerTagline, // Plain text; null = default, '' = hidden
     artworkCreditsVisible: artwork,
+    tvmazeCredit: tvmazeCredit === 'true',
     watchlistEnabled: plugins.watchlistEnabled,
     shoutboxEnabled: plugins.shoutboxEnabled, // Hides the shoutbox link and widget when off
     rulesEnabled: hasRichText(sanitizeRichText(rules)), // Hides the rules link and upload section when empty

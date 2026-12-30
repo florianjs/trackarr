@@ -1482,7 +1482,7 @@
   },
   "enrichment": {
     "animation": {
-      "caution": "Attention, ces recherches d’affiches font appel à des services tiers",
+      "caution": "Attention, la recherche de titres et d’affiches fait appel à des services tiers",
       "disclosure": "Lors d’une recherche, le service choisi voit la requête du membre et l’adresse IP de votre serveur. À l’enregistrement de l’affiche, le service reçoit l’identifiant choisi et son hébergeur d’images voit l’IP du serveur. Ces échanges peuvent révéler des titres de votre catalogue. Les scans automatiques ne contactent aucun de ces deux services.",
       "anilist": "Rechercher un animé sur AniList par titre ou identifiant MyAnimeList, sans clé API.",
       "tvmaze": "Rechercher une série d’animation sur TVmaze par titre, sans clé API.",

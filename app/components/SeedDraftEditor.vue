@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import { titleSources, type TitleSource } from '~~/shared/utils/animation';
 import { describeSeed, pickSeedTitle, type SeedDraft } from '~~/shared/utils/release/seedDraft';
 
 const draft = defineModel<SeedDraft>({ required: true });
-defineProps<{ categories: { id: string; path: string }[]; tmdb: boolean }>();
-defineEmits<{ search: []; close: [] }>();
+defineProps<{ categories: { id: string; path: string }[]; sources: TitleSource[] }>();
+defineEmits<{ search: [source: TitleSource]; close: [] }>();
 const { t } = useI18n();
 function clearTitle() {
   draft.value.results = undefined;
+  draft.value.resultSource = undefined;
   pickSeedTitle(draft.value);
 }
 </script>
@@ -23,27 +25,31 @@ function clearTitle() {
           <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.path }}</option>
         </select>
       </label>
-      <template v-if="tmdb">
+      <template v-if="sources.length">
         <fieldset>
-          <legend>{{ t('poster.search') }}</legend>
+          <legend>{{ t('assistant.releaseTitle') }}</legend>
           <div class="fields">
-            <select v-model="draft.kind" class="input" aria-label="TMDB" @change="clearTitle">
+            <select v-model="draft.kind" class="input" :aria-label="t('assistant.releaseTitle')" @change="clearTitle">
               <option :value="undefined">—</option>
               <option value="movie">{{ t('poster.movie') }}</option>
               <option value="tv">{{ t('poster.tv') }}</option>
             </select>
             <input v-model="draft.query" maxlength="200" class="input" :aria-label="t('poster.searchPlaceholder')"
-              @keydown.enter.prevent="draft.kind && draft.query.trim() && $emit('search')" />
-            <button type="button" class="btn btn-secondary" :disabled="!draft.query.trim() || !draft.kind"
-              :aria-label="t('poster.search')" @click="$emit('search')"><Icon name="ph:magnifying-glass" /></button>
+              @input="clearTitle" />
           </div>
+          <div class="fields flex-wrap">
+            <button v-for="source in sources" :key="source" type="button" class="btn btn-secondary text-xs"
+              :disabled="!draft.query.trim() || !draft.kind || (source === 'tvmaze' && draft.kind !== 'tv')"
+              @click="$emit('search', source)">{{ t('poster.searchProvider', { source: titleSources[source] }) }}</button>
+          </div>
+          <p v-if="draft.resultSource" class="text-text-muted">{{ titleSources[draft.resultSource] }}</p>
           <p v-if="draft.results && !draft.results.length">{{ t('poster.noResults') }}</p>
           <select v-else-if="draft.results" class="input" :value="draft.title?.id ?? ''" :aria-label="t('assistant.releaseTitle')"
             @change="pickSeedTitle(draft, draft.results?.find(r => r.id === Number(($event.target as HTMLSelectElement).value)))">
             <option value="">—</option>
             <option v-for="r in draft.results" :key="r.id" :value="r.id">{{ r.title }} {{ r.year || '' }} · #{{ r.id }}</option>
           </select>
-          <label v-if="draft.title?.hasPoster" class="fields"><input type="checkbox" v-model="draft.poster" />{{ t('poster.label') }} TMDB</label>
+          <label v-if="draft.title?.hasPoster" class="fields"><input type="checkbox" v-model="draft.poster" />{{ t('poster.label') }} {{ titleSources[draft.resultSource ?? 'tmdb'] }}</label>
         </fieldset>
       </template>
     </div>

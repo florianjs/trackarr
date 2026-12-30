@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { runSeeds } from '../tools/upload-cli/seed';
 import { missingCategories } from '../server/db/defaultCategories';
 import { prepareSeed } from '../shared/utils/release/crossSeed';
-import { createSeedDraft, needsReview, pickSeedTitle, suggestSeedTitle } from '../shared/utils/release/seedDraft';
+import { createSeedDraft, matchReleaseTitle, needsReview, pickSeedTitle, suggestSeedTitle } from '../shared/utils/release/seedDraft';
 import { SeedClient } from '../shared/utils/release/seedClient';
 import { connectQbit } from '../tools/upload-cli/qbittorrent';
 
@@ -83,6 +83,56 @@ describe('batch release metadata', () => {
     pickSeedTitle(d, film);
     expect(d.description).toBe('Custom text');
     expect(needsReview(d)).toBe(false);
+  });
+
+  it('matches unique animation titles across writing systems, type, year and MAL references', () => {
+    const show = { ...film, kind: 'tv' as const, title: 'Hikari', englishTitle: 'Light', originalTitle: '光', malId: 99 };
+    for (const q of ['Hikari', 'light', '光', 'mal:99', 'https://myanimelist.net/anime/99/Example']) {
+      expect(matchReleaseTitle([show], q, 2011, 'tv')).toBe(show);
+    }
+    expect(matchReleaseTitle([show], 'Light', 2010)).toBeUndefined();
+    expect(matchReleaseTitle([show], 'Light', null, 'movie')).toBeUndefined();
+    expect(matchReleaseTitle([show, { ...show, id: 22 }], 'Light', null)).toBeUndefined();
+    expect(matchReleaseTitle([show], 'Light 2', null)).toBeUndefined();
+    expect(draft('Film - 2020 [1080p].mkv').kind).toBe('movie');
+  });
+
+  it.each(['anilist', 'tvmaze'] as const)('matches episodes once on %s and keeps provider IDs out of TMDB', async provider => {
+    const name = '[Group] Light - 03v2 [1080p] [123ABC].mkv';
+    const item = preview(name);
+    const show = { ...film, kind: 'tv', title: 'Hikari', englishTitle: 'Light' };
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (url === '/api/animation/search') {
+        expect(JSON.parse(String(init.body))).toEqual({ source: provider, q: 'Light' });
+        return Response.json([show]);
+      }
+      expect(url).toBe('/api/torrents');
+      const data = init.body as FormData;
+      expect(data.get('description')).toContain('Hikari (2011)');
+      expect(data.get('name')).toBe(name);
+      expect(data.has('tmdbId')).toBe(false);
+      expect(data.has('tmdbPosterKind')).toBe(false);
+      expect(data.get('animationPoster')).toBe(provider + ':21');
+      return Response.json({ data: { infoHash: item.hash, isApproved: true } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const client = new SeedClient('cross-seed', source, 10);
+    const first = draft(name);
+    expect(first.kind).toBe('tv');
+    expect(first.release).toMatchObject({ title: 'Light', episode: 3, group: 'Group' });
+    await client.enrich(first, signal, provider);
+    const next = draft('[Group] Light - 04 [1080p].mkv');
+    next.edited = true;
+    next.description = 'Handwritten';
+    await client.enrich(next, signal, provider);
+    expect(next.description).toBe('Handwritten');
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(first.description).toContain('Épisode 3');
+    expect(first.description).toContain('Une île (img)test(/img)');
+    expect(first.poster).toBe(true);
+    await client.publish({ input: { name, read: async () => file(name) }, draft: first, preview: item, status: 'missing' },
+      '', [], signal, () => {});
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('groups TMDB lookups and sends the reviewed draft with the torrent', async () => {

@@ -1482,7 +1482,7 @@
   },
   "enrichment": {
     "animation": {
-      "caution": "Achtung! Diese Postersuchen nutzen Drittanbieter.",
+      "caution": "Achtung! Die Titel- und Postersuche nutzt Drittanbieter.",
       "disclosure": "Bei der Suche sieht der gewählte Dienst die Suchanfrage und die IP-Adresse deines Servers. Beim Speichern erhält der Dienst die gewählte ID und sein Bilderhost sieht die Server-IP. So können Titel aus deinem Katalog bekannt werden. Automatische Scans nutzen diese beiden Dienste nicht.",
       "anilist": "Anime auf AniList per Titel oder MyAnimeList-ID suchen. Kein API-Schlüssel erforderlich.",
       "tvmaze": "Zeichentrickserien auf TVmaze per Titel suchen. Kein API-Schlüssel erforderlich.",

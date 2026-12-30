@@ -71,7 +71,7 @@
           <span v-if="footerTagline" class="text-text-muted">{{ footerTagline }}</span>
         </div>
         <div class="flex flex-wrap items-center gap-4" :style="{ fontSize: `${footerIconSize}px` }">
-          <NuxtLink v-if="branding?.artworkCreditsVisible" to="/credits" class="text-xs underline underline-offset-2 hover:text-text-primary">{{ t('creditsPage.title') }}</NuxtLink>
+          <NuxtLink v-if="branding?.artworkCreditsVisible || branding?.tvmazeCredit" to="/credits" class="text-xs underline underline-offset-2 hover:text-text-primary">{{ t('creditsPage.title') }}</NuxtLink>
           <!-- Yellow canary: here while the warrant canary stands, gone otherwise -->
           <NuxtLink
             v-if="canaryAlive"
@@ -173,6 +173,7 @@ const { data: branding } = await useSharedFetch<{
   footerIconSize?: number;
   footerTagline?: string | null;
   artworkCreditsVisible?: boolean;
+  tvmazeCredit?: boolean;
   trophiesEnabled?: boolean;
   demoMode?: boolean;
   demoFilm?: string;

@@ -1,18 +1,21 @@
+import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
-import type { AnimationProvider, PosterSearchResult } from '../../shared/utils/animation';
-import { POSTER_MAX_INPUT_BYTES } from './poster';
+import { animationProviders, myAnimeListId, type AnimationProvider, type PosterSearchResult } from '../../shared/utils/animation';
+import { cachedBatchPoster, POSTER_MAX_INPUT_BYTES } from './poster';
 import { getArtworkEnrichmentSettings } from './settings';
 
 const id = z.number().int().positive().max(2_147_483_647);
 const anime = z.object({
   id, idMal: id.nullish(),
   title: z.object({ romaji: z.string().nullish(), english: z.string().nullish(), native: z.string().nullish() }),
+  description: z.string().nullish(),
   format: z.string().nullish(),
   startDate: z.object({ year: z.number().int().nullish() }).nullish(),
   coverImage: z.object({ extraLarge: z.string().nullish(), large: z.string().nullish() }).nullish(),
 });
 const cartoon = z.object({
   id, name: z.string().trim().min(1), type: z.literal('Animation'),
+  summary: z.string().nullish(),
   premiered: z.string().nullish(),
   image: z.object({ original: z.string().nullish(), medium: z.string().nullish() }).nullish(),
 });
@@ -25,6 +28,13 @@ const covers = {
 
 function cover(source: AnimationProvider, ...urls: (string | null | undefined)[]) {
   return urls.find(url => url && covers[source].test(url)) ?? null;
+}
+
+function overview(html: string | null | undefined) {
+  if (!html) return undefined;
+  const text = sanitizeHtml(html.replace(/<br\s*\/?>|<\/p>/gi, '\n'), { allowedTags: [], allowedAttributes: {} })
+    .replaceAll('&amp;', '&').trim();
+  return text.slice(0, 4000) || undefined;
 }
 
 function unavailable() {
@@ -68,16 +78,16 @@ function json(bytes: Buffer): unknown {
 const query = `query ($search: String, $id: Int, $idMal: Int) {
   Page(perPage: 10) {
     media(type: ANIME, isAdult: false, search: $search, id: $id, idMal: $idMal) {
-      id idMal title { romaji english native } format startDate { year } coverImage { extraLarge large }
+      id idMal title { romaji english native } description format startDate { year } coverImage { extraLarge large }
     }
   }
 }`;
 
 function animeSearch(text: string) {
   // Extract only the numeric identifier. Never fetch a pasted URL or forward its query string.
-  const match = /^(?:mal:|https?:\/\/(?:www\.)?myanimelist\.net\/anime\/)(\d+)(?:[/?#].*)?$/i.exec(text);
-  if (match) {
-    const parsed = id.safeParse(Number(match[1]));
+  const mal = myAnimeListId(text);
+  if (mal !== null) {
+    const parsed = id.safeParse(mal);
     if (parsed.success) return { idMal: parsed.data };
   } else if (!/^(?:mal:|https?:\/\/)/i.test(text)) {
     return { search: text };
@@ -105,6 +115,7 @@ async function aniList(input: string | number): Promise<Entry[]> {
     const original = item.title.native || item.title.english;
     return [{
       id: item.id, malId: item.idMal ?? undefined, kind: item.format === 'MOVIE' ? 'movie' : 'tv',
+      englishTitle: item.title.english ?? undefined, overview: overview(item.description),
       title, originalTitle: original && original !== title ? original : null,
       year: item.startDate?.year ?? null,
       image: cover('anilist', item.coverImage?.extraLarge, item.coverImage?.large),
@@ -117,7 +128,7 @@ function tvmazeEntry(raw: unknown): Entry[] {
   if (!parsed.success) return [];
   const show = parsed.data;
   return [{
-    id: show.id, kind: 'tv', title: show.name, originalTitle: null,
+    id: show.id, kind: 'tv', overview: overview(show.summary), title: show.name, originalTitle: null,
     year: show.premiered && /^\d{4}-/.test(show.premiered) ? Number(show.premiered.slice(0, 4)) : null,
     image: cover('tvmaze', show.image?.original, show.image?.medium),
   }];
@@ -146,4 +157,19 @@ export async function downloadAnimationPoster(source: AnimationProvider, provide
   const image = entries.find(entry => entry.id === providerId)?.image;
   if (!image) throw createError({ statusCode: 404, message: 'No animation poster found' });
   return request(source, image, undefined, POSTER_MAX_INPUT_BYTES);
+}
+
+export function parseAnimationPoster(value: string) {
+  const [source, rawId, ...extra] = value.split(':');
+  const provider = animationProviders.find(name => name === source);
+  const number = id.safeParse(Number(rawId));
+  if (!provider || extra.length || !number.success || String(number.data) !== rawId) {
+    throw createError({ statusCode: 400, message: 'Invalid animation poster selection' });
+  }
+  return { provider, providerId: number.data };
+}
+
+export async function batchAnimationPoster({ provider, providerId }: ReturnType<typeof parseAnimationPoster>) {
+  if (!(await getArtworkEnrichmentSettings())[provider]) return null;
+  return cachedBatchPoster(provider + '/' + providerId, () => downloadAnimationPoster(provider, providerId));
 }

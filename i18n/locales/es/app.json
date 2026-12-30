@@ -1482,7 +1482,7 @@
   },
   "enrichment": {
     "animation": {
-      "caution": "¡Atención! Estas búsquedas de pósteres usan servicios de terceros.",
+      "caution": "¡Atención! La búsqueda de títulos y pósteres usa servicios de terceros.",
       "disclosure": "Al buscar, el servicio elegido ve la consulta y la dirección IP del servidor. Al guardar el póster, el servicio recibe el ID seleccionado y su proveedor de imágenes ve la IP del servidor. Esto puede revelar títulos del catálogo. Los análisis automáticos no usan estos dos servicios.",
       "anilist": "Busca anime en AniList por título o ID de MyAnimeList, sin clave de API.",
       "tvmaze": "Busca series de animación en TVmaze por título, sin clave de API.",

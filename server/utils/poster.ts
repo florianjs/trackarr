@@ -49,3 +49,20 @@ export async function deletePosters(names: (string | null | undefined)[]): Promi
     await deleteUpload(name).catch(() => {});
   }
 }
+
+// Many episodes in one batch share a series. Reuse the optimized bytes
+// briefly, but give each torrent its own upload so removal stays independent.
+const batchPosters = new Map<string, { expires: number; data: Buffer }>();
+
+export async function cachedBatchPoster(key: string, load: () => Promise<Uint8Array | null>) {
+  const cached = batchPosters.get(key);
+  if (cached && cached.expires > Date.now()) return cached.data;
+  const bytes = await load();
+  if (!bytes) return null;
+  const data = await optimizePoster(bytes);
+  if (data.length <= 512 * 1024) {
+    if (batchPosters.size >= 16) batchPosters.delete(batchPosters.keys().next().value!);
+    batchPosters.set(key, { data, expires: Date.now() + 10 * 60_000 });
+  }
+  return data;
+}

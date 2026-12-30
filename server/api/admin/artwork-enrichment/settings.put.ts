@@ -21,6 +21,8 @@ export default defineEventHandler(async event => {
   const updates: Record<string, string> = {};
   if (body.anilist !== undefined) updates[SETTINGS_KEYS.ANILIST_POSTERS] = String(body.anilist);
   if (body.tvmaze !== undefined) updates[SETTINGS_KEYS.TVMAZE_POSTERS] = String(body.tvmaze);
+  // Local posters and descriptions can outlive the search integration.
+  if (body.tvmaze) updates[SETTINGS_KEYS.TVMAZE_CREDIT] = 'true';
   if (body.posters !== undefined) updates[SETTINGS_KEYS.ARTWORK_ENRICHMENT_POSTERS] = String(body.posters);
   if (body.banners !== undefined) updates[SETTINGS_KEYS.ARTWORK_ENRICHMENT_BANNERS] = String(body.banners);
   if (body.rateLimit !== undefined) updates[SETTINGS_KEYS.ARTWORK_ENRICHMENT_RATE_LIMIT] = String(body.rateLimit);

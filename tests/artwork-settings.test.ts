@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   writes: vi.fn(),
+  body: undefined as unknown,
   audit: vi.fn(),
   setKey: vi.fn(() => 'encrypted-fixture'),
   credential: vi.fn(),
@@ -12,7 +13,7 @@ vi.mock('../server/utils/adminAuth', () => ({ requireAdminSession: async () => (
 vi.mock('../server/utils/adminLog', () => ({ describeFields: () => 'Updated artwork', logAdminAction: mocks.audit }));
 vi.mock('../server/utils/schemas', () => ({
   validateBody: (_event: unknown, schema: { parse: (value: unknown) => unknown }) =>
-    schema.parse({ anilist: true, tvmaze: false, posters: true, banners: false, tmdbKey: 'fixture-key' }),
+    schema.parse(mocks.body ?? { anilist: true, tvmaze: false, posters: true, banners: false, tmdbKey: 'fixture-key' }),
 }));
 vi.mock('../server/utils/settings', () => ({
   getArtworkEnrichmentSettings: async () => ({ posters: true, banners: false }),
@@ -20,6 +21,7 @@ vi.mock('../server/utils/settings', () => ({
   SETTINGS_KEYS: {
     ANILIST_POSTERS: 'anilist_posters',
     TVMAZE_POSTERS: 'tvmaze_posters',
+    TVMAZE_CREDIT: 'tvmaze_credit',
     ARTWORK_ENRICHMENT_POSTERS: 'posters',
     ARTWORK_ENRICHMENT_BANNERS: 'banners',
     TMDB_ADMIN_CREDENTIAL: 'credential',
@@ -33,6 +35,7 @@ vi.mock('../server/utils/artworkProviderKey', () => ({
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
+  mocks.body = undefined;
   mocks.writes.mockReset();
   mocks.audit.mockReset();
   mocks.credential.mockReset();
@@ -49,6 +52,18 @@ describe('admin artwork settings', () => {
     await expect(read()).resolves.toMatchObject({ anilist: true, tvmaze: false, posters: false, banners: false });
     rows.splice(0, 1, { key: SETTINGS_KEYS.TVMAZE_POSTERS, value: 'true' });
     await expect(read()).resolves.toMatchObject({ anilist: false, tvmaze: true });
+  });
+
+  it('keeps TVmaze attribution after the provider is switched off', async () => {
+    mocks.credential.mockResolvedValue({ source: 'none', value: '', adminOverride: 'none' });
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler);
+    const handler = (await import('../server/api/admin/artwork-enrichment/settings.put')).default;
+    mocks.body = { tvmaze: true };
+    await handler({} as Parameters<typeof handler>[0]);
+    expect(mocks.writes).toHaveBeenLastCalledWith({ tvmaze_posters: 'true', tvmaze_credit: 'true' });
+    mocks.body = { tvmaze: false };
+    await handler({} as Parameters<typeof handler>[0]);
+    expect(mocks.writes).toHaveBeenLastCalledWith({ tvmaze_posters: 'false' });
   });
 
   it('writes the settings together without returning or logging the credential', async () => {

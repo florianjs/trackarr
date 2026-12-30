@@ -1482,7 +1482,7 @@
   },
   "enrichment": {
     "animation": {
-      "caution": "Caution! These poster searches use third-party services.",
+      "caution": "Caution! Title and poster searches use third-party services.",
       "disclosure": "When a member searches, the selected service sees the query and your server’s IP address. When the member saves a poster, the service receives the selected ID and its image host sees the server’s IP address. These requests can reveal titles in your catalogue. Neither service is used in automatic scans.",
       "anilist": "Search AniList for anime by title or MyAnimeList ID. No key required.",
       "tvmaze": "Search TVmaze for animated series by title. No key required.",

@@ -1482,7 +1482,7 @@
   },
   "enrichment": {
     "animation": {
-      "caution": "Attenzione! Queste ricerche di locandine usano servizi di terze parti.",
+      "caution": "Attenzione! La ricerca di titoli e locandine usa servizi di terze parti.",
       "disclosure": "Durante la ricerca, il servizio scelto vede la richiesta e l’indirizzo IP del server. Al salvataggio della locandina, il servizio riceve l’ID selezionato e il suo host di immagini vede l’IP del server. Questo può rivelare titoli del catalogo. Le scansioni automatiche non usano questi due servizi.",
       "anilist": "Cerca anime su AniList per titolo o ID MyAnimeList, senza chiave API.",
       "tvmaze": "Cerca serie animate su TVmaze per titolo, senza chiave API.",

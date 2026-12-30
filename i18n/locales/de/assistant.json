@@ -1,5 +1,7 @@
 {
   "seed": {
+    "animation": "Ausgewählte Titel zur Zuordnung und für Kurzbeschreibungen und Poster an {source} senden. Mehrdeutige Treffer vor der Veröffentlichung prüfen.",
+    "titleLookup": "Die Suche sendet diesen Titel an den gewählten Dienst. Bei einem eindeutigen Treffer wird der Titel ergänzt und ein Poster vorgeschlagen.",
     "migrate": "Mein alter Tracker ist weg",
     "migrateHint": "Prüfe, ob du dieser Seite vertraust. Nur dein Konto hier wird verwendet. Deine alte Ratio wird nicht übertragen.",
     "migrateSteps": "Stoppe die Torrents. Bei gleichem Hash nur die Announce-URL ersetzen. Kompatible Torrents mit anderem Hash gestoppt im selben Ordner hinzufügen. Prüfung erzwingen und erst bei 100 % seeden.",

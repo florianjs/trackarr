@@ -21,7 +21,9 @@ In the upload form, upload assistant or torrent editor, choose a source under **
 - **Search AniList** accepts a title, a MyAnimeList anime URL or an ID such as `mal:1`. For a MyAnimeList URL, Trackarr extracts the numeric ID and sends it to AniList. A plain number is treated as a title.
 - **Search TVmaze** finds animated TV series by title. Show data comes from [TVmaze](https://www.tvmaze.com/) under CC BY-SA.
 
-Select a result and save. This changes only the poster. Existing media IDs and banners stay intact. These providers are never queried by a scan or as a fallback for another provider.
+Select a result under **Poster** and save. This changes only the poster. Existing media IDs and banners stay intact. These providers are never queried by a scan or as a fallback for another provider.
+
+You can also [identify a title in the upload assistant](./upload-assistant.md#in-the-browser) or [match selected drafts in bulk](./cross-seed.md). Once TVmaze is enabled, the footer links to its credit even after searches are disabled, since previously imported artwork and descriptions stay on the site.
 
 ::: warning Third-party searches
 The selected provider sees the submitted search and the server’s IP address. On save, it receives the selected ID and its image host sees the server’s IP address. This can reveal titles in your catalogue. Enter only the title or reference you want to share. Trackarr does not attach torrent files, hashes or member credentials.

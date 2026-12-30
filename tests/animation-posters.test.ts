@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
-import { downloadAnimationPoster, searchAnimation } from '../server/utils/animationPosters';
+import { batchAnimationPoster, downloadAnimationPoster, parseAnimationPoster, searchAnimation } from '../server/utils/animationPosters';
 import { POSTER_MAX_INPUT_BYTES, POSTER_NAME_RE } from '../server/utils/poster';
 import { applyPosterChoice } from '../app/utils/posterChoice';
 
@@ -88,6 +88,14 @@ describe('manual animation poster search', () => {
     expect(fetcher).toHaveBeenCalledExactlyOnceWith('https://api.tvmaze.com/search/shows?q=A%20%26%20B', expect.anything());
   });
 
+  it('retains the English title and sends only plain synopsis text for descriptions', async () => {
+    fetcher.mockResolvedValueOnce(page({
+      ...anime, title: { ...anime.title, english: 'Example' },
+      description: '<p>Story<br>text</p><img src="https://invalid.example/path"><script>bad()</script>',
+    }));
+    expect(await searchAnimation('anilist', 'Example')).toMatchObject([{ englishTitle: 'Example', overview: 'Story\ntext' }]);
+  });
+
   it('handles GraphQL errors and rate limits without trying a second provider', async () => {
     fetcher.mockResolvedValueOnce(Response.json({ errors: [{}], data: { Page: { media: [] } } }))
       .mockResolvedValueOnce(new Response(null, { status: 429 }));
@@ -98,6 +106,21 @@ describe('manual animation poster search', () => {
 });
 
 describe('poster selection', () => {
+  it('validates batch selections and still checks opt-in on cache hits', async () => {
+    for (const invalid of ['anilist:-1', 'other:2', 'tvmaze:1:2', 'anilist:2147483648']) {
+      expect(() => parseAnimationPoster(invalid)).toThrow();
+    }
+    const selected = parseAnimationPoster('anilist:42');
+    const png = await sharp({ create: { width: 20, height: 30, channels: 3, background: 'blue' } }).png().toBuffer();
+    fetcher.mockResolvedValueOnce(page(anime)).mockResolvedValueOnce(new Response(png));
+    const data = await batchAnimationPoster(selected);
+    expect((await sharp(data!).metadata()).format).toBe('webp');
+    expect(await batchAnimationPoster(selected)).toBe(data);
+    mocks.settings.mockResolvedValue({ anilist: false });
+    expect(await batchAnimationPoster(selected)).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it('sends a provider ID without overwriting TMDB fields and never offers banners', async () => {
     const local = vi.fn().mockResolvedValue({ poster: 'saved.webp' });
     vi.stubGlobal('$fetch', local);

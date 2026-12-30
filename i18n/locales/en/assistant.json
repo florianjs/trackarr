@@ -1,5 +1,7 @@
 {
   "seed": {
+    "animation": "Send selected titles to {source} for matching, synopses and posters. Review ambiguous matches before publishing.",
+    "titleLookup": "Search sends this title to the chosen service. A unique match fills in the title and suggests a poster.",
     "migrate": "My old tracker is gone",
     "migrateHint": "Check that you trust this site. Only your account here is used. Your old ratio stays on your old tracker.",
     "migrateSteps": "Stop the tasks. For the same hash, replace only the announce URL. For a compatible hash, add the new torrent stopped in the same folder. Force a recheck and wait for 100% before seeding.",

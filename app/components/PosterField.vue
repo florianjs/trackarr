@@ -96,9 +96,7 @@
 
 <script setup lang="ts">
 import { POSTER_ACCEPT, POSTER_MAX_BYTES, type PosterChoice } from '~/utils/posterChoice';
-import { animationNames, animationProviders, type AnimationProvider, type PosterSearchResult } from '~~/shared/utils/animation';
-
-type Source = 'tmdb' | AnimationProvider;
+import { animationNames, type TitleSource as Source, type PosterSearchResult } from '~~/shared/utils/animation';
 
 const props = defineProps<{
   /** Stored poster (edit form) */
@@ -112,14 +110,10 @@ const emit = defineEmits<{ pickTmdb: [id: number] }>();
 const model = defineModel<PosterChoice>({ required: true });
 
 const { t, locale, localeProperties } = useI18n();
-const { data: tmdb } = useFetch<{ enabled: boolean } & Record<AnimationProvider, boolean>>('/api/tmdb/status', { server: false });
-const tmdbEnabled = computed(() => !props.banner && tmdb.value?.enabled === true);
+const { sources: available } = useTitleSources();
+const sources = computed(() => props.banner ? [] : available.value);
+const tmdbEnabled = computed(() => sources.value.includes('tmdb'));
 
-const sources = computed<Source[]>(() => {
-  if (props.banner) return [];
-  const animation = animationProviders.filter(source => tmdb.value?.[source]);
-  return tmdbEnabled.value ? ['tmdb', ...animation] : animation;
-});
 function searchLabel(source: Source) {
   return source === 'tmdb' ? t('poster.search') : t('poster.searchProvider', { source: animationNames[source] });
 }

@@ -310,7 +310,7 @@ async function put(body: Record<string, unknown>) {
 
 async function save() {
   if (!validRate.value || !settings.value || saving.value) return;
-  const creditsChanged = draft.creditsVisible !== settings.value?.creditsVisible;
+  const creditsChanged = draft.creditsVisible !== settings.value.creditsVisible || draft.tvmaze !== settings.value.tvmaze;
   saving.value = true;
   message.value = null;
   try {

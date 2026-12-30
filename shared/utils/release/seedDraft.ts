@@ -1,3 +1,4 @@
+import { myAnimeListId, type PosterSearchResult, type TitleSource } from '../animation';
 import { buildDescription, escapeBbcode, formatSize } from './description';
 import { DESCRIPTION_LABELS, type DescriptionLanguage } from './labels';
 import { parseReleaseName, type ReleaseName } from './releaseName';
@@ -11,15 +12,7 @@ export interface SeedCategory {
   parentId: string | null;
 }
 
-export interface SeedTitle {
-  id: number;
-  kind: 'movie' | 'tv';
-  title: string;
-  originalTitle: string | null;
-  year: number | null;
-  hasPoster: boolean;
-  overview?: string;
-}
+export type SeedTitle = PosterSearchResult;
 
 export interface SeedDraft {
   name: string;
@@ -30,6 +23,7 @@ export interface SeedDraft {
   description: string;
   edited: boolean;
   query: string;
+  resultSource?: TitleSource;
   results?: SeedTitle[];
   title?: SeedTitle;
   poster: boolean;
@@ -98,7 +92,7 @@ export function createSeedDraft(item: SeedPreview, categories: SeedCategory[], l
     release.source ??= file.source;
     if (sample !== name) release.group ??= file.group;
     if (/^(dl|ray|rip|hd|[xh]26[45])$/i.test(release.group ?? '')) release.group = null;
-    root = release.season !== null ? 'tv' : 'movies';
+    root = release.season !== null || release.episode !== null ? 'tv' : 'movies';
     const pixels = parseInt(release.resolution ?? '0');
     sub = pixels >= 2160 ? 'uhd' : pixels >= 720 ? 'hd' : pixels ? 'sd' : undefined;
     const clean = release.title.split(/\s+(?:saison|season|multi|vostfr|vff|vfq|french|truefrench|web[- ]?dl|blu[- ]?ray|[xh] ?26[45]|hevc)\b/i)[0]!;
@@ -107,6 +101,7 @@ export function createSeedDraft(item: SeedPreview, categories: SeedCategory[], l
   if (root !== 'movies' && root !== 'tv') {
     // A hyphen in a track or book title is not a release group.
     release.group = null;
+    release.episode = null;
     release.title = stem.replace(/[._]+/g, ' ');
     release.year = null;
   }
@@ -137,12 +132,22 @@ export function pickSeedTitle(draft: SeedDraft, title?: SeedTitle) {
   if (!draft.edited) draft.description = describeSeed(draft);
 }
 
-export function suggestSeedTitle(draft: SeedDraft, results: SeedTitle[]) {
+/** A unique title match only. An explicit MAL reference identifies one anime. */
+export function matchReleaseTitle(results: SeedTitle[], query: string, year: number | null, kind?: SeedTitle['kind']) {
+  const q = normalize(query);
+  const mal = myAnimeListId(query);
+  const matches = results.filter(r => {
+    if ((kind && r.kind !== kind) || (year != null && r.year !== year)) return false;
+    if (mal !== null) return r.malId === mal;
+    return q && [r.title, r.originalTitle, r.englishTitle].some(t => t && normalize(t) === q);
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function suggestSeedTitle(draft: SeedDraft, results: SeedTitle[], source: TitleSource = 'tmdb') {
+  draft.resultSource = source;
   draft.results = results.filter(r => r.kind === draft.kind);
-  const q = normalize(draft.query);
-  const matches = draft.results.filter(r => q && [r.title, r.originalTitle].some(t => t && normalize(t) === q)
-    && (draft.release.year == null || r.year === draft.release.year));
-  pickSeedTitle(draft, matches.length === 1 ? matches[0] : undefined);
+  pickSeedTitle(draft, matchReleaseTitle(draft.results, draft.query, draft.release.year, draft.kind));
 }
 
 export function needsReview(draft: SeedDraft) {

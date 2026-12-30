@@ -139,6 +139,7 @@ export const SETTINGS_KEYS = {
   ARTWORK_CREDITS_VISIBLE: 'artwork_credits_visible',
   ANILIST_POSTERS: 'anilist_posters',
   TVMAZE_POSTERS: 'tvmaze_posters',
+  TVMAZE_CREDIT: 'tvmaze_credit',
   TMDB_ADMIN_CREDENTIAL: 'tmdb_admin_credential',
   // A durable administrative stop. The worker reads this fresh between
   // releases so a pause never waits for the one-minute settings cache.
