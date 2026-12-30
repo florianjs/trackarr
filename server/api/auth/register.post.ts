@@ -23,6 +23,7 @@ import { verifyPoWSolution } from '../../utils/pow';
 import { getClientIP, protectEndpoint } from '../../utils/rateLimit';
 import { detectSharedIp, lockSharedIp, recordSharedIpPeers } from '../../utils/multiAccount';
 import { requireStaffNetwork, staffNetwork } from '../../utils/staffNetwork';
+import { getDefaultRoleId, lockRoleRules } from '../../utils/memberRoles';
 import { getLaunch, REGISTRATION_LOCK } from '../../utils/sitePlugins';
 
 /**
@@ -223,6 +224,9 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, message: 'Username already taken' });
     }
 
+    if (!isFirstUser) await lockRoleRules(tx);
+    const defaultRoleId = isFirstUser ? null : await getDefaultRoleId(tx);
+
     await tx.insert(users).values({
       id: userId,
       username: body.username,
@@ -232,6 +236,8 @@ export default defineEventHandler(async (event) => {
       reservedUntil: opens,
       isAdmin: isFirstUser,
       isModerator: false,
+      roleId: defaultRoleId,
+      defaultRoleId,
       lastIp: storedLastIp,
       uploaded: starterUpload,
       bonusPoints: isDemoMode() ? 5000 : 0,

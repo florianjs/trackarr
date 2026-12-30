@@ -25,6 +25,12 @@ Suppose you want to recognize contributors after five approved uploads totaling 
 
 Both conditions must be met. Trackarr counts the size of approved releases, separate from the bytes a member has seeded. Manual assignments stay in place when automatic rules run. For a one-off assignment, open the member under **Administration → Users** and select **Roles**.
 
+## Give new members a role
+
+Under **Administration → Roles**, choose a role in **Role for new members**. Every account created from then on gets it, with or without an invite. Existing members do not change, even if you choose another role later.
+
+Automatic rules can still promote these members. If they no longer meet any rule, they return to the role they got at sign-up. Deleting that role leaves them without a role and clears the setting.
+
 ## Appoint a staff member
 
 1. Confirm the username and agree on responsibilities. Use a moderator for [queue and report review](./moderation.md).
