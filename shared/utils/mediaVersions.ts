@@ -1,6 +1,8 @@
 export interface Release {
   id?: string;
   versionGroup?: string | null;
+  /** Set by hand: wins over the identifiers and the episode scope */
+  mergeGroup?: string | null;
   infoHash: string;
   name: string;
   imdbId: string | null;
@@ -40,9 +42,11 @@ export function matchRelease(a: Release, b: Release) {
 }
 
 type Identity = ReturnType<typeof releaseIdentity>;
+const sameMerge = (a: Release, b: Release) => !!a.mergeGroup && a.mergeGroup === b.mergeGroup;
 
 function compareReleases(a: Release, b: Release, left: Identity, right: Identity) {
   if (a.infoHash === b.infoHash) return;
+  if (sameMerge(a, b)) return 'exact';
   if (left.series !== right.series || (left.series && (!left.scope || left.scope !== right.scope))) return;
   const group = a.versionGroup ?? a.id;
   let shared = !!group && group === (b.versionGroup ?? b.id);
@@ -59,7 +63,9 @@ function compareReleases(a: Release, b: Release, left: Identity, right: Identity
 // candidate once and only compare releases in the same episode scope.
 export function countVersions(rows: Release[], candidates: Release[]) {
   const groups = new Map<string, { row: Release; identity: Identity }[]>();
+  const merged = new Map<string, number>();
   for (const row of candidates) {
+    if (row.mergeGroup) merged.set(row.mergeGroup, (merged.get(row.mergeGroup) ?? 0) + 1);
     const identity = releaseIdentity(row);
     if (identity.series && !identity.scope) continue;
     const key = identity.scope ?? '';
@@ -71,10 +77,11 @@ export function countVersions(rows: Release[], candidates: Release[]) {
   const counts = new Map<string, number>();
   for (const row of rows) {
     const left = releaseIdentity(row);
-    if (left.series && !left.scope) continue;
-    let count = 1;
-    for (const candidate of groups.get(left.scope ?? '') ?? []) {
-      if (compareReleases(row, candidate.row, left, candidate.identity) === 'exact') count++;
+    // Merged releases are counted apart: their scope may differ
+    let count = Math.max(1, merged.get(row.mergeGroup ?? '') ?? 0);
+    const sameScope = left.series && !left.scope ? [] : groups.get(left.scope ?? '') ?? [];
+    for (const candidate of sameScope) {
+      if (!sameMerge(row, candidate.row) && compareReleases(row, candidate.row, left, candidate.identity) === 'exact') count++;
     }
     if (count > 1) counts.set(row.infoHash, count);
   }

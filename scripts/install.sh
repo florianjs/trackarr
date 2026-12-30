@@ -6,7 +6,7 @@
 # install (secrets, data and monitoring pairing are kept).
 # Supports: Ubuntu 20.04+, Debian 11+, CentOS 8+, RHEL 8+, Amazon Linux 2
 #
-# Usage: sudo ./install.sh [--yes] | --uninstall | --help
+# Usage: sudo ./install.sh [--yes] | --uninstall | --intro | --help
 # =============================================================================
 
 set -Ee
@@ -123,6 +123,233 @@ confirm() {
     read -rp "  $question $hint " answer
     answer=${answer:-$default}
     [[ $answer =~ ^[Yy] ]]
+}
+
+# =============================================================================
+# INTRO
+# =============================================================================
+# The Kraken rises under a full moon, in plain ASCII, computed live with awk:
+# nothing is downloaded or installed for it.
+# Arguments: columns, rows, first and last frame.
+kraken_frames() {
+    LC_ALL=C awk -v W="$1" -v H="$2" -v first="$3" -v N="$4" '
+function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v }
+function ease(a, b, v) { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v) }
+function abs(v) { return v < 0 ? -v : v }
+function noise(x, y,   i, j, a, b) {
+  i = int(x); if (x < i) i--; j = int(y); if (y < j) j--
+  x -= i; y -= j; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y)
+  i = ((i % 64) + 64) % 64; j = ((j % 64) + 64) % 64
+  a = grain[i, j] * (1 - x) + grain[(i + 1) % 64, j] * x
+  b = grain[i, (j + 1) % 64] * (1 - x) + grain[(i + 1) % 64, (j + 1) % 64] * x
+  return a * (1 - y) + b * y
+}
+BEGIN {
+  srand(7)
+  for (i = 0; i < 64; i++) for (j = 0; j < 64; j++) grain[i, j] = rand()
+  T = 2 * H; big = W >= 90 && H >= 26
+  sea = 2 * int(H * .62); cx = W / 2 - .5
+  R = sea * .43; if (R > W * .17) R = W * .17
+  for (y = 0; y < sea; y++) for (x = 0; x < W; x++) if (rand() < .012) {
+    star[y * W + x] = .15 + .4 * rand(); twinkle[y * W + x] = rand() * 6
+  }
+  # Clouds and waves are drawn once, then scroll: far cheaper than fresh noise.
+  for (y = 0; y < sea; y++) for (x = 0; x < W + 30; x++)
+    sky[x, y] = clamp((noise(x * .045, y * .13 + 5) * .6 + noise(x * .12, y * .3) * .4 - .5) * 4)
+  for (y = sea; y < T; y++) {
+    d = (y - sea + 1) / (T - sea)
+    for (x = 0; x < W + 60; x++) { v = noise(x * (.22 - .1 * d), y * .9); wave[x, y] = v * v; spark[x, y] = noise(x * .5, y * 1.7) }
+    for (x = 0; x < W; x++) { v = (x - cx) / (R * (.45 + 1.1 * d)); shine[x, y] = exp(-v * v) * (1.05 - .5 * d) }
+  }
+  # Craters and seas of the moon, once, in moon coordinates.
+  for (y = -int(R) - 1; y <= R + 1; y++) for (x = -int(R) - 1; x <= R + 1; x++) {
+    d = sqrt(x * x + y * y) / R
+    v = noise(x / R * 2.6 + 20, y / R * 2.6 + 9) * .65 + noise(x / R * 6 + 3, y / R * 6 + 30) * .35
+    moon[x, y] = d > 1 ? 0 : (v > .5 ? .92 : .5 + (v - .3) * 2) - .18 * d * d
+  }
+  split("235 236 23 23 29 66 72 79 115 158", deep, " ")
+  split("236 238 59 65 108 151 194 230 231 231", pale, " ")
+  split("234 235 236 23 24 30 66 109 152 195", flesh, " ")
+  sky_ramp = " .:-=+*#%@"; sea_ramp = " .-~~==+*#"
+  if (big) {
+    n = 5
+    L[1] = " _____ ____      _    ____ _  __    _    ____  ____"
+    L[2] = "|_   _|  _ \\    / \\  / ___| |/ /   / \\  |  _ \\|  _ \\"
+    L[3] = "  | | | |_) |  / _ \\| |   | \047 /   / _ \\ | |_) | |_) |"
+    L[4] = "  | | |  _ <  / ___ \\ |___| . \\  / ___ \\|  _ <|  _ <"
+    L[5] = "  |_| |_| \\_\\/_/   \\_\\____|_|\\_\\/_/   \\_\\_| \\_\\_| \\_\\"
+    size = 53; mint = 33
+  } else { n = 1; L[1] = "T R A C K A R R"; size = 15; mint = 11 }
+  L[n + 1] = ""; tag = "Run a private tracker on your server."; L[n + 2] = tag; n += 2
+  row = int(sea / 2 + (H - sea / 2 - n) / 2 + .5)
+  for (f = first; f <= N; f++) draw(f / N, f)
+}
+# Follow the spine of a tentacle and stamp it, thick at the base, thin at the tip.
+# side: 1 curls to the right, -1 to the left.
+function tentacle(f, p, base, side, len, thick, rise, phase,   i, m, x, y, h, r, u, v, a, b, k, dx, dy, s, d, q, out) {
+  if (rise <= 0) return
+  m = 64; x = base; y = sea + 3 + (1 - rise) * len * .75; h = -1.75; gap = 0
+  for (i = 0; i <= m; i++) {
+    s = i / m; r = thick * (1 - s) ^ .75 + .55
+    h += (.004 + .05 * s + .3 * s ^ 4) * (.55 + .45 * rise) + .006 * sin(p * 13 + phase - s * 5)
+    dx = cos(h) * len / m; dy = sin(h) * len / m; x += side * dx; y += dy
+    d = sqrt(dx * dx + dy * dy)
+    for (b = -int(r + 1); b <= r + 1; b++) for (a = -int(r + 1); a <= r + 1; a++) {
+      u = int(x + 200) - 200 + a; v = int(y + 200) - 200 + b
+      if (u < 0 || u >= W || v < 0 || v >= sea) continue
+      out = ((u - x) * (u - x) + (v - y) * (v - y)) / (r * r)
+      if (out > 1) continue
+      k = v * W + u
+      if (stamp[k] == f && near[k] <= out) continue
+      stamp[k] = f; near[k] = out
+      # q: position across the arm, 1 on the inner side of the curl.
+      q = ((u - x) * -dy * side + (v - y) * dx) / d / r
+      skin[k] = q < -.3 ? .1 + (-q - .3) * .8 : r < 1.5 ? .3 : .045
+      if (flash > 0) skin[k] += flash * .3 * abs(q)
+    }
+    # Suckers line the inner side, one every other row or so.
+    if (r > 1.2 && (gap += d) > 2.6) {
+      gap = 0; u = int(x + dy * -side * r * .62 + 200.5) - 200; v = int((y + dx * r * .62) / 2 + 200) - 200
+      if (u >= 0 && u < W && v >= 0 && v < sea / 2) { k = v * W + u; cup[k] = f; cup_size[k] = r }
+    }
+  }
+}
+function head(x, y,   a, b, w) {  # The logo: a tall dome that widens into arms at the waterline.
+  a = abs(x - cx) / R; b = (y - top) / R
+  if (b < 0) return 0
+  if (b < .62) { w = .56 * sqrt(1 - (1 - b / .62) ^ 2) }
+  else if (b < 1) w = .56 - .1 * (b - .62) / .38
+  else w = .46 + (b - 1) * 1.1
+  if (a > w) return 0
+  # Eyes slant down towards the middle.
+  if (eyes > 0 && a > .1 && a < .4) {
+    w = .86 - (a - .1) * .55
+    if (b < w + .1 * eyes && b > w - .1 * eyes) return 2
+  }
+  return a > w - 1.3 / R ? 3 : 1
+}
+function light(k, x, y, p,   v, d, a, b, q, g) {
+  kind = 0
+  if (y >= sea) {
+    kind = 1
+    a = spark[x + s2, y]
+    v = .24 * wave[x + s1, y] + up * shine[x, y] * (a > .5 ? .95 : .3) + .1 * flash
+    # Foam where the arms and the head break the surface.
+    if (y < sea + 2) for (b = 1; b <= foams; b++) {
+      q = abs(x - foam[b]) / wide[b]; if (q < 1.4) v += (1.4 - q) * .6 * a * strength[b]
+    }
+    return v
+  }
+  if (stamp[k] == now) { kind = 2; return skin[k] }
+  if (rising > 0) {
+    q = head(x, y)
+    if (q == 2) { kind = 4; return 1 }
+    if (q == 3) { kind = 2; return .3 + .3 * flash }
+    if (q) { kind = 2; return .05 * noise(x * .6, y * .6) + .12 * flash }
+  }
+  a = x - cx; b = y - my; d = sqrt(a * a + b * b) - R
+  cloud = sky[x + s3, y]
+  if (d <= 0) { kind = 3; return moon[int(a + 200.5) - 200, int(b + 200.5) - 200] * (1 - .55 * cloud) }
+  v = (d < R ? .34 * exp(-d / (R * .2)) * up : 0) + cloud * (.1 * up + .42 * flash)
+  if (k in star) v += star[k] * (1 - cloud) * (.6 + .4 * sin(p * 40 + twinkle[k])) * ease(0, .1, p)
+  return v
+}
+function draw(p, f0, f,   x, y, u, l, v, c, s, o, last, line, blank, i, t, q, e, left, ku) {
+  f = f0 + 1; now = f; s1 = int(p * 40); s2 = 50 - int(p * 45); s3 = int(p * 25); up = ease(.02, .3, p); my = sea * .5 + (1 - up) * (R + sea * .52)
+  flash = p > .62 ? exp(-(p - .62) * 26) * (sin(p * 330) > -.4) : 0
+  rising = ease(.4, .6, p); top = my - R * .52 + (1 - rising) * (sea - my + R)
+  eyes = ease(.61, .65, p) * (abs(p - .93) < .012 ? .2 : 1)
+  e = ease(.16, .5, p); q = ease(.26, .58, p)
+  foams = 3
+  reach = sea * 1.5; foam[1] = W * .15; wide[1] = R * .45; strength[1] = e; foam[2] = W * .85; wide[2] = R * .45; strength[2] = q
+  foam[3] = cx; wide[3] = R * .8; strength[3] = rising
+  tentacle(f, p, W * .15, 1, reach, R * .3, e, 0)
+  tentacle(f, p, W * .85, -1, reach, R * .3, q, 1.2)
+  o = "\033[?2026h" (f0 ? "\033[" H "A" : "")
+  for (y = 0; y < H; y++) {
+    line = ""; blank = ""; last = -1; i = y - row + 1
+    t = i in L ? L[i] : ""; left = int((W - (i == n ? length(tag) : size)) / 2)
+    for (x = 0; x < W; x++) {
+      c = t != "" && x >= left ? substr(t, x - left + 1, 1) : ""
+      if (c != "" && c != " ") {
+        q = (p - .66 - .14 * (x - left) / length(t) - (i == n ? .08 : 0)) / .09
+        if (q <= 0) c = ""
+        else {
+          if (q < .7) c = substr("#%*+=/\\<>|01", int(rand() * 12) + 1, 1)
+          s = i == n ? (q < 1 ? 66 : 152) : x - left >= mint - 1 ? (q < 1 ? 72 : 122) : (q < 1 ? 245 : 231)
+        }
+      } else c = ""
+      if (c == "") {
+        u = light(y * 2 * W + x, x, y * 2, p); ku = kind
+        l = light((y * 2 + 1) * W + x, x, y * 2 + 1, p)
+        if (ku == 4) kind = 4
+        v = (u + l) / 2
+        if (y >= row - 1 && y < row + n) {  # Calm water behind the title.
+          q = abs(x - cx) - size / 2; q = 1 - ease(.62, .72, p) * (1 - clamp(q / 10)); v *= q
+        }
+        # No water between the words
+        if (t != "" && x >= left - 1 && x <= left + length(t) && p > .74 + .14 * (x - left) / length(t)) v = 0
+        if (v < .05 && cup[y * W + x] != f) { blank = blank " "; continue }
+        if (v > 1) v = 1
+        i2 = 1 + int(sqrt(v) * 9.99)
+        if (cup[y * W + x] == f) { c = cup_size[y * W + x] > 3 ? "O" : "o"; s = flash > .2 ? 231 : 152 }
+        else if (kind == 4) { c = u > .9 && l > .9 ? "@" : u > .9 ? "\"" : "="; s = 214 }
+        else {
+          if (kind == 1) { c = substr(sea_ramp, 2 + int(v * 8.99), 1); s = deep[i2] }
+          else {
+            if (u > l * 2.5 && v < .55) c = substr("`\047\"^", 1 + int(v * 5.5), 1)
+            else if (l > u * 2.5 && v < .55) c = substr(".,_", 1 + int(v * 4), 1)
+            else c = substr(sky_ramp, 2 + int(v * 8.99), 1)
+            s = kind == 3 || (kind == 0 && v > .2) ? pale[i2] : kind == 2 ? flesh[i2] : deep[i2]
+          }
+        }
+      }
+      if (s != last) { blank = blank "\033[38;5;" s "m"; last = s }
+      line = line blank c; blank = ""
+    }
+    o = o line "\033[0m\033[K\n"
+  }
+  printf "%s\033[?2026l\036", o; fflush()
+}
+' < /dev/null 2> /dev/null || true
+}
+
+show_cursor() { printf '\033[?2026l\033[0m\033[?25h'; }
+
+# About six seconds. Any key, or a slow machine or link, jumps to the last frame.
+# Returns 1 when the terminal cannot show it.
+intro() {
+    [[ -t 1 && -z "${NO_COLOR:-}" && -z "${CI:-}" && "${TERM:-dumb}" != dumb ]] || return 1
+    command -v awk > /dev/null || return 1
+    local size rows columns last=120 frame key tty='' skip='' limit=$((SECONDS + 10))
+    size=$(stty size < /dev/tty 2> /dev/null || true)
+    [[ $size =~ ^([0-9]{1,4})\ ([0-9]{1,4})$ ]] || return 1
+    rows=$((10#${BASH_REMATCH[1]} - 3)) columns=$((10#${BASH_REMATCH[2]} - 2))
+    [[ $rows -ge 19 && $columns -ge 70 ]] || return 1
+    if [[ $columns -gt 120 ]]; then columns=120; fi
+    if [[ $rows -gt $((columns * 3 / 10)) ]]; then rows=$((columns * 3 / 10)); fi
+    # Bash 4 or later is required for fractional read timeouts
+    if [[ ${BASH_VERSINFO[0]} -ge 4 ]]; then tty=1; fi
+
+    trap 'show_cursor; exit 130' INT
+    trap 'show_cursor; exit 143' TERM
+    printf '\n\033[?25l'
+    while IFS= read -r -d $'\036' frame; do
+        printf '%s' "$frame"
+        if [[ -z $tty ]]; then
+            sleep 0.04
+        elif IFS= read -rsn1 -t 0.04 key < /dev/tty; then
+            skip=1
+        fi
+        if [[ -n $skip || $SECONDS -ge $limit ]]; then
+            # Drop the rest of an escape sequence: it must not answer a question
+            while [[ -n $tty ]] && IFS= read -rsn1 -t 0.01 key < /dev/tty; do :; done
+            kraken_frames "$columns" "$rows" "$last" "$last" | tr -d '\036'
+            break
+        fi
+    done < <(kraken_frames "$columns" "$rows" 0 "$last")
+    show_cursor
+    trap - INT TERM
 }
 
 # =============================================================================
@@ -1445,6 +1672,8 @@ print_summary() {
 # MAIN INSTALLATION FLOW
 # =============================================================================
 main() {
+    # Only for someone watching, and never before a sure refusal
+    if [[ $ASSUME_YES != true && $EUID -eq 0 ]]; then intro || true; fi
     echo ""
     echo -e "  ${GREEN}${BOLD}Trackarr${NC} ${DIM}· server installation${NC}"
 
@@ -1540,6 +1769,7 @@ Options:
   -y, --yes         No questions: values come from the environment
                     (DOMAIN and ACME_EMAIL are required)
   -u, --uninstall   Remove Trackarr and its data
+      --intro       Play the opening animation only, install nothing
   -h, --help        Show this help
 
 Environment variables:
@@ -1567,7 +1797,7 @@ Environment variables:
   BRANCH              Git branch or tag to install (default: the latest
                       release; main is the development version)
   LOG_FILE            Detailed log (default: /var/log/trackarr-install.log)
-  NO_COLOR            Disable colors
+  NO_COLOR            Disable colors and the opening animation
 
 Running it again updates the install and keeps its secrets, data,
 monitoring pairing and paid registration settings. Docs: ${DOCS_URL}
@@ -1583,6 +1813,9 @@ EOF
 case "${1:-}" in
     --uninstall|-u)
         uninstall
+        ;;
+    --intro)
+        intro || log_info "The animation needs a color terminal of at least 72 columns by 22 rows"
         ;;
     --help|-h)
         usage

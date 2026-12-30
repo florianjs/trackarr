@@ -20,6 +20,19 @@ An administrator can move a torrent to another member, for example when an uploa
 
 The admin log records both members.
 
+## Merge releases
+
+Trackarr already links releases that share an IMDb, TMDB or TVDB identifier. Merge them by hand when it missed some, or to keep one line per title in the torrent list.
+
+1. In **Torrents**, tick at least two published releases.
+2. Choose the title shown for the group, then select **Merge**.
+
+The list shows one line with the number of versions. Its page lists the others under **Available versions**. A search or a filter that only matches another version shows that version instead. Each release keeps its own page, description, peers and download, and RSS and Torznab still list them all.
+
+To undo, tick the line and select **Split**. Deleting it only deletes the release shown.
+
+Admins can allow this to other members with **Can merge torrents** on their [role](./roles.md).
+
 ## Handle a report
 
 Open **Moderation → Reports** and filter for pending reports. Read the original content in context. Keep the reporter's details private.

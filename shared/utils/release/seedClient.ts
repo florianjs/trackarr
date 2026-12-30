@@ -1,3 +1,4 @@
+import type { TitleSource } from '../animation';
 import { suggestSeedTitle, type SeedDraft, type SeedTitle } from './seedDraft';
 import { findSeedMatch, prepareSeed, type SeedMatch, type SeedMode, type SeedPreview } from './crossSeed';
 
@@ -142,19 +143,28 @@ export class SeedClient {
   }
 
   // Explicit opt-in only. A season pack often has many episodes of one show.
-  async enrich(draft: SeedDraft, signal: AbortSignal) {
-    if (!draft.kind || !draft.query.trim()) return;
-    const query = new URLSearchParams({ q: draft.query.trim(), language: draft.lang }).toString();
-    let results = this.searches.get(query);
+  async enrich(draft: SeedDraft, signal: AbortSignal, source: TitleSource = 'tmdb') {
+    const q = draft.query.trim();
+    if (!draft.kind || !q) return;
+    if (source !== 'tmdb' && (this.rest || this.key)) throw new Error('Animation searches require a browser session');
+    const query = new URLSearchParams({ q, language: draft.lang }).toString();
+    const cacheKey = source + '/' + query;
+    let results = this.searches.get(cacheKey);
     if (!results) {
-      await waitUntil(this.lastSearch + 700, signal);
+      // The session-only animation endpoint allows 30 searches per minute.
+      await waitUntil(this.lastSearch + (source === 'tmdb' ? 700 : 2100), signal);
       this.lastSearch = Date.now();
-      const response = await this.request((this.rest ? '/api/v1/import/tmdb/search?' : '/api/tmdb/search?') + query, {}, signal);
+      const response = source === 'tmdb'
+        ? await this.request((this.rest ? '/api/v1/import/tmdb/search?' : '/api/tmdb/search?') + query, {}, signal)
+        : await this.request('/api/animation/search', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source, q }),
+          }, signal);
       results = await this.json<SeedTitle[]>(response);
       if (this.searches.size >= 1000) this.searches.clear();
-      this.searches.set(query, results);
+      this.searches.set(cacheKey, results);
     }
-    suggestSeedTitle(draft, results);
+    suggestSeedTitle(draft, results, source);
   }
 
   async publish(row: SeedRow, categoryId: string, tags: string[], signal: AbortSignal, waiting: (seconds: number) => void) {
@@ -183,7 +193,9 @@ export class SeedClient {
       if (draft) {
         body.append('name', draft.name.trim());
         body.append('description', draft.description);
-        if (draft.title) {
+        if (draft.title && draft.resultSource && draft.resultSource !== 'tmdb') {
+          if (draft.poster) body.append('animationPoster', draft.resultSource + ':' + draft.title.id);
+        } else if (draft.title) {
           body.append('tmdbId', String(draft.title.id));
           if (draft.poster) body.append('tmdbPosterKind', draft.title.kind);
         }

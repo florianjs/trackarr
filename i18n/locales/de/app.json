@@ -283,10 +283,15 @@
       "moveTo": "Verschieben nach…",
       "applyCategory": "Verschieben",
       "clearSelection": "Auswahl aufheben",
+      "merge": "Zusammenführen",
+      "mergeTitle": "Angezeigter Titel der Gruppe",
+      "unmerge": "Trennen",
       "bulkDone": {
         "approve": "Freigegebene Torrents: {count}",
         "delete": "Gelöschte Torrents: {count}",
-        "category": "Verschobene Torrents: {count}"
+        "category": "Verschobene Torrents: {count}",
+        "merge": "Torrents zusammengeführt: {count}",
+        "unmerge": "Torrents getrennt: {count}"
       },
       "bulkFailed": "Sammelaktion fehlgeschlagen",
       "confirmBulkDelete": "Die {count} ausgewählten Torrents löschen? Nicht umkehrbar.",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "Rollenname...",
       "color": "Farbe",
       "skipModeration": "Moderation überspringen",
+      "canMerge": "Darf Torrents zusammenführen",
       "canBypass": "Kann Moderation umgehen",
       "requiresModeration": "Erfordert Moderation",
       "skipMod": "Ohne Mod",
@@ -1433,6 +1439,10 @@
     "invalid": "Diese externe Adresse ist nicht verfügbar oder ungültig."
   },
   "poster": {
+    "searchProvider": "Bei {source} suchen",
+    "providerPrivacy": "Der Server sendet deine Suche und die gewählte ID an {source}. Er speichert das Poster lokal.",
+    "malHint": "Titel, MyAnimeList-Link oder ID wie mal:1 eingeben.",
+    "providerFailed": "Die Suche bei {source} ist fehlgeschlagen.",
     "bannerHint": "PNG, JPEG, WebP · 10 MB · 3:1",
     "artHint": "PNG, JPEG, WebP · 10 MB · 2:3 / 3:1",
     "label": "Poster",
@@ -1471,6 +1481,13 @@
     "refreshUnavailable": "Die externe Vorschau ist nicht verfügbar."
   },
   "enrichment": {
+    "animation": {
+      "caution": "Achtung! Die Titel- und Postersuche nutzt Drittanbieter.",
+      "disclosure": "Bei der Suche sieht der gewählte Dienst die Suchanfrage und die IP-Adresse deines Servers. Beim Speichern erhält der Dienst die gewählte ID und sein Bilderhost sieht die Server-IP. So können Titel aus deinem Katalog bekannt werden. Automatische Scans nutzen diese beiden Dienste nicht.",
+      "anilist": "Anime auf AniList per Titel oder MyAnimeList-ID suchen. Kein API-Schlüssel erforderlich.",
+      "tvmaze": "Zeichentrickserien auf TVmaze per Titel suchen. Kein API-Schlüssel erforderlich.",
+      "confirm": "Dürfen Mitglieder Suchanfragen und gewählte IDs von der IP-Adresse dieses Servers an {sources} senden?"
+    },
     "nav": {
       "label": "Integrationen",
       "description": "Externe Dienste und Einstellungen für Release-Bilder"

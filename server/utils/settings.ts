@@ -137,6 +137,9 @@ export const SETTINGS_KEYS = {
   ARTWORK_ENRICHMENT_BANNERS: 'artwork_enrichment_banners',
   ARTWORK_ENRICHMENT_RATE_LIMIT: 'artwork_enrichment_rate_limit',
   ARTWORK_CREDITS_VISIBLE: 'artwork_credits_visible',
+  ANILIST_POSTERS: 'anilist_posters',
+  TVMAZE_POSTERS: 'tvmaze_posters',
+  TVMAZE_CREDIT: 'tvmaze_credit',
   TMDB_ADMIN_CREDENTIAL: 'tmdb_admin_credential',
   // A durable administrative stop. The worker reads this fresh between
   // releases so a pause never waits for the one-minute settings cache.
@@ -841,6 +844,8 @@ export async function updateAppearance(
 // ============================================================================
 
 export interface ArtworkEnrichmentSettings {
+  anilist: boolean;
+  tvmaze: boolean;
   posters: boolean;
   banners: boolean;
   rateLimit: number;
@@ -854,9 +859,12 @@ export interface ArtworkEnrichmentSettings {
 export async function getArtworkEnrichmentSettings(executor: SettingsExecutor = db): Promise<ArtworkEnrichmentSettings> {
   const { ARTWORK_ENRICHMENT_POSTERS, ARTWORK_ENRICHMENT_BANNERS, ARTWORK_ENRICHMENT_RATE_LIMIT, ARTWORK_CREDITS_VISIBLE } = SETTINGS_KEYS;
   const values = await getSettingsFresh([
+    SETTINGS_KEYS.ANILIST_POSTERS, SETTINGS_KEYS.TVMAZE_POSTERS,
     ARTWORK_ENRICHMENT_POSTERS, ARTWORK_ENRICHMENT_BANNERS, ARTWORK_ENRICHMENT_RATE_LIMIT, ARTWORK_CREDITS_VISIBLE,
   ], executor);
   return {
+    anilist: values.get(SETTINGS_KEYS.ANILIST_POSTERS) === 'true',
+    tvmaze: values.get(SETTINGS_KEYS.TVMAZE_POSTERS) === 'true',
     posters: values.get(ARTWORK_ENRICHMENT_POSTERS) === 'true',
     banners: values.get(ARTWORK_ENRICHMENT_BANNERS) === 'true',
     rateLimit: clampArtworkBatchLimit(Number(values.get(ARTWORK_ENRICHMENT_RATE_LIMIT) ?? null)),

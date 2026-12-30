@@ -1,5 +1,7 @@
 {
   "seed": {
+    "animation": "Invia i titoli selezionati a {source} per identificarli e ottenere trame e locandine. Controlla i risultati ambigui prima di pubblicare.",
+    "titleLookup": "La ricerca invia il titolo al servizio scelto. Una corrispondenza univoca completa il titolo e suggerisce una locandina.",
     "migrate": "Il mio vecchio tracker è scomparso",
     "migrateHint": "Accertati di poterti fidare di questo sito. Si usa solo il tuo account locale. Il vecchio ratio non viene trasferito.",
     "migrateSteps": "Ferma i torrent. Se l’hash coincide, sostituisci solo l’URL di annuncio. Se è diverso ma compatibile, aggiungi il torrent fermo nella stessa cartella. Forza la verifica e attendi il 100% prima di condividere.",

@@ -2,10 +2,10 @@
   <div class="space-y-2" :class="{ artwork: studio }">
     <label class="text-xs font-medium text-text-muted ms-1">{{ t(banner ? 'appearance.home.banner' : 'poster.label') }} ({{ t('common.optional') }})</label>
     <div class="flex gap-3">
-      <!-- Preview: local file or the stored poster, never a TMDB URL -->
+      <!-- Preview: local file or the stored poster, never a provider URL -->
       <div v-if="!studio" :class="banner ? 'w-32 aspect-[5/2] self-start' : 'w-20 aspect-[2/3]'" class="shrink-0 rounded-md border border-border bg-bg-tertiary overflow-hidden flex items-center justify-center">
         <img v-if="previewUrl" :src="previewUrl" alt="" class="w-full h-full object-cover" />
-        <Icon v-else-if="model.kind === 'tmdb'" name="ph:film-strip" class="text-2xl text-text-muted" aria-hidden="true" />
+        <Icon v-else-if="model.kind === 'tmdb' || model.kind === 'anilist' || model.kind === 'tvmaze'" name="ph:film-strip" class="text-2xl text-text-muted" aria-hidden="true" />
         <Icon v-else name="ph:image" class="text-2xl text-text-muted" aria-hidden="true" />
       </div>
 
@@ -27,14 +27,15 @@
             {{ t('poster.fromIds') }}
           </button>
           <button
-            v-if="tmdbEnabled"
+            v-for="source in sources"
+            :key="source"
             type="button"
             class="btn btn-secondary !py-1.5 !px-3 text-xs"
-            :aria-expanded="searchOpen"
-            @click="searchOpen = !searchOpen"
+            :aria-expanded="activeSource === source"
+            @click="selectSource(source)"
           >
             <Icon name="ph:magnifying-glass" aria-hidden="true" />
-            {{ t('poster.search') }}
+            {{ searchLabel(source) }}
           </button>
           <button
             v-if="model.kind !== 'keep' || current"
@@ -49,20 +50,26 @@
       </div>
     </div>
 
-    <div v-if="searchOpen" class="rounded-md border border-border p-3 space-y-2">
-      <form class="flex gap-2" @submit.prevent="search">
+    <div v-if="activeSource" class="rounded-md border border-border p-3 space-y-2">
+      <p v-if="activeSource !== 'tmdb'" class="text-xs text-text-secondary">
+        {{ t('poster.providerPrivacy', { source: animationNames[activeSource] }) }}
+        <a v-if="activeSource === 'tvmaze'" href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer" class="underline">TVmaze (CC BY-SA)</a>
+      </p>
+      <p v-if="activeSource === 'anilist'" class="text-xs text-text-muted">{{ t('poster.malHint') }}</p>
+      <div class="flex gap-2">
         <input
           v-model="query"
           type="search"
           maxlength="200"
-          class="input flex-1 !py-1.5 text-xs"
+          class="input min-w-0 flex-1 !py-1.5 text-xs"
+          @keydown.enter.prevent.stop="search"
           :placeholder="t('poster.searchPlaceholder')"
-          :aria-label="t('poster.search')"
+          :aria-label="searchLabel(activeSource)"
         />
-        <button type="submit" class="btn btn-primary !py-1.5 !px-3 text-xs" :disabled="searching || !query.trim()">
+        <button type="button" @click="search" class="btn btn-primary !py-1.5 !px-3 text-xs" :disabled="searching || !query.trim()">
           {{ t('poster.searchButton') }}
         </button>
-      </form>
+      </div>
       <p v-if="searchError" class="text-xs text-error">{{ searchError }}</p>
       <p v-else-if="results && !results.length" class="text-xs text-text-muted">{{ t('poster.noResults') }}</p>
       <ul v-if="results?.length" class="max-h-56 overflow-y-auto divide-y divide-border">
@@ -76,27 +83,20 @@
             <span class="font-medium text-text-primary">{{ r.title }}</span>
             <span v-if="r.year" class="text-text-muted"> ({{ r.year }})</span>
             <span class="text-text-muted"> · {{ r.kind === 'movie' ? t('poster.movie') : t('poster.tv') }}</span>
+            <span v-if="r.malId" class="text-text-muted"> · MAL #{{ r.malId }}</span>
             <span v-if="r.originalTitle" class="block text-text-muted truncate">{{ r.originalTitle }}</span>
-            <span v-if="!r.hasPoster" class="block text-text-muted">{{ t('poster.noPoster') }}</span>
+            <span v-if="!r.hasPoster" class="block text-text-muted">{{ t(activeSource === 'tmdb' ? 'poster.noPoster' : 'poster.none') }}</span>
           </button>
         </li>
       </ul>
-      <p class="text-[11px] text-text-muted">{{ t('poster.privacy') }}</p>
+      <p v-if="activeSource === 'tmdb'" class="text-[11px] text-text-muted">{{ t('poster.privacy') }}</p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { POSTER_ACCEPT, POSTER_MAX_BYTES, type PosterChoice } from '~/utils/posterChoice';
-
-interface SearchResult {
-  id: number;
-  kind: 'movie' | 'tv';
-  title: string;
-  originalTitle: string | null;
-  year: number | null;
-  hasPoster: boolean;
-}
+import { animationNames, type TitleSource as Source, type PosterSearchResult } from '~~/shared/utils/animation';
 
 const props = defineProps<{
   /** Stored poster (edit form) */
@@ -110,8 +110,13 @@ const emit = defineEmits<{ pickTmdb: [id: number] }>();
 const model = defineModel<PosterChoice>({ required: true });
 
 const { t, locale, localeProperties } = useI18n();
-const { data: tmdb } = useFetch<{ enabled: boolean }>('/api/tmdb/status', { server: false });
-const tmdbEnabled = computed(() => !props.banner && tmdb.value?.enabled === true);
+const { sources: available } = useTitleSources();
+const sources = computed(() => props.banner ? [] : available.value);
+const tmdbEnabled = computed(() => sources.value.includes('tmdb'));
+
+function searchLabel(source: Source) {
+  return source === 'tmdb' ? t('poster.search') : t('poster.searchProvider', { source: animationNames[source] });
+}
 
 const fileUrl = ref<string | null>(null);
 const fileError = ref<string | null>(null);
@@ -137,6 +142,9 @@ const status = computed(() => {
   switch (model.value.kind) {
     case 'file':
       return model.value.file.name;
+    case 'anilist':
+    case 'tvmaze':
+      return animationNames[model.value.kind] + ' · ' + model.value.label;
     case 'tmdb':
       return model.value.label ? t('poster.fromTmdbTitle', { title: model.value.label }) : t('poster.fromTmdbIds');
     case 'remove':
@@ -171,36 +179,57 @@ function reset() {
   model.value = model.value.kind === 'keep' && props.current ? { kind: 'remove' } : { kind: 'keep' };
 }
 
-const searchOpen = ref(false);
+const activeSource = ref<Source | null>(null);
 const query = ref('');
 const searching = ref(false);
 const searchError = ref<string | null>(null);
-const results = ref<SearchResult[] | null>(null);
+const results = ref<PosterSearchResult[] | null>(null);
+let searchId = 0;
+
+function selectSource(source: Source) {
+  searchId++;
+  activeSource.value = activeSource.value === source ? null : source;
+  query.value = '';
+  results.value = null;
+  searchError.value = null;
+  searching.value = false;
+}
 
 async function search() {
+  const source = activeSource.value;
+  const q = query.value.trim();
+  if (!source || !q || searching.value) return;
+  const current = ++searchId;
   searching.value = true;
   searchError.value = null;
+  results.value = null;
   try {
     const language = (localeProperties.value.language as string | undefined) ?? locale.value;
-    results.value = await $fetch<SearchResult[]>('/api/tmdb/search', {
-      query: { q: query.value.trim(), language: /^[a-z]{2}(-[A-Z]{2})?$/.test(language) ? language : 'en-US' },
-    });
+    const matches = source === 'tmdb'
+      ? await $fetch<PosterSearchResult[]>('/api/tmdb/search', {
+          query: { q, language: /^[a-z]{2}(-[A-Z]{2})?$/.test(language) ? language : 'en-US' },
+        })
+      : await $fetch<PosterSearchResult[]>('/api/animation/search', { method: 'POST', body: { source, q } });
+    if (current === searchId) results.value = matches;
   } catch {
-    searchError.value = t('poster.searchFailed');
-    results.value = null;
+    if (current === searchId) searchError.value = source === 'tmdb'
+      ? t('poster.searchFailed')
+      : t('poster.providerFailed', { source: animationNames[source] });
   } finally {
-    searching.value = false;
+    if (current === searchId) searching.value = false;
   }
 }
 
-function pick(r: SearchResult) {
-  model.value = {
-    kind: 'tmdb',
-    tmdbId: r.id,
-    mediaKind: r.kind,
-    label: r.year ? `${r.title} (${r.year})` : r.title,
-  };
-  emit('pickTmdb', r.id);
-  searchOpen.value = false;
+function pick(r: PosterSearchResult) {
+  const source = activeSource.value;
+  if (!source) return;
+  const label = r.year ? `${r.title} (${r.year})` : r.title;
+  if (source === 'tmdb') {
+    model.value = { kind: 'tmdb', tmdbId: r.id, mediaKind: r.kind, label };
+    emit('pickTmdb', r.id);
+  } else {
+    model.value = { kind: source, providerId: r.id, label };
+  }
+  selectSource(source);
 }
 </script>

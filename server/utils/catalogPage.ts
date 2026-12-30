@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '../db';
 
 const { torrents: t } = schema;
@@ -14,8 +14,21 @@ const fields = {
   },
 } as const;
 
+/**
+ * One row per merged group (#405) among the rows that match: the main release
+ * when it matches, else the newest that does. A search for "2160p" must still
+ * find a group whose main release is in 1080p. Combine it with the same filter.
+ */
+export function mergedOnce(where: SQL | undefined) {
+  return or(isNull(t.mergeGroup), eq(t.isApproved, false), inArray(t.id,
+    db.selectDistinctOn([t.mergeGroup], { id: t.id }).from(t)
+      .where(and(where, eq(t.isApproved, true), isNotNull(t.mergeGroup)))
+      .orderBy(t.mergeGroup, desc(sql`${t.id} = ${t.mergeGroup}`), desc(t.createdAt), asc(t.id))));
+}
+
 // Reuse the query plan, never the member's rows.
-const forMember = and(eq(t.isActive, true), or(eq(t.isApproved, true), eq(t.uploaderId, sql.placeholder('member'))));
+const visible = and(eq(t.isActive, true), or(eq(t.isApproved, true), eq(t.uploaderId, sql.placeholder('member'))));
+const forMember = and(visible, mergedOnce(eq(t.isActive, true)));
 const newestFirst = [desc(t.createdAt), asc(t.id)];
 const newest = db.query.torrents.findMany({
   ...fields, where: forMember, orderBy: newestFirst,

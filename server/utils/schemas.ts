@@ -256,6 +256,7 @@ export const adminRoleSchema = z.object({
   canComment: z.boolean().optional(),
   canCreateBounties: z.boolean().optional(),
   canWatch: z.boolean().optional(),
+  canMergeTorrents: z.boolean().optional(),
   minUploads: z.number().int().min(0).max(1000000).optional(),
   minGib: z.number().int().min(0).max(1000000).optional(),
   priority: z.number().int().min(0).max(1000000).optional(),

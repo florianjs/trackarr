@@ -6,6 +6,8 @@ import { getArtworkEnrichmentSettings, setSettings, SETTINGS_KEYS } from '../../
 import { encodeAdminTmdbCredential, tmdbCredential } from '../../../utils/artworkProviderKey';
 
 const schema = z.object({
+  anilist: z.boolean().optional(),
+  tvmaze: z.boolean().optional(),
   posters: z.boolean().optional(),
   banners: z.boolean().optional(),
   rateLimit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
@@ -17,6 +19,10 @@ export default defineEventHandler(async event => {
   const session = await requireAdminSession(event);
   const body = await validateBody(event, schema);
   const updates: Record<string, string> = {};
+  if (body.anilist !== undefined) updates[SETTINGS_KEYS.ANILIST_POSTERS] = String(body.anilist);
+  if (body.tvmaze !== undefined) updates[SETTINGS_KEYS.TVMAZE_POSTERS] = String(body.tvmaze);
+  // Local posters and descriptions can outlive the search integration.
+  if (body.tvmaze) updates[SETTINGS_KEYS.TVMAZE_CREDIT] = 'true';
   if (body.posters !== undefined) updates[SETTINGS_KEYS.ARTWORK_ENRICHMENT_POSTERS] = String(body.posters);
   if (body.banners !== undefined) updates[SETTINGS_KEYS.ARTWORK_ENRICHMENT_BANNERS] = String(body.banners);
   if (body.rateLimit !== undefined) updates[SETTINGS_KEYS.ARTWORK_ENRICHMENT_RATE_LIMIT] = String(body.rateLimit);

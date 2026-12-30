@@ -34,10 +34,13 @@ export function stripVideoExtension(name: string): string {
 
 export function parseReleaseName(input: string): ReleaseName {
   const name = stripVideoExtension(input.split('/').pop() ?? input).trim();
-  const spaced = name.replace(/[._]+/g, ' ');
+  // Fansub releases often have an absolute episode number and a leading group.
+  const fansub = name.match(/^\[([^\]]+)\]\s*(.+)$/);
+  const spaced = (fansub?.[2] ?? name).replace(/[._]+/g, ' ');
+  const absolute = spaced.match(/\s+-\s+((?!(?:19|20)\d\d\b)\d{1,4})(?:v\d+)?(?=\s*(?:$|\[|\()|\s+\d{3,4}p\b)/i);
 
   const groupMatch = name.match(/-([A-Za-z0-9]+)(?:\[[^\]]*\])?$/);
-  const group = groupMatch && !/^\d+p$/i.test(groupMatch[1]!) ? groupMatch[1]! : null;
+  const group = fansub?.[1] ?? (groupMatch && !/^\d+p$/i.test(groupMatch[1]!) ? groupMatch[1]! : null);
 
   const se = spaced.match(/\bS(\d{1,2})(?:E(\d{1,3}))?\b/i);
   const year = spaced.match(/\b(19[2-9]\d|20\d\d)\b/);
@@ -45,7 +48,7 @@ export function parseReleaseName(input: string): ReleaseName {
   const source = SOURCES.find(([re]) => re.test(spaced))?.[1] ?? null;
 
   // The title ends where the first technical token starts
-  const markers = [se?.index, year?.index, resolution?.index].filter(
+  const markers = [se?.index, absolute?.index, year?.index, resolution?.index].filter(
     (i): i is number => typeof i === 'number' && i > 0
   );
   const cut = markers.length ? Math.min(...markers) : spaced.length;
@@ -55,7 +58,7 @@ export function parseReleaseName(input: string): ReleaseName {
     title,
     year: year ? Number(year[1]) : null,
     season: se ? Number(se[1]) : null,
-    episode: se?.[2] ? Number(se[2]) : null,
+    episode: se?.[2] ? Number(se[2]) : absolute ? Number(absolute[1]) : null,
     resolution: resolution ? `${resolution[1]}p` : null,
     source,
     group,

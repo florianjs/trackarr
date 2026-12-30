@@ -103,6 +103,92 @@ bash "$report"
 
 ---
 
+## Update and Settings Issues
+
+### The Version Does Not Change After an Update
+
+**Symptoms:** The installer ends without an error, but the site still shows the old version.
+
+**Cause:** Git refused to update the checkout, usually because files were edited by hand. The installer then rebuilt the old code ([#225](https://github.com/florianjs/trackarr/issues/225)).
+
+**Solutions:**
+
+1. Compare the version of the files with the one that runs, and list the edited files:
+
+   ```bash
+   cd /opt/trackarr
+   git status --short
+   grep -m1 '"version"' package.json
+   sudo docker exec trackarr-app node -p "require('/app/package.json').version"
+   ```
+
+2. Put your edits aside. They stay in the stash, nothing is lost:
+
+   ```bash
+   git stash
+   ```
+
+3. Run the [update commands](./getting-started#updating) again. They stop before the installer if Git fails.
+
+4. To get your edits back, run `git stash pop`. They will block the next update again if it changes the same files.
+
+---
+
+### A Change in `.env` Has No Effect
+
+**Symptoms:** You added a setting, such as `TELEGRAM_BOT_TOKEN`, and restarted, but the option stays disabled in the admin panel ([#358](https://github.com/florianjs/trackarr/issues/358)).
+
+**Cause:** `docker compose restart` keeps the old environment. The container must be recreated.
+
+**Solution:**
+
+```bash
+cd /opt/trackarr
+docker compose -f docker-compose.prod.yml up -d
+```
+
+The [local production](/guide/local-production) install reads `.env.local-prod`, not `.env`:
+
+```bash
+docker compose -f docker-compose.local.yml --env-file .env.local-prod up -d
+```
+
+To change a database password, follow [these steps](#changing-a-database-password) instead.
+
+---
+
+### "Required Variable Is Missing a Value" {#missing-env-values}
+
+**Symptoms:** Every Docker Compose command, or `backup.sh`, stops with a message like this one:
+
+```
+required variable REDIS_PASSWORD is missing a value: REDIS_PASSWORD is required
+```
+
+**Cause:** The `.env` in this folder has empty secrets. Either the site runs from another folder or stack, or `.env` was replaced by a copy of `.env.example`.
+
+::: danger Do not invent new values
+While the site still runs, its containers hold the real secrets. Until `.env` is repaired, do not run `docker compose down`, remove a container, run `install.sh` or update. New passwords would not open your existing database.
+:::
+
+**Solutions:**
+
+1. See which files the site was started with:
+
+   ```bash
+   sudo docker compose ls
+   ```
+
+2. **Another folder is listed:** run your commands from that folder.
+
+3. **`docker-compose.local.yml` is listed:** you have the local production install. Use its [own commands](/guide/local-production).
+
+4. **`docker-compose.prod.yml` of this same folder is listed:** the content of `.env` was lost. Restore it from your private copy if you have one. Otherwise, the secrets can be read back from the running containers: [this answer](https://github.com/florianjs/trackarr/issues/358#issuecomment-8155248790) gives a script that does it. It dates from December 2026, so check the result against `.env.example` for newer settings.
+
+Then keep a copy of `.env` off the server: database backups do not replace it.
+
+---
+
 ## Runtime Issues
 
 ### Application Won't Start
@@ -257,6 +343,40 @@ Re-running `scripts/install.sh` does not change database passwords: it keeps the
 
 ---
 
+## Backup Issues
+
+### The Backup Script Fails
+
+**Solutions:**
+
+1. `has no value for: ...` or `required variable ... is missing a value`: see [missing values in `.env`](#missing-env-values).
+
+2. Local production install: add `--local` (v2.8.0 or later).
+
+   ```bash
+   sudo ./scripts/backup.sh --local
+   ```
+
+3. `The database container is not running` while the site works: before v2.4.0 the script gave this message for any Docker error ([#249](https://github.com/florianjs/trackarr/issues/249)). See the real one with:
+
+   ```bash
+   sudo docker compose -f docker-compose.prod.yml ps
+   ```
+
+---
+
+### The Uploads Archive Is Almost Empty
+
+This is normal ([#382](https://github.com/florianjs/trackarr/issues/382)). Images and `.torrent` files are stored in the database, so they are in the database backup. The uploads archive only holds older files left on disk, and most sites have none.
+
+To check that a backup is usable, without touching the live site:
+
+```bash
+sudo ./scripts/restore.sh --verify BACKUP_FILE
+```
+
+---
+
 ## Tracker Issues
 
 ### Torrents Show 0 Seeders/Leechers
@@ -324,6 +444,50 @@ Re-running `scripts/install.sh` does not change database passwords: it keeps the
    ```
 
    `Restarting (0)` with empty logs is the v1.6.1 image bug ([#162](https://github.com/florianjs/trackarr/issues/162)): update to v1.6.2 or later. After any other update, you can [roll back](/guide/rollback).
+
+---
+
+### "Torrent Not Found or Inactive"
+
+**Symptoms:** The torrent client shows this message as the tracker error.
+
+**Causes:**
+
+- You seed your original `.torrent`. Trackarr adds the private flag to files that do not have it, which changes the info hash, so the tracker does not know the original ([#49](https://github.com/florianjs/trackarr/issues/49)).
+- The torrent waits for moderation: until then only its uploader and the staff can announce it.
+- The torrent was removed or disabled.
+
+**Solution:** remove the torrent from your client, download the `.torrent` from its page on the site, and add that file with the same data folder. The client checks the data and starts seeding.
+
+---
+
+### Torrents Point to `localhost`
+
+**Symptoms:** The announce URL in the site or in downloaded `.torrent` files is `http://localhost:8080/announce`.
+
+**Cause:** `TRACKER_HTTP_URL` is missing from `.env`, so the default is used. Versions before v0.6.0 also ignored it ([#49](https://github.com/florianjs/trackarr/issues/49)).
+
+**Solution:**
+
+1. Set your announce domain in `.env`:
+
+   ```bash
+   TRACKER_HTTP_URL=https://announce.your-domain.com/announce
+   ```
+
+2. Recreate the app. No rebuild is needed:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d app
+   ```
+
+3. Download the `.torrent` files again: those already in a client keep the old address.
+
+---
+
+### Prowlarr Cannot Connect
+
+Use the **Generic Torznab** indexer with the URL `https://your-domain.com/api/torznab`, the API path `/api`, and the API key from the **Integrations** page. That page also has a **Test connection** button. See [Torznab](/integrations/torznab#troubleshooting) for the other errors.
 
 ---
 
@@ -415,7 +579,9 @@ Then log in with your Beszel account only. `MONITORING_USER` and `MONITORING_PAS
 
 ---
 
-### Forgot the Monitoring Password
+### Monitoring Login Refused or Password Forgotten {#forgot-the-monitoring-password}
+
+Monitoring has its own Beszel account: your Trackarr admin account does not work there. The first login is `BESZEL_ADMIN_EMAIL` and `BESZEL_ADMIN_PASSWORD` in `.env`. After a reinstall over existing data, Beszel keeps the old account ([#169](https://github.com/florianjs/trackarr/issues/169)).
 
 **Solutions:**
 
@@ -475,6 +641,16 @@ Open `https://monitoring.your-domain.com/_/`, log in with it, open the **users**
 
 ---
 
+## Fixed by an Update
+
+If you see one of these, [update](./getting-started#updating) to the version shown or later.
+
+| Problem | Fixed in |
+| --- | --- |
+| Tracker container restarts in a loop with empty logs ([#162](https://github.com/florianjs/trackarr/issues/162)) | v1.6.2 |
+| A second category with a name in Arabic, or without Latin letters, is refused ([#177](https://github.com/florianjs/trackarr/issues/177)) | v1.9.0 |
+| Arabic and other non-Latin letters disappear from the name of downloaded `.torrent` files ([#213](https://github.com/florianjs/trackarr/issues/213)) | v2.0.0 |
+
 ## Common Commands
 
 ### Full Restart
@@ -504,7 +680,7 @@ docker compose -f docker-compose.prod.yml logs -f
 ```bash
 docker compose -f docker-compose.prod.yml logs -f app    # Application
 docker compose -f docker-compose.prod.yml logs -f tracker # Tracker
-docker compose -f docker-compose.prod.yml logs -f db     # PostgreSQL
+docker compose -f docker-compose.prod.yml logs -f postgres # PostgreSQL
 docker compose -f docker-compose.prod.yml logs -f redis  # Redis
 docker compose -f docker-compose.prod.yml logs -f caddy  # Reverse proxy
 ```

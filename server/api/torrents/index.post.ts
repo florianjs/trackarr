@@ -1,3 +1,4 @@
+import { batchAnimationPoster, parseAnimationPoster } from '../../utils/animationPosters';
 import { batchPoster } from '../../utils/tmdb';
 import { MAX_TORRENT_BYTES, prepareSeed } from '../../../shared/utils/release/crossSeed';
 import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../../shared/utils/release/uploadLimits';
@@ -252,15 +253,22 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
   const canBypassModeration = user.isAdmin || user.isModerator || !!role?.skip;
 
   // Fetch artwork only for a new release, before taking any database locks.
-  // A transient TMDB failure must not discard the user's edited description.
+  // A transient provider failure must not discard the user's edited description.
   const posterKind = importing && field('tmdbPosterKind');
+  const selection = importing && field('animationPoster');
+  if (selection && (posterKind || delegatedForm || getHeader(event, 'authorization'))) {
+    throw createError({ statusCode: 400, message: 'Invalid animation poster request' });
+  }
+  const animation = selection ? parseAnimationPoster(selection) : null;
   let poster: { name: string; data: Buffer; contentType: string } | undefined;
-  if (posterKind) {
-    if (!media.ids.tmdbId || (posterKind !== 'movie' && posterKind !== 'tv')) {
-      throw createError({ statusCode: 400, message: 'Invalid TMDB poster selection' });
-    }
+  if (posterKind && (!media.ids.tmdbId || (posterKind !== 'movie' && posterKind !== 'tv'))) {
+    throw createError({ statusCode: 400, message: 'Invalid TMDB poster selection' });
+  }
+  if (animation || posterKind) {
     try {
-      const data = await batchPoster(media.ids.tmdbId, posterKind);
+      const data = animation
+        ? await batchAnimationPoster(animation)
+        : await batchPoster(media.ids.tmdbId!, posterKind as 'movie' | 'tv');
       if (data) {
         poster = { name: 'poster-' + randomBytes(8).toString('hex') + '.webp', data, contentType: 'image/webp' };
       }
@@ -388,7 +396,7 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
       (canBypassModeration
         ? 'Torrent created successfully.'
         : 'Torrent uploaded and pending moderation approval.') + seedHint,
-    data: { ...torrent, madePrivate: normalized.madePrivate, posterFailed: !!posterKind && !poster },
+    data: { ...torrent, madePrivate: normalized.madePrivate, posterFailed: Boolean(posterKind || animation) && !poster },
   };
 }
 

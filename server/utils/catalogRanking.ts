@@ -4,6 +4,8 @@ import type { torrentQuerySchema } from './schemas';
 type Query = ReturnType<typeof torrentQuerySchema.parse>;
 type Stats = Record<(typeof counters)[number], number>;
 type Swarm = Pick<Stats, 'seeders' | 'leechers'> & { completed?: number };
+/** `group` is set on merged releases, and equals `id` on the main one */
+type Candidate = { infoHash: string; id?: string; createdAt?: Date; group?: string | null };
 type Ranking = { total: number; stats: Map<string, Stats> };
 
 export function usesLiveStats(q: Query) {
@@ -30,9 +32,35 @@ export function sharedRanking(
   return ranking;
 }
 
+function inBounds(stats: Swarm, q: Query) {
+  const completed = stats.completed ?? 0;
+  return stats.seeders >= (q.minSeeders ?? 0) && stats.seeders <= (q.maxSeeders ?? Infinity) &&
+    stats.leechers >= (q.minLeechers ?? 0) && stats.leechers <= (q.maxLeechers ?? Infinity) &&
+    completed >= (q.minCompleted ?? 0) && completed <= (q.maxCompleted ?? Infinity);
+}
+
+// One row per merged group: the main release when its counters match, else the
+// newest that does. Few releases are merged, so they are read up front, and the
+// ranking keeps these counters: a fresher read could drop the chosen release.
+async function mergedOnce(
+  candidates: Candidate[], q: Query, read: (hashes: string[]) => Promise<Map<string, Swarm>>,
+) {
+  const merged = candidates.filter(row => row.group);
+  if (!merged.length) return { candidates };
+  const stats = await read(merged.map(row => row.infoHash));
+  const shown = new Map<string, Candidate>();
+  for (const row of merged) {
+    if (!inBounds(stats.get(row.infoHash)!, q)) continue;
+    const best = shown.get(row.group!);
+    if (!best || row.id === row.group ||
+        (best.id !== best.group && (row.createdAt ?? 0) > (best.createdAt ?? 0))) shown.set(row.group!, row);
+  }
+  return { candidates: candidates.filter(row => !row.group || shown.get(row.group) === row), stats };
+}
+
 // Input is already in deterministic SQL order. Keep that order for equal counters.
 export async function rankCatalog(
-  candidates: { infoHash: string }[], q: Query,
+  candidates: Candidate[], q: Query,
   load: (hashes: string[], options?: { scanSize: number }) => Promise<Map<string, Stats>>,
   loadSwarms?: (hashes: string[]) => Promise<Map<string, Swarm>>,
   loadCompleted?: (hashes: string[]) => Promise<number[]>,
@@ -50,6 +78,8 @@ export async function rankCatalog(
       return new Map(hashes.map((hash, i) => [hash, { seeders: 0, leechers: 0, completed: completed[i]! }]));
     };
   }
+  const once = await mergedOnce(candidates, q, needCompleted ? load : loadSwarms!);
+  candidates = once.candidates;
   const offset = (q.page - 1) * q.limit;
   const end = offset + q.limit;
   const matches: { hash: string; stats: Stats }[] = [];
@@ -69,11 +99,9 @@ export async function rankCatalog(
       ? await load(hashes, { scanSize: candidates.length })
       : await loadSwarms(hashes);
     for (const hash of hashes) {
-      const stats = batch.get(hash)!;
+      const stats = once.stats?.get(hash) ?? batch.get(hash)!;
       const completed = stats.completed ?? 0;
-      if (stats.seeders < (q.minSeeders ?? 0) || stats.seeders > (q.maxSeeders ?? Infinity) ||
-          stats.leechers < (q.minLeechers ?? 0) || stats.leechers > (q.maxLeechers ?? Infinity) ||
-          completed < (q.minCompleted ?? 0) || completed > (q.maxCompleted ?? Infinity)) continue;
+      if (!inBounds(stats, q)) continue;
       total++;
       if (key || (total > offset && total <= end)) matches.push({ hash, stats: { ...stats, completed } });
     }
