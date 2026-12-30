@@ -10,6 +10,8 @@ import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
 import { buildErrorXml, TORZNAB_ERRORS } from './xml';
 import { parseTorznabCredential } from '../../../utils/apiKey';
+import { isStaffTwoFactorRequired } from '../../../utils/settings';
+import { staffNeedsTwoFactor } from '../../../../shared/utils/twoFactor';
 
 export interface TorznabUser {
   id: string;
@@ -65,6 +67,7 @@ export async function authenticateTorznab(
       ipHold: schema.users.ipHold,
       isAdmin: schema.users.isAdmin,
       isModerator: schema.users.isModerator,
+      totpEnabled: schema.users.totpEnabled,
     })
     .from(schema.users)
     .where(eq(column, credential.value))
@@ -96,7 +99,13 @@ export async function authenticateTorznab(
     throw createTorznabError(event, TORZNAB_ERRORS.ACCOUNT_SUSPENDED);
   }
 
-  return { ...user, apikey: credential.value };
+  const staff = !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired());
+  return {
+    ...user,
+    isAdmin: user.isAdmin && staff,
+    isModerator: user.isModerator && staff,
+    apikey: credential.value,
+  };
 }
 
 /**

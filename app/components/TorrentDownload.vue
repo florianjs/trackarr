@@ -8,7 +8,7 @@
     :title="t('torrents.detail.downloadRestrictedHint')"
     :aria-label="name ? t('torrents.detail.downloadRestrictedHint') + ' ' + name : t('torrents.detail.downloadRestrictedHint')">
     <Icon name="ph:lock-simple-bold" aria-hidden="true" />
-    <span v-if="!name">{{ t('torrents.detail.downloadRestricted') }}</span>
+    <span>{{ t('torrents.detail.downloadRestrictedHint') }}</span>
   </button>
   <a v-else :href="'/api/torrents/' + hash + '/download'" download
     :title="t('torrents.detail.download')"

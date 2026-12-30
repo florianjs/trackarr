@@ -194,6 +194,7 @@ const poster = ref<PosterChoice>({ kind: 'keep' });
 const currentPoster = ref<string | null>(null);
 const currentBanner = ref<string | null>(null);
 const downloadRoleIds = ref<string[]>([]);
+const initialDownloadRoleIds = ref<string[]>([]);
 
 function loadForm(torrent: TorrentData) {
   selectedCategoryId.value = torrent.categoryId || '';
@@ -204,7 +205,8 @@ function loadForm(torrent: TorrentData) {
     tmdbId: torrent.tmdbId?.toString() ?? '',
     tvdbId: torrent.tvdbId?.toString() ?? '',
   };
-  downloadRoleIds.value = [...(torrent.downloadRoleIds ?? [])];
+  downloadRoleIds.value = [...new Set(torrent.downloadRoleIds ?? [])];
+  initialDownloadRoleIds.value = [...downloadRoleIds.value];
   currentPoster.value = torrent.poster;
   currentBanner.value = torrent.banner;
 }
@@ -214,7 +216,14 @@ const artworkApplying = ref(0);
 const error = ref<string | null>(null);
 
 const { data: categories } = await useSharedFetch<Category[]>('/api/categories');
-const { data: roles } = await useSharedFetch<Role[]>('/api/roles');
+const roles = ref<Role[]>([]);
+const requestFetch = useRequestFetch();
+let rolesLoaded = false;
+async function loadRoles() {
+  if (rolesLoaded) return;
+  roles.value = await requestFetch<Role[]>('/api/roles');
+  rolesLoaded = true;
+}
 const { data: tmdbStatus } = await useSharedFetch<{ enabled: boolean }>('/api/tmdb/status', { server: false });
 const artworkRefreshAvailable = computed(() => Boolean(props.torrent.tmdbId && tmdbStatus.value?.enabled));
 let artworkRefreshed = false;
@@ -231,17 +240,26 @@ watch(
 // Reset form when modal opens
 watch(
   () => props.isOpen,
-  (isOpen) => {
-    if (isOpen && props.torrent) {
-      loadForm(props.torrent);
-      // Only on opening: the reload after a failed poster keeps the choice
-      poster.value = { kind: 'keep' };
-      banner.value = { kind: 'keep' };
-      descriptionEditor.value?.showEditor();
-      error.value = null;
+  async (isOpen) => {
+    if (!isOpen || !props.torrent) return;
+    loadForm(props.torrent);
+    // Only on opening: the reload after a failed poster keeps the choice
+    poster.value = { kind: 'keep' };
+    banner.value = { kind: 'keep' };
+    descriptionEditor.value?.showEditor();
+    error.value = null;
+    try {
+      await loadRoles();
+    } catch {
+      // The edit form remains usable if the optional role picker is unavailable.
     }
-  }
+  },
+  { immediate: true }
 );
+
+function sameRoleSelection(left: string[], right: string[]) {
+  return left.length === right.length && left.every((id) => right.includes(id));
+}
 
 function getFlattenedCategories(
   categories: Category[],
@@ -297,8 +315,15 @@ async function save() {
   error.value = null;
   const posterChoice = poster.value;
   const bannerChoice = banner.value;
+  const downloadRolesChanged = !sameRoleSelection(downloadRoleIds.value, initialDownloadRoleIds.value);
 
   try {
+    if (downloadRolesChanged) {
+      // Refresh role options without replacing the member's current selection.
+      // The API validates again under the role-rule lock before committing.
+      roles.value = await requestFetch<Role[]>('/api/roles');
+      rolesLoaded = true;
+    }
     await fetch(`/api/torrents/${props.torrent.infoHash}`, {
       method: 'PATCH',
       headers: {
@@ -308,7 +333,7 @@ async function save() {
         name: name.value.trim() || undefined,
         description: description.value,
         categoryId: selectedCategoryId.value || null,
-        downloadRoleIds: downloadRoleIds.value,
+        ...(downloadRolesChanged && { downloadRoleIds: [...downloadRoleIds.value] }),
         ...mediaIds.value,
       }),
     }).then(async (res) => {
