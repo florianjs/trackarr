@@ -50,8 +50,21 @@
 
     <CatalogFilters v-if="panel" id="catalog-filters" :current="current" @apply="applyPreset" @reset="clearFilters" />
 
-    <div v-if="isStaff && selected.length" class="bulk flex flex-wrap items-center gap-2 text-xs">
+    <div v-if="canMerge && selected.length" class="bulk flex flex-wrap items-center gap-2 text-xs">
         <span class="me-auto text-text-muted num">{{ t('torrents.list.selected', { count: selected.length }) }}</span>
+        <template v-if="mergeable">
+          <select v-model="mergeMain" class="input !py-1 text-xs w-auto max-w-64" :aria-label="t('torrents.list.mergeTitle')" :title="t('torrents.list.mergeTitle')">
+            <option v-for="row in selectedRows" :key="row.infoHash" :value="row.infoHash">{{ row.name }}</option>
+          </select>
+          <button type="button" class="btn btn-secondary text-xs" :disabled="bulkBusy" @click="runBulk({ action: 'merge', main: mergeMain })">
+            <Icon name="ph:git-merge" aria-hidden="true" />{{ t('torrents.list.merge') }}
+          </button>
+        </template>
+        <button v-if="selectedRows.some(row => row.mergeGroup)" type="button" class="btn btn-secondary text-xs" :disabled="bulkBusy"
+          @click="runBulk({ action: 'unmerge' })">
+          <Icon name="ph:git-fork" aria-hidden="true" />{{ t('torrents.list.unmerge') }}
+        </button>
+        <template v-if="isStaff">
         <button type="button" class="btn btn-secondary text-xs" :disabled="bulkBusy" @click="runBulk({ action: 'approve' })">
           <Icon name="ph:check" aria-hidden="true" />{{ t('common.approve') }}
         </button>
@@ -70,6 +83,7 @@
         <button type="button" class="btn btn-secondary text-xs hover:!text-danger" :disabled="bulkBusy" @click="bulkDelete">
           <Icon name="ph:trash" aria-hidden="true" />{{ t('common.delete') }}
         </button>
+        </template>
         <button type="button" class="btn btn-ghost text-xs" @click="selected = []">{{ t('torrents.list.clearSelection') }}</button>
     </div>
 
@@ -85,7 +99,7 @@
           :torrents="torrents"
           :categories="flatCategories"
           :can-delete="isStaff"
-          :selectable="isStaff"
+          :selectable="canMerge"
           v-model:selected="selected"
           @deleted="onDeleted"
           @approved="() => refresh()"
@@ -204,7 +218,7 @@ function clearFilters() {
 const { data: sharedCategories } = await useSharedFetch<Category[]>('/api/categories');
 const categories = computed(() => sharedCategories.value ?? []);
 
-const { data, refresh, pending, error } = await useFetch<{ data: TorrentRow[]; pagination: Pagination }>(
+const { data, refresh, pending, error } = await useFetch<{ data: TorrentRow[]; canMerge: boolean; pagination: Pagination }>(
   '/api/torrents',
   {
     $fetch: usePageFetch(),
@@ -225,6 +239,8 @@ const { data, refresh, pending, error } = await useFetch<{ data: TorrentRow[]; p
 );
 
 const torrents = computed(() => data.value?.data ?? []);
+// Staff, and the roles an admin allowed to merge
+const canMerge = computed(() => isStaff.value || !!data.value?.canMerge);
 const pagination = computed(() => data.value?.pagination ?? { page: 1, limit: limit.value, total: 0, pages: 0 });
 
 clampPage(() => data.value?.pagination.pages);
@@ -242,6 +258,12 @@ const subcategories = computed(() => flattenCategories(
 const notifications = useNotificationStore();
 const selected = ref<string[]>([]);
 const bulkCategory = ref('');
+const selectedRows = computed(() => torrents.value.filter(row => selected.value.includes(row.infoHash)));
+const mergeable = computed(() => selectedRows.value.length > 1 && selectedRows.value.every(row => row.isApproved !== false));
+const mergeMain = ref('');
+watch(selectedRows, rows => {
+  if (!rows.some(row => row.infoHash === mergeMain.value)) mergeMain.value = rows[0]?.infoHash ?? '';
+});
 const bulkBusy = ref(false);
 watch([() => param('search'), categoryId, sort, page, pendingOnly, limit, advanced], () => (selected.value = []));
 
@@ -250,13 +272,15 @@ function onDeleted(hash: string) {
   return refresh();
 }
 
-type BulkAction = { action: 'approve' } | { action: 'delete' } | { action: 'category'; categoryId: string };
+type BulkAction = { action: 'approve' } | { action: 'delete' } | { action: 'category'; categoryId: string }
+  | { action: 'merge'; main: string } | { action: 'unmerge' };
 
 async function runBulk(payload: BulkAction) {
   if (!selected.value.length || bulkBusy.value) return;
   bulkBusy.value = true;
+  const url = payload.action.endsWith('merge') ? '/api/torrents/merge' : '/api/mod/torrents/bulk';
   try {
-    const res = await $fetch<{ count: number; failed?: number }>('/api/mod/torrents/bulk', {
+    const res = await $fetch<{ count: number; failed?: number }>(url, {
       method: 'POST',
       body: { ...payload, infoHashes: selected.value },
     });

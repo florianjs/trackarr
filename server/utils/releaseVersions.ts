@@ -6,7 +6,7 @@ import { getStatsMany } from '../redis/cache';
 
 const { torrents: t, categories: c, users } = schema;
 const fields = {
-  id:t.id, versionGroup:t.versionGroup, infoHash: t.infoHash, name:t.name, imdbId:t.imdbId, tmdbId:t.tmdbId, tvdbId:t.tvdbId,
+  id:t.id, versionGroup:t.versionGroup, mergeGroup:t.mergeGroup, infoHash: t.infoHash, name:t.name, imdbId:t.imdbId, tmdbId:t.tmdbId, tvdbId:t.tvdbId,
   category:{name:c.name, newznabId:c.newznabId},
 };
 const visible = and(eq(t.isApproved,true), eq(t.isActive,true));
@@ -18,6 +18,7 @@ const byMedia = or(
   sql`${t.tvdbId} = any(${sql.placeholder('tvdb')}::int[])`,
   sql`${t.versionGroup} = any(${sql.placeholder('groups')}::text[])`,
   sql`${t.id} = any(${sql.placeholder('originals')}::text[])`,
+  sql`${t.mergeGroup} = any(${sql.placeholder('merged')}::text[])`,
 );
 export function mediaKeys(rows: Release[]) {
   const values = <T>(list: (T | null | undefined)[]) => [...new Set(list.filter((v): v is T => v != null))];
@@ -27,6 +28,7 @@ export function mediaKeys(rows: Release[]) {
     tvdb: values(rows.map(row => row.tvdbId)),
     groups: values(rows.map(row => row.versionGroup ?? row.id)),
     originals: values(rows.map(row => row.versionGroup)),
+    merged: values(rows.map(row => row.mergeGroup)),
   };
 }
 const hasKeys = (keys: ReturnType<typeof mediaKeys>) => Object.values(keys).some(list => list.length);

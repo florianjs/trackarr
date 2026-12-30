@@ -4,6 +4,8 @@ import type { torrentQuerySchema } from './schemas';
 type Query = ReturnType<typeof torrentQuerySchema.parse>;
 type Stats = Record<(typeof counters)[number], number>;
 type Swarm = Pick<Stats, 'seeders' | 'leechers'> & { completed?: number };
+/** `group` is set on merged releases, and equals `id` on the main one */
+type Candidate = { infoHash: string; id?: string; group?: string | null };
 type Ranking = { total: number; stats: Map<string, Stats> };
 
 export function usesLiveStats(q: Query) {
@@ -30,13 +32,37 @@ export function sharedRanking(
   return ranking;
 }
 
+function inBounds(stats: Swarm, q: Query) {
+  const completed = stats.completed ?? 0;
+  return stats.seeders >= (q.minSeeders ?? 0) && stats.seeders <= (q.maxSeeders ?? Infinity) &&
+    stats.leechers >= (q.minLeechers ?? 0) && stats.leechers <= (q.maxLeechers ?? Infinity) &&
+    completed >= (q.minCompleted ?? 0) && completed <= (q.maxCompleted ?? Infinity);
+}
+
+// One row per merged group: the main release when its counters match, else
+// the first that does. Few releases are merged, so they are read up front.
+async function mergedOnce(
+  candidates: Candidate[], q: Query, load: (hashes: string[]) => Promise<Map<string, Stats>>,
+) {
+  const merged = candidates.filter(row => row.group);
+  if (!merged.length) return candidates;
+  const stats = await load(merged.map(row => row.infoHash));
+  const shown = new Map<string, Candidate>();
+  for (const row of merged) {
+    if (!inBounds(stats.get(row.infoHash)!, q)) continue;
+    if (row.id === row.group || !shown.has(row.group!)) shown.set(row.group!, row);
+  }
+  return candidates.filter(row => !row.group || shown.get(row.group) === row);
+}
+
 // Input is already in deterministic SQL order. Keep that order for equal counters.
 export async function rankCatalog(
-  candidates: { infoHash: string }[], q: Query,
+  candidates: Candidate[], q: Query,
   load: (hashes: string[], options?: { scanSize: number }) => Promise<Map<string, Stats>>,
   loadSwarms?: (hashes: string[]) => Promise<Map<string, Swarm>>,
   loadCompleted?: (hashes: string[]) => Promise<number[]>,
 ): Promise<Ranking> {
+  candidates = await mergedOnce(candidates, q, load);
   const key = counters.find(k => k === q.sortBy);
   const needCompleted = !loadSwarms || key === 'completed' || q.minCompleted != null || q.maxCompleted != null;
   // Keep the normal stats cache for catalogues that fit. On oversized scans,
@@ -71,9 +97,7 @@ export async function rankCatalog(
     for (const hash of hashes) {
       const stats = batch.get(hash)!;
       const completed = stats.completed ?? 0;
-      if (stats.seeders < (q.minSeeders ?? 0) || stats.seeders > (q.maxSeeders ?? Infinity) ||
-          stats.leechers < (q.minLeechers ?? 0) || stats.leechers > (q.maxLeechers ?? Infinity) ||
-          completed < (q.minCompleted ?? 0) || completed > (q.maxCompleted ?? Infinity)) continue;
+      if (!inBounds(stats, q)) continue;
       total++;
       if (key || (total > offset && total <= end)) matches.push({ hash, stats: { ...stats, completed } });
     }

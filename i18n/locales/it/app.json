@@ -283,10 +283,15 @@
       "moveTo": "Sposta in…",
       "applyCategory": "Sposta",
       "clearSelection": "Annulla selezione",
+      "merge": "Unisci",
+      "mergeTitle": "Titolo mostrato per il gruppo",
+      "unmerge": "Separa",
       "bulkDone": {
         "approve": "Torrent approvati: {count}",
         "delete": "Torrent eliminati: {count}",
-        "category": "Torrent spostati: {count}"
+        "category": "Torrent spostati: {count}",
+        "merge": "Torrent uniti: {count}",
+        "unmerge": "Torrent separati: {count}"
       },
       "bulkFailed": "Azione multipla non riuscita",
       "confirmBulkDelete": "Eliminare i {count} torrent selezionati? Azione irreversibile.",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "Nome del ruolo...",
       "color": "Colore",
       "skipModeration": "Salta moderazione",
+      "canMerge": "Può unire i torrent",
       "canBypass": "Può saltare la moderazione",
       "requiresModeration": "Richiede moderazione",
       "skipMod": "Salta mod.",

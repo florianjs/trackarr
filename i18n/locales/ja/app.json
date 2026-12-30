@@ -283,10 +283,15 @@
       "moveTo": "カテゴリへ移動",
       "applyCategory": "移動",
       "clearSelection": "選択を解除",
+      "merge": "統合",
+      "mergeTitle": "グループに表示するタイトル",
+      "unmerge": "分割",
       "bulkDone": {
         "approve": "承認したトーレント: {count}",
         "delete": "削除したトーレント: {count}",
-        "category": "移動したトーレント: {count}"
+        "category": "移動したトーレント: {count}",
+        "merge": "統合したトレント: {count}",
+        "unmerge": "分割したトレント: {count}"
       },
       "bulkFailed": "一括操作に失敗しました",
       "confirmBulkDelete": "選択した {count} 件のトーレントを削除しますか？元に戻せません。",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "ロール名...",
       "color": "色",
       "skipModeration": "モデレーションを省略",
+      "canMerge": "トレントを統合できる",
       "canBypass": "モデレーションを省略できます",
       "requiresModeration": "モデレーションが必要です",
       "skipMod": "承認不要",

@@ -283,10 +283,15 @@
       "moveTo": "Move to category",
       "applyCategory": "Move",
       "clearSelection": "Clear selection",
+      "merge": "Merge",
+      "mergeTitle": "Title shown for the group",
+      "unmerge": "Split",
       "bulkDone": {
         "approve": "Torrents approved: {count}",
         "delete": "Torrents deleted: {count}",
-        "category": "Torrents moved: {count}"
+        "category": "Torrents moved: {count}",
+        "merge": "Torrents merged: {count}",
+        "unmerge": "Torrents split: {count}"
       },
       "bulkFailed": "Bulk action failed",
       "confirmBulkDelete": "Delete the {count} selected torrents? This cannot be undone.",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "Role name...",
       "color": "Color",
       "skipModeration": "Skip Moderation",
+      "canMerge": "Can merge torrents",
       "canBypass": "Can bypass moderation",
       "requiresModeration": "Requires moderation",
       "skipMod": "Skip Mod",

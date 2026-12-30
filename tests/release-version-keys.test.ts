@@ -15,7 +15,7 @@ describe('keys used to find other versions', () => {
     expect(mediaKeys([
       { ...row, id: 'a', imdbId: 'tt1', tmdbId: 0 },
       { ...row, id: 'b', imdbId: 'tt1', tvdbId: 7, versionGroup: 'a' },
-    ] as never)).toEqual({ imdb: ['tt1'], tmdb: [0], tvdb: [7], groups: ['a'], originals: ['a'] });
+    ] as never)).toEqual({ imdb: ['tt1'], tmdb: [0], tvdb: [7], groups: ['a'], originals: ['a'], merged: [] });
   });
 
   it('has no key for a release without any identifier', () => {
