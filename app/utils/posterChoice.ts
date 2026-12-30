@@ -1,13 +1,15 @@
+import type { AnimationProvider } from '../../shared/utils/animation';
 import { toWebP } from './webp';
 /**
  * What the upload and edit forms do with the poster (issue #168). The image
- * itself is always stored on this site: a file is uploaded, a TMDB poster is
- * fetched by the server, never shown from TMDB in the browser.
+ * itself is always stored on this site: a file is uploaded, a remote poster is
+ * fetched by the server, never loaded from a provider in the browser.
  */
 export type PosterChoice =
   | { kind: 'keep' }
   | { kind: 'remove' }
   | { kind: 'file'; file: File }
+  | { kind: AnimationProvider; providerId: number; label: string }
   | { kind: 'tmdb'; tmdbId?: number; mediaKind?: 'movie' | 'tv'; label?: string };
 
 export const POSTER_ACCEPT = 'image/png,image/jpeg,image/webp';
@@ -30,7 +32,9 @@ export async function applyPosterChoice(infoHash: string, choice: PosterChoice, 
   return (
     await $fetch<{ poster: string }>(url, {
       method: 'POST',
-      body: { source: 'tmdb', tmdbId: choice.tmdbId, kind: choice.mediaKind },
+      body: choice.kind === 'tmdb'
+        ? { source: 'tmdb', tmdbId: choice.tmdbId, kind: choice.mediaKind }
+        : { source: choice.kind, providerId: choice.providerId },
     })
   ).poster;
 }

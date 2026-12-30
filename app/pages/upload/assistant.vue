@@ -104,10 +104,13 @@
                 <option v-for="l in DESCRIPTION_LANGUAGES" :key="l" :value="l">{{ languageLabel(l) }}</option>
               </select>
             </label>
-            <label class="block">
-              <span :class="labelClass">{{ t('assistant.releaseTitle') }}</span>
-              <input v-model="form.title" type="text" :class="inputClass" />
-            </label>
+            <div class="min-w-0">
+              <label class="block">
+                <span :class="labelClass">{{ t('assistant.releaseTitle') }}</span>
+                <input v-model="form.title" type="text" :class="inputClass" @input="clearTitleMatch" />
+              </label>
+              <AnimationTitleLookup :key="pickToken" :title="form.title" :filename="picked.name" @pick="applyTitleMatch" />
+            </div>
             <div class="grid grid-cols-3 gap-2">
               <label v-for="id in (['imdbId', 'tmdbId', 'tvdbId'] as const)" :key="id" class="block">
                 <span :class="labelClass">{{ t(`assistant.ids.${id}`) }}</span>
@@ -228,6 +231,7 @@
 </template>
 
 <script setup lang="ts">
+import type { AnimationProvider, PosterSearchResult } from '~~/shared/utils/animation';
 import { UPLOAD_CLI_DOCS } from '~~/shared/utils/integrationDocs';
 import { flattenCategories, categoryTree } from '~~/shared/utils/categoryTree';
 import { saveUploadArtwork, type PosterChoice } from '~/utils/posterChoice';
@@ -348,10 +352,31 @@ const canPublish = computed(
   () => Boolean(built.value) && !publishing.value && form.name.trim().length > 0 && steps.screenshots !== 'running'
 );
 
+const titleMatch = shallowRef<PosterSearchResult>();
+let suggestedPoster: PosterChoice | undefined;
+
+function clearTitleMatch() {
+  titleMatch.value = undefined;
+  if (toRaw(poster.value) === suggestedPoster) poster.value = { kind: 'keep' };
+  suggestedPoster = undefined;
+}
+
+function applyTitleMatch(source: AnimationProvider, item: PosterSearchResult) {
+  if (publishing.value) return;
+  clearTitleMatch();
+  form.title = item.title;
+  titleMatch.value = item;
+  if (item.hasPoster && poster.value.kind === 'keep') {
+    suggestedPoster = { kind: source, providerId: item.id, label: item.title };
+    poster.value = suggestedPoster;
+  }
+}
+
 // Description follows the inputs until edited by hand
 function generate(): string {
   if (!picked.value) return '';
   const release = parseReleaseName(picked.value.name);
+  release.year ??= titleMatch.value?.year ?? null;
   return buildDescription({
     lang: form.lang,
     title: form.title || release.title,
@@ -361,7 +386,7 @@ function generate(): string {
     files: picked.value.folder
       ? picked.value.files.map((f) => ({ path: f.path.join('/'), size: f.file.size }))
       : [],
-    notes: form.notes,
+    notes: form.notes || titleMatch.value?.overview,
   });
 }
 
@@ -414,6 +439,7 @@ function reset() {
   // Stop reading the files of the release being replaced
   pickToken++;
   pickError.value = '';
+  clearTitleMatch();
   poster.value = { kind: 'keep' };
   banner.value = { kind: 'keep' };
   artworkError.value = '';

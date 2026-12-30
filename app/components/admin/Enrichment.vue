@@ -10,6 +10,20 @@
       <div class="card-body">
         <p class="mb-5 text-sm text-text-secondary">{{ t('enrichment.metadata.description') }}</p>
         <template v-if="settings">
+          <section class="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-4">
+            <h4 class="flex items-start gap-2 font-semibold text-warning">
+              <Icon name="ph:warning-fill" class="mt-0.5 shrink-0 text-xl" aria-hidden="true" />
+              {{ t('enrichment.animation.caution') }}
+            </h4>
+            <p class="mt-2 text-sm leading-relaxed text-text-primary">{{ t('enrichment.animation.disclosure') }}</p>
+          </section>
+          <SettingsGroup v-for="source in animationProviders" :key="source"
+            :label="animationNames[source]" :description="t(`enrichment.animation.${source}`)">
+            <div class="flex items-center gap-3">
+              <ToggleSwitch v-model="draft[source]" :aria-label="animationNames[source]" :disabled="saving" />
+              <span class="text-xs text-text-muted">{{ t(draft[source] ? 'common.enabled' : 'common.disabled') }}</span>
+            </div>
+          </SettingsGroup>
           <SettingsGroup :label="t('enrichment.tmdb.title')" :description="t('enrichment.tmdb.description')">
             <div class="space-y-3">
               <p class="text-sm text-text-primary">{{ providerStatus }}</p>
@@ -136,8 +150,9 @@
 
 <script setup lang="ts">
 import { DEFAULT_ARTWORK_CREDITS_VISIBLE, DEFAULT_ARTWORK_RELEASES_PER_HOUR } from '~~/shared/utils/artworkEnrichment';
+import { animationNames, animationProviders, type AnimationProvider } from '~~/shared/utils/animation';
 
-interface Settings {
+interface Settings extends Record<AnimationProvider, boolean> {
   posters: boolean;
   banners: boolean;
   rateLimit: number;
@@ -173,6 +188,8 @@ interface ScanStatus {
 const { t } = useI18n();
 const { data: settings, error: settingsError, refresh: refreshSettings } = await useFetch<Settings>('/api/admin/artwork-enrichment/settings');
 const draft = reactive({
+  anilist: false,
+  tvmaze: false,
   posters: false,
   banners: false,
   rateLimit: DEFAULT_ARTWORK_RELEASES_PER_HOUR,
@@ -192,6 +209,8 @@ const settingsInitialized = ref(false);
 
 function syncDraft(value: Settings) {
   Object.assign(draft, {
+    anilist: value.anilist,
+    tvmaze: value.tvmaze,
     posters: value.posters,
     banners: value.banners,
     rateLimit: value.rateLimit,
@@ -208,7 +227,8 @@ watch(settings, value => {
 
 const validRate = computed(() => Number.isSafeInteger(draft.rateLimit) && draft.rateLimit > 0);
 const unchanged = computed(() => !settings.value || (
-  draft.posters === settings.value.posters && draft.banners === settings.value.banners
+  animationProviders.every(source => draft[source] === settings.value?.[source])
+  && draft.posters === settings.value.posters && draft.banners === settings.value.banners
   && draft.rateLimit === settings.value.rateLimit && draft.creditsVisible === settings.value.creditsVisible
 ));
 const canScan = computed(() => Boolean(
@@ -289,12 +309,24 @@ async function put(body: Record<string, unknown>) {
 }
 
 async function save() {
-  if (!validRate.value) return;
-  const creditsChanged = draft.creditsVisible !== settings.value?.creditsVisible;
+  if (!validRate.value || !settings.value || saving.value) return;
+  const creditsChanged = draft.creditsVisible !== settings.value.creditsVisible || draft.tvmaze !== settings.value.tvmaze;
   saving.value = true;
   message.value = null;
   try {
-    const next = await put({ ...draft });
+    const changed = animationProviders.filter(source => draft[source] !== settings.value?.[source]);
+    const enabling = changed.filter(source => draft[source]);
+    const sources = enabling.map(source => animationNames[source]).join(', ');
+    if (enabling.length && !await requestConfirmation(t('enrichment.animation.confirm', { sources }))) {
+      for (const source of enabling) draft[source] = false;
+      return;
+    }
+    // Do not re-enable a provider another admin disabled while this page was open.
+    const { posters, banners, rateLimit, creditsVisible } = draft;
+    const next = await put({
+      posters, banners, rateLimit, creditsVisible,
+      ...Object.fromEntries(changed.map(source => [source, draft[source]])),
+    });
     syncDraft(next);
     if (creditsChanged) await refreshNuxtData('shared:/api/branding');
     message.value = { ok: true, text: t('enrichment.saved') };

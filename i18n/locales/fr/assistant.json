@@ -1,5 +1,7 @@
 {
   "seed": {
+    "animation": "Envoyez les titres sélectionnés à {source} pour identifier les œuvres et récupérer synopsis et affiches. Vérifiez les correspondances ambiguës avant publication.",
+    "titleLookup": "La recherche envoie ce titre au service choisi. En cas de correspondance unique, le titre est complété et une affiche est proposée.",
     "migrate": "Mon ancien tracker a disparu",
     "migrateHint": "Vérifiez que vous faites confiance à ce site. Seul votre compte ici est utilisé. Votre ancien ratio reste sur l’ancien tracker.",
     "migrateSteps": "Arrêtez les tâches. À hash identique, remplacez uniquement l’annonce. Sinon, ajoutez le torrent compatible à l’arrêt dans le même dossier. Forcez la vérification et attendez 100 % avant de partager.",

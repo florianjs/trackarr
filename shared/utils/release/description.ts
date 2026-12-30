@@ -84,10 +84,10 @@ export function buildDescription(input: DescriptionInput): string {
 
   // Title
   const heading = `${escapeBbcode(input.title)}${release.year ? ` (${release.year})` : ''}`;
-  const episode =
-    release.season !== null && release.season !== undefined
-      ? join([`${l.season} ${release.season}`, release.episode ? `${l.episode} ${release.episode}` : null])
-      : null;
+  const episode = join([
+    release.season != null ? `${l.season} ${release.season}` : null,
+    release.episode != null ? `${l.episode} ${release.episode}` : null,
+  ]);
   out.push(`[center][size=6][b]${heading}[/b][/size]${episode ? `\n[size=4]${episode}[/size]` : ''}[/center]`);
 
   if (input.notes?.trim()) {

@@ -108,9 +108,11 @@ It leaves files already made for this site aside. On a site upgraded from an old
 
 The browser and CLI create drafts for missing releases from the torrent name, largest file name, size and file count. They look for season and episode numbers, release group, resolution, source, language and codec markers. These are filename clues. The tool does not read the media itself. Category suggestions use your tracker’s categories, including subcategories like TV HD and FLAC.
 
-Use **Review** to find missing categories and unresolved TMDB results. Use the pencil to change the display name, category or BBCode description. The category selector at the bottom applies one category to all selected drafts. Existing releases stay unchanged.
+Use **Review** to find missing categories and unresolved title matches. Use the pencil to change the display name, category or BBCode description. The category selector at the bottom applies one category to all selected drafts. Existing releases stay unchanged.
 
-If the administrator has set `TMDB_API_KEY`, **Search TMDB** sends the selected movie and series search terms through your tracker to TMDB. This step is optional. Only a unique title match of the expected type and year, when known, is preselected. Use the editor to change the query or pick a different result. Changing a match keeps hand-edited descriptions unless you choose **Regenerate**. The server fetches and stores the poster on publication. A missing image does not cancel the upload.
+To identify selected drafts, choose **Search TMDB**, **Search AniList** or **Search TVmaze**. Available buttons depend on the administrator’s [metadata settings](./posters.md#anime-and-cartoons). TVmaze searches animated series. AniList also covers anime films. Only the chosen service receives the selected search terms. Identical searches for episodes of the same show share a result.
+
+Trackarr preselects a single matching title of the expected type and year, when known. AniList matches can use the English, native or romanized title. AniList lists each season separately, so for season 2 and later nothing is preselected unless the query contains the season number. Review ambiguous matches and use the pencil to change the query, try another provider or skip the poster. Generated descriptions include the title and available synopsis. Hand-edited descriptions stay intact unless you choose **Regenerate**. The server stores selected posters on publication. A missing image does not cancel the upload.
 
 Keep the tab open during publication. Standard member accounts share a limit of 10 mutations per minute. Allow about ten minutes for 100 new releases, plus any moderation time. Existing matches do not consume the upload allowance.
 

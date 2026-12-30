@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { titleSources, type TitleSource } from '~~/shared/utils/animation';
 import { UPLOAD_CLI_DOCS } from '~~/shared/utils/integrationDocs';
 import { createSeedDraft, needsReview, type SeedCategory, type SeedDraft } from '~~/shared/utils/release/seedDraft';
 import { isDescriptionLanguage } from '~~/shared/utils/release/labels';
@@ -17,7 +18,7 @@ const bulk = computed(() => route.query.bulk === '1');
 const limit = computed(() => bulk.value ? 5000 : 1000);
 useHead({ title: () => t(bulk.value ? 'seed.bulkTitle' : 'seed.title') });
 const { data: config, refresh } = await useFetch<{
-  source: string; announceUrl: string; importPerMinute: number; tmdbEnabled: boolean; categories: SeedCategory[];
+  source: string; announceUrl: string; importPerMinute: number; categories: SeedCategory[];
 }>('/api/upload-assistant/config');
 const categories = computed(() => flattenCategories(categoryTree(config.value?.categories ?? [])));
 const categoryNames = computed(() => new Map(categories.value.map(c => [c.id, c.path])));
@@ -74,7 +75,12 @@ const pages = computed(() => Math.ceil(filtered.value.length / pageSize));
 const visible = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize));
 const minutes = computed(() => Math.max(1, Math.ceil(selected.value.size / (config.value?.importPerMinute || 10))));
 const chosen = computed(() => [...selected.value].flatMap(i => rows.value[i]?.draft ?? []));
-const lookups = computed(() => chosen.value.filter(d => d.kind && d.query.trim() && !d.results));
+const { sources } = useTitleSources();
+const searches = computed(() => sources.value.map(source => ({
+  source,
+  drafts: chosen.value.filter(d => d.kind && d.query.trim() && !d.title
+    && (!d.results || d.resultSource !== source) && (source !== 'tvmaze' || d.kind === 'tv')),
+})).filter(search => search.drafts.length));
 watch([filter, search], () => { page.value = 1; editing.value = -1; });
 watch(pages, n => { page.value = Math.max(1, Math.min(n, page.value)); });
 watch(page, () => { editing.value = -1; list.value?.scrollTo(0, 0); });
@@ -82,11 +88,11 @@ function applyCategory() {
   for (const draft of chosen.value) draft.categoryId = category.value;
   category.value = '';
 }
-function enrich(drafts: SeedDraft[]) {
+function enrich(drafts: SeedDraft[], source: TitleSource) {
   run(async signal => {
     for (const [pos, draft] of drafts.entries()) {
-      progress.value = 'TMDB · ' + (pos + 1) + ' / ' + drafts.length;
-      await client.enrich(draft, signal);
+      progress.value = titleSources[source] + ' · ' + (pos + 1) + ' / ' + drafts.length;
+      await client.enrich(draft, signal, source);
     }
   });
 }
@@ -350,9 +356,11 @@ async function copyAnnounce() {
           </button>
           <input v-model="search" class="input" type="search" :aria-label="t('common.search')" :placeholder="t('common.search')" />
         </div>
-        <div v-if="config.tmdbEnabled && lookups.length" class="actions enrichment">
-          <button class="btn btn-secondary" @click="enrich(lookups)"><Icon name="ph:film-strip" />{{ t('poster.search') }} ({{ lookups.length }})</button>
-          <p class="note">{{ t('seed.tmdb') }}</p>
+        <div v-for="{ source, drafts } in searches" :key="source" class="actions enrichment">
+          <button class="btn btn-secondary" @click="enrich(drafts, source)">
+            <Icon name="ph:film-strip" />{{ t('poster.searchProvider', { source: titleSources[source] }) }} ({{ drafts.length }})
+          </button>
+          <p class="note">{{ source === 'tmdb' ? t('seed.tmdb') : t('seed.animation', { source: titleSources[source] }) }}</p>
         </div>
         <div ref="list" class="list">
           <p v-if="!visible.length" class="note py-5">{{ t('torrents.list.noResults') }}</p>
@@ -370,9 +378,9 @@ async function copyAnnounce() {
                   <template v-if="row.preview.original !== (row.hash || row.preview.hash)">
                     → <code :title="row.hash || row.preview.hash">{{ (row.hash || row.preview.hash).slice(0, 10) }}</code>
                   </template>
-                  <span v-if="row.draft?.title"> · TMDB #{{ row.draft.title.id }} · {{ row.draft.title.title }}</span>
+                  <span v-if="row.draft?.title"> · {{ titleSources[row.draft.resultSource ?? 'tmdb'] }} #{{ row.draft.title.id }} · {{ row.draft.title.title }}</span>
                 </small>
-                <small v-if="row.posterFailed" class="text-danger">{{ t('poster.noPoster') }}</small>
+                <small v-if="row.posterFailed" class="text-danger">{{ t(row.draft?.resultSource === 'tmdb' ? 'poster.noPoster' : 'poster.none') }}</small>
               </div>
               <span v-if="row.draft" class="classification">{{ categoryNames.get(row.draft.categoryId) || t('assistant.noCategory') }}</span>
               <span class="state" :class="{ 'text-danger': ['invalid','unsafe','failed'].includes(row.status), 'text-seed': row.hash }">
@@ -386,7 +394,7 @@ async function copyAnnounce() {
                 @click="downloadOne(row)"><Icon name="ph:download-simple" /></button>
             </div>
             <SeedDraftEditor v-if="editing === i && row.draft && canPublish(row)" v-model="row.draft" :categories="categories"
-              :tmdb="config.tmdbEnabled" @search="enrich([row.draft!])" @close="editing = -1" />
+              :sources="sources" @search="enrich([row.draft!], $event)" @close="editing = -1" />
           </template>
         </div>
         <ListPagination v-model:page="page" :pages="pages" compact />

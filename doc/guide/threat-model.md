@@ -41,7 +41,9 @@ It is hardened against the attacks such a site really meets: stolen databases, p
 
 **Payments can be traced.** Bitcoin and Solana are public ledgers: anyone who knows a receiving address can follow the payments made to it. Monero hides amounts and addresses. See [Paid Registration](./paid-registration.md).
 
-**The server talks to other services when you turn them on.** Each one learns the address of your server: TMDB for posters, the webhooks for alerts, Telegram for the channel bot (it also sees the name and description of new torrents), the chain APIs for Bitcoin and Solana payments, the screenshot host of the upload assistant, the probes of the panic watchdog. The release list on GitHub is read by default, `UPDATE_CHECK=false` stops it.
+**The server talks to other services when you turn them on.** Each one learns the address of your server: TMDB, AniList and TVmaze for posters, the webhooks for alerts, Telegram for the channel bot (it also sees the name and description of new torrents), the chain APIs for Bitcoin and Solana payments, the screenshot host of the upload assistant, the probes of the panic watchdog. The release list on GitHub is read by default, `UPDATE_CHECK=false` stops it.
+
+**Manual poster searches can reveal catalogue titles.** AniList and TVmaze are off by default. When enabled, the chosen service sees the submitted search and, on save, the selected ID. Its image host sees the server’s IP. [Poster settings](./posters.md#anime-and-cartoons) control each service independently.
 
 **Artwork scans disclose catalogue identifiers to TMDB.** When a manual or scheduled scan needs to look up an eligible film or series with missing artwork, Trackarr sends the release’s TMDB identifier and the configured API key from the server’s IP address.
 
@@ -67,7 +69,7 @@ Trackarr does not provide these: add them yourself when the stakes are higher.
 | Staff | Two-factor required, few admins |
 | Monitoring | Restricted with `MONITORING_ALLOWED_IPS`, or not exposed at all |
 | Payments | Monero only, your own node |
-| Outbound requests | No TMDB key, no webhook, `UPDATE_CHECK=false` |
+| Outbound requests | No TMDB key, AniList and TVmaze off, no webhook, `UPDATE_CHECK=false` |
 | Members | A VPN, said clearly in the rules |
 
 Even with all of this, Trackarr does not make its operator or its members anonymous. A community that needs that should look at a tracker reachable only over an overlay network.

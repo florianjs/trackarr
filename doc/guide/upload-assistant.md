@@ -22,6 +22,8 @@ Drop a file or a folder, or pick one. Everything runs in your browser: the files
 - Screenshots use the browser's own decoder. For what it cannot play (HEVC in MKV, AVI, old codecs...), the assistant loads [ffmpeg.wasm](https://ffmpegwasm.netlify.app) (about 30 MB, once) and reads the file in place: nothing is copied into memory.
 - Hashing reads the files piece by piece: a 50 GB release works, at the speed of your disk and browser (slower than a native client).
 
+The assistant extracts the title locally, including from names like `[Group] Show - 03 [1080p].mkv`. If an administrator has enabled [AniList or TVmaze](./posters.md#anime-and-cartoons), check the **Title** field and choose a search service. Only that service receives the search. An unambiguous match fills in the title and suggests a poster. Otherwise, choose a result from the list. This also applies to AniList searches for season 2 and later when the title does not contain the season number. The generated description uses the year and synopsis when available. Your own notes, edited description, selected poster and torrent name are preserved.
+
 Once published, **Download the .torrent** and add it to your client, saving to the folder that holds the files: it checks them and starts seeding at once.
 
 ## From a terminal

@@ -1439,6 +1439,10 @@
     "invalid": "Cette adresse externe est indisponible ou invalide."
   },
   "poster": {
+    "searchProvider": "Rechercher sur {source}",
+    "providerPrivacy": "Le serveur envoie votre recherche et l’identifiant choisi à {source}. Il stocke l’affiche localement.",
+    "malHint": "Saisissez un titre, un lien MyAnimeList ou un identifiant comme mal:1.",
+    "providerFailed": "La recherche sur {source} a échoué.",
     "bannerHint": "PNG, JPEG, WebP · 10 Mo · 3:1",
     "artHint": "PNG, JPEG, WebP · 10 Mo · 2:3 / 3:1",
     "label": "Affiche",
@@ -1477,6 +1481,13 @@
     "refreshUnavailable": "L’aperçu externe est indisponible."
   },
   "enrichment": {
+    "animation": {
+      "caution": "Attention, la recherche de titres et d’affiches fait appel à des services tiers",
+      "disclosure": "Lors d’une recherche, le service choisi voit la requête du membre et l’adresse IP de votre serveur. À l’enregistrement de l’affiche, le service reçoit l’identifiant choisi et son hébergeur d’images voit l’IP du serveur. Ces échanges peuvent révéler des titres de votre catalogue. Les scans automatiques ne contactent aucun de ces deux services.",
+      "anilist": "Rechercher un animé sur AniList par titre ou identifiant MyAnimeList, sans clé API.",
+      "tvmaze": "Rechercher une série d’animation sur TVmaze par titre, sans clé API.",
+      "confirm": "Autoriser les membres à envoyer leurs recherches et les identifiants choisis à {sources} depuis l’adresse IP de ce serveur ?"
+    },
     "nav": {
       "label": "Intégrations",
       "description": "Services externes et règles d’enrichissement des fiches"
