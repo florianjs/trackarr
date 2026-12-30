@@ -7,6 +7,14 @@ outline: 2
 import AnnounceRate from '../.vitepress/theme/AnnounceRate.vue'
 import BenchmarkChart from '../.vitepress/theme/BenchmarkChart.vue'
 
+const capacity = [
+  { name: 'Page', unit: 'ms', values: [39, 32, 34, 41, 136],
+    takeaway: 'At 800 open tabs, 95% of pages finished within 136 ms. The target was 500 ms.' },
+  { name: 'Sign-in', unit: 'ms', values: [58, 68, 67, 98, 275],
+    takeaway: 'Sign-ins took longer than page loads at every step. Their p95 rose from 98 ms to 275 ms as the number of tabs doubled from 400 to 800.' },
+  { name: 'Announce', unit: 'ms', values: [5, 4, 5, 8, 45],
+    takeaway: 'At a target of 533 announces per second, 95% of announces finished within 45 ms. The generator missed 0.38% of scheduled starts.' },
+]
 const latency = [
   { name: 'Navigation', unit: 'ms', target: 500, values: [2292, 2617, 308],
     takeaway: 'Only the final minute met the 500 ms target. Across the whole run, navigation p95 was 2,356 ms.' },
@@ -27,11 +35,41 @@ const releases = [
 
 # Trackarr benchmarks {#server-sizing}
 
-These **v2 tests from 20–21 December 2026** measure browsing, tracker traffic and memory separately. For a monthly price, [estimate your server budget for up to 500,000 members](./server-costs). To test your own server, [run the capacity test](./test-your-server) and share its report.
+These v2 tests measure browsing, tracker traffic and memory use. For a monthly price, [estimate your server budget for up to 500,000 members](./server-costs). To test your own server, [run the capacity test](./test-your-server) and share its report.
+
+In the charts, **p95** is the time within which 95% of the recorded operations finished. Shorter bars are better.
+
+## Capacity on 3 vCPUs and 8 GB of RAM {#capacity-3-vcpu}
+
+Trackarr 2.8.2 passed all five steps up to **16,000 simulated members** on 30 December 2026. At that load, 800 members browsed at once while the generator scheduled 533 announces per second. The test stopped at the configured cap. The script estimated at least 17,000 members without the generator, but the run did not measure that load.
+
+<BenchmarkChart
+  title="Response time by simulated membership · p95"
+  :labels="['1,000 members', '2,000 members', '4,000 members', '8,000 members', '16,000 members']"
+  :metrics="capacity"
+/>
+
+| Members | Open tabs | Target announces/s | Host CPU | Peak service RAM |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 50 | 33 | 9% | 312 MiB |
+| 2,000 | 100 | 67 | 16% | 366 MiB |
+| 4,000 | 200 | 133 | 28% | 453 MiB |
+| 8,000 | 400 | 267 | 53% | 582 MiB |
+| 16,000 | 800 | 533 | 90% | 1,014 MiB |
+
+At the last step, the test services used **1.88 vCPUs** and the generator used **0.76 vCPU**. The report shows 0.00% errors at every step. The generator missed 0.38% of scheduled announces at 16,000 members and none at the lower steps.
+
+::: details Test conditions
+The [capacity test](./test-your-server) ran with `--max-members 16000` on a Debian 13 VPS with three Intel Skylake vCPUs and 7,941 MiB of RAM. The test used a separate installation alongside nine live containers. Host CPU includes those containers and the load generator. Peak service RAM covers only the six services under test.
+
+Each member announced 20 torrents every ten minutes and 5% of members browsed at once. Each step included a 75-second measurement window after warm-up. The script counted missed starts over the whole step.
+:::
+
+<a href="../benchmarks/trackarr-capacity-20261230-170245.txt" download="trackarr-capacity-20261230-170245.md">Download the full capacity report (Markdown)</a>
 
 ## Browsing under load {#v20-costs}
 
-**1,000 tabs signed in successfully** while the tracker handled 134 HTTPS announces per second. The site slowed down during sign-ins. Select a metric to see how quickly it recovered.
+In the 20–21 December 2026 tests, **1,000 tabs signed in successfully** while the tracker handled 134 HTTPS announces per second. The site slowed down during sign-ins. Select a metric to see how quickly it recovered.
 
 <BenchmarkChart
   title="Response time as 1,000 tabs sign in · p95"
@@ -39,7 +77,7 @@ These **v2 tests from 20–21 December 2026** measure browsing, tracker traffic 
   :metrics="latency"
 />
 
-**How to read p95** — 95% of the recorded operations finished within the time shown. Shorter bars are better. The final minute is part of the preceding 90 seconds. These timings exclude browser rendering and static assets.
+The final minute is part of the preceding 90 seconds. These timings exclude browser rendering and static assets.
 
 ### What can a small VPS handle?
 

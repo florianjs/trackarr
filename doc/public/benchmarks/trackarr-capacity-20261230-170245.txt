@@ -1,0 +1,34 @@
+### Trackarr capacity report v1
+
+- **Estimate: at least 17,000 members**
+- Measured, load generator on the same server: 16,000 members, 800 open tabs, 533 announces/s
+- Limit not reached
+
+| Server | |
+| --- | --- |
+| Trackarr | 2.8.2 (c39f694, installed images) |
+| CPU | 3 x Intel Core Processor (Skylake, IBRS, no TSX) (x86_64) |
+| Virtualization | microsoft |
+| RAM | 7,941 MiB, swap 8,191 MiB |
+| Disk | 258 GB, 231 GB free |
+| System | Debian GNU/Linux 13 (trixie), kernel 6.12.122+deb13-amd64 |
+| Docker | 29.10.2 |
+| Other containers running | 9 |
+
+| Members | Tabs | Announces/s | Page p95 | Sign-in p95 | Announce p95 | Errors | Missed | Stack CPU | Generator CPU | Host busy | Steal | I/O wait | Stack RAM | Result |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1,000 | 50 | 33 | 39 ms | 58 ms | 5 ms | 0.00% | 0.00% | 0.17 | 0.07 | 9% | 0% | 0% | 312 MiB | OK |
+| 2,000 | 100 | 67 | 32 ms | 68 ms | 4 ms | 0.00% | 0.00% | 0.30 | 0.14 | 16% | 0% | 0% | 366 MiB | OK |
+| 4,000 | 200 | 133 | 34 ms | 67 ms | 5 ms | 0.00% | 0.00% | 0.58 | 0.25 | 28% | 0% | 0% | 453 MiB | OK |
+| 8,000 | 400 | 267 | 41 ms | 98 ms | 8 ms | 0.00% | 0.00% | 1.06 | 0.47 | 53% | 0% | 0% | 582 MiB | OK |
+| 16,000 | 800 | 533 | 136 ms | 275 ms | 45 ms | 0.00% | 0.38% | 1.88 | 0.76 | 90% | 0% | 0% | 1014 MiB | OK |
+
+| Cores used | app | postgres | caddy | pgbouncer | redis | tracker |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 members | 0.04 | 0.05 | 0.05 | 0.01 | 0.00 | 0.01 |
+| 2,000 members | 0.07 | 0.07 | 0.11 | 0.02 | 0.01 | 0.02 |
+| 4,000 members | 0.13 | 0.17 | 0.20 | 0.03 | 0.01 | 0.05 |
+| 8,000 members | 0.24 | 0.30 | 0.37 | 0.06 | 0.01 | 0.09 |
+| 16,000 members | 0.47 | 0.55 | 0.58 | 0.10 | 0.02 | 0.15 |
+
+Model: 20 torrents per member announced every 10 minutes, 5% of members browsing at peak. Targets: page p95 under 500 ms, announce p95 under 1000 ms, under 1% errors.

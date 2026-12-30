@@ -43,6 +43,8 @@ Measured, with the load generator on the same server: 8,000 members.
 - **A member** is 20 torrents announced every 10 minutes. 5% of the members browse at the same moment. If yours seed more or browse more, expect fewer.
 - A size that fails while the CPU is not busy is tried a second time, and the report says so.
 
+The [3-vCPU, 8 GB VPS report](./server-sizing#capacity-3-vcpu) shows what happens when every step passes. The test stopped at the chosen cap of 16,000 members. The script estimated at least 17,000 members without the load generator.
+
 The test does not measure your network, the traffic quota of your provider, or how the database behaves after years of history. For those, see [server size and costs](./server-costs).
 
 ## Share your result {#share-your-result}
