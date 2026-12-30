@@ -30,6 +30,17 @@ export const torrentBulkSchema = z.discriminatedUnion('action', [
 ]);
 export type TorrentBulkInput = z.input<typeof torrentBulkSchema>;
 
+/** `main` is the release whose title stays in the list */
+export const torrentMergeSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('merge'),
+    infoHashes: unique(infoHash).refine(hashes => hashes.length > 1, 'Select at least two torrents'),
+    main: infoHash,
+  }).refine(body => body.infoHashes.includes(body.main), 'The main torrent must be selected'),
+  z.object({ action: z.literal('unmerge'), infoHashes: unique(infoHash) }),
+]);
+export type TorrentMergeInput = z.input<typeof torrentMergeSchema>;
+
 export const bountyBulkSchema = z.object({
   action: z.enum(['cancel', 'delete']),
   ids: unique(z.uuid()),

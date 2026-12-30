@@ -283,10 +283,15 @@
       "moveTo": "Перенести в…",
       "applyCategory": "Перенести",
       "clearSelection": "Снять выбор",
+      "merge": "Объединить",
+      "mergeTitle": "Отображаемое название группы",
+      "unmerge": "Разделить",
       "bulkDone": {
         "approve": "Одобрено торрентов: {count}",
         "delete": "Удалено торрентов: {count}",
-        "category": "Перенесено торрентов: {count}"
+        "category": "Перенесено торрентов: {count}",
+        "merge": "Объединено торрентов: {count}",
+        "unmerge": "Разделено торрентов: {count}"
       },
       "bulkFailed": "Групповое действие не выполнено",
       "confirmBulkDelete": "Удалить выбранные торренты ({count})? Действие необратимо.",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "Название роли...",
       "color": "Цвет",
       "skipModeration": "Без модерации",
+      "canMerge": "Может объединять торренты",
       "canBypass": "Может обходить модерацию",
       "requiresModeration": "Требуется модерация",
       "skipMod": "Без мод.",

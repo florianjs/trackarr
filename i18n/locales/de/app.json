@@ -283,10 +283,15 @@
       "moveTo": "Verschieben nach…",
       "applyCategory": "Verschieben",
       "clearSelection": "Auswahl aufheben",
+      "merge": "Zusammenführen",
+      "mergeTitle": "Angezeigter Titel der Gruppe",
+      "unmerge": "Trennen",
       "bulkDone": {
         "approve": "Freigegebene Torrents: {count}",
         "delete": "Gelöschte Torrents: {count}",
-        "category": "Verschobene Torrents: {count}"
+        "category": "Verschobene Torrents: {count}",
+        "merge": "Torrents zusammengeführt: {count}",
+        "unmerge": "Torrents getrennt: {count}"
       },
       "bulkFailed": "Sammelaktion fehlgeschlagen",
       "confirmBulkDelete": "Die {count} ausgewählten Torrents löschen? Nicht umkehrbar.",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "Rollenname...",
       "color": "Farbe",
       "skipModeration": "Moderation überspringen",
+      "canMerge": "Darf Torrents zusammenführen",
       "canBypass": "Kann Moderation umgehen",
       "requiresModeration": "Erfordert Moderation",
       "skipMod": "Ohne Mod",

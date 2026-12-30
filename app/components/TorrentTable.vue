@@ -97,6 +97,7 @@ export interface TorrentRow {
   size: number;
   createdAt: string;
   versionCount?: number;
+  mergeGroup?: string | null;
   isApproved?: boolean;
   canDownload?: boolean;
   /** Watchlist: not seen there yet */
@@ -110,7 +111,7 @@ const props = defineProps<{
   torrents: TorrentRow[];
   categories?: { id: string; name: string; path?: string }[];
   canDelete?: boolean;
-  /** Staff: checkbox column for bulk actions (v-model:selected, info hashes) */
+  /** Checkbox column for bulk actions (v-model:selected, info hashes) */
   selectable?: boolean;
   selected?: string[];
 }>();

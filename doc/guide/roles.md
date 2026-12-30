@@ -23,6 +23,8 @@ Suppose you want to recognize contributors after five approved uploads totaling 
 
 <Screenshot themed name="roles" caption="Contributors need five approved uploads totaling at least 2 GiB. Staff still review their uploads." />
 
+**Can merge torrents** is off by default. It lets members with this role group published releases in the torrent list, like moderators can. See [merge releases](./moderation.md#merge-releases).
+
 Both conditions must be met. Trackarr counts the size of approved releases, separate from the bytes a member has seeded. Manual assignments stay in place when automatic rules run. For a one-off assignment, open the member under **Administration → Users** and select **Roles**.
 
 ## Give new members a role

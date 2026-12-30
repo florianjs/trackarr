@@ -299,6 +299,7 @@ export const roles = pgTable('roles', {
   canComment: boolean('can_comment').default(true).notNull(),
   canCreateBounties: boolean('can_create_bounties').default(true).notNull(),
   canWatch: boolean('can_watch').default(true).notNull(),
+  canMergeTorrents: boolean('can_merge_torrents').default(false).notNull(),
   minUploads: integer('min_uploads').default(0).notNull(),
   minGib: integer('min_gib').default(0).notNull(),
   priority: integer('priority').default(0).notNull(),
@@ -363,6 +364,8 @@ export const torrents = pgTable(
     isActive: boolean('is_active').default(true).notNull(),
     isApproved: boolean('is_approved').default(false).notNull(),
     versionGroup: text('version_group'),
+    // Id of the main release this one is merged under, itself included (#405)
+    mergeGroup: text('merge_group'),
     // External media database IDs (Sonarr/Radarr matching, issue #47)
     imdbId: text('imdb_id'), // e.g. tt0133093
     tmdbId: integer('tmdb_id'),
@@ -381,6 +384,7 @@ export const torrents = pgTable(
     index('torrents_poster_idx').on(table.poster),
     index('torrents_banner_idx').on(table.banner),
     index('torrents_version_group_idx').on(table.versionGroup),
+    index('torrents_merge_group_idx').on(table.mergeGroup).where(sql`${table.mergeGroup} is not null`),
     index('torrents_imdb_idx').on(table.imdbId),
     index('torrents_tmdb_idx').on(table.tmdbId),
     index('torrents_tvdb_idx').on(table.tvdbId),

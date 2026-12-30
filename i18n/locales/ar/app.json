@@ -283,10 +283,15 @@
       "moveTo": "نقل إلى فئة",
       "applyCategory": "نقل",
       "clearSelection": "إلغاء التحديد",
+      "merge": "دمج",
+      "mergeTitle": "العنوان المعروض للمجموعة",
+      "unmerge": "فصل",
       "bulkDone": {
         "approve": "التورنتات المقبولة: {count}",
         "delete": "التورنتات المحذوفة: {count}",
-        "category": "التورنتات المنقولة: {count}"
+        "category": "التورنتات المنقولة: {count}",
+        "merge": "التورنتات المدمجة: {count}",
+        "unmerge": "التورنتات المفصولة: {count}"
       },
       "bulkFailed": "فشل الإجراء الجماعي",
       "confirmBulkDelete": "حذف التورنتات المحددة ({count})؟ لا يمكن التراجع عن ذلك.",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "اسم الدور...",
       "color": "اللون",
       "skipModeration": "تجاوز المراجعة",
+      "canMerge": "يمكنه دمج التورنتات",
       "canBypass": "يمكنه تجاوز المراجعة",
       "requiresModeration": "يتطلب المراجعة",
       "skipMod": "تجاوز المراجعة",

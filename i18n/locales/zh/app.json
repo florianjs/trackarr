@@ -283,10 +283,15 @@
       "moveTo": "移动到…",
       "applyCategory": "移动",
       "clearSelection": "取消选择",
+      "merge": "合并",
+      "mergeTitle": "该组显示的标题",
+      "unmerge": "拆分",
       "bulkDone": {
         "approve": "已批准种子：{count}",
         "delete": "已删除种子：{count}",
-        "category": "已移动种子：{count}"
+        "category": "已移动种子：{count}",
+        "merge": "已合并的种子：{count}",
+        "unmerge": "已拆分的种子：{count}"
       },
       "bulkFailed": "批量操作失败",
       "confirmBulkDelete": "删除所选的 {count} 个种子？此操作不可撤销。",
@@ -1208,6 +1213,7 @@
       "namePlaceholder": "角色名称…",
       "color": "颜色",
       "skipModeration": "免审核",
+      "canMerge": "可以合并种子",
       "canBypass": "可跳过审核",
       "requiresModeration": "需要审核",
       "skipMod": "免审",
