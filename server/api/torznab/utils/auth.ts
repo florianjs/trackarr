@@ -16,6 +16,7 @@ export interface TorznabUser {
   username: string;
   passkey: string;
   isBanned: boolean;
+  roleId: string | null;
   isAdmin: boolean;
   isModerator: boolean;
   /** Credential the request used, echoed in download links */
@@ -59,6 +60,7 @@ export async function authenticateTorznab(
       username: schema.users.username,
       passkey: schema.users.passkey,
       isBanned: schema.users.isBanned,
+      roleId: schema.users.roleId,
       paymentPending: schema.users.paymentPending,
       ipHold: schema.users.ipHold,
       isAdmin: schema.users.isAdmin,

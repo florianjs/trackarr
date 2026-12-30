@@ -340,7 +340,9 @@
       "rejectReason": "Motif (facultatif)",
       "confirmReject": "Rejeter et supprimer ce torrent ?",
       "reviewFailed": "La validation a échoué",
-      "edited": "modifié"
+      "edited": "modifié",
+      "downloadRestricted": "Restreint",
+      "downloadRestrictedHint": "Votre rôle n'est pas autorisé à télécharger ce torrent"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "Modifier le torrent",
     "torrentName": "Nom du torrent",
     "noCategory": "Aucune catégorie",
-    "saveFailed": "Échec de l'enregistrement des modifications"
+    "saveFailed": "Échec de l'enregistrement des modifications",
+    "downloadRoles": "Restriction de téléchargement",
+    "downloadRolesHint": "Seuls les membres ayant un des rôles sélectionnés peuvent télécharger le .torrent. Laissez tout décoché pour autoriser tout le monde."
   },
   "upload": {
     "mediaFailed": "Impossible de lire les informations du média.",
@@ -395,7 +399,9 @@
     "copyFailed": "Échec de la copie dans le presse-papiers",
     "selectTorrentFile": "Veuillez sélectionner un fichier .torrent",
     "dropTorrentFile": "Veuillez déposer un fichier .torrent",
-    "failed": "Échec de l'upload"
+    "failed": "Échec de l'upload",
+    "downloadRoles": "Restriction de téléchargement",
+    "downloadRolesHint": "Seuls les membres ayant un des rôles sélectionnés peuvent télécharger le .torrent. Laissez tout décoché pour autoriser tout le monde."
   },
   "rewards": {
     "whyCategories": "Vos uploads ont été approuvés dans au moins {n} catégories.",

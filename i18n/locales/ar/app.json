@@ -340,7 +340,9 @@
       "rejectReason": "السبب (اختياري)",
       "confirmReject": "رفض هذا التورنت وحذفه؟",
       "reviewFailed": "فشلت المراجعة",
-      "edited": "معدَّل"
+      "edited": "معدَّل",
+      "downloadRestricted": "مقيّد",
+      "downloadRestrictedHint": "دورك غير مسموح له بتنزيل هذا التورنت"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "تعديل التورنت",
     "torrentName": "اسم التورنت",
     "noCategory": "بلا فئة",
-    "saveFailed": "تعذّر حفظ التغييرات"
+    "saveFailed": "تعذّر حفظ التغييرات",
+    "downloadRoles": "تقييد التنزيل",
+    "downloadRolesHint": "يمكن فقط للأعضاء الذين يحملون أحد الأدوار المحددة تنزيل ملف .torrent. اترك الكل غير محدد للسماح للجميع."
   },
   "upload": {
     "mediaFailed": "تعذرت قراءة معلومات الوسائط.",
@@ -395,7 +399,9 @@
     "copyFailed": "تعذّر النسخ إلى الحافظة",
     "selectTorrentFile": "يرجى اختيار ملف .torrent",
     "dropTorrentFile": "يرجى إفلات ملف .torrent",
-    "failed": "فشل الرفع"
+    "failed": "فشل الرفع",
+    "downloadRoles": "تقييد التنزيل",
+    "downloadRolesHint": "يمكن فقط للأعضاء الذين يحملون أحد الأدوار المحددة تنزيل ملف .torrent. اترك الكل غير محدد للسماح للجميع."
   },
   "rewards": {
     "whyCategories": "تمت الموافقة على رفع ملفاتك في {n} فئات على الأقل.",

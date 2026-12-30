@@ -13,6 +13,7 @@ import { logAdminAction } from '../../../utils/adminLog';
 import { ownedOrStaff, torrentChanged } from '../../../utils/torrentWriter';
 import { z } from 'zod';
 import { parseMediaIds } from '../../../../shared/utils/mediaIds';
+import { MAX_DOWNLOAD_ROLES, validateDownloadRoleIds } from '../../../utils/downloadRoles';
 
 const mediaIdSchema = z.union([z.string().max(200), z.number()]).nullable().optional();
 
@@ -23,6 +24,7 @@ const patchSchema = z.object({
   tvdbId: mediaIdSchema,
   description: z.string().max(50000).nullable().optional(),
   categoryId: z.union([z.uuid(), z.literal('')]).nullable().optional(),
+  downloadRoleIds: z.array(z.uuid()).max(MAX_DOWNLOAD_ROLES).optional(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -78,7 +80,7 @@ export default defineEventHandler(async (event) => {
   if (!parsedBody.success) {
     throw createError({ statusCode: 400, message: 'Invalid request body' });
   }
-  const { description, categoryId, name } = parsedBody.data;
+  const { description, categoryId, name, downloadRoleIds } = parsedBody.data;
   const media = parseMediaIds(parsedBody.data);
   if (media.invalid.length > 0) {
     throw createError({
@@ -109,6 +111,7 @@ export default defineEventHandler(async (event) => {
     imdbId?: string | null;
     tmdbId?: number | null;
     tvdbId?: number | null;
+    downloadRoleIds?: string[];
   } = { ...media.ids };
 
   if (name !== undefined) {
@@ -121,6 +124,10 @@ export default defineEventHandler(async (event) => {
 
   if (categoryId !== undefined) {
     updateData.categoryId = categoryId || null;
+  }
+
+  if (downloadRoleIds !== undefined) {
+    updateData.downloadRoleIds = await validateDownloadRoleIds(downloadRoleIds);
   }
 
   // Update the torrent. Under the panic lock (shared: edits do not wait for
@@ -171,6 +178,7 @@ export default defineEventHandler(async (event) => {
       imdbId: updated!.imdbId,
       tmdbId: updated!.tmdbId,
       tvdbId: updated!.tvdbId,
+      downloadRoleIds: updated!.downloadRoleIds,
     },
   };
 });

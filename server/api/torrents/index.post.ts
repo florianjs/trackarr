@@ -18,12 +18,14 @@ import { awardUploadBonus } from '../../utils/bonus';
 import { recordApprovedUpload } from '../../utils/quests';
 import { requireUploader } from '../../utils/uploaderAuth';
 import { delegatedMembers } from '../../utils/delegatedRequest';
+import { MAX_DOWNLOAD_ROLES, validateDownloadRoleIds } from '../../utils/downloadRoles';
 import type { H3Event, MultiPartData } from 'h3';
 
 // Room for a full MediaInfo report (upload assistant)
 const MAX_DESCRIPTION_LENGTH = 50000;
 const MAX_NAME_LENGTH = 255;
 const tagIdsSchema = z.array(z.uuid()).max(MAX_UPLOAD_TAGS);
+const downloadRoleIdsSchema = z.array(z.uuid()).max(MAX_DOWNLOAD_ROLES);
 
 export default defineEventHandler(event => publishTorrent(event));
 
@@ -139,6 +141,22 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
       throw createError({ statusCode: 400, message: 'Invalid tags' });
     }
     tagIds = parsedTags.data;
+  }
+
+  let downloadRoleIds: string[] = [];
+  const downloadRoleIdsRaw = field('downloadRoleIds');
+  if (downloadRoleIdsRaw) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(downloadRoleIdsRaw);
+    } catch {
+      raw = null;
+    }
+    const parsedRoles = downloadRoleIdsSchema.safeParse(raw);
+    if (!parsedRoles.success) {
+      throw createError({ statusCode: 400, message: 'Invalid download roles' });
+    }
+    downloadRoleIds = await validateDownloadRoleIds(parsedRoles.data);
   }
 
   if (importing) {
@@ -301,6 +319,7 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
       torrentData: normalized.data,
       poster: poster?.name ?? null,
       ...media.ids,
+      downloadRoleIds,
       uploaderId: user.id, // Set uploader from authenticated user
       categoryId: categoryId || null,
       isActive: true,

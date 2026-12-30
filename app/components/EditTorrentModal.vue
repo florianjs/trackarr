@@ -87,6 +87,22 @@
             </select>
           </div>
 
+          <!-- Download restriction -->
+          <div class="space-y-2">
+            <label class="text-xs font-medium text-text-muted ms-1">{{ t('edit.downloadRoles') }}</label>
+            <p class="text-xs text-text-muted">{{ t('edit.downloadRolesHint') }}</p>
+            <div v-if="roles?.length" class="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+              <label
+                v-for="role in roles"
+                :key="role.id"
+                class="inline-flex items-center gap-1.5 text-xs cursor-pointer"
+              >
+                <input v-model="downloadRoleIds" type="checkbox" :value="role.id" />
+                <span>{{ role.name }}</span>
+              </label>
+            </div>
+          </div>
+
           <!-- Description -->
           <DescriptionEditor ref="descriptionEditor" v-model="description" />
 
@@ -150,6 +166,13 @@ interface TorrentData {
   tvdbId: number | null;
   poster: string | null;
   banner: string | null;
+  downloadRoleIds?: string[];
+}
+
+interface Role {
+  id: string;
+  name: string;
+  color: string;
 }
 
 const props = defineProps<{
@@ -170,6 +193,7 @@ const banner = ref<PosterChoice>({ kind: 'keep' });
 const poster = ref<PosterChoice>({ kind: 'keep' });
 const currentPoster = ref<string | null>(null);
 const currentBanner = ref<string | null>(null);
+const downloadRoleIds = ref<string[]>([]);
 
 function loadForm(torrent: TorrentData) {
   selectedCategoryId.value = torrent.categoryId || '';
@@ -180,6 +204,7 @@ function loadForm(torrent: TorrentData) {
     tmdbId: torrent.tmdbId?.toString() ?? '',
     tvdbId: torrent.tvdbId?.toString() ?? '',
   };
+  downloadRoleIds.value = [...(torrent.downloadRoleIds ?? [])];
   currentPoster.value = torrent.poster;
   currentBanner.value = torrent.banner;
 }
@@ -189,6 +214,7 @@ const artworkApplying = ref(0);
 const error = ref<string | null>(null);
 
 const { data: categories } = await useSharedFetch<Category[]>('/api/categories');
+const { data: roles } = await useSharedFetch<Role[]>('/api/roles');
 const { data: tmdbStatus } = await useSharedFetch<{ enabled: boolean }>('/api/tmdb/status', { server: false });
 const artworkRefreshAvailable = computed(() => Boolean(props.torrent.tmdbId && tmdbStatus.value?.enabled));
 let artworkRefreshed = false;
@@ -282,6 +308,7 @@ async function save() {
         name: name.value.trim() || undefined,
         description: description.value,
         categoryId: selectedCategoryId.value || null,
+        downloadRoleIds: downloadRoleIds.value,
         ...mediaIds.value,
       }),
     }).then(async (res) => {

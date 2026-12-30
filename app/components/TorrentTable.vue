@@ -62,7 +62,8 @@
           <div>
             <WatchToggle class="save" type="torrent" :target="torrent.infoHash" :name="torrent.name"
               @changed="on => { if (!on) emit('unwatched', torrent.infoHash); }" />
-            <TorrentDownload v-if="torrent.isApproved !== false" class="grab" :hash="torrent.infoHash" :name="torrent.name">
+            <TorrentDownload v-if="torrent.isApproved !== false" class="grab" :hash="torrent.infoHash" :name="torrent.name"
+              :can-download="torrent.canDownload !== false">
               <Icon name="ph:download-simple-bold" />
             </TorrentDownload>
             <button v-else-if="canDelete" type="button" class="approve" :title="t('common.approve')"
@@ -97,6 +98,7 @@ export interface TorrentRow {
   createdAt: string;
   versionCount?: number;
   isApproved?: boolean;
+  canDownload?: boolean;
   /** Watchlist: not seen there yet */
   isNew?: boolean;
   category?: CategoryRef | null;

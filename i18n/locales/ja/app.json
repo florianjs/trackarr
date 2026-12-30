@@ -340,7 +340,9 @@
       "rejectReason": "理由（任意）",
       "confirmReject": "このトーレントを却下して削除しますか？",
       "reviewFailed": "審査に失敗しました",
-      "edited": "編集済み"
+      "edited": "編集済み",
+      "downloadRestricted": "制限付き",
+      "downloadRestrictedHint": "あなたのロールではこのトレントをダウンロードできません"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "トレントを編集",
     "torrentName": "トレント名",
     "noCategory": "カテゴリなし",
-    "saveFailed": "変更の保存に失敗しました"
+    "saveFailed": "変更の保存に失敗しました",
+    "downloadRoles": "ダウンロード制限",
+    "downloadRolesHint": "選択したロールを持つメンバーのみが .torrent をダウンロードできます。すべて未選択にすると全員に許可します。"
   },
   "upload": {
     "mediaFailed": "メディア情報を読み取れませんでした。",
@@ -395,7 +399,9 @@
     "copyFailed": "クリップボードへのコピーに失敗しました",
     "selectTorrentFile": ".torrent ファイルを選択してください",
     "dropTorrentFile": ".torrent ファイルをドロップしてください",
-    "failed": "アップロードに失敗しました"
+    "failed": "アップロードに失敗しました",
+    "downloadRoles": "ダウンロード制限",
+    "downloadRolesHint": "選択したロールを持つメンバーのみが .torrent をダウンロードできます。すべて未選択にすると全員に許可します。"
   },
   "rewards": {
     "whyCategories": "{n}種類以上のカテゴリでアップロードが承認されました。",

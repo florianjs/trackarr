@@ -5,6 +5,7 @@
  */
 export interface ContentActor {
   id: string;
+  roleId?: string | null;
   isAdmin?: boolean;
   isModerator?: boolean;
 }
@@ -21,6 +22,17 @@ export function canAccessTorrent(actor: ContentActor, torrent: {
   uploaderId: string | null;
 }): boolean {
   return torrent.isActive && (torrent.isApproved || actor.id === torrent.uploaderId || isStaffActor(actor));
+}
+
+/** Per-torrent download restriction: an empty role list allows everyone who
+ * can access the torrent. Staff and the uploader always keep access. */
+export function canDownloadTorrent(actor: ContentActor, torrent: {
+  uploaderId: string | null;
+  downloadRoleIds?: string[] | null;
+}): boolean {
+  if (isStaffActor(actor) || torrent.uploaderId === actor.id) return true;
+  const roles = torrent.downloadRoleIds ?? [];
+  return roles.length === 0 || (!!actor.roleId && roles.includes(actor.roleId));
 }
 
 export function canEditContent(
