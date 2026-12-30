@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MILESTONE_REWARD_TOKENS_MAX } from './freeleechTokens';
 
 /**
  * Seed streaks and daily/weekly quests (issue #265).
@@ -32,11 +33,12 @@ export const STREAK_MILESTONE_REWARD_POINTS_MAX = 500;
 export interface StreakMilestone {
   days: StreakMilestoneDay;
   rewardPoints: number;
+  rewardTokens: number;
   trophyId: string | null;
 }
 
 export const defaultMilestoneLadder = (): StreakMilestone[] =>
-  STREAK_MILESTONE_DAYS.map(days => ({ days, rewardPoints: 0, trophyId: null }));
+  STREAK_MILESTONE_DAYS.map(days => ({ days, rewardPoints: 0, rewardTokens: 0, trophyId: null }));
 
 export const milestoneStepSchema = z.object({
   days: z.number().int().refine(
@@ -44,6 +46,7 @@ export const milestoneStepSchema = z.object({
     'Unknown milestone day'
   ),
   rewardPoints: z.number().int().min(0).max(STREAK_MILESTONE_REWARD_POINTS_MAX).default(0),
+  rewardTokens: z.number().int().min(0).max(MILESTONE_REWARD_TOKENS_MAX).default(0),
   trophyId: z.string().trim().min(1).max(64).nullable().default(null),
 }).strict();
 
@@ -91,11 +94,12 @@ export function normalizeMilestoneLadder(input: unknown): StreakMilestone[] {
       byDay.set(parsed.data.days, {
         days: parsed.data.days,
         rewardPoints: parsed.data.rewardPoints ?? 0,
+        rewardTokens: parsed.data.rewardTokens ?? 0,
         trophyId: parsed.data.trophyId ?? null,
       });
     }
   }
-  return STREAK_MILESTONE_DAYS.map(days => byDay.get(days) ?? { days, rewardPoints: 0, trophyId: null });
+  return STREAK_MILESTONE_DAYS.map(days => byDay.get(days) ?? { days, rewardPoints: 0, rewardTokens: 0, trophyId: null });
 }
 
 export function parseMilestoneLadder(value: string | null | undefined): StreakMilestone[] {
@@ -257,6 +261,7 @@ export function nextMilestone<T extends { days: number }>(ladder: readonly T[], 
 export interface EffectiveReward {
   points: number;
   rewardPoints: number;
+  tokens: number;
   trophyId: string | null;
   hasReward: boolean;
 }
@@ -271,19 +276,21 @@ export function effectiveRewardsMode(mode: StreaksMode, bonusEnabled: boolean): 
 }
 
 export function effectiveReward(
-  reward: { rewardPoints: number; trophyId: string | null; trophyAvailable?: boolean },
+  reward: { rewardPoints: number; rewardTokens?: number; trophyId: string | null; trophyAvailable?: boolean },
   mode: 'full' | 'trophies_only'
 ): EffectiveReward {
   const points = mode === 'full' && Number.isFinite(reward.rewardPoints) && reward.rewardPoints > 0
     ? reward.rewardPoints
     : 0;
+  const tokens = mode === 'full' ? Math.max(0, reward.rewardTokens ?? 0) : 0;
   const trophyId = reward.trophyId && reward.trophyAvailable !== false ? reward.trophyId : null;
-  return { points, rewardPoints: points, trophyId, hasReward: points > 0 || !!trophyId };
+  return { points, rewardPoints: points, tokens, trophyId, hasReward: points > 0 || tokens > 0 || !!trophyId };
 }
 
 export interface PendingMilestoneGrant {
   days: StreakMilestoneDay;
   rewardPoints: number;
+  rewardTokens: number;
   trophyId: string | null;
 }
 
@@ -305,11 +312,12 @@ export function pendingMilestoneGrants(
     if (step.days > longestStreak || granted.has(step.days)) continue;
     const reward = effectiveReward({
       rewardPoints: step.rewardPoints,
+      rewardTokens: step.rewardTokens,
       trophyId: step.trophyId,
       trophyAvailable: step.trophyId ? trophyAvailable(step.trophyId) : false,
     }, mode);
     if (!reward.hasReward) continue;
-    due.push({ days: step.days, rewardPoints: reward.points, trophyId: reward.trophyId });
+    due.push({ days: step.days, rewardPoints: reward.points, rewardTokens: reward.tokens, trophyId: reward.trophyId });
   }
   return due;
 }

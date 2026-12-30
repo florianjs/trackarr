@@ -14,7 +14,7 @@ describe('site layout', () => {
     expect(parseAppearance({ preset: 'forest' }).layout).toEqual(DEFAULT_LAYOUT);
     expect(ids(DEFAULT_LAYOUT)).toEqual([
       ['browse', ['home', 'torrents', 'upload', 'bounties']],
-      ['community', ['forum', 'shoutbox']],
+      ['community', ['forum', 'shoutbox', 'rules']],
       ['account', ['messages', 'watchlist', 'trophies', 'shop', 'invites', 'profile']],
       ['staff', ['mod', 'admin']],
     ]);

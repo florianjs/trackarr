@@ -21,6 +21,8 @@
 #       Leave services stopped. Verify legacy uploads separately with --verify.
 #
 # Options:
+#   --local               local production stack (docker-compose.local.yml,
+#                         .env.local-prod)
 #   --identity FILE       age private key, for .age backups (or the
 #                         BACKUP_AGE_IDENTITY variable). It does not belong on
 #                         the server: copy it over for the restore, remove it
@@ -40,6 +42,9 @@ umask 077
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 COMPOSE_FILE="docker-compose.prod.yml"
+ENV_FILE="$PROJECT_DIR/.env"
+COMPOSE=(docker compose -f "$COMPOSE_FILE")
+LOCAL=false
 TRANSFER_SQL="$SCRIPT_DIR/db-transfer-ownership.sql"
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
@@ -74,6 +79,12 @@ IDENTITY="${BACKUP_AGE_IDENTITY:-}"
 
 while [[ $# -gt 0 ]]; do
     case $1 in
+        --local)
+            LOCAL=true
+            COMPOSE_FILE="docker-compose.local.yml"
+            ENV_FILE="$PROJECT_DIR/.env.local-prod"
+            COMPOSE=(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE")
+            ;;
         --verify) VERIFY=true ;;
         --require-legacy-imports) REQUIRE_LEGACY_IMPORTS=true ;;
         --isolated) ISOLATE=true ;;
@@ -90,7 +101,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h | --help)
-            sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         -*) die "Unknown option: $1 (see --help)" ;;
@@ -137,11 +148,10 @@ for file in "$BACKUP" "$UPLOADS"; do
     fi
 done
 [[ -f "$PROJECT_DIR/$COMPOSE_FILE" ]] || die "$COMPOSE_FILE not found in $PROJECT_DIR"
-[[ -f "$PROJECT_DIR/.env" ]] || die "$PROJECT_DIR/.env not found: install Trackarr first (scripts/install.sh)"
+[[ -f $ENV_FILE ]] || die "$ENV_FILE not found: install Trackarr first, or see --local in --help"
 command -v docker > /dev/null || die "Docker is not installed"
 
 cd "$PROJECT_DIR"
-COMPOSE=(docker compose -f "$COMPOSE_FILE")
 
 # The file as it was before encryption (still compressed)
 open_backup() {
@@ -193,7 +203,7 @@ echo -e "  ${BOLD}Trackarr · restore${NC}"
 echo ""
 
 POSTGRES_CONTAINER=$("${COMPOSE[@]}" ps --status running -q postgres) \
-    || die "Could not query Docker Compose for the database container"
+    || die "Could not query Docker Compose for the database container. Is this the folder Trackarr runs from? (docker compose ls)"
 [[ -n $POSTGRES_CONTAINER ]] \
     || die "The database container is not running: ${COMPOSE[*]} up -d postgres"
 
@@ -213,7 +223,7 @@ DB_NAME=$("${COMPOSE[@]}" exec -T postgres sh -c 'printf %s "$POSTGRES_DB"')
 # Empty when it is the superuser itself (install from before the role split).
 # shellcheck disable=SC2016  # expanded by the shell inside the container
 SUPERUSER=$("${COMPOSE[@]}" exec -T postgres sh -c 'printf %s "$POSTGRES_USER"')
-APP_ROLE=$(grep -m1 '^DB_USER=' "$PROJECT_DIR/.env" | cut -d= -f2- || true)
+APP_ROLE=$(grep -m1 '^DB_USER=' "$ENV_FILE" | cut -d= -f2- || true)
 APP_ROLE=${APP_ROLE#[\"\']}
 APP_ROLE=${APP_ROLE%[\"\']}
 APP_ROLE=${APP_ROLE:-tracker}
@@ -284,7 +294,9 @@ if [[ $SAFETY_BACKUP == true ]]; then
     # them may be stopped
     SAFETY_ENV=(BACKUP_RETENTION_DAYS=0)
     [[ $ISOLATE != true ]] || SAFETY_ENV+=(BACKUP_UPLOADS=false)
-    env "${SAFETY_ENV[@]}" bash "$SCRIPT_DIR/backup.sh" > /dev/null \
+    SAFETY_BACKUP_CMD=(bash "$SCRIPT_DIR/backup.sh")
+    [[ $LOCAL != true ]] || SAFETY_BACKUP_CMD+=(--local)
+    env "${SAFETY_ENV[@]}" "${SAFETY_BACKUP_CMD[@]}" > /dev/null \
         || die "Could not back up the current database: fix that, or pass --no-safety-backup to go on without"
     log_success "Current database saved (newest file in the backup directory)"
 fi

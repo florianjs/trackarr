@@ -8,7 +8,8 @@ import { getFreeleechState, getMinRatio, isStaffTwoFactorRequired } from '../uti
 import { staffNeedsTwoFactor } from '../../shared/utils/twoFactor';
 import { hasRolePermission } from '../utils/memberRoles';
 import { infoHashSchema, validateParam } from '../utils/schemas';
-import { canAccessTorrent } from '../../shared/utils/contentRights';
+import { canAccessTorrent, canDownloadTorrent } from '../../shared/utils/contentRights';
+import { contentActor } from '../utils/contentActor';
 import { playableHash, playerSettings } from './policy';
 import { PieceReader, PlaybackMeter, readSource, type Source, type SourceFile } from './source';
 import { probe, withSource } from './codec';
@@ -26,8 +27,11 @@ export async function mediaMenu(event: H3Event) {
   const [torrent] = await db.select({
     torrentData: schema.torrents.torrentData, uploaderId: schema.torrents.uploaderId,
     isApproved: schema.torrents.isApproved, isActive: schema.torrents.isActive,
+    downloadRoleIds: schema.torrents.downloadRoleIds,
   }).from(schema.torrents).where(eq(schema.torrents.infoHash, hash));
-  if (!torrent?.torrentData || !torrent.isApproved || !canAccessTorrent(user, torrent)) unavailable();
+  if (!torrent?.torrentData || !torrent.isApproved || !canAccessTorrent(user, torrent) ||
+    // Watching reads the same content: a download restriction covers it too
+    !canDownloadTorrent(contentActor(event, user), torrent)) unavailable();
   if ((await getFreeleechState()).active) policy.percent = 0;
   if (policy.percent && user.id !== torrent.uploaderId) {
     const min = await getMinRatio();
@@ -83,7 +87,8 @@ export class Player {
   private async check() {
     const [settings, user, [torrent], free, panic] = await Promise.all([
       playerSettings(), readAuthUser(this.userId),
-      db.select({ active: schema.torrents.isActive, approved: schema.torrents.isApproved })
+      db.select({ active: schema.torrents.isActive, approved: schema.torrents.isApproved,
+        uploaderId: schema.torrents.uploaderId, downloadRoleIds: schema.torrents.downloadRoleIds })
         .from(schema.torrents).where(eq(schema.torrents.infoHash, this.source.hash)),
       getFreeleechState(),
       db.query.panicState.findFirst({ columns: { isEncrypted: true } }),
@@ -94,6 +99,7 @@ export class Player {
       (user.reservedUntil && user.reservedUntil > Date.now()) ||
       user.paymentPending || user.sessionVersion !== this.version || settings.billing !== this.policy.billing ||
       (!free.active && settings.percent !== this.policy.percent) ||
+      !canDownloadTorrent({ id: this.userId, roleId: user.roleId, isAdmin: user.isAdmin && !suspended, isModerator: user.isModerator && !suspended }, torrent) ||
       !(await hasRolePermission({ id: this.userId, isAdmin: user.isAdmin && !suspended, isModerator: user.isModerator && !suspended }, 'canWatch'))) {
       this.close();
       unavailable();

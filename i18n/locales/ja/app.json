@@ -340,7 +340,9 @@
       "rejectReason": "理由（任意）",
       "confirmReject": "このトーレントを却下して削除しますか？",
       "reviewFailed": "審査に失敗しました",
-      "edited": "編集済み"
+      "edited": "編集済み",
+      "downloadRestricted": "制限付き",
+      "downloadRestrictedHint": "あなたのロールではこのトレントをダウンロードできません"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "トレントを編集",
     "torrentName": "トレント名",
     "noCategory": "カテゴリなし",
-    "saveFailed": "変更の保存に失敗しました"
+    "saveFailed": "変更の保存に失敗しました",
+    "downloadRoles": "ダウンロード制限",
+    "downloadRolesHint": "選択したロールを持つメンバーのみが .torrent をダウンロードできます。すべて未選択にすると全員に許可します。"
   },
   "upload": {
     "mediaFailed": "メディア情報を読み取れませんでした。",
@@ -395,7 +399,9 @@
     "copyFailed": "クリップボードへのコピーに失敗しました",
     "selectTorrentFile": ".torrent ファイルを選択してください",
     "dropTorrentFile": ".torrent ファイルをドロップしてください",
-    "failed": "アップロードに失敗しました"
+    "failed": "アップロードに失敗しました",
+    "downloadRoles": "ダウンロード制限",
+    "downloadRolesHint": "選択したロールを持つメンバーのみが .torrent をダウンロードできます。すべて未選択にすると全員に許可します。"
   },
   "rewards": {
     "whyCategories": "{n}種類以上のカテゴリでアップロードが承認されました。",
@@ -1211,6 +1217,8 @@
       "updateFailed": "ロールの更新に失敗しました",
       "confirmDelete": "ロール「{name}」を削除してもよろしいですか？",
       "deleteFailed": "ロールの削除に失敗しました",
+      "defaultTitle": "新規メンバーのロール",
+      "defaultHint": "招待を含む登録時に付与されます。既存のメンバーは変わりません。自動ルールによる昇格は引き続き有効です。",
       "noRoleTitle": "ロールなしのメンバー",
       "noRoleHint": "これらの権限は、ロールのない現在および今後のすべてのメンバーに適用されます。ロールとスタッフはそれぞれの権限を維持します。",
       "noRoleFailed": "既定の権限を更新できませんでした"
@@ -1308,6 +1316,7 @@
       "torrents": "トレント",
       "bounties": "バウンティ",
       "forum": "フォーラム",
+      "rules": "ルール",
       "shop": "ボーナスショップ",
       "invites": "招待",
       "profile": "マイプロフィール",
@@ -1540,5 +1549,10 @@
     "artworkTitle": "映画・シリーズの画像",
     "tmdbNotice": "この製品は TMDb API を使用していますが、TMDb による承認または認定を受けていません。",
     "empty": "公開クレジットは表示されていません。"
+  },
+  "rules": {
+    "empty": "ルールはまだ公開されていません。",
+    "error": "ルールを読み込めませんでした。",
+    "open": "開く"
   }
 }

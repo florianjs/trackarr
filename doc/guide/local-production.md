@@ -82,6 +82,16 @@ Do not change `DB_USER`, `DB_PASSWORD` or `DB_NAME` this way: PostgreSQL keeps t
 docker compose -f docker-compose.local.yml --env-file .env.local-prod exec postgres psql -U tracker -d trackarr
 ```
 
+**Back Up and Restore:**
+
+```bash
+sudo ./scripts/backup.sh --local --uploads
+sudo ./scripts/restore.sh --local --verify BACKUP_FILE    # proves it restores, touches nothing
+sudo ./scripts/restore.sh --local BACKUP_FILE             # replaces the database
+```
+
+Backups go to `/var/backups/trackarr`. Set `BACKUP_DIR` in `.env.local-prod` to change it. See [Backup & Restore](/guide/backup-restore) for encryption: without a key, `.env.local-prod` is not copied, so keep a copy of it yourself.
+
 ## Troubleshooting
 
 ### "Bind for 0.0.0.0:3000 failed: port is already allocated"

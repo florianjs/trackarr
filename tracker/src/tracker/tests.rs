@@ -37,6 +37,7 @@ async fn fixture(snapshot_path: Option<PathBuf>) -> (Tracker, AnnounceRequest, I
                 is_staff: false,
                 uploaded: 0,
                 downloaded: 0,
+                token_torrents: Vec::new(),
             },
             HASH,
             TrackerTorrent {
@@ -426,4 +427,41 @@ async fn restored_counters_credit_only_new_bytes_after_a_restart() {
         }
     );
     assert_eq!(fresh.swarms.counts(&HASH), (0, 0));
+}
+
+#[tokio::test]
+async fn token_frees_only_its_member_and_torrent() {
+    let later = now_ms() as i64 + 60_000;
+    for (token_on, counted) in [
+        (None, 500),
+        (Some(("other", later)), 500),
+        // Ended while the member was still cached
+        (Some(("torrent", now_ms() as i64 - 1)), 500),
+        (Some(("torrent", later)), 0),
+    ] {
+        let (t, mut req, ip) = fixture(None).await;
+        let user = t.lookups.user(KEY).await.unwrap().unwrap();
+        let torrent = t.lookups.torrent(&HASH).await.unwrap().unwrap();
+        // Far below the minimum ratio: only a token lets this download start
+        let member = TrackerUser {
+            downloaded: if counted == 0 { 1_000 } else { 0 },
+            token_torrents: token_on
+                .into_iter()
+                .map(|(id, until)| (id.to_owned(), until))
+                .collect(),
+            ..(*user).clone()
+        };
+        t.lookups.prime(KEY, member, HASH, (*torrent).clone()).await;
+        *t.settings.write().unwrap() = Arc::new(Settings {
+            min_ratio: 1.0,
+            ..Settings::default()
+        });
+        t.announce(&req, ip).await.unwrap();
+        // Another event: a repeated update within 2 s is a duplicate
+        req.event = Event::Stopped;
+        req.downloaded = 500;
+        t.announce(&req, ip).await.unwrap();
+        let pending = t.ledger.pending_user(&user.id);
+        assert_eq!(pending.downloaded, counted, "token on {token_on:?}");
+    }
 }

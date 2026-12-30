@@ -66,6 +66,9 @@
           <label v-if="!onlyTrophies">{{ unitName || t('quests.milestonePoints') }} · {{ t('quests.builder.max', { n: QUEST_REWARD_POINTS_MAX }) }}
             <input v-model.number="draft.rewardPoints" class="input" name="points" type="number" min="0" :max="QUEST_REWARD_POINTS_MAX" required />
           </label>
+          <label v-if="!onlyTrophies">{{ t('tokens.name') }} · {{ t('quests.builder.max', { n: QUEST_REWARD_TOKENS_MAX }) }}
+            <input v-model.number="draft.rewardTokens" class="input" name="tokens" type="number" min="0" step="1" :max="QUEST_REWARD_TOKENS_MAX" required />
+          </label>
           <div>
             <label>{{ t('quests.builder.prize') }}
               <select v-model="draft.rewardTrophyId" class="input" name="trophy">
@@ -83,6 +86,7 @@
           <div class="sample">
             <h4><Icon name="ph:eye" />{{ t('quests.builder.preview') }} · {{ t('quests.builder.' + draft.cadence) }}</h4>
             <div><strong>{{ draft.name }}</strong><b v-if="!onlyTrophies && draft.rewardPoints">+{{ bonusAmount(draft.rewardPoints) }}</b></div>
+            <div v-if="!onlyTrophies && draft.rewardTokens" class="prize"><Icon name="ph:ticket-duotone" />{{ t('tokens.count', { n: draft.rewardTokens }) }}</div>
             <p v-if="draft.description">{{ draft.description }}</p>
             <div v-if="prize" class="prize"><img :src="prize.art" width="30" height="30" alt="" class="rounded-full" />{{ prize.label }}</div>
             <div class="progress"><span />0 / {{ objective }}</div>
@@ -107,6 +111,7 @@
 
 <script setup lang="ts">
 import { QUEST_CADENCES, QUEST_METRICS, QUEST_REWARD_POINTS_MAX, type QuestMetric } from '~~/shared/utils/quests';
+import { QUEST_REWARD_TOKENS_MAX } from '~~/shared/utils/freeleechTokens';
 import { questImage } from '~~/shared/utils/questBackgrounds';
 import { questDraft, questTemplates, quotaFull, seedLimit, takenTrophies, type AdminQuest, type QuestDraft, type QuestPrize, type QuestRules } from '~/utils/questAdmin';
 import { duration } from '~/utils/questDisplay';
@@ -126,9 +131,9 @@ const prize = computed(() => props.prizes.find(item => item.id === draft.value.r
 const limit = computed(() => draft.value.metric === 'seed_seconds' ? seedLimit(draft.value.cadence) : 1_000_000_000);
 const targetValid = computed(() => draft.value.target > 0 && draft.value.target <= limit.value);
 const rewardValid = computed(() => {
-  const { rewardTrophyId, rewardPoints } = draft.value;
+  const { rewardTrophyId, rewardPoints, rewardTokens } = draft.value;
   if (rewardTrophyId && (!prize.value?.enabled || taken.value.has(rewardTrophyId))) return false;
-  return !!rewardTrophyId || (!props.onlyTrophies && rewardPoints > 0);
+  return !!rewardTrophyId || (!props.onlyTrophies && (rewardPoints > 0 || rewardTokens > 0));
 });
 const valid = computed(() => draft.value.name.trim() && targetValid.value && (step.value === 1 || rewardValid.value));
 const objective = computed(() => {

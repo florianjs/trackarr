@@ -340,7 +340,9 @@
       "rejectReason": "Motivo (opcional)",
       "confirmReject": "¿Rechazar y eliminar este torrent?",
       "reviewFailed": "La revisión falló",
-      "edited": "editado"
+      "edited": "editado",
+      "downloadRestricted": "Restringido",
+      "downloadRestrictedHint": "Tu rol no tiene permiso para descargar este torrent"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "Editar torrent",
     "torrentName": "Nombre del torrent",
     "noCategory": "Sin categoría",
-    "saveFailed": "No se pudieron guardar los cambios"
+    "saveFailed": "No se pudieron guardar los cambios",
+    "downloadRoles": "Restricción de descarga",
+    "downloadRolesHint": "Solo los miembros con uno de los roles seleccionados pueden descargar el .torrent. Deja todo sin marcar para permitir a todos."
   },
   "upload": {
     "mediaFailed": "No se pudo leer la información multimedia.",
@@ -395,7 +399,9 @@
     "copyFailed": "No se pudo copiar al portapapeles",
     "selectTorrentFile": "Selecciona un archivo .torrent",
     "dropTorrentFile": "Suelta un archivo .torrent",
-    "failed": "Error en la subida"
+    "failed": "Error en la subida",
+    "downloadRoles": "Restricción de descarga",
+    "downloadRolesHint": "Solo los miembros con uno de los roles seleccionados pueden descargar el .torrent. Deja todo sin marcar para permitir a todos."
   },
   "rewards": {
     "whyCategories": "Se han aprobado tus subidas en al menos {n} categorías.",
@@ -1211,6 +1217,8 @@
       "updateFailed": "No se pudo actualizar el rol",
       "confirmDelete": "¿Seguro que quieres eliminar el rol \"{name}\"?",
       "deleteFailed": "No se pudo eliminar el rol",
+      "defaultTitle": "Rol de los nuevos miembros",
+      "defaultHint": "Se asigna al registrarse, también con invitación. Los miembros existentes no cambian. Las reglas automáticas aún pueden promover.",
       "noRoleTitle": "Miembros sin rol",
       "noRoleHint": "Estos permisos se aplican a todos los miembros actuales y futuros sin rol. Los roles y el equipo mantienen sus propios permisos.",
       "noRoleFailed": "No se pudieron actualizar los permisos predeterminados"
@@ -1308,6 +1316,7 @@
       "torrents": "Torrents",
       "bounties": "Peticiones",
       "forum": "Foro",
+      "rules": "Normas",
       "shop": "Tienda de bonus",
       "invites": "Invitaciones",
       "profile": "Mi perfil",
@@ -1540,5 +1549,10 @@
     "artworkTitle": "Imágenes de películas y series",
     "tmdbNotice": "Este producto utiliza la API de TMDb, pero no cuenta con su respaldo ni certificación.",
     "empty": "No se muestran créditos públicos."
+  },
+  "rules": {
+    "empty": "Todavía no se han publicado normas.",
+    "error": "No se pudieron cargar las normas.",
+    "open": "Abrir"
   }
 }

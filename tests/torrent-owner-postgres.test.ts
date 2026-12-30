@@ -17,7 +17,7 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
       create table panic_state (id text primary key, is_encrypted boolean default false);
       create table roles (id text primary key, priority int default 0, min_uploads int default 0, min_gib int default 0);
       create table users (id text primary key, username text unique, is_banned boolean default false,
-        role_id text references roles(id), role_manual boolean default false);
+        role_id text references roles(id), role_manual boolean default false, default_role_id text);
       create table torrents (id text primary key, info_hash text unique, name text, size bigint default 1,
         is_approved boolean default true, uploader_id text references users(id));
       create table federation_sources (id text primary key, torrent_id text);

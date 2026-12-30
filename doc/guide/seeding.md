@@ -14,6 +14,8 @@ Your ratio is credited upload divided by counted download. For example, if you h
 
 **Freeleech** means the download does not add to your counted total. Check the listing and your community's seeding rules. If your tracker sets a minimum ratio, falling below it can block ordinary downloads.
 
+You may also hold **freeleech tokens**. Use one from a torrent's page **before** you start: for a limited time, what you download there does not count, and the minimum ratio does not block it. Data already counted stays counted. Hit and run rules still apply. Your profile shows your balance, the tokens in use and your history.
+
 ## Why hasn't my upload changed?
 
 Time and bytes are different. You can seed all night without anyone downloading. For upload credit, another local account must have been downloading that torrent at some point since your last update. It also needs updates from your client, called **announces**. The first update sets a starting point.

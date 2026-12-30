@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm';
 import { personalizeTorrent } from '../../utils/torrentDownload';
 import { trackerBackupUrls } from '../../utils/announce';
 import { torrentContentDisposition } from '../../../shared/utils/downloadFilename';
+import { canDownloadTorrent } from '../../../shared/utils/contentRights';
 import { authenticateTorznab } from './utils/auth';
 import { TORZNAB_ERRORS, buildErrorXml } from './utils/xml';
 import { rateLimit } from '../../utils/rateLimit';
@@ -104,6 +105,8 @@ export default defineEventHandler(async (event) => {
       torrentData: schema.torrents.torrentData,
       isActive: schema.torrents.isActive,
       isApproved: schema.torrents.isApproved,
+      uploaderId: schema.torrents.uploaderId,
+      downloadRoleIds: schema.torrents.downloadRoleIds,
     })
     .from(schema.torrents)
     .where(eq(schema.torrents.infoHash, infoHash))
@@ -126,6 +129,15 @@ export default defineEventHandler(async (event) => {
     throw createError({
       statusCode: 403,
       message: 'Torrent not available',
+      data: buildErrorXml(TORZNAB_ERRORS.INSUFFICIENT_PRIVILEGES),
+    });
+  }
+
+  if (!canDownloadTorrent(user, torrent)) {
+    setHeader(event, 'Content-Type', 'application/xml; charset=utf-8');
+    throw createError({
+      statusCode: 403,
+      message: 'Your role is not allowed to download this torrent',
       data: buildErrorXml(TORZNAB_ERRORS.INSUFFICIENT_PRIVILEGES),
     });
   }

@@ -54,6 +54,7 @@ export default defineEventHandler(async (event) => {
           bannedIp: null,
           avatarUrl: null,
           invitesRemaining: 0,
+          freeleechTokens: 0,
           sessionVersion: bumpedSessionVersion(),
         })
         .where(eq(schema.users.id, target.id));
@@ -71,6 +72,8 @@ export default defineEventHandler(async (event) => {
       // flush still pending cannot bring it back (tracker/src/ledger.rs).
       await tx.delete(schema.memberDailyActivity).where(eq(schema.memberDailyActivity.userId, target.id));
       await tx.delete(schema.reseedAnswers).where(eq(schema.reseedAnswers.userId, target.id));
+      await tx.delete(schema.freeleechTokenUses).where(eq(schema.freeleechTokenUses.userId, target.id));
+      await tx.delete(schema.freeleechTokenTransactions).where(eq(schema.freeleechTokenTransactions.userId, target.id));
       await tx.delete(schema.questClaims).where(eq(schema.questClaims.userId, target.id));
       await tx.delete(schema.streakMilestoneGrants).where(eq(schema.streakMilestoneGrants.userId, target.id));
       await tx

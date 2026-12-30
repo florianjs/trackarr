@@ -1,8 +1,11 @@
+import { tokenExtras } from '../../utils/freeleechTokens';
+import { tokenRunning } from '../../../shared/utils/freeleechTokens';
 import { playableHash, playerSettings } from '../../media/policy';
 import type { H3Event } from 'h3';
+import { contentActor } from '../../utils/contentActor';
 import { hasRolePermission } from '../../utils/memberRoles';
 import { otherVersions } from '../../utils/releaseVersions';
-import { canAccessTorrent, isStaffActor } from '../../../shared/utils/contentRights';
+import { canAccessTorrent, canDownloadTorrent, isStaffActor } from '../../../shared/utils/contentRights';
 import { commentQuotes } from '../../utils/replies';
 import { importedIds } from '../../federation/catalog';
 import { db, schema } from '../../db';
@@ -17,6 +20,7 @@ const detailQuery = (paged: boolean) => db.query.torrents.findFirst({
   where: eq(schema.torrents.infoHash, sql.placeholder('infoHash')),
   // Raw .torrent blob embeds the uploader's announce URL (passkey)
   columns: { torrentData: false },
+  extras: tokenExtras,
   with: {
     category: true,
     uploader: { columns: { id: true, username: true } },
@@ -38,6 +42,7 @@ export default defineEventHandler((event) =>
 export async function readTorrent(event: H3Event, readHash: () => string, value: unknown) {
   // Require authentication
   const { user } = await requireAuthSession(event);
+  const actor = contentActor(event, user);
 
   // Validate info hash parameter
   const infoHash = readHash();
@@ -46,8 +51,8 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
 
   // Get torrent from DB
   const torrent = value == null
-    ? await detail.execute({ infoHash })
-    : await detailPage.execute({ infoHash, limit: slice.limit, offset: slice.offset });
+    ? await detail.execute({ infoHash, userId: user.id })
+    : await detailPage.execute({ infoHash, userId: user.id, limit: slice.limit, offset: slice.offset });
 
   // Staff retain access to the moderation record after withdrawal.
   if (!torrent || (!isStaffActor(user) && !canAccessTorrent(user, torrent))) {
@@ -63,7 +68,7 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
     getPeers(infoHash),
     value == null ? undefined : db.select({ n: count() }).from(schema.torrentComments)
       .where(eq(schema.torrentComments.torrentId, torrent.id)),
-    torrent.isApproved && torrent.isActive ? otherVersions(torrent) : [],
+    torrent.isApproved && torrent.isActive ? otherVersions(torrent, actor) : [],
     importedIds(db, [torrent]),
     commentQuotes(torrent.comments, value == null ? undefined : slice.limit),
   ]);
@@ -71,14 +76,17 @@ export async function readTorrent(event: H3Event, readHash: () => string, value:
   // Extract tags from torrentTags relation
   const tags = torrent.torrentTags?.map((tt) => tt.tag) || [];
 
-  const {storageHold,...publicTorrent}=torrent;
+  const canDownload = canDownloadTorrent(actor, torrent);
+  const { storageHold, tokenBalance, tokenUntil, ...publicTorrent } = torrent;
   return {
     ...publicTorrent,
     comments: torrent.comments.map((comment) => ({ ...comment, quote: comment.replyTo ? quotes.get(comment.replyTo) : undefined })),
-    playerEnabled: playableHash(infoHash) && torrent.isActive && torrent.isApproved && (await playerSettings(false)).enabled
+    playerEnabled: canDownload && playableHash(infoHash) && torrent.isActive && torrent.isApproved && (await playerSettings(false)).enabled
       && await hasRolePermission(user, 'canWatch'),
+    canDownload,
     strictHold: isStaffActor(user) && !!storageHold,
     federated: imported.has(torrent.id),
+    freeleechToken: { balance: tokenBalance ?? 0, expiresAt: tokenRunning(tokenUntil) ? tokenUntil : null },
     versions,
     ...(total && { commentPagination: slice.pagination(total[0]?.n ?? 0) }),
     tags,

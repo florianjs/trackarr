@@ -49,7 +49,7 @@ describe('theme file', () => {
     expect(next.home.fan).toBeUndefined();
     expect(homeSections(next.home)[0]!.options).toEqual({ count: 12, title: 'beta-latest', categories: ['beta-cat'] });
     const [first] = menuGroups(next.layout);
-    expect(first).toMatchObject({ id: 'community', items: [{ id: 'forum', label: 'beta-forum', icon: 'ph:fire' }, { id: 'shoutbox' }, { label: 'beta-link' }] });
+    expect(first).toMatchObject({ id: 'community', items: [{ id: 'forum', label: 'beta-forum', icon: 'ph:fire' }, { id: 'shoutbox' }, { id: 'rules' }, { label: 'beta-link' }] });
     expect(next.layout.bar.at(-1)).toMatchObject({ label: 'beta-bar' });
     expect(next.layout.account.at(-1)).toMatchObject({ label: 'beta-account' });
   });

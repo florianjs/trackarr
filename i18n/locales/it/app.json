@@ -340,7 +340,9 @@
       "rejectReason": "Motivo (facoltativo)",
       "confirmReject": "Rifiutare ed eliminare questo torrent?",
       "reviewFailed": "Revisione non riuscita",
-      "edited": "modificato"
+      "edited": "modificato",
+      "downloadRestricted": "Limitato",
+      "downloadRestrictedHint": "Il tuo ruolo non è autorizzato a scaricare questo torrent"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "Modifica torrent",
     "torrentName": "Nome del torrent",
     "noCategory": "Nessuna categoria",
-    "saveFailed": "Salvataggio delle modifiche non riuscito"
+    "saveFailed": "Salvataggio delle modifiche non riuscito",
+    "downloadRoles": "Restrizione del download",
+    "downloadRolesHint": "Solo i membri con uno dei ruoli selezionati possono scaricare il file .torrent. Lascia tutto deselezionato per consentire a tutti."
   },
   "upload": {
     "mediaFailed": "Impossibile leggere i dati multimediali.",
@@ -395,7 +399,9 @@
     "copyFailed": "Copia negli appunti non riuscita",
     "selectTorrentFile": "Seleziona un file .torrent",
     "dropTorrentFile": "Trascina un file .torrent",
-    "failed": "Upload non riuscito"
+    "failed": "Upload non riuscito",
+    "downloadRoles": "Restrizione del download",
+    "downloadRolesHint": "Solo i membri con uno dei ruoli selezionati possono scaricare il file .torrent. Lascia tutto deselezionato per consentire a tutti."
   },
   "rewards": {
     "whyCategories": "I tuoi upload sono stati approvati in almeno {n} categorie.",
@@ -1211,6 +1217,8 @@
       "updateFailed": "Aggiornamento del ruolo non riuscito",
       "confirmDelete": "Vuoi davvero eliminare il ruolo \"{name}\"?",
       "deleteFailed": "Eliminazione del ruolo non riuscita",
+      "defaultTitle": "Ruolo dei nuovi membri",
+      "defaultHint": "Assegnato alla registrazione, anche con invito. I membri esistenti non cambiano. Le regole automatiche possono comunque promuovere.",
       "noRoleTitle": "Membri senza ruolo",
       "noRoleHint": "Questi permessi si applicano a tutti i membri attuali e futuri senza ruolo. I ruoli e lo staff mantengono i propri permessi.",
       "noRoleFailed": "Impossibile aggiornare i permessi predefiniti"
@@ -1308,6 +1316,7 @@
       "torrents": "Torrent",
       "bounties": "Taglie",
       "forum": "Forum",
+      "rules": "Regole",
       "shop": "Negozio bonus",
       "invites": "Inviti",
       "profile": "Il mio profilo",
@@ -1540,5 +1549,10 @@
     "artworkTitle": "Immagini di film e serie",
     "tmdbNotice": "Questo prodotto utilizza l’API TMDb, ma non è approvato né certificato da TMDb.",
     "empty": "Non viene visualizzato alcun credito pubblico."
+  },
+  "rules": {
+    "empty": "Non è stata ancora pubblicata alcuna regola.",
+    "error": "Impossibile caricare le regole.",
+    "open": "Apri"
   }
 }

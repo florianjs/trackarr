@@ -7,6 +7,7 @@ import {
   resolvePurchase,
   rethrowBonusError,
 } from '../../utils/bonus';
+import { changeFreeleechTokens } from '../../utils/freeleechTokens';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { validateBody } from '../../utils/schemas';
 
@@ -62,6 +63,10 @@ export default defineEventHandler(async (event) => {
             invitesRemaining: sql`${schema.users.invitesRemaining} + ${effect.count}`,
           })
           .where(eq(schema.users.id, user.id));
+      } else if (effect.kind === 'freeleech_token') {
+        await changeFreeleechTokens(tx, {
+          userId: user.id, amount: effect.count, type: 'purchase', description: item.name, refId: item.id,
+        });
       } else if (effect.kind === 'cosmetic') {
         // Wear the first purchase immediately. Never replace a chosen design.
         const inventory = schema.memberCosmetics;

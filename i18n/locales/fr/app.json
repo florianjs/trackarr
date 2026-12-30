@@ -340,7 +340,9 @@
       "rejectReason": "Motif (facultatif)",
       "confirmReject": "Rejeter et supprimer ce torrent ?",
       "reviewFailed": "La validation a échoué",
-      "edited": "modifié"
+      "edited": "modifié",
+      "downloadRestricted": "Restreint",
+      "downloadRestrictedHint": "Votre rôle n'est pas autorisé à télécharger ce torrent"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "Modifier le torrent",
     "torrentName": "Nom du torrent",
     "noCategory": "Aucune catégorie",
-    "saveFailed": "Échec de l'enregistrement des modifications"
+    "saveFailed": "Échec de l'enregistrement des modifications",
+    "downloadRoles": "Restriction de téléchargement",
+    "downloadRolesHint": "Seuls les membres ayant un des rôles sélectionnés peuvent télécharger le .torrent. Laissez tout décoché pour autoriser tout le monde."
   },
   "upload": {
     "mediaFailed": "Impossible de lire les informations du média.",
@@ -395,7 +399,9 @@
     "copyFailed": "Échec de la copie dans le presse-papiers",
     "selectTorrentFile": "Veuillez sélectionner un fichier .torrent",
     "dropTorrentFile": "Veuillez déposer un fichier .torrent",
-    "failed": "Échec de l'upload"
+    "failed": "Échec de l'upload",
+    "downloadRoles": "Restriction de téléchargement",
+    "downloadRolesHint": "Seuls les membres ayant un des rôles sélectionnés peuvent télécharger le .torrent. Laissez tout décoché pour autoriser tout le monde."
   },
   "rewards": {
     "whyCategories": "Vos uploads ont été approuvés dans au moins {n} catégories.",
@@ -1211,6 +1217,8 @@
       "updateFailed": "Impossible de mettre à jour le rôle",
       "confirmDelete": "Voulez-vous vraiment supprimer le rôle « {name} » ?",
       "deleteFailed": "Impossible de supprimer le rôle",
+      "defaultTitle": "Rôle des nouveaux membres",
+      "defaultHint": "Attribué à l’inscription, y compris sur invitation. Les membres existants ne changent pas. Les règles automatiques peuvent toujours promouvoir.",
       "noRoleTitle": "Membres sans rôle",
       "noRoleHint": "Ces permissions s’appliquent à tous les membres actuels et futurs sans rôle. Les rôles et le staff conservent leurs propres permissions.",
       "noRoleFailed": "Impossible de mettre à jour les permissions par défaut"
@@ -1308,6 +1316,7 @@
       "torrents": "Torrents",
       "bounties": "Bounties",
       "forum": "Forum",
+      "rules": "Règles",
       "shop": "Boutique bonus",
       "invites": "Invitations",
       "profile": "Mon profil",
@@ -1550,5 +1559,10 @@
     "artworkTitle": "Affiches de films et de séries",
     "tmdbNotice": "Ce produit utilise l’API TMDb, mais n’est ni approuvé ni certifié par TMDb.",
     "empty": "Aucun crédit public n’est affiché."
+  },
+  "rules": {
+    "empty": "Aucune règle n'a encore été publiée.",
+    "error": "Impossible de charger les règles.",
+    "open": "Ouvrir"
   }
 }

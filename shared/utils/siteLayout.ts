@@ -15,6 +15,7 @@ export const NAV_ITEMS = {
   bounties: { to: '/bounties', label: 'shell.nav.bounties', icon: 'ph:target', group: 'browse' },
   forum: { to: '/forum', label: 'shell.nav.forum', icon: 'ph:chats-circle', group: 'community' },
   shoutbox: { to: '/shoutbox', label: 'shoutbox.nav', icon: 'ph:chat-teardrop-dots', group: 'community' },
+  rules: { to: '/rules', label: 'shell.nav.rules', icon: 'ph:scales', group: 'community' },
   messages: { to: '/messages', label: 'messages.nav', icon: 'ph:chat-circle-text', group: 'account' },
   watchlist: { to: '/watchlist', label: 'watchlist.title', icon: 'ph:bookmark-simple', group: 'account' },
   trophies: { to: '/trophies', label: 'rewards.title', icon: 'ph:trophy', group: 'account' },

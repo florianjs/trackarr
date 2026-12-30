@@ -62,7 +62,8 @@
           <div>
             <WatchToggle class="save" type="torrent" :target="torrent.infoHash" :name="torrent.name"
               @changed="on => { if (!on) emit('unwatched', torrent.infoHash); }" />
-            <TorrentDownload v-if="torrent.isApproved !== false" class="grab" :hash="torrent.infoHash" :name="torrent.name">
+            <TorrentDownload v-if="torrent.isApproved !== false" compact class="grab" :hash="torrent.infoHash" :name="torrent.name"
+              :can-download="torrent.canDownload !== false">
               <Icon name="ph:download-simple-bold" />
             </TorrentDownload>
             <button v-else-if="canDelete" type="button" class="approve" :title="t('common.approve')"
@@ -97,6 +98,7 @@ export interface TorrentRow {
   createdAt: string;
   versionCount?: number;
   isApproved?: boolean;
+  canDownload?: boolean;
   /** Watchlist: not seen there yet */
   isNew?: boolean;
   category?: CategoryRef | null;
@@ -222,7 +224,7 @@ td.stat .iconify { display:none }
 .actions div { gap:6px; justify-content:flex-end }
 .actions a,.actions button { border-radius:10px; height:36px; width:36px; justify-content:center; font-size:17px; transition:background .2s,color .2s }
 .grab,.approve { background:color-mix(in srgb,var(--tone) 9%,transparent); border:1px solid color-mix(in srgb,var(--tone) 14%,transparent); color:var(--tone) }
-.grab:not(:disabled):hover,.approve:hover { background:color-mix(in srgb,var(--tone) 20%,transparent) }
+.grab:not(:disabled,[aria-disabled=true]):hover,.approve:hover { background:color-mix(in srgb,var(--tone) 20%,transparent) }
 .approve { color:rgb(var(--seed)) }
 .actions .save { width:30px }
 .actions .save:hover { color:var(--tone) }

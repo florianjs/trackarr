@@ -198,8 +198,12 @@ impl Tracker {
             self.record_failure(ip, started);
         }
         let settings = self.settings();
-        let freeleech =
-            settings.freeleech_enabled && settings.freeleech_active(OffsetDateTime::now_utc());
+        // For everyone, or for this member who spent a token on this torrent
+        let freeleech = (settings.freeleech_enabled
+            && settings.freeleech_active(OffsetDateTime::now_utc()))
+            || torrent
+                .as_deref()
+                .is_some_and(|t| user.has_token_on(t, now_ms()));
 
         // Credit not flushed yet still counts towards the ratio
         let adjusted = (settings.min_ratio > 0.0 && !freeleech).then(|| {
@@ -438,7 +442,7 @@ impl Tracker {
             &user.id,
             UserDelta {
                 uploaded: credit.uploaded as i64,
-                // Global freeleech: downloaded data does not count against the ratio
+                // Freeleech: downloaded data does not count against the ratio
                 downloaded: if freeleech {
                     0
                 } else {

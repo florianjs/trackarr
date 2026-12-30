@@ -66,13 +66,14 @@ export function appendReleaseOperations(
         tmdbId: z.union([z.string().max(200), z.number()]).optional(),
         tvdbId: z.union([z.string().max(200), z.number()]).optional(),
         versionOf: hash.optional(),
+        downloadRoleIds: z.array(z.uuid()).max(50).default([]),
         seedImport: z.boolean().default(false),
         tmdbPosterKind: z.enum(['movie', 'tv']).optional(),
       }),
       annotations: write,
       async run({
         torrentBase64, screenshotsBase64, categoryId, name, description, tagIds,
-        imdbId, tmdbId, tvdbId, versionOf, seedImport, tmdbPosterKind,
+        imdbId, tmdbId, tvdbId, versionOf, downloadRoleIds, seedImport, tmdbPosterKind,
       }) {
         if (seedImport && !hasScope('import.prepare')) {
           throw createError({ statusCode: 403, message: 'Import preparation permission required to restore an export' });
@@ -88,6 +89,7 @@ export function appendReleaseOperations(
         }
         const fields = {
           categoryId, name, description, imdbId, tmdbId, tvdbId, versionOf, tmdbPosterKind,
+          downloadRoleIds: downloadRoleIds.length ? JSON.stringify(downloadRoleIds) : undefined,
           tags: tagIds.length ? JSON.stringify(tagIds) : undefined,
         };
         for (const [field, value] of Object.entries(fields)) {
@@ -104,6 +106,7 @@ export function appendReleaseOperations(
       imdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
       tmdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
       tvdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
+      downloadRoleIds: z.array(z.uuid()).max(50).optional(),
     });
     add('edit_my_release', {
       description: 'Edit a release owned by the authenticated account.', inputSchema: editSchema, annotations: write,
@@ -148,6 +151,7 @@ export function appendReleaseOperations(
         infoHash: hash, name: z.string().trim().min(1).max(255).optional(), description: z.string().max(50_000).nullable().optional(),
         categoryId: z.union([z.uuid(), z.literal('')]).nullable().optional(), imdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
         tmdbId: z.union([z.string().max(200), z.number()]).nullable().optional(), tvdbId: z.union([z.string().max(200), z.number()]).nullable().optional(),
+        downloadRoleIds: z.array(z.uuid()).max(50).optional(),
       }), annotations: { ...write, destructiveHint: true },
       run: async ({ infoHash, ...body }) => publicValue(await invoke(edit, { method: 'PATCH', params: { hash: infoHash }, body, staffScope: 'moderation.releases' })),
     });

@@ -10,12 +10,15 @@ import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
 import { buildErrorXml, TORZNAB_ERRORS } from './xml';
 import { parseTorznabCredential } from '../../../utils/apiKey';
+import { isStaffTwoFactorRequired } from '../../../utils/settings';
+import { staffNeedsTwoFactor } from '../../../../shared/utils/twoFactor';
 
 export interface TorznabUser {
   id: string;
   username: string;
   passkey: string;
   isBanned: boolean;
+  roleId: string | null;
   isAdmin: boolean;
   isModerator: boolean;
   /** Credential the request used, echoed in download links */
@@ -59,10 +62,12 @@ export async function authenticateTorznab(
       username: schema.users.username,
       passkey: schema.users.passkey,
       isBanned: schema.users.isBanned,
+      roleId: schema.users.roleId,
       paymentPending: schema.users.paymentPending,
       ipHold: schema.users.ipHold,
       isAdmin: schema.users.isAdmin,
       isModerator: schema.users.isModerator,
+      totpEnabled: schema.users.totpEnabled,
     })
     .from(schema.users)
     .where(eq(column, credential.value))
@@ -94,7 +99,13 @@ export async function authenticateTorznab(
     throw createTorznabError(event, TORZNAB_ERRORS.ACCOUNT_SUSPENDED);
   }
 
-  return { ...user, apikey: credential.value };
+  const staff = !staffNeedsTwoFactor(user, user.totpEnabled, await isStaffTwoFactorRequired());
+  return {
+    ...user,
+    isAdmin: user.isAdmin && staff,
+    isModerator: user.isModerator && staff,
+    apikey: credential.value,
+  };
 }
 
 /**

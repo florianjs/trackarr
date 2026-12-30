@@ -43,7 +43,7 @@
         <b>{{ formatSize(row.size) }}</b>
         <span class="text-seed" :title="t('common.seeders')">↑ {{ row.seeders }}</span>
         <span class="text-leech" :title="t('common.leechers')">↓ {{ row.leechers }}</span>
-        <TorrentDownload :hash="row.infoHash" :name="row.name" class="btn btn-secondary">
+        <TorrentDownload :hash="row.infoHash" :name="row.name" :can-download="row.canDownload !== false" class="btn btn-secondary">
           <Icon name="ph:download-simple-bold" />
         </TorrentDownload>
       </div>

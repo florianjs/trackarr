@@ -716,6 +716,8 @@ async function saveTextBranding() {
         siteRules: siteRules.value || null,
       },
     });
+    // The menu shows the rules link only once rules exist
+    await refreshNuxtData('shared:/api/branding');
     savedText.value = true;
     setTimeout(() => {
       savedText.value = false;

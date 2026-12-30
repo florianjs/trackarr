@@ -128,7 +128,7 @@
       "max": "Máx. {n}",
       "range": "Introduce un valor superior a cero hasta {max}.",
       "seconds": "segundos",
-      "required": "Otorga {unit}, un trofeo o ambos.",
+      "required": "Otorga {unit}, fichas de freeleech, un trofeo o varios a la vez.",
       "prize": "Trofeo de misión",
       "newPrize": "Crear trofeo de misión",
       "used": "Ya asignado",

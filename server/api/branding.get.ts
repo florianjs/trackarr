@@ -20,10 +20,12 @@ import {
   getFooterTagline,
   artworkCreditsVisible,
   getWarrantCanary,
+  getSiteRules,
 } from '../utils/settings';
 import { getBrandingPluginSettings } from '../utils/integratedPlugins';
 import { canaryExpiresAt } from '../../shared/utils/canary';
 import { sanitizeRichText } from '../utils/sanitize';
+import { hasRichText } from '../../shared/utils/richText';
 
 async function demoFilm() {
   if (!isDemoMode() || !(await playerSettings(false)).enabled) return;
@@ -48,13 +50,14 @@ export default defineEventHandler(async () => {
   const authSubtitle = await getAuthSubtitle();
   const footerText = await getFooterText();
   const pageTitleSuffix = await getPageTitleSuffix();
-  const [footerLinks, footerIconSize, footerTagline, plugins, canary, artwork] = await Promise.all([
+  const [footerLinks, footerIconSize, footerTagline, plugins, canary, artwork, rules] = await Promise.all([
     getFooterLinks(),
     getFooterIconSize(),
     getFooterTagline(),
     getBrandingPluginSettings(),
     getWarrantCanary(),
     artworkCreditsVisible(),
+    getSiteRules(),
   ]);
 
   // Rich text fields are rendered with v-html: sanitize on the way out so
@@ -81,6 +84,7 @@ export default defineEventHandler(async () => {
     artworkCreditsVisible: artwork,
     watchlistEnabled: plugins.watchlistEnabled,
     shoutboxEnabled: plugins.shoutboxEnabled, // Hides the shoutbox link and widget when off
+    rulesEnabled: hasRichText(sanitizeRichText(rules)), // Hides the rules link and upload section when empty
     // Yellow canary of the footer: shown while this date is in the future
     canaryValidUntil: canary ? canaryExpiresAt(canary).toISOString() : null,
   };

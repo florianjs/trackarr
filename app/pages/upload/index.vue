@@ -4,6 +4,7 @@ import { saveUploadArtwork, type PosterChoice } from '~/utils/posterChoice';
 import { parseMediaIds } from '~~/shared/utils/mediaIds';
 
 interface CategoryNode { id: string; name: string; subcategories?: CategoryNode[] }
+interface RoleOption { id: string; name: string; color: string }
 interface TorrentResult {
   data: { infoHash: string; name: string; size: number; isApproved?: boolean; madePrivate?: boolean };
 }
@@ -12,6 +13,9 @@ const { t } = useI18n();
 const demo = useDemoMode();
 useHead({ title: () => t('upload.title') });
 const { data: categories } = await useSharedFetch<CategoryNode[]>('/api/categories');
+const { data: roles } = await useSharedFetch<RoleOption[]>('/api/roles');
+const { data: branding } = await useSharedFetch<{ rulesEnabled?: boolean }>('/api/branding');
+const { data: rules } = await useFetch<{ html: string | null }>('/api/rules', { immediate: !!branding.value?.rulesEnabled });
 const categoryId = ref('');
 const subcategoryId = ref('');
 const category = computed(() => categories.value?.find(c => c.id === categoryId.value));
@@ -22,6 +26,7 @@ const fileInput = ref<HTMLInputElement>();
 const customName = ref('');
 const description = ref('');
 const mediaIds = ref({ imdbId: '', tmdbId: '', tvdbId: '' });
+const downloadRoleIds = ref<string[]>([]);
 const sourceHash = useRoute().query.version;
 const source = ref('');
 if (typeof sourceHash === 'string' && /^[a-f0-9]{40}$/.test(sourceHash)) {
@@ -83,6 +88,9 @@ async function upload() {
     }
     for (const [key, value] of Object.entries(mediaIds.value)) {
       if (value.trim()) formData.append(key, value.trim());
+    }
+    if (downloadRoleIds.value.length) {
+      formData.append('downloadRoleIds', JSON.stringify(downloadRoleIds.value));
     }
 
     const response = await $fetch<TorrentResult>('/api/torrents', {
@@ -187,10 +195,33 @@ async function upload() {
               </summary>
               <MediaIdsFields v-model="mediaIds" hide-title class="pt-3" />
             </details>
+            <details>
+              <summary>
+                <Icon name="ph:lock-simple" />{{ t('upload.downloadRoles') }}
+                <Icon name="ph:caret-down" />
+              </summary>
+              <div class="pt-3 space-y-2">
+                <p class="text-xs text-text-secondary">{{ t('upload.downloadRolesHint') }}</p>
+                <div v-if="roles?.length" class="role-options">
+                  <label v-for="role in roles" :key="role.id">
+                    <input v-model="downloadRoleIds" type="checkbox" :value="role.id" />
+                    <span>{{ role.name }}</span>
+                  </label>
+                </div>
+              </div>
+            </details>
           </section>
         </div>
 
         <aside>
+          <section v-if="rules?.html" class="card site-rules">
+            <h2>
+              <Icon name="ph:scales" /><span id="site-rules">{{ t('shell.nav.rules') }}</span>
+              <NuxtLink to="/rules" target="_blank" class="btn btn-ghost ms-auto">{{ t('rules.open') }}<Icon name="ph:arrow-up-right" class="rtl:-scale-x-100" /></NuxtLink>
+            </h2>
+            <!-- Sanitized by the server. Focusable so the keyboard can scroll it -->
+            <div class="forum-prose" role="region" aria-labelledby="site-rules" tabindex="0" v-html="rules.html" />
+          </section>
           <UploadArtwork v-model:poster="poster" v-model:banner="banner" :title="title" :category="category?.name"
             :imdb-id="mediaIds.imdbId" :tmdb-id="mediaIds.tmdbId" @tmdb="mediaIds.tmdbId = $event" />
 
@@ -230,6 +261,8 @@ h1 { font:600 clamp(26px,2.4vw,36px)/1.16 var(--display,var(--font-heading)); le
 .columns,.fields,aside,.info,.announce,.taxonomy { display:grid; min-width:0; align-content:start; gap:20px }
 .columns { grid-template-columns:minmax(0,1.65fr) minmax(340px,1fr); gap:clamp(18px,2vw,32px) }
 .card { padding:var(--pad); min-width:0 }
+.site-rules .btn { font-size:13px }
+.site-rules .forum-prose { max-height:280px; margin-top:14px; overflow-y:auto; font-size:14px; line-height:1.6 }
 h2 { font:600 18px/1.3 var(--display,var(--font-heading)); letter-spacing:-.025em }
 .drop { position:relative; isolation:isolate; overflow:hidden; min-width:0; border-radius:var(--room-radius,10px); color:var(--tone); border:1px dashed color-mix(in srgb,currentColor 48%,transparent); background:linear-gradient(115deg,color-mix(in srgb,currentColor 10%,transparent),transparent),rgb(var(--surface)/.55); transition:background-color .2s,border-color .2s }
 .drop::before { content:''; position:absolute; inset:0; background:radial-gradient(currentColor 1px,transparent 1.1px) 0 0/14px 14px; opacity:.2; z-index:-1; mask-image:linear-gradient(90deg,transparent 40%,black) }
@@ -249,6 +282,9 @@ h2 { font:600 18px/1.3 var(--display,var(--font-heading)); letter-spacing:-.025e
 .description :deep(label + div button[aria-pressed=true]) { color:var(--tone); background:color-mix(in srgb,var(--tone) 12%,transparent) }
 .description :deep(.toolbar-btn) { height:29px; width:29px; font-size:16px }
 details { border-top:1px solid rgb(var(--line)); padding-top:16px }
+.role-options { display:flex; flex-wrap:wrap; gap:8px 16px }
+.role-options label { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:500; cursor:pointer }
+.role-options input { accent-color:var(--tone) }
 summary { cursor:pointer; font-weight:500; font-size:13px }
 summary::-webkit-details-marker { display:none }
 summary span { font-weight:400; color:rgb(var(--ink-2)); font-size:12px }

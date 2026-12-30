@@ -321,6 +321,7 @@ function itemEffect(item: ShopItem): string {
     + (animatedCosmetic(item.type,item.value) ? ' · ' + t('bonus.shop.animated') : '');
   if (item.type === 'upload_credit') return t('bonus.shop.itemUpload', { size: formatSize(item.value) });
   if (item.type === 'invite') return t('bonus.shop.itemInvite', { count: item.value }, item.value);
+  if (item.type === 'freeleech_token') return t('tokens.count', { n: item.value });
   if (item.type === 'gif_avatar') return t('bonus.shop.itemGifAvatar');
   return '';
 }

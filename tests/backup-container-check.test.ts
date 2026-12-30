@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -6,17 +6,20 @@ import { describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve('scripts/backup.sh');
 
-function runBackup(mode: 'running' | 'stopped' | 'compose-error') {
+function runBackup(
+  mode: 'running' | 'stopped' | 'compose-error',
+  { args = [], files = { 'docker-compose.prod.yml': '', '.env': '' } }: { args?: string[]; files?: Record<string, string> } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'trackarr-backup-test-'));
   const project = join(root, 'project');
   const scripts = join(project, 'scripts');
   const bin = join(root, 'bin');
   const backups = join(root, 'backups');
+  const log = join(root, 'docker.log');
   mkdirSync(scripts, { recursive: true });
   mkdirSync(bin);
   copyFileSync(SCRIPT, join(scripts, 'backup.sh'));
-  writeFileSync(join(project, 'docker-compose.prod.yml'), '');
-  writeFileSync(join(project, '.env'), '');
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(project, name), content);
 
   const docker = join(bin, 'docker');
   writeFileSync(
@@ -24,6 +27,7 @@ function runBackup(mode: 'running' | 'stopped' | 'compose-error') {
     `#!/bin/bash
 set -u
 args=" $* "
+printf 'docker%s\\n' "$args" >> "$MOCK_DOCKER_LOG"
 if [[ "$args" == *" ps --status running -q postgres "* ]]; then
     case "$MOCK_DOCKER_MODE" in
         running) printf 'postgres-container\\n' ;;
@@ -50,16 +54,23 @@ exit 90
   );
   chmodSync(docker, 0o755);
 
-  const result = spawnSync('bash', [join(scripts, 'backup.sh')], {
+  const result = spawnSync('bash', [join(scripts, 'backup.sh'), ...args], {
     cwd: project,
     encoding: 'utf8',
     env: {
       ...process.env,
+      // Empty falls back to .env: secrets exported in the shell must not leak in
+      NUXT_SESSION_SECRET: '',
+      DB_PASSWORD: '',
+      REDIS_PASSWORD: '',
+      IP_HASH_SECRET: '',
+      TRACKER_INTERNAL_TOKEN: '',
       BACKUP_DIR: backups,
       BACKUP_RETENTION_DAYS: '0',
       BACKUP_UPLOADS: 'false',
       BACKUP_AGE_RECIPIENT: '',
       MOCK_DOCKER_MODE: mode,
+      MOCK_DOCKER_LOG: log,
       PATH: `${bin}:${process.env.PATH}`,
     },
   });
@@ -67,9 +78,10 @@ exit 90
   const backupFiles = readdirSync(backups, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
+  const calls = readFileSync(log, 'utf8').split('\n').filter(line => line.startsWith('docker '));
   rmSync(root, { recursive: true, force: true });
 
-  return { status: result.status, output, backupFiles };
+  return { status: result.status, output, backupFiles, calls };
 }
 
 describe('backup database container check', () => {
@@ -98,5 +110,36 @@ describe('backup database container check', () => {
     expect(result.output).toContain('mock compose failure');
     expect(result.output).toContain('Could not query Docker Compose');
     expect(result.backupFiles).toHaveLength(0);
+  });
+
+  it('explains an env file that was never filled, and points to --local', () => {
+    const files = {
+      'docker-compose.prod.yml': '',
+      '.env': readFileSync('.env.example', 'utf8'),
+      '.env.local-prod': '',
+    };
+    const { status, output } = runBackup('compose-error', { files });
+
+    expect(status).toBe(1);
+    expect(output).toMatch(/\.env has no value for: NUXT_SESSION_SECRET REDIS_PASSWORD IP_HASH_SECRET TRACKER_INTERNAL_TOKEN\n/);
+    expect(output).toContain('docker compose ls');
+    expect(output).toContain('--local');
+  });
+
+  it('does not blame the env file when it is filled', () => {
+    const names = ['NUXT_SESSION_SECRET', 'DB_PASSWORD', 'REDIS_PASSWORD', 'IP_HASH_SECRET', 'TRACKER_INTERNAL_TOKEN'];
+    const files = { 'docker-compose.prod.yml': '', '.env': names.map(name => `${name}=x`).join('\n') };
+    expect(runBackup('compose-error', { files }).output).not.toContain('has no value');
+  });
+
+  it('uses the local production stack and its env file with --local', () => {
+    const files = { 'docker-compose.local.yml': '', '.env.local-prod': '' };
+    const result = runBackup('running', { args: ['--local'], files });
+
+    expect(result.status).toBe(0);
+    expect(result.backupFiles).toHaveLength(1);
+    expect(result.output).toContain('restore.sh --local --verify ');
+    expect(result.calls.length).toBeGreaterThan(1);
+    for (const call of result.calls) expect(call).toMatch(/-f docker-compose\.local\.yml --env-file \S+\/\.env\.local-prod /);
   });
 });

@@ -340,7 +340,9 @@
       "rejectReason": "Grund (optional)",
       "confirmReject": "Diesen Torrent ablehnen und löschen?",
       "reviewFailed": "Prüfung fehlgeschlagen",
-      "edited": "bearbeitet"
+      "edited": "bearbeitet",
+      "downloadRestricted": "Eingeschränkt",
+      "downloadRestrictedHint": "Deine Rolle darf diesen Torrent nicht herunterladen"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "Torrent bearbeiten",
     "torrentName": "Torrent-Name",
     "noCategory": "Keine Kategorie",
-    "saveFailed": "Änderungen konnten nicht gespeichert werden"
+    "saveFailed": "Änderungen konnten nicht gespeichert werden",
+    "downloadRoles": "Download-Einschränkung",
+    "downloadRolesHint": "Nur Mitglieder mit einer ausgewählten Rolle können die .torrent-Datei herunterladen. Alles leer lassen, um allen den Download zu erlauben."
   },
   "upload": {
     "mediaFailed": "Mediendaten konnten nicht gelesen werden.",
@@ -395,7 +399,9 @@
     "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
     "selectTorrentFile": "Bitte wähle eine .torrent-Datei aus",
     "dropTorrentFile": "Bitte lege eine .torrent-Datei ab",
-    "failed": "Upload fehlgeschlagen"
+    "failed": "Upload fehlgeschlagen",
+    "downloadRoles": "Download-Einschränkung",
+    "downloadRolesHint": "Nur Mitglieder mit einer ausgewählten Rolle können die .torrent-Datei herunterladen. Alles leer lassen, um allen den Download zu erlauben."
   },
   "rewards": {
     "whyCategories": "Deine Uploads wurden in mindestens {n} Kategorien genehmigt.",
@@ -1211,6 +1217,8 @@
       "updateFailed": "Rolle konnte nicht aktualisiert werden",
       "confirmDelete": "Möchtest du die Rolle „{name}“ wirklich löschen?",
       "deleteFailed": "Rolle konnte nicht gelöscht werden",
+      "defaultTitle": "Rolle für neue Mitglieder",
+      "defaultHint": "Wird bei der Registrierung vergeben, auch mit Einladung. Bestehende Mitglieder ändern sich nicht. Automatische Regeln können weiterhin befördern.",
       "noRoleTitle": "Mitglieder ohne Rolle",
       "noRoleHint": "Diese Berechtigungen gelten für alle aktuellen und künftigen Mitglieder ohne Rolle. Rollen und Team behalten ihre eigenen Berechtigungen.",
       "noRoleFailed": "Standardberechtigungen konnten nicht aktualisiert werden"
@@ -1308,6 +1316,7 @@
       "torrents": "Torrents",
       "bounties": "Bounties",
       "forum": "Forum",
+      "rules": "Regeln",
       "shop": "Bonus-Shop",
       "invites": "Einladungen",
       "profile": "Mein Profil",
@@ -1540,5 +1549,10 @@
     "artworkTitle": "Film- und Serienbilder",
     "tmdbNotice": "Dieses Produkt verwendet die TMDb-API, wird jedoch nicht von TMDb unterstützt oder zertifiziert.",
     "empty": "Es werden keine öffentlichen Quellenangaben angezeigt."
+  },
+  "rules": {
+    "empty": "Es wurden noch keine Regeln veröffentlicht.",
+    "error": "Die Regeln konnten nicht geladen werden.",
+    "open": "Öffnen"
   }
 }
