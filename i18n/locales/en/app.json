@@ -340,7 +340,9 @@
       "rejectReason": "Reason (optional)",
       "confirmReject": "Reject and delete this torrent?",
       "reviewFailed": "Review failed",
-      "edited": "edited"
+      "edited": "edited",
+      "downloadRestricted": "Restricted",
+      "downloadRestrictedHint": "Your role is not allowed to download this torrent"
     }
   },
   "search": {
@@ -360,7 +362,9 @@
     "title": "Edit Torrent",
     "torrentName": "Torrent Name",
     "noCategory": "No category",
-    "saveFailed": "Failed to save changes"
+    "saveFailed": "Failed to save changes",
+    "downloadRoles": "Download restriction",
+    "downloadRolesHint": "Only members with a selected role can download the .torrent. Leave all unchecked to allow everyone."
   },
   "upload": {
     "mediaFailed": "Could not read the media details.",
@@ -395,7 +399,9 @@
     "copyFailed": "Failed to copy to clipboard",
     "selectTorrentFile": "Please select a .torrent file",
     "dropTorrentFile": "Please drop a .torrent file",
-    "failed": "Upload failed"
+    "failed": "Upload failed",
+    "downloadRoles": "Download restriction",
+    "downloadRolesHint": "Only members with a selected role can download the .torrent. Leave all unchecked to allow everyone."
   },
   "rewards": {
     "whyCategories": "Your uploads were approved in at least {n} categories.",

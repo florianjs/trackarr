@@ -1,5 +1,5 @@
 import { requireUploader } from '../../../utils/uploaderAuth';
-import { canAccessTorrent } from '../../../../shared/utils/contentRights';
+import { canAccessTorrent, canDownloadTorrent } from '../../../../shared/utils/contentRights';
 import { requireTorrentDownloads } from '../../../utils/demo';
 import { db, schema } from '../../../db';
 import { eq } from 'drizzle-orm';
@@ -32,6 +32,7 @@ export default defineEventHandler(async (event) => {
       isApproved: schema.torrents.isApproved,
       isActive: schema.torrents.isActive,
       uploaderId: schema.torrents.uploaderId,
+      downloadRoleIds: schema.torrents.downloadRoleIds,
     })
     .from(schema.torrents)
     .where(eq(schema.torrents.infoHash, infoHash))
@@ -44,6 +45,13 @@ export default defineEventHandler(async (event) => {
     throw createError({
       statusCode: 404,
       message: 'Torrent not found',
+    });
+  }
+
+  if (!canDownloadTorrent(user, torrent)) {
+    throw createError({
+      statusCode: 403,
+      message: 'Your role is not allowed to download this torrent',
     });
   }
 

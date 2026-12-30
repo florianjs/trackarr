@@ -3,6 +3,8 @@ import { and, eq, desc, sql } from 'drizzle-orm';
 import { getStatsMany } from '../../../redis/cache';
 import { z } from 'zod';
 import { canViewProfileSection } from '../../../utils/profilePrivacy';
+import { contentActor } from '../../../utils/contentActor';
+import { canDownloadTorrent } from '../../../../shared/utils/contentRights';
 
 const paramsSchema = z.object({
   id: z.string().min(1),
@@ -15,6 +17,7 @@ const querySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const { user: viewer } = await requireAuthSession(event);
+  const actor = contentActor(event, viewer);
 
   const params = paramsSchema.parse(getRouterParams(event));
   const query = querySchema.parse(getQuery(event));
@@ -85,6 +88,7 @@ export default defineEventHandler(async (event) => {
       const stats = statsByHash.get(torrent.infoHash)!;
       return {
         ...torrent,
+        canDownload: canDownloadTorrent(actor, torrent),
         stats: {
           seeders: stats.seeders,
           leechers: stats.leechers,

@@ -11,6 +11,8 @@ import { asc, desc, eq, ilike, gte, lte, inArray, sql, and, or, type SQL } from 
 import { validateQuery, torrentQuerySchema } from '../../utils/schemas';
 import { escapeLike } from '../../utils/validation';
 import { listCountKey, listCounts } from '../../utils/torrentListCount';
+import { contentActor } from '../../utils/contentActor';
+import { canDownloadTorrent } from '../../../shared/utils/contentRights';
 
 export default defineEventHandler((event) => listTorrents(event, () => validateQuery(event, torrentQuerySchema)));
 
@@ -18,6 +20,7 @@ export default defineEventHandler((event) => listTorrents(event, () => validateQ
 export async function listTorrents(event: H3Event, readQuery: () => z.output<typeof torrentQuerySchema>) {
   // Require authentication
   const { user } = await requireAuthSession(event);
+  const actor = contentActor(event, user);
 
   // Validate query parameters with Zod
   const query = readQuery();
@@ -157,6 +160,7 @@ export async function listTorrents(event: H3Event, readQuery: () => z.output<typ
     const { torrentTags, ...rest } = torrent;
     return {
       ...rest,
+      canDownload: canDownloadTorrent(actor, torrent),
       versionCount: counts.get(torrent.infoHash),
       tags: torrentTags.map((tt) => tt.tag),
       stats: {

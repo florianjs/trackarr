@@ -18,6 +18,7 @@ export interface Version {
   seeders: number;
   leechers: number;
   suggested: boolean;
+  canDownload?: boolean;
 }
 
 export function releaseIdentity(row: Release) {

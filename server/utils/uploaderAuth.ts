@@ -12,6 +12,7 @@ import { authorizeLegacyImport } from './restLegacyImport';
 
 export interface Uploader {
   id: string;
+  roleId: string | null;
   isAdmin: boolean;
   isModerator: boolean;
   passkey: string;
@@ -34,6 +35,7 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
     const [user] = await db
       .select({
         id: users.id,
+        roleId: users.roleId,
         reservedUntil: users.reservedUntil,
         isAdmin: users.isAdmin,
         isModerator: users.isModerator,
@@ -61,6 +63,7 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
     await authorizeLegacyImport(event, user.id);
     return {
       id: user.id,
+      roleId: user.roleId,
       isAdmin: user.isAdmin && staff,
       isModerator: user.isModerator && staff,
       passkey: user.passkey,
@@ -71,6 +74,7 @@ export async function requireUploader(event: H3Event): Promise<Uploader> {
   const state = event.context.authUser as AuthUserState;
   return {
     id: session.user.id,
+    roleId: state.roleId ?? null,
     // The session flags, not the stored ones: requireAuthSession withholds
     // staff powers from staff who owe a two-factor setup
     isAdmin: Boolean(session.user.isAdmin),

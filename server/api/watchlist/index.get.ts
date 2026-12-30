@@ -7,6 +7,8 @@ import { versionCounts } from '../../utils/releaseVersions';
 import { validateQuery } from '../../utils/schemas';
 import { requireWatchlistEnabled, followedUploaders, latestUploads, savedTorrents, visibleTo } from '../../utils/watchlist';
 import { sortSaved, watchlistQuerySchema } from '../../../shared/utils/watchlist';
+import { contentActor } from '../../utils/contentActor';
+import { canDownloadTorrent } from '../../../shared/utils/contentRights';
 
 /**
  * GET /api/watchlist
@@ -15,6 +17,7 @@ import { sortSaved, watchlistQuerySchema } from '../../../shared/utils/watchlist
  */
 export default defineEventHandler(async (event) => {
   const { user } = await requireAuthSession(event);
+  const actor = contentActor(event, user);
   await requireWatchlistEnabled();
   const query = validateQuery(event, watchlistQuerySchema);
   const at = new Date().toISOString();
@@ -74,6 +77,7 @@ export default defineEventHandler(async (event) => {
       const { seeders = 0, leechers = 0, completed = 0 } = stats.get(infoHash) ?? {};
       return [{
         ...rest, isNew, versionCount: versions.get(infoHash),
+        canDownload: canDownloadTorrent(actor, row),
         tags: torrentTags.map((row) => row.tag), stats: { seeders, leechers, completed },
       }];
     }),

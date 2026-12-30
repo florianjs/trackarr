@@ -137,3 +137,31 @@ it('binds playback to its member and stops a revoked session', async () => {
     expect(player.lifetime.signal.aborted).toBe(true);
   } finally { player.close(); }
 });
+
+it('refuses playback of a release restricted to other roles', async () => {
+  free.mockResolvedValue({ active: true });
+  results.mockResolvedValue([{ ...listing, downloadRoleIds: ['vip'] }]);
+  const as = (roleId: string | null) => ({ context: { authUser: { roleId } } }) as never;
+  await expect(mediaMenu(as(null))).rejects.toMatchObject({ statusCode: 404 });
+  await expect(mediaMenu(as('other'))).rejects.toMatchObject({ statusCode: 404 });
+  expect((await mediaMenu(as('vip'))).userId).toBe('alice');
+  auth.mockResolvedValueOnce({ user: { id: 'owner' } });
+  expect((await mediaMenu(as(null))).userId).toBe('owner');
+  auth.mockResolvedValueOnce({ user: { id: 'alice', isModerator: true } });
+  expect((await mediaMenu(as(null))).userId).toBe('alice');
+});
+
+it('stops a running playback when the release becomes restricted', async () => {
+  free.mockResolvedValue({ active: true });
+  const { userId, source, policy } = await mediaMenu(event);
+  const player = new Player(userId, source, source.files[0]!, policy, 1);
+  try {
+    vi.stubGlobal('getRouterParam', () => player.id);
+    results.mockResolvedValue([{ active: true, approved: true, uploaderId: 'owner', downloadRoleIds: ['vip'] }]);
+    member.mockResolvedValue({ sessionVersion: 1, roleId: 'vip' });
+    expect(await Player.get(event)).toBe(player);
+    member.mockResolvedValue({ sessionVersion: 1, roleId: null });
+    await expect(Player.get(event)).rejects.toMatchObject({ statusCode: 404 });
+    expect(player.lifetime.signal.aborted).toBe(true);
+  } finally { player.close(); }
+});

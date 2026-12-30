@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canEditContent, canMoveTopic } from '../shared/utils/contentRights';
+import { canDownloadTorrent, canEditContent, canMoveTopic } from '../shared/utils/contentRights';
 
 const author = { id: 'a', isAdmin: false, isModerator: false };
 const other = { id: 'b', isAdmin: false, isModerator: false };
@@ -31,5 +31,30 @@ describe('canMoveTopic', () => {
     expect(canMoveTopic(admin)).toBe(true);
     expect(canMoveTopic(author)).toBe(false);
     expect(canMoveTopic(null)).toBe(false);
+  });
+});
+
+describe('canDownloadTorrent', () => {
+  const torrent = { uploaderId: 'owner', downloadRoleIds: ['role-vip'] as string[] };
+  const member = { id: 'm1', roleId: null };
+  const vip = { id: 'm2', roleId: 'role-vip' };
+  const otherRole = { id: 'm3', roleId: 'role-other' };
+
+  it('allows everyone when no role is restricted', () => {
+    expect(canDownloadTorrent(member, { uploaderId: 'owner', downloadRoleIds: [] })).toBe(true);
+    expect(canDownloadTorrent(member, { uploaderId: 'owner' })).toBe(true);
+    expect(canDownloadTorrent(member, { uploaderId: 'owner', downloadRoleIds: null })).toBe(true);
+  });
+
+  it('restricts downloads to members holding an allowed role', () => {
+    expect(canDownloadTorrent(vip, torrent)).toBe(true);
+    expect(canDownloadTorrent(otherRole, torrent)).toBe(false);
+    expect(canDownloadTorrent(member, torrent)).toBe(false);
+  });
+
+  it('always lets the uploader and staff download', () => {
+    expect(canDownloadTorrent({ id: 'owner', roleId: null }, torrent)).toBe(true);
+    expect(canDownloadTorrent({ id: 'm4', isModerator: true }, torrent)).toBe(true);
+    expect(canDownloadTorrent({ id: 'm5', isAdmin: true }, torrent)).toBe(true);
   });
 });

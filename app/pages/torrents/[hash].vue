@@ -60,7 +60,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <TorrentDownload :hash="torrent.infoHash" class="btn btn-primary" @click="downloadHint?.dismiss()">
+        <TorrentDownload :hash="torrent.infoHash" :can-download="torrent.canDownload" class="btn btn-primary" @click="downloadHint?.dismiss()">
           <Icon name="ph:download-simple" aria-hidden="true" />{{ t('torrents.detail.download') }}
         </TorrentDownload>
         <FreeleechTokenUse v-if="torrent.isActive" :hash="torrent.infoHash" v-bind="torrent.freeleechToken" @spent="refresh()" />
@@ -101,7 +101,8 @@
 
     <ReleaseVersions v-if="torrent.versions?.length" :key="torrent.infoHash" :versions="torrent.versions"
       :current="{infoHash:torrent.infoHash,name:torrent.name,size:torrent.size,createdAt:torrent.createdAt,
-        uploader:torrent.uploader?.username ?? null,seeders:torrent.stats.seeders,leechers:torrent.stats.leechers,suggested:false}" />
+        uploader:torrent.uploader?.username ?? null,seeders:torrent.stats.seeders,leechers:torrent.stats.leechers,suggested:false,
+        canDownload:torrent.canDownload}" />
 
     <!-- Pending review: staff decide here, without going through the queue -->
     <section v-if="!torrent.isApproved" class="card border-leech/40 p-4 flex flex-wrap items-center gap-3" role="status">
@@ -357,6 +358,8 @@ interface TorrentDetail {
   federated: boolean;
   freeleechToken: { balance: number; expiresAt: number | null };
   playerEnabled: boolean;
+  canDownload: boolean;
+  downloadRoleIds: string[];
   strictHold: boolean;
   uploader: { id: string; username: string } | null;
   categoryId: string | null;
@@ -430,6 +433,7 @@ const editableTorrent = computed(() => ({
   tvdbId: torrent.value?.tvdbId ?? null,
   poster: torrent.value?.poster ?? null,
   banner: torrent.value?.banner ?? null,
+  downloadRoleIds: torrent.value?.downloadRoleIds ?? [],
 }));
 
 const externalLinks = computed(() => {

@@ -18,12 +18,14 @@ import { awardUploadBonus } from '../../utils/bonus';
 import { recordApprovedUpload } from '../../utils/quests';
 import { requireUploader } from '../../utils/uploaderAuth';
 import { delegatedMembers } from '../../utils/delegatedRequest';
+import { MAX_DOWNLOAD_ROLES, validateDownloadRoleIds } from '../../utils/downloadRoles';
 import type { H3Event, MultiPartData } from 'h3';
 
 // Room for a full MediaInfo report (upload assistant)
 const MAX_DESCRIPTION_LENGTH = 50000;
 const MAX_NAME_LENGTH = 255;
 const tagIdsSchema = z.array(z.uuid()).max(MAX_UPLOAD_TAGS);
+const downloadRoleIdsSchema = z.array(z.uuid()).max(MAX_DOWNLOAD_ROLES);
 
 export default defineEventHandler(event => publishTorrent(event));
 
@@ -139,6 +141,23 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
       throw createError({ statusCode: 400, message: 'Invalid tags' });
     }
     tagIds = parsedTags.data;
+  }
+
+  const downloadRoleIdsRaw = field('downloadRoleIds');
+  const downloadRoleIdsSupplied = downloadRoleIdsRaw !== undefined;
+  let requestedDownloadRoleIds: string[] = [];
+  if (downloadRoleIdsSupplied) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(downloadRoleIdsRaw);
+    } catch {
+      raw = null;
+    }
+    const parsedRoles = downloadRoleIdsSchema.safeParse(raw);
+    if (!parsedRoles.success) {
+      throw createError({ statusCode: 400, message: 'Invalid download roles' });
+    }
+    requestedDownloadRoleIds = parsedRoles.data;
   }
 
   if (importing) {
@@ -260,6 +279,7 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
   const body = [description, gallery.length ? '[center]' + gallery.join(' ') + '[/center]' : ''].filter(Boolean).join('\n\n');
   if (body.length > MAX_DESCRIPTION_LENGTH) throw createError({ statusCode: 400, message: 'Description too long' });
 
+  let downloadRoleIds: string[] = [];
   await db.transaction(async tx => {
     // The site can be locked while the uploaded images are being processed.
     await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
@@ -276,7 +296,10 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
       )).limit(1).for('share');
       if (!connection) throw createError({ statusCode: 401, message: 'OAuth connection was revoked or expired' });
     }
-    if (canBypassModeration) await lockRoleRules(tx);
+    if (canBypassModeration || downloadRoleIdsSupplied) await lockRoleRules(tx);
+    if (downloadRoleIdsSupplied) {
+      downloadRoleIds = await validateDownloadRoleIds(tx, requestedDownloadRoleIds);
+    }
     let versionGroup: string | null = null;
     if (versionOf) {
       const original = await tx.query.torrents.findFirst({
@@ -301,6 +324,7 @@ export async function publishTorrent(event: H3Event, delegatedForm?: MultiPartDa
       torrentData: normalized.data,
       poster: poster?.name ?? null,
       ...media.ids,
+      downloadRoleIds,
       uploaderId: user.id, // Set uploader from authenticated user
       categoryId: categoryId || null,
       isActive: true,

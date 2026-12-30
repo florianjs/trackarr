@@ -365,6 +365,8 @@ export const torrents = pgTable(
     imdbId: text('imdb_id'), // e.g. tt0133093
     tmdbId: integer('tmdb_id'),
     tvdbId: integer('tvdb_id'),
+    // Roles allowed to download the .torrent; empty means everyone (#380)
+    downloadRoleIds: text('download_role_ids').array().default(sql`'{}'::text[]`).notNull(),
     // Upload name of the poster (poster-<hex>.webp), issue #168
     poster: text('poster'),
     banner: text('banner'),
