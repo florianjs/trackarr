@@ -356,6 +356,11 @@ async function closeInvoicesAndUnlock(
  * less than a week ago. Its amount is still reserved for it, so a send of that
  * amount can only be its payment. Money seen on it reopens it; this covers a
  * check that read the payment just before the purge closed the invoice.
+ *
+ * The account may have opened a new Nano invoice since. Only one can be open,
+ * so the reopened invoice, which has money on it, takes the place of a new one
+ * that has none. If the new one has money too, the reading is stored and the
+ * closed invoice stays closed (a payment, once confirmed, still unlocks).
  */
 async function storeNanoReceipt(
   invoice: RegistrationPayment,
@@ -366,7 +371,7 @@ async function storeNanoReceipt(
     await lockUser(tx, invoice.userId);
     const seen = receipt.confirmed > 0n || receipt.unconfirmed > 0n;
     const [open] = await tx
-      .select({ id: registrationPayments.id })
+      .select({ id: registrationPayments.id, status: registrationPayments.status })
       .from(registrationPayments)
       .innerJoin(users, eq(users.id, registrationPayments.userId))
       .where(
@@ -386,6 +391,7 @@ async function storeNanoReceipt(
       )
       .for('update', { of: registrationPayments });
     if (!open) return null;
+    const reopen = status !== 'paid' && (open.status !== 'cancelled' || (await takeOpenSlot(tx, invoice)));
     const [updated] = await tx
       .update(registrationPayments)
       .set({
@@ -393,7 +399,7 @@ async function storeNanoReceipt(
         unconfirmed: receipt.unconfirmed.toString(),
         txids: receipt.txids,
         checkedAt: new Date(),
-        ...(status !== 'paid' && { status }),
+        ...(reopen && { status }),
       })
       .where(eq(registrationPayments.id, invoice.id))
       .returning();
@@ -403,6 +409,34 @@ async function storeNanoReceipt(
     }
     return updated!;
   });
+}
+
+/**
+ * Free the account's one open Nano slot for a closed invoice being reopened:
+ * a newer open Nano invoice with no money on it is closed. False when the
+ * newer one has money on it, and so keeps the slot.
+ */
+async function takeOpenSlot(tx: Tx, invoice: RegistrationPayment): Promise<boolean> {
+  const others = await tx
+    .select({ id: registrationPayments.id, received: registrationPayments.received, unconfirmed: registrationPayments.unconfirmed })
+    .from(registrationPayments)
+    .where(
+      and(
+        eq(registrationPayments.userId, invoice.userId),
+        eq(registrationPayments.currency, invoice.currency),
+        inArray(registrationPayments.status, [...OPEN_STATUSES])
+      )
+    )
+    .for('update');
+  if (others.some((other) => BigInt(other.received) > 0n || BigInt(other.unconfirmed) > 0n)) return false;
+  if (others.length > 0) {
+    await tx
+      .update(registrationPayments)
+      // checkedAt marks the closure: its amount stays reserved a week past it
+      .set({ status: 'cancelled', checkedAt: new Date() })
+      .where(inArray(registrationPayments.id, others.map((other) => other.id)));
+  }
+  return true;
 }
 
 /** Read the chain for one open invoice, store the amounts, unlock if paid */

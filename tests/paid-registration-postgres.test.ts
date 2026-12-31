@@ -23,6 +23,8 @@ it.skipIf(!url)('closes an expired unpaid Nano invoice after a last chain read, 
         amount text not null, received text not null default '0', unconfirmed text not null default '0',
         status text not null default 'pending', txids text[] not null default array[]::text[],
         approved_by text, created_at timestamp not null default now(), checked_at timestamp, paid_at timestamp);
+      create unique index registration_payments_open_idx on registration_payments (user_id, currency)
+        where status in ('pending', 'confirming');
       insert into users (id, payment_pending, created_at) values
         ('old', true, now() - interval '10 days'),
         ('young', true, now() - interval '1 day'),
@@ -124,6 +126,47 @@ it.skipIf(!url)('closes an expired unpaid Nano invoice after a last chain read, 
     chain = async () => ({ confirmed: 0n, unconfirmed: 0n, txids: [] });
     expect(await purgeUnpaidAccounts(7, [], nano)).toBe(0);
     expect(await status('n-young')).toBe('cancelled');
+
+    // A closed invoice whose payment shows up after the account opened a new
+    // Nano invoice: only one can be open, so the one with money on it takes
+    // the place of the new one, and its confirmation unlocks the account
+    await sql`insert into users (id, payment_pending, created_at) values
+      ('retry', true, now() - interval '10 days'), ('both', true, now() - interval '10 days')`;
+    await sql`insert into registration_payments (id, user_id, currency, address, amount, created_at, checked_at) values
+      ('n-retry', 'retry', 'xno', 'nano_x', '6000', now() - interval '10 days', now()),
+      ('n-both', 'both', 'xno', 'nano_x', '7000', now() - interval '10 days', now())`;
+    const snapshots = (await listOpenInvoices()).filter((invoice) => invoice.userId === 'retry' || invoice.userId === 'both');
+    await purgeUnpaidAccounts(7, [], nano);
+    expect(await status('n-retry')).toBe('cancelled');
+    expect(await status('n-both')).toBe('cancelled');
+    const retryNew = await openInvoice('retry', 'xno', nano);
+    const bothNew = await openInvoice('both', 'xno', nano);
+    expect(retryNew.status).toBe('pending');
+
+    chain = async (amount) =>
+      amount === 6000n || amount === 7000n || amount === BigInt(bothNew.amount)
+        ? { confirmed: 0n, unconfirmed: amount, txids: ['D'.repeat(64)] }
+        : { confirmed: 0n, unconfirmed: 0n, txids: [] };
+    const retrySnapshot = snapshots.find((invoice) => invoice.id === 'n-retry')!;
+    expect((await refreshInvoice(retrySnapshot, nano)).status).toBe('confirming');
+    expect(await status('n-retry')).toBe('confirming');
+    expect(await status(retryNew.id)).toBe('cancelled');
+    expect((await sql`select unconfirmed from registration_payments where id = 'n-retry'`)[0]!.unconfirmed).toBe('6000');
+
+    // The new invoice already has money on it: it keeps the slot, and the
+    // closed one stores the reading without reopening
+    expect((await refreshInvoice(bothNew, nano)).status).toBe('confirming');
+    const bothSnapshot = snapshots.find((invoice) => invoice.id === 'n-both')!;
+    expect((await refreshInvoice(bothSnapshot, nano)).status).toBe('cancelled');
+    expect(await status(bothNew.id)).toBe('confirming');
+    expect((await sql`select unconfirmed from registration_payments where id = 'n-both'`)[0]!.unconfirmed).toBe('7000');
+
+    // Confirmed: the reopened invoice is paid and the account unlocked
+    chain = async (amount) =>
+      amount === 6000n ? { confirmed: 6000n, unconfirmed: 0n, txids: ['D'.repeat(64)] } : { confirmed: 0n, unconfirmed: 0n, txids: [] };
+    const reopened = (await listOpenInvoices()).find((invoice) => invoice.id === 'n-retry')!;
+    expect((await refreshInvoice(reopened, nano)).status).toBe('paid');
+    expect((await sql`select payment_pending from users where id = 'retry'`)[0]!.payment_pending).toBe(false);
   } finally {
     await close?.();
     await sql.unsafe('drop schema if exists ' + namespace + ' cascade');
