@@ -541,8 +541,20 @@ export const forumPosts = pgTable(
 );
 
 // ============================================================================
-// Torrent Comments
+// Torrent thanks and comments
 // ============================================================================
+export const torrentThanks = pgTable(
+  'torrent_thanks',
+  {
+    torrentId: text('torrent_id').notNull().references(() => torrents.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('torrent_thanks_pk').on(table.torrentId, table.userId),
+    index('torrent_thanks_user_idx').on(table.userId),
+  ]
+);
+
 export const torrentComments = pgTable(
   'torrent_comments',
   {
@@ -1026,7 +1038,7 @@ export const bonusTransactions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     amount: doublePrecision('amount').notNull(), // Positive = credit
-    type: text('type').notNull(), // upload | purchase | bounty_* | admin
+    type: text('type').notNull(), // upload | purchase | bounty_* | donation_* | admin
     description: text('description'),
     refId: text('ref_id'),
     createdAt: timestamp('created_at').defaultNow().notNull(),

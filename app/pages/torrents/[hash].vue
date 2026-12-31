@@ -40,6 +40,12 @@
             </i18n-t>
           </template>
         </p>
+        <TorrentSupport
+          v-if="torrent.isApproved && torrent.isActive && torrent.uploader"
+          :key="torrent.infoHash + torrent.uploader.id"
+          :hash="torrent.infoHash" :uploader="torrent.uploader" :thanks="torrent.thanks"
+          @thanked="torrent = { ...torrent, thanks: $event }" @reload="refresh()"
+        />
         <p v-if="torrent.federated" class="mt-2 text-sm text-text-secondary">
           <Icon name="ph:share-network" aria-hidden="true" /> {{ t('federation.imported') }}
         </p>
@@ -355,6 +361,7 @@ interface TorrentDetail {
   size: number;
   description: string | null;
   uploaderId: string | null;
+  thanks: { count: number; mine: boolean };
   federated: boolean;
   freeleechToken: { balance: number; expiresAt: number | null };
   playerEnabled: boolean;

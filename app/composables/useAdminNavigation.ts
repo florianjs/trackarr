@@ -22,7 +22,7 @@ export function useAdminNavigation() {
   }
   const demo = useDemoMode();
   const groups = computed(() => [
-    { label: '', items: [page('dashboard', 'squares-four-fill')] },
+    { label: '', items: [page('dashboard', 'squares-four-fill'), page('support', 'heart-fill', 'projectSupport')] },
     { label: 'shell.groups.community', items: [
       page('users', 'users'), page('roles', 'identification-badge'), page('invites', 'envelope-simple'),
       ...(demo.value === false ? [page('shoutbox', 'chats-circle', 'shoutbox.adminNav')] : []),
@@ -50,12 +50,17 @@ export function useAdminNavigation() {
     return { id, label, icon: 'ph:' + icon, terms };
   }
   const sections: Record<string, ReturnType<typeof section>[]> = {
+    '/admin/support': [
+      section('share', 'projectSupport.share', 'share-network'),
+      section('donate', 'projectSupport.donate', 'hand-heart'),
+    ],
     '/admin/settings': [
       section('registration', 'admin.registration.title', 'user-plus', ['admin.registration.minRatioLabel', 'admin.registration.starterCreditLabel', 'admin.registration.inviteOnlyLabel']),
       section('announcements', 'admin.announcements.title', 'megaphone'),
       section('freeleech', 'freeleech.admin.title', 'gift'),
       section('media', 'media.title', 'play-circle', ['media.rate', 'media.intro']),
       section('telegram', 'telegram.title', 'telegram-logo'),
+      section('archive', 'torrentArchive.title', 'file-zip'),
     ],
     '/admin/security': [
       section('system', 'admin.system.versionTitle', 'package'),

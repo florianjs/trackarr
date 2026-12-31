@@ -122,7 +122,7 @@
 .vp-doc img { border-radius: 12px; }
 .vp-doc th { background-color: var(--vp-c-bg-soft); text-align: left; }
 .vp-doc :is(th,td) { min-width: 100px; }
-@media (min-width: 960px) and (max-width: 1140px) {
+@media (min-width: 768px) and (max-width: 1140px) {
   .has-sidebar .VPNavBarMenuLink { padding-inline: 8px; }
   .has-sidebar .VPNavBarSearch { padding-left: 12px; }
   .has-sidebar .DocSearch-Button :is(.DocSearch-Button-Placeholder, .DocSearch-Button-Keys) { display:none; }

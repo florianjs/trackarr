@@ -1,3 +1,4 @@
+import { thanksSummary } from '../../utils/torrentSupport';
 import { tokenExtras } from '../../utils/freeleechTokens';
 import { tokenRunning } from '../../../shared/utils/freeleechTokens';
 import { playableHash, playerSettings } from '../../media/policy';
@@ -20,7 +21,10 @@ const detailQuery = (paged: boolean) => db.query.torrents.findFirst({
   where: eq(schema.torrents.infoHash, sql.placeholder('infoHash')),
   // Raw .torrent blob embeds the uploader's announce URL (passkey)
   columns: { torrentData: false },
-  extras: tokenExtras,
+  extras: (torrent) => ({
+    ...tokenExtras(torrent),
+    thanks: thanksSummary(torrent.id),
+  }),
   with: {
     category: true,
     uploader: { columns: { id: true, username: true } },

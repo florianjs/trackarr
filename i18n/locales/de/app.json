@@ -297,6 +297,17 @@
       "confirmBulkDelete": "Die {count} ausgewählten Torrents löschen? Nicht umkehrbar.",
       "bulkPartial": "Nicht freigegeben, weiter ausstehend (erneut versuchen): {count}"
     },
+    "support": {
+      "thank": "Bedanken",
+      "thanked": "Danke gesendet",
+      "received": "Dank erhalten",
+      "donate": "{unit} spenden",
+      "amount": "Betrag für {user}",
+      "send": "Senden",
+      "sent": "Du hast {amount} an {user} gesendet.",
+      "thanksFailed": "Dein Dank konnte nicht gesendet werden.",
+      "failed": "Spende nicht bestätigt. Prüfe vor einem erneuten Versuch deinen Verlauf."
+    },
     "transfer": {
       "action": "Besitzer ändern",
       "title": "Besitzer ändern",
@@ -737,7 +748,33 @@
       "viewHnr": "H&R anzeigen"
     }
   },
+  "projectSupport": {
+    "original": "Original",
+    "label": "Trackarr unterstützen",
+    "description": "Stell Trackarr anderen Communitys vor oder hilf bei den Kosten für Testserver.",
+    "share": "Projekt teilen",
+    "donate": "Krypto spenden",
+    "banner": "Der Kraken",
+    "installer": "Installation · ASCII",
+    "player": "Player-Intro",
+    "play": "GIF abspielen",
+    "stop": "Standbild",
+    "draft": "Beitragsvorschlag",
+    "message": "Trackarr ist ein quelloffener BitTorrent-Tracker für deinen eigenen Server. Lade deine Community ein, verwalte Uploads und verbinde deine Tools über Torznab und RSS.",
+    "copyPost": "Text kopieren",
+    "hint": "Öffne einen Entwurf, passe den Text an und füge ein Bild hinzu. Nur der öffentliche GitHub-Link ist enthalten.",
+    "purpose": "Deine Spende hilft Trackarr, Server zu mieten, um vor jeder Veröffentlichung Installationen, Updates und die Leistung unter Last zu testen.",
+    "verify": "Adressen in der README des Projekts prüfen",
+    "failed": "Markiere den Text und kopiere ihn manuell.",
+    "copy": "Kopieren",
+    "copied": "Kopiert!"
+  },
   "admin": {
+    "projects": {
+      "title": "Weitere Projekte des Trackarr-Entwicklers",
+      "ownroot": "Betreibe deinen eigenen privaten DNS-Server.",
+      "seedbox": "Verkaufe Seedboxen unter deiner Marke."
+    },
     "layout": {
       "panorama": "Panoramen",
       "rank": "Rangliste",
@@ -1571,5 +1608,17 @@
     "empty": "Es wurden noch keine Regeln veröffentlicht.",
     "error": "Die Regeln konnten nicht geladen werden.",
     "open": "Öffnen"
+  },
+  "torrentArchive": {
+    "title": "Torrent-Dateien (ZIP)",
+    "description": "Lade die .torrent-Dateien aller veröffentlichten Torrents auf einmal herunter, zum Beispiel für eine Seedbox.",
+    "passkey": "Jede Datei enthält deinen persönlichen Passkey. Gib die ZIP-Datei nicht weiter.",
+    "demo": "Downloads sind in der Demo deaktiviert.",
+    "error": "Die Torrents konnten nicht aufgelistet werden. Lade die Seite neu, um es erneut zu versuchen.",
+    "empty": "Es gibt noch keinen veröffentlichten Torrent.",
+    "split": "Der Katalog ist groß und wird daher auf mehrere ZIP-Dateien aufgeteilt.",
+    "part": "Teil {number} herunterladen",
+    "download": "ZIP herunterladen",
+    "count": "{count} Torrent | {count} Torrents"
   }
 }

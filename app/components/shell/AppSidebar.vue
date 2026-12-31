@@ -68,6 +68,7 @@
           <li v-for="item in group.items" :key="item.id" :data-edit="preview ? 'nav:' + item.id : undefined">
             <ShellMenuLink
               :item="item"
+              :data-support="admin && item.to === '/admin/support' ? '' : undefined"
               class="group relative flex items-center gap-2.5 px-2 py-1.5 rounded text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
               :class="isActive(item) && 'bg-bg-hover text-text-primary font-medium'"
               :title="compact ? item.text : undefined"
@@ -185,6 +186,22 @@ function isActive(item: MenuItem): boolean {
 .admin-sidebar nav li a:hover { color:rgb(var(--ink)) }
 .admin-sidebar nav li a .iconify { font-size:19px; color:inherit }
 .admin-sidebar nav li a[aria-current=page] { background:rgb(var(--free)/.11); color:var(--site-tone); font-weight:600 }
+.admin-sidebar nav li a[data-support] {
+  margin-top:5px; background:#10293a; color:#edfff9; font-weight:600; overflow:hidden;
+}
+.admin-sidebar nav li a[data-support]:hover,
+.admin-sidebar nav li a[data-support][aria-current=page] { background:#134653; color:white; box-shadow:inset 0 0 0 1px #54d8bf }
+.admin-sidebar nav li a[data-support] .iconify { color:#ff879d }
+@media (prefers-reduced-motion:no-preference) {
+  .admin-sidebar [data-support] .iconify { animation:heartbeat 1.8s ease-in-out 2 }
+  .admin-sidebar [data-support]::after {
+    content:''; position:absolute; inset:0; transform:translateX(-100%);
+    background:linear-gradient(110deg,transparent 30%,#7efde42b,transparent 70%);
+    animation:glint 1.5s ease-out .35s;
+  }
+}
+@keyframes heartbeat { 12%,34% { transform:scale(1.22) } 0%,24%,50%,100% { transform:scale(1) } }
+@keyframes glint { to { transform:translateX(100%) } }
 .admin-sidebar .version { padding-block:8px }
 @media(min-width:1024px) and (max-height:920px) {
   .admin-sidebar nav > div+div { margin-top:12px }

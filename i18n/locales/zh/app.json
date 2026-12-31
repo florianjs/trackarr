@@ -297,6 +297,17 @@
       "confirmBulkDelete": "删除所选的 {count} 个种子？此操作不可撤销。",
       "bulkPartial": "未批准，仍待审核（请重试）：{count}"
     },
+    "support": {
+      "thank": "感谢发布者",
+      "thanked": "已感谢",
+      "received": "收到的感谢",
+      "donate": "赠送{unit}",
+      "amount": "赠送给 {user} 的数量",
+      "send": "发送",
+      "sent": "已向 {user} 赠送 {amount}。",
+      "thanksFailed": "未能发送感谢。",
+      "failed": "无法确认赠送结果。请先查看交易记录再重试。"
+    },
     "transfer": {
       "action": "更改所有者",
       "title": "更改所有者",
@@ -737,7 +748,33 @@
       "viewHnr": "查看 H&R"
     }
   },
+  "projectSupport": {
+    "original": "原始尺寸",
+    "label": "支持 Trackarr",
+    "description": "将 Trackarr 介绍给其他社区，或帮助支付测试服务器的费用。",
+    "share": "分享项目",
+    "donate": "捐赠加密货币",
+    "banner": "北海巨妖",
+    "installer": "安装动画 · ASCII",
+    "player": "播放器片头",
+    "play": "播放 GIF",
+    "stop": "静态图片",
+    "draft": "分享文案",
+    "message": "Trackarr 是一款可以在自己的服务器上部署的开源 BitTorrent Tracker。邀请社区成员，管理上传，并通过 Torznab 和 RSS 连接常用工具。",
+    "copyPost": "复制文案",
+    "hint": "打开草稿，编辑文字并附上图片。只会包含公开的 GitHub 链接。",
+    "purpose": "你的捐赠将帮助 Trackarr 租用服务器，在每次发布前测试全新安装、演练升级并测量高负载下的性能。",
+    "verify": "在项目 README 中核对地址",
+    "failed": "请选中文字并手动复制。",
+    "copy": "复制",
+    "copied": "已复制！"
+  },
   "admin": {
+    "projects": {
+      "title": "Trackarr 作者的其他项目",
+      "ownroot": "自建私有 DNS 服务器。",
+      "seedbox": "以自己的品牌销售 Seedbox。"
+    },
     "layout": {
       "panorama": "全景",
       "rank": "排行榜",
@@ -1571,5 +1608,17 @@
     "empty": "尚未发布任何规则。",
     "error": "无法加载规则。",
     "open": "打开"
+  },
+  "torrentArchive": {
+    "title": "种子文件 (ZIP)",
+    "description": "一次下载所有已发布种子的 .torrent 文件，例如用于添加到 seedbox。",
+    "passkey": "每个文件都包含您的个人 passkey。请勿分享此 ZIP。",
+    "demo": "演示站点已禁用下载。",
+    "error": "无法列出种子。请重新加载页面再试。",
+    "empty": "还没有已发布的种子。",
+    "split": "目录较大，因此拆分为多个 ZIP 文件。",
+    "part": "下载第 {number} 部分",
+    "download": "下载 ZIP",
+    "count": "{count} 个种子 | {count} 个种子"
   }
 }

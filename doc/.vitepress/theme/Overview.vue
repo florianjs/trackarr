@@ -87,6 +87,7 @@ onMounted(() => {
         <a :href="withBase('/guide/troubleshooting.html')">Troubleshooting</a>
         <a :href="withBase('/integrations/torznab.html')">Torznab integration</a>
         <a href="https://trackarr.florianargaud.com/">Live demo ↗</a>
+        <a :href="withBase('/support/trackarr.html')">Support Trackarr</a>
         <a :href="withBase('/support/professional.html')">Professional support</a>
       </div>
     </div>

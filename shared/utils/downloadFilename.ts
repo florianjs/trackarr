@@ -18,3 +18,21 @@ export function torrentContentDisposition(name: string): string {
 
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
+
+// Reserved on Windows, path separators, control and bidi override characters
+const UNSAFE_IN_ARCHIVE = /[<>:"/\\|?*\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/**
+ * Name of a torrent inside a ZIP. The start of the info hash keeps two
+ * releases with the same name apart; names stay under 255 bytes on disk.
+ */
+export function torrentArchiveName(name: string, infoHash: string): string {
+  let base = '';
+  let bytes = 0;
+  for (const char of name.replace(UNSAFE_IN_ARCHIVE, '_').trim().replace(/^\.+/, '')) {
+    bytes += new TextEncoder().encode(char).length;
+    if (bytes > 200) break;
+    base += char;
+  }
+  return `${base.trim() || 'torrent'} [${infoHash.slice(0, 12)}].torrent`;
+}

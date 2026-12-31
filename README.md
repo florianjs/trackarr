@@ -20,6 +20,13 @@
 >
 > Before you start one, take the time to choose your hosting provider and domain registrar carefully: read their terms of use, and check the laws that apply to you and to them.
 
+### More from the creator of Trackarr
+
+<p align="center">
+  <a href="https://github.com/florianjs/ownroot"><img src="doc/public/readme/ownroot.webp" width="410" alt="ownroot: Run your own private DNS server."></a>
+  <a href="https://seedboxos.com/"><img src="doc/public/readme/seedboxos.webp" width="410" alt="Seedbox OS: Sell seedboxes under your own brand."></a>
+</p>
+
 ## Install
 
 On a Linux server, with `example.com`, `announce.example.com` and `monitoring.example.com` already pointing to it:

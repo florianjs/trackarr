@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'doc/**'
+      # Read by the docs build
+      - 'shared/utils/integrationDocs.ts'
+      - 'i18n/locales/en/app.json'
   workflow_dispatch:
 
 permissions:

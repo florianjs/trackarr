@@ -54,6 +54,8 @@
       "noHistory": "まだ取引はありません。"
     },
     "tx": {
+      "donation_sent": "贈ったポイント",
+      "donation_received": "受け取ったポイント",
       "upload": "アップロード承認",
       "purchase": "購入",
       "bounty_create": "バウンティ作成",

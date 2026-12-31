@@ -95,6 +95,7 @@
       <AdminProtocols :protocols="protocols" />
       <AdminEndpoints />
     </div>
+    <AdminProjectBanners />
   </div>
 </template>
 

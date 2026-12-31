@@ -1,6 +1,6 @@
 {
   "name": "trackarr",
-  "version": "2.8.3",
+  "version": "2.8.5",
   "type": "module",
   "private": true,
   "homepage": "https://florianjs.github.io/trackarr/",
@@ -92,12 +92,13 @@
   },
   "overrides": {
     "minimatch@10": "^11.0.25",
+    "glob@14": "^15.0.20",
     "@esbuild-kit/core-utils": {
       "esbuild": "$esbuild"
     },
     "tar": "^8.2.3",
     "replace-in-file": {
-      "glob": "^14.0.6"
+      "glob": "^15.0.20"
     }
   }
 }

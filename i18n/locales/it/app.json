@@ -297,6 +297,17 @@
       "confirmBulkDelete": "Eliminare i {count} torrent selezionati? Azione irreversibile.",
       "bulkPartial": "Non approvati, ancora in attesa (riprova): {count}"
     },
+    "support": {
+      "thank": "Ringrazia",
+      "thanked": "Ringraziamento inviato",
+      "received": "Ringraziamenti ricevuti",
+      "donate": "Dona {unit}",
+      "amount": "Importo per {user}",
+      "send": "Invia",
+      "sent": "Hai inviato {amount} a {user}.",
+      "thanksFailed": "Impossibile inviare il ringraziamento.",
+      "failed": "Impossibile confermare la donazione. Controlla la cronologia prima di riprovare."
+    },
     "transfer": {
       "action": "Cambia proprietario",
       "title": "Cambia il proprietario",
@@ -737,7 +748,33 @@
       "viewHnr": "Vedi H&R"
     }
   },
+  "projectSupport": {
+    "original": "Originale",
+    "label": "Sostieni Trackarr",
+    "description": "Fai conoscere Trackarr ad altre comunità o contribuisci alle spese dei server di prova.",
+    "share": "Condividi il progetto",
+    "donate": "Dona in criptovalute",
+    "banner": "Il Kraken",
+    "installer": "Installazione · ASCII",
+    "player": "Intro del lettore",
+    "play": "Avvia GIF",
+    "stop": "Immagine fissa",
+    "draft": "Testo da condividere",
+    "message": "Trackarr è un tracker BitTorrent open source da ospitare sul tuo server. Invita la tua comunità, gestisci i caricamenti e collega i tuoi strumenti con Torznab e RSS.",
+    "copyPost": "Copia testo",
+    "hint": "Apri una bozza, personalizza il testo e allega un’immagine. È incluso solo il link pubblico di GitHub.",
+    "purpose": "La tua donazione aiuta Trackarr a noleggiare server per provare le installazioni, simulare aggiornamenti e misurare le prestazioni sotto carico prima di ogni versione.",
+    "verify": "Verifica gli indirizzi nel README del progetto",
+    "failed": "Seleziona il testo e copialo manualmente.",
+    "copy": "Copia",
+    "copied": "Copiato!"
+  },
   "admin": {
+    "projects": {
+      "title": "Altri progetti del creatore di Trackarr",
+      "ownroot": "Ospita il tuo server DNS privato.",
+      "seedbox": "Vendi seedbox con il tuo marchio."
+    },
     "layout": {
       "panorama": "Panorami",
       "rank": "Classifica",
@@ -1571,5 +1608,17 @@
     "empty": "Non è stata ancora pubblicata alcuna regola.",
     "error": "Impossibile caricare le regole.",
     "open": "Apri"
+  },
+  "torrentArchive": {
+    "title": "File torrent (ZIP)",
+    "description": "Scarica in una volta il file .torrent di ogni torrent pubblicato, ad esempio per aggiungerli a una seedbox.",
+    "passkey": "Ogni file contiene la tua passkey personale. Non condividere lo ZIP.",
+    "demo": "I download sono disattivati nella demo.",
+    "error": "Impossibile elencare i torrent. Ricarica la pagina per riprovare.",
+    "empty": "Non c'è ancora nessun torrent pubblicato.",
+    "split": "Il catalogo è grande, quindi è diviso in più file ZIP.",
+    "part": "Scarica la parte {number}",
+    "download": "Scarica lo ZIP",
+    "count": "{count} torrent | {count} torrent"
   }
 }

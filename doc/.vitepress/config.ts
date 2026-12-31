@@ -26,6 +26,9 @@ export default defineConfig({
     ['link', { rel: 'preload', as: 'font', href: docsBase + 'fonts/space-grotesk.woff2', type: 'font/woff2', crossorigin: '' }],
   ],
   vite: {
+    // Files imported from shared/ sit under the root tsconfig, which references
+    // .nuxt: that folder does not exist when only the docs are installed.
+    esbuild: { tsconfigRaw: '{}' },
     plugins: [(await import('@tailwindcss/vite')).default()],
   },
   themeConfig: {
@@ -36,7 +39,10 @@ export default defineConfig({
       { text: 'Guides', link: '/guides', activeMatch: `^/(guides|guide/(?!${adminPages}))` },
       { text: 'Administration', link: '/guide/admin', activeMatch: `^/guide/(${adminPages})` },
       { text: 'Reference', link: '/reference/api', activeMatch: '^/(reference|integrations)/' },
-      { text: 'Support', link: '/support/professional' },
+      { text: 'Support', items: [
+        { text: 'Support Trackarr', link: '/support/trackarr' },
+        { text: 'Professional support', link: '/support/professional' },
+      ] },
     ],
     sidebar: [
       section('Start here', {
@@ -109,6 +115,7 @@ export default defineConfig({
         '/reference/env': 'Environment variables',
         troubleshooting: 'Troubleshooting',
         roadmap: 'Roadmap',
+        '/support/trackarr': 'Support Trackarr',
         '/support/professional': 'Professional support',
       }),
     ],

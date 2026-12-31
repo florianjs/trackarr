@@ -297,6 +297,17 @@
       "confirmBulkDelete": "Delete the {count} selected torrents? This cannot be undone.",
       "bulkPartial": "Not approved, still pending (retry): {count}"
     },
+    "support": {
+      "thank": "Thank uploader",
+      "thanked": "Thanks sent",
+      "received": "Thanks received",
+      "donate": "Donate {unit}",
+      "amount": "Amount for {user}",
+      "send": "Send",
+      "sent": "You sent {amount} to {user}.",
+      "thanksFailed": "Could not send your thanks.",
+      "failed": "Could not confirm the donation. Check your history before trying again."
+    },
     "transfer": {
       "action": "Change owner",
       "title": "Change the owner",
@@ -737,7 +748,33 @@
       "viewHnr": "View H&R"
     }
   },
+  "projectSupport": {
+    "original": "Original",
+    "label": "Support Trackarr",
+    "description": "Help other communities discover Trackarr or contribute to server costs.",
+    "share": "Share the project",
+    "donate": "Donate crypto",
+    "banner": "The Kraken",
+    "installer": "Installer · ASCII",
+    "player": "Player intro",
+    "play": "Play GIF",
+    "stop": "Show still",
+    "draft": "A post to share",
+    "message": "Trackarr is an open source BitTorrent tracker you can host on your own server. Invite your community, manage uploads and connect your tools with Torznab and RSS.",
+    "copyPost": "Copy post",
+    "hint": "Open a draft, add your own words and attach a visual. Only the public GitHub link is included.",
+    "purpose": "Your donation helps the Trackarr project rent servers to try fresh installs, rehearse upgrades and measure performance under load before each release.",
+    "verify": "Check the addresses in the project README",
+    "failed": "Select the text and copy it manually.",
+    "copy": "Copy",
+    "copied": "Copied!"
+  },
   "admin": {
+    "projects": {
+      "title": "More from the creator of Trackarr",
+      "ownroot": "Run your own private DNS server.",
+      "seedbox": "Sell seedboxes under your own brand."
+    },
     "layout": {
       "panorama": "Panoramas",
       "rank": "Ranking",
@@ -1581,5 +1618,17 @@
     "empty": "No rules have been published yet.",
     "error": "The rules could not be loaded.",
     "open": "Open"
+  },
+  "torrentArchive": {
+    "title": "Torrent files (ZIP)",
+    "description": "Download the .torrent file of every published torrent at once, for example to add them to a seedbox.",
+    "passkey": "Each file contains your personal passkey. Do not share the ZIP.",
+    "demo": "Downloads are disabled on the demo.",
+    "error": "Could not list the torrents. Reload the page to try again.",
+    "empty": "There is no published torrent yet.",
+    "split": "The catalogue is large, so it is split into several ZIP files.",
+    "part": "Download part {number}",
+    "download": "Download the ZIP",
+    "count": "{count} torrent | {count} torrents"
   }
 }
