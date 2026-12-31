@@ -18,6 +18,12 @@ Open **Torrents** and search by title. Check the category, size and number of **
 
 <Screenshot name="torrents" caption="Compare listings in the catalogue before opening a torrent." />
 
+## Thank the uploader
+
+On an approved torrent, select **Thank uploader** under the uploader’s name. You can thank them once per torrent. Everyone who can see the listing can see the total.
+
+If the site uses bonus points, select **Donate points**, enter a whole number and check the recipient before selecting **Send**. The points move immediately from your balance to theirs. Both accounts can see the transfer in their shop history.
+
 ## Watch or listen in the browser
 
 Some sites let you play a release without downloading it first. Open the [media player](./media-player.md#play-a-release) next to **Download**, pick the file and check the amount that will count toward your ratio before you press **Play**. Some sites count the entire file at the start. On others, buffering counts along with what you watch.

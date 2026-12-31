@@ -54,6 +54,8 @@
       "noHistory": "لا توجد معاملات بعد."
     },
     "tx": {
+      "donation_sent": "تبرّع مُرسل",
+      "donation_received": "تبرّع مُستلم",
       "upload": "رفع مقبول",
       "purchase": "شراء",
       "bounty_create": "فتح طلب مكافأة",

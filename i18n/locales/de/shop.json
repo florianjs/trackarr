@@ -54,6 +54,8 @@
       "noHistory": "Noch keine Transaktionen."
     },
     "tx": {
+      "donation_sent": "Spende gesendet",
+      "donation_received": "Spende erhalten",
       "upload": "Upload freigegeben",
       "purchase": "Kauf",
       "bounty_create": "Bounty eröffnet",

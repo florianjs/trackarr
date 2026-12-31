@@ -297,6 +297,17 @@
       "confirmBulkDelete": "Die {count} ausgewählten Torrents löschen? Nicht umkehrbar.",
       "bulkPartial": "Nicht freigegeben, weiter ausstehend (erneut versuchen): {count}"
     },
+    "support": {
+      "thank": "Bedanken",
+      "thanked": "Danke gesendet",
+      "received": "Dank erhalten",
+      "donate": "{unit} spenden",
+      "amount": "Betrag für {user}",
+      "send": "Senden",
+      "sent": "Du hast {amount} an {user} gesendet.",
+      "thanksFailed": "Dein Dank konnte nicht gesendet werden.",
+      "failed": "Spende nicht bestätigt. Prüfe vor einem erneuten Versuch deinen Verlauf."
+    },
     "transfer": {
       "action": "Besitzer ändern",
       "title": "Besitzer ändern",

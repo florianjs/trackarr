@@ -54,6 +54,8 @@
       "noHistory": "Операций пока нет."
     },
     "tx": {
+      "donation_sent": "Подарок отправлен",
+      "donation_received": "Подарок получен",
       "upload": "Раздача одобрена",
       "purchase": "Покупка",
       "bounty_create": "Заказ создан",
