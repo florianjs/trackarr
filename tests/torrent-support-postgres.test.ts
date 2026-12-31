@@ -83,6 +83,15 @@ it.skipIf(!url)('counts distinct thanks and transfers points to the displayed up
     expect(await sql`select * from bonus_transactions`).toHaveLength(6);
     await sql`delete from torrents where id = 't'`;
     expect(await sql`select * from torrent_thanks`).toHaveLength(0);
+
+    // Refunds take the account locks in the order donations do, whoever gave first.
+    await sql`create table bounty_contributions (id text primary key, bounty_id text, user_id text, amount float8, created_at timestamp)`;
+    await sql`insert into bounty_contributions values ('1', 'bounty', 'c', 3), ('2', 'bounty', 'a', 4), ('3', 'bounty', 'b', 5)`;
+    const { refundContributions } = await import('../server/utils/bounties');
+    await db.transaction(tx => refundContributions(tx, { id: 'bounty', title: 'Bounty' }));
+    expect((await sql`select user_id from bonus_transactions where type = 'bounty_refund' order by ctid`).map(row => row.user_id))
+      .toEqual(['a', 'b', 'c']);
+    expect(await balances()).toEqual([7.5, 12, 3]);
   } finally {
     await close?.();
     await sql.unsafe('drop schema if exists ' + namespace + ' cascade');
