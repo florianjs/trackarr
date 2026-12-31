@@ -107,6 +107,21 @@ describe('.env rewritten by create_env_file', () => {
     expect(env).toContain(`\nMCP_OAUTH_CLIENTS=${clients}\n`);
     expect(env).not.toContain('=old');
   });
+
+  it('generates secrets that fit on one line', () => {
+    // openssl wraps its output every 64 characters. A stripped "/" on the
+    // first line used to bring that line break into the secret.
+    const wrapped = `/${'a'.repeat(63)}\\n${'b'.repeat(22)}==\\n`;
+    const run = spawnSync('bash', ['-c', `source "$1"; set +u; docker() { :; }
+      openssl() { [[ "$2" == -base64 ]] && printf '${wrapped}' || echo ${'c'.repeat(64)}; }
+      generate_secrets >/dev/null; printf '%s|%s' "$IP_HASH_SECRET" "$NUXT_SESSION_SECRET"`, 'bash', SCRIPT], {
+      encoding: 'utf8',
+      env: { ...process.env, INSTALL_DIR: work, NO_COLOR: '1' },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    const secret = 'a'.repeat(63) + 'b';
+    expect(run.stdout).toBe(`${secret}|${secret}`);
+  });
 });
 
 describe('.env that Compose cannot read', () => {
