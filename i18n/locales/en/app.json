@@ -1618,5 +1618,17 @@
     "empty": "No rules have been published yet.",
     "error": "The rules could not be loaded.",
     "open": "Open"
+  },
+  "torrentArchive": {
+    "title": "Torrent files (ZIP)",
+    "description": "Download the .torrent file of every published torrent at once, for example to add them to a seedbox.",
+    "passkey": "Each file contains your personal passkey. Do not share the ZIP.",
+    "demo": "Downloads are disabled on the demo.",
+    "error": "Could not list the torrents. Reload the page to try again.",
+    "empty": "There is no published torrent yet.",
+    "split": "The catalogue is large, so it is split into several ZIP files.",
+    "part": "Download part {number}",
+    "download": "Download the ZIP",
+    "count": "{count} torrent | {count} torrents"
   }
 }

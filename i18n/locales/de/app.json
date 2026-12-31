@@ -1608,5 +1608,17 @@
     "empty": "Es wurden noch keine Regeln veröffentlicht.",
     "error": "Die Regeln konnten nicht geladen werden.",
     "open": "Öffnen"
+  },
+  "torrentArchive": {
+    "title": "Torrent-Dateien (ZIP)",
+    "description": "Lade die .torrent-Dateien aller veröffentlichten Torrents auf einmal herunter, zum Beispiel für eine Seedbox.",
+    "passkey": "Jede Datei enthält deinen persönlichen Passkey. Gib die ZIP-Datei nicht weiter.",
+    "demo": "Downloads sind in der Demo deaktiviert.",
+    "error": "Die Torrents konnten nicht aufgelistet werden. Lade die Seite neu, um es erneut zu versuchen.",
+    "empty": "Es gibt noch keinen veröffentlichten Torrent.",
+    "split": "Der Katalog ist groß und wird daher auf mehrere ZIP-Dateien aufgeteilt.",
+    "part": "Teil {number} herunterladen",
+    "download": "ZIP herunterladen",
+    "count": "{count} Torrent | {count} Torrents"
   }
 }

@@ -60,6 +60,7 @@ export function useAdminNavigation() {
       section('freeleech', 'freeleech.admin.title', 'gift'),
       section('media', 'media.title', 'play-circle', ['media.rate', 'media.intro']),
       section('telegram', 'telegram.title', 'telegram-logo'),
+      section('archive', 'torrentArchive.title', 'file-zip'),
     ],
     '/admin/security': [
       section('system', 'admin.system.versionTitle', 'package'),

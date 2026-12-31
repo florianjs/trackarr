@@ -35,6 +35,14 @@ A member spends a token on one torrent. Until it expires, their downloads there 
 
 A token cannot be used during a global freeleech, so that nobody wastes one.
 
+## Download every torrent file
+
+**Settings > Torrent files (ZIP)** downloads the `.torrent` file of every published torrent at once, for example to add them all to a seedbox. Pending and withdrawn torrents are left out. A large catalogue is split into several ZIP files.
+
+Each file contains **your own passkey**, like a normal download: the traffic counts on your account, and anyone who gets the ZIP can use your passkey. Keep it private, and reset your passkey if it leaks. The audit log records each download.
+
+If a stored file cannot be read, the ZIP lists it in `skipped.txt`.
+
 ## Decide what to delegate
 
 | If someone needs to… | Start here |
