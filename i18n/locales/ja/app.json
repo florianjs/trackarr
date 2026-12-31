@@ -738,6 +738,11 @@
     }
   },
   "admin": {
+    "projects": {
+      "title": "Trackarr 開発者の他のプロジェクト",
+      "ownroot": "自分専用の DNS サーバーを運用。",
+      "seedbox": "自社ブランドでシードボックスを販売。"
+    },
     "layout": {
       "panorama": "パノラマ",
       "rank": "ランキング",

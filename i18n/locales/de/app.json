@@ -738,6 +738,11 @@
     }
   },
   "admin": {
+    "projects": {
+      "title": "Weitere Projekte des Trackarr-Entwicklers",
+      "ownroot": "Betreibe deinen eigenen privaten DNS-Server.",
+      "seedbox": "Verkaufe Seedboxen unter deiner Marke."
+    },
     "layout": {
       "panorama": "Panoramen",
       "rank": "Rangliste",

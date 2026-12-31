@@ -109,6 +109,13 @@ Watch or listen on the torrent page, streamed from the seeders without downloadi
 | 📈 **[Watch the server](https://florianjs.github.io/trackarr/guide/monitoring)** | Host and container stats with alerts, through Beszel |
 | 🤝 **[Federate](https://florianjs.github.io/trackarr/guide/federation)** | Share a catalogue with a partner site (admin pilot) |
 
+### More from the creator of Trackarr
+
+<p align="center">
+  <a href="https://github.com/florianjs/ownroot"><img src="doc/public/readme/ownroot.webp" width="410" alt="ownroot: Run your own private DNS server."></a>
+  <a href="https://seedboxos.com/"><img src="doc/public/readme/seedboxos.webp" width="410" alt="Seedbox OS: Sell seedboxes under your own brand."></a>
+</p>
+
 ## Security
 
 <img src="doc/public/readme/security.webp" width="100%" alt="Security: steal the database, learn next to nothing">

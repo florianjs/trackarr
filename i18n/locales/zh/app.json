@@ -738,6 +738,11 @@
     }
   },
   "admin": {
+    "projects": {
+      "title": "Trackarr 作者的其他项目",
+      "ownroot": "自建私有 DNS 服务器。",
+      "seedbox": "以自己的品牌销售 Seedbox。"
+    },
     "layout": {
       "panorama": "全景",
       "rank": "排行榜",
