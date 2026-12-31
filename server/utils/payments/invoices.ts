@@ -162,6 +162,16 @@ export async function openInvoice(
 
   if (currency === 'xno') {
     return db.transaction(async (tx) => {
+      // The account first, as everywhere else: an approval that unlocked it
+      // after the endpoint read it must not leave a pending invoice behind
+      await lockUser(tx, userId);
+      const [account] = await tx
+        .select({ paymentPending: users.paymentPending })
+        .from(users)
+        .where(eq(users.id, userId));
+      if (!account?.paymentPending) {
+        throw createError({ statusCode: 400, message: 'This account is already active' });
+      }
       await tx.execute(sql`select pg_advisory_xact_lock(${XNO_AMOUNT_LOCK_ID})`);
       const raced = await findOpenInvoice(tx, userId, currency);
       if (raced) return raced;

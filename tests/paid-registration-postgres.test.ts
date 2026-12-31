@@ -26,7 +26,8 @@ it.skipIf(!url)('closes an expired unpaid Nano invoice, keeps its amount a week,
       insert into users (id, payment_pending, created_at) values
         ('old', true, now() - interval '10 days'),
         ('young', true, now() - interval '1 day'),
-        ('paying', true, now() - interval '10 days');
+        ('paying', true, now() - interval '10 days'),
+        ('active', false, now() - interval '1 day');
       insert into invitations values ('i', 'old', now() - interval '10 days');
       insert into registration_payments (id, user_id, currency, address, amount, created_at, checked_at) values
         ('n-old', 'old', 'xno', 'nano_x', '1000', now() - interval '10 days', now()),
@@ -38,16 +39,25 @@ it.skipIf(!url)('closes an expired unpaid Nano invoice, keeps its amount a week,
     vi.stubEnv('DATABASE_URL', scoped.toString());
     vi.stubGlobal('createError', (error: unknown) => error);
     close = (await import('../server/db')).closeDatabase;
-    const { purgeUnpaidAccounts, listOpenInvoices } = await import('../server/utils/payments/invoices');
+    const { purgeUnpaidAccounts, listOpenInvoices, openInvoice } = await import('../server/utils/payments/invoices');
+    const { parsePaidRegistration } = await import('../shared/utils/paidRegistration');
     const status = async (id: string) =>
       (await sql`select status from registration_payments where id = ${id}`)[0]?.status;
     const userIds = async () => (await sql`select id from users order by id`).map((row) => row.id);
+
+    // An account approved after the endpoint read it gets no Nano invoice
+    const nano = parsePaidRegistration({
+      enabled: true,
+      xno: { enabled: true, price: '2', address: 'nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3' },
+    });
+    await expect(openInvoice('active', 'xno', nano)).rejects.toMatchObject({ statusCode: 400 });
+    expect((await sql`select count(*)::int as n from registration_payments where user_id = 'active'`)[0]!.n).toBe(0);
 
     // A routine check stamped checked_at just now: the expired account is not
     // deleted, but its unpaid Nano invoice is closed so that the week starts
     expect(await purgeUnpaidAccounts(7)).toBe(0);
     expect(await status('n-old')).toBe('cancelled');
-    expect(await userIds()).toEqual(['old', 'paying', 'young']);
+    expect(await userIds()).toEqual(['active', 'old', 'paying', 'young']);
     // Not expired yet, or money on the way: the Nano invoice stays open
     expect(await status('n-young')).toBe('pending');
     expect(await status('n-paying')).toBe('pending');
@@ -55,12 +65,12 @@ it.skipIf(!url)('closes an expired unpaid Nano invoice, keeps its amount a week,
 
     // Within the week the closed invoice still reserves its amount
     expect(await purgeUnpaidAccounts(7)).toBe(0);
-    expect(await userIds()).toEqual(['old', 'paying', 'young']);
+    expect(await userIds()).toEqual(['active', 'old', 'paying', 'young']);
 
     // Once the week after the closure is over, the account goes and its invite is free again
     await sql`update registration_payments set checked_at = now() - interval '8 days' where id = 'n-old'`;
     expect(await purgeUnpaidAccounts(7)).toBe(1);
-    expect(await userIds()).toEqual(['paying', 'young']);
+    expect(await userIds()).toEqual(['active', 'paying', 'young']);
     expect((await sql`select used_by from invitations where id = 'i'`)[0]!.used_by).toBeNull();
 
     // A failed check this cycle protects the account, its Nano invoice included
