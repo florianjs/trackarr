@@ -738,6 +738,11 @@
     }
   },
   "admin": {
+    "projects": {
+      "title": "Más proyectos del creador de Trackarr",
+      "ownroot": "Aloja tu propio servidor DNS privado.",
+      "seedbox": "Vende seedboxes con tu propia marca."
+    },
     "layout": {
       "panorama": "Panorámicas",
       "rank": "Clasificación",
