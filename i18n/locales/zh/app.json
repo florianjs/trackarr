@@ -748,6 +748,27 @@
       "viewHnr": "查看 H&R"
     }
   },
+  "projectSupport": {
+    "original": "原始尺寸",
+    "label": "支持 Trackarr",
+    "description": "将 Trackarr 介绍给其他社区，或帮助支付测试服务器的费用。",
+    "share": "分享项目",
+    "donate": "捐赠加密货币",
+    "banner": "北海巨妖",
+    "installer": "安装动画 · ASCII",
+    "player": "播放器片头",
+    "play": "播放 GIF",
+    "stop": "静态图片",
+    "draft": "分享文案",
+    "message": "Trackarr 是一款可以在自己的服务器上部署的开源 BitTorrent Tracker。邀请社区成员，管理上传，并通过 Torznab 和 RSS 连接常用工具。",
+    "copyPost": "复制文案",
+    "hint": "打开草稿，编辑文字并附上图片。只会包含公开的 GitHub 链接。",
+    "purpose": "你的捐赠将帮助 Trackarr 租用服务器，在每次发布前测试全新安装、演练升级并测量高负载下的性能。",
+    "verify": "在项目 README 中核对地址",
+    "failed": "请选中文字并手动复制。",
+    "copy": "复制",
+    "copied": "已复制！"
+  },
   "admin": {
     "projects": {
       "title": "Trackarr 作者的其他项目",

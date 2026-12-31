@@ -748,6 +748,27 @@
       "viewHnr": "Voir les H&R"
     }
   },
+  "projectSupport": {
+    "original": "Original",
+    "label": "Aider Trackarr",
+    "description": "Faites découvrir Trackarr à d’autres communautés ou participez aux frais des serveurs de test.",
+    "share": "Partager le projet",
+    "donate": "Faire un don en crypto",
+    "banner": "Le Kraken",
+    "installer": "Installation · ASCII",
+    "player": "Intro du lecteur",
+    "play": "Lire le GIF",
+    "stop": "Image fixe",
+    "draft": "Un texte à partager",
+    "message": "Trackarr est un tracker BitTorrent open source à héberger sur votre serveur. Invitez votre communauté, gérez les uploads et connectez vos outils avec Torznab et RSS.",
+    "copyPost": "Copier le texte",
+    "hint": "Ouvrez un brouillon, personnalisez le texte et joignez un visuel. Seul le lien public GitHub est inclus.",
+    "purpose": "Votre don aide le projet Trackarr à louer des serveurs pour tester les installations, répéter les mises à jour et mesurer les performances en charge avant chaque version.",
+    "verify": "Vérifier les adresses dans le README du projet",
+    "failed": "Sélectionnez le texte et copiez-le manuellement.",
+    "copy": "Copier",
+    "copied": "Copié !"
+  },
   "admin": {
     "projects": {
       "title": "Autres projets du créateur de Trackarr",

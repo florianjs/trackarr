@@ -748,6 +748,27 @@
       "viewHnr": "H&R を表示"
     }
   },
+  "projectSupport": {
+    "original": "オリジナル",
+    "label": "Trackarr を支援",
+    "description": "他のコミュニティに Trackarr を紹介したり、テスト用サーバーの費用を支援したりできます。",
+    "share": "プロジェクトを共有",
+    "donate": "暗号資産で寄付",
+    "banner": "クラーケン",
+    "installer": "インストーラー · ASCII",
+    "player": "プレーヤーのイントロ",
+    "play": "GIF を再生",
+    "stop": "静止画",
+    "draft": "投稿例",
+    "message": "Trackarr は自分のサーバーで運用できるオープンソースの BitTorrent トラッカーです。仲間を招待し、アップロードを管理し、Torznab や RSS でツールと連携できます。",
+    "copyPost": "投稿をコピー",
+    "hint": "下書きを開き、文章を編集して画像を添付してください。リンクは公開 GitHub ページのみです。",
+    "purpose": "寄付は各リリース前に新規インストールや更新を試し、負荷時の性能を測定するためのサーバーのレンタル費に使われます。",
+    "verify": "プロジェクトの README でアドレスを確認",
+    "failed": "テキストを選択して手動でコピーしてください。",
+    "copy": "コピー",
+    "copied": "コピーしました！"
+  },
   "admin": {
     "projects": {
       "title": "Trackarr 開発者の他のプロジェクト",
