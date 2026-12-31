@@ -54,6 +54,8 @@
       "noHistory": "暂无交易记录。"
     },
     "tx": {
+      "donation_sent": "已赠送",
+      "donation_received": "已收到赠送",
       "upload": "发布通过审核",
       "purchase": "购买",
       "bounty_create": "发起悬赏",

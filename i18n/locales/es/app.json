@@ -297,6 +297,17 @@
       "confirmBulkDelete": "¿Eliminar los {count} torrents seleccionados? No se puede deshacer.",
       "bulkPartial": "No aprobados, siguen pendientes (reintenta): {count}"
     },
+    "support": {
+      "thank": "Dar las gracias",
+      "thanked": "Gracias enviadas",
+      "received": "Agradecimientos",
+      "donate": "Donar {unit}",
+      "amount": "Cantidad para {user}",
+      "send": "Enviar",
+      "sent": "Has enviado {amount} a {user}.",
+      "thanksFailed": "No se pudo enviar tu agradecimiento.",
+      "failed": "No se pudo confirmar la donación. Revisa tu historial antes de volver a intentarlo."
+    },
     "transfer": {
       "action": "Cambiar propietario",
       "title": "Cambiar el propietario",

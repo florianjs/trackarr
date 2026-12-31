@@ -297,6 +297,17 @@
       "confirmBulkDelete": "選択した {count} 件のトーレントを削除しますか？元に戻せません。",
       "bulkPartial": "未承認のまま保留中（再試行してください）: {count}"
     },
+    "support": {
+      "thank": "感謝を伝える",
+      "thanked": "感謝を伝えました",
+      "received": "受け取った感謝",
+      "donate": "{unit}を贈る",
+      "amount": "{user} に贈る額",
+      "send": "送信",
+      "sent": "{user} に {amount} を贈りました。",
+      "thanksFailed": "感謝を伝えられませんでした。",
+      "failed": "送信を確認できませんでした。再試行する前に履歴を確認してください。"
+    },
     "transfer": {
       "action": "所有者を変更",
       "title": "所有者を変更",

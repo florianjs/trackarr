@@ -297,6 +297,17 @@
       "confirmBulkDelete": "Delete the {count} selected torrents? This cannot be undone.",
       "bulkPartial": "Not approved, still pending (retry): {count}"
     },
+    "support": {
+      "thank": "Thank uploader",
+      "thanked": "Thanks sent",
+      "received": "Thanks received",
+      "donate": "Donate {unit}",
+      "amount": "Amount for {user}",
+      "send": "Send",
+      "sent": "You sent {amount} to {user}.",
+      "thanksFailed": "Could not send your thanks.",
+      "failed": "Could not confirm the donation. Check your history before trying again."
+    },
     "transfer": {
       "action": "Change owner",
       "title": "Change the owner",

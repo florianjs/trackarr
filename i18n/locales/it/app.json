@@ -297,6 +297,17 @@
       "confirmBulkDelete": "Eliminare i {count} torrent selezionati? Azione irreversibile.",
       "bulkPartial": "Non approvati, ancora in attesa (riprova): {count}"
     },
+    "support": {
+      "thank": "Ringrazia",
+      "thanked": "Ringraziamento inviato",
+      "received": "Ringraziamenti ricevuti",
+      "donate": "Dona {unit}",
+      "amount": "Importo per {user}",
+      "send": "Invia",
+      "sent": "Hai inviato {amount} a {user}.",
+      "thanksFailed": "Impossibile inviare il ringraziamento.",
+      "failed": "Impossibile confermare la donazione. Controlla la cronologia prima di riprovare."
+    },
     "transfer": {
       "action": "Cambia proprietario",
       "title": "Cambia il proprietario",
