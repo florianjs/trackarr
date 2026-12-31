@@ -1618,5 +1618,17 @@
     "empty": "Aucune règle n'a encore été publiée.",
     "error": "Impossible de charger les règles.",
     "open": "Ouvrir"
+  },
+  "torrentArchive": {
+    "title": "Fichiers torrent (ZIP)",
+    "description": "Téléchargez d'un coup le fichier .torrent de chaque torrent publié, par exemple pour les ajouter à une seedbox.",
+    "passkey": "Chaque fichier contient votre passkey personnelle. Ne partagez pas le ZIP.",
+    "demo": "Les téléchargements sont désactivés sur la démo.",
+    "error": "Impossible de lister les torrents. Rechargez la page pour réessayer.",
+    "empty": "Aucun torrent n'est encore publié.",
+    "split": "Le catalogue est volumineux : il est réparti en plusieurs fichiers ZIP.",
+    "part": "Télécharger la partie {number}",
+    "download": "Télécharger le ZIP",
+    "count": "{count} torrent | {count} torrents"
   }
 }
