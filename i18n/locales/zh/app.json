@@ -1608,5 +1608,17 @@
     "empty": "尚未发布任何规则。",
     "error": "无法加载规则。",
     "open": "打开"
+  },
+  "torrentArchive": {
+    "title": "种子文件 (ZIP)",
+    "description": "一次下载所有已发布种子的 .torrent 文件，例如用于添加到 seedbox。",
+    "passkey": "每个文件都包含您的个人 passkey。请勿分享此 ZIP。",
+    "demo": "演示站点已禁用下载。",
+    "error": "无法列出种子。请重新加载页面再试。",
+    "empty": "还没有已发布的种子。",
+    "split": "目录较大，因此拆分为多个 ZIP 文件。",
+    "part": "下载第 {number} 部分",
+    "download": "下载 ZIP",
+    "count": "{count} 个种子 | {count} 个种子"
   }
 }

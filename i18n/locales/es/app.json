@@ -1608,5 +1608,17 @@
     "empty": "Todavía no se han publicado normas.",
     "error": "No se pudieron cargar las normas.",
     "open": "Abrir"
+  },
+  "torrentArchive": {
+    "title": "Archivos torrent (ZIP)",
+    "description": "Descarga de una vez el archivo .torrent de cada torrent publicado, por ejemplo para añadirlos a una seedbox.",
+    "passkey": "Cada archivo contiene tu passkey personal. No compartas el ZIP.",
+    "demo": "Las descargas están desactivadas en la demo.",
+    "error": "No se pudieron listar los torrents. Recarga la página para volver a intentarlo.",
+    "empty": "Todavía no hay ningún torrent publicado.",
+    "split": "El catálogo es grande, por lo que se divide en varios archivos ZIP.",
+    "part": "Descargar la parte {number}",
+    "download": "Descargar el ZIP",
+    "count": "{count} torrent | {count} torrents"
   }
 }

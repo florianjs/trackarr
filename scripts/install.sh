@@ -1027,7 +1027,7 @@ generate_secrets() {
 
     # IP hash secret (64 chars)
     IP_HASH_SECRET=$(existing_value IP_HASH_SECRET)
-    [[ -z "$IP_HASH_SECRET" ]] && IP_HASH_SECRET=$(openssl rand -base64 64 | tr -d '/+=' | head -c 64)
+    [[ -z "$IP_HASH_SECRET" ]] && IP_HASH_SECRET=$(openssl rand -base64 64 | tr -d '/+=\n' | head -c 64)
     echo -n "$IP_HASH_SECRET" > "$SECRETS_DIR/ip_hash_secret.txt"
 
     # Token between the app and the tracker service's private API (64 chars)
@@ -1037,7 +1037,7 @@ generate_secrets() {
 
     # Nuxt session secret (64 chars)
     NUXT_SESSION_SECRET=$(existing_value NUXT_SESSION_SECRET)
-    [[ -z "$NUXT_SESSION_SECRET" ]] && NUXT_SESSION_SECRET=$(openssl rand -base64 64 | tr -d '/+=' | head -c 64)
+    [[ -z "$NUXT_SESSION_SECRET" ]] && NUXT_SESSION_SECRET=$(openssl rand -base64 64 | tr -d '/+=\n' | head -c 64)
     echo -n "$NUXT_SESSION_SECRET" > "$SECRETS_DIR/nuxt_session_secret.txt"
 
     # Monero view-only wallet password: kept once generated, or the wallet

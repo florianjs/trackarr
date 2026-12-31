@@ -8,6 +8,7 @@
     </div>
     <AdminMedia v-if="selected === 'media'" />
     <AdminTelegram v-show="selected === 'telegram'" />
+    <AdminTorrentArchive v-if="selected === 'archive'" />
   </div>
 </template>
 
