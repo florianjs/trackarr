@@ -351,6 +351,11 @@ async function closeInvoicesAndUnlock(
  * same transaction. A Nano amount can be handed out again once its invoice is
  * closed and a week old, so a reading taken for an invoice that has closed
  * since may be another invoice's payment: it must not claim the block.
+ *
+ * One exception: an invoice the purge closed (the account is still locked)
+ * less than a week ago. Its amount is still reserved for it, so a send of that
+ * amount can only be its payment. Money seen on it reopens it; this covers a
+ * check that read the payment just before the purge closed the invoice.
  */
 async function storeNanoReceipt(
   invoice: RegistrationPayment,
@@ -359,16 +364,27 @@ async function storeNanoReceipt(
 ): Promise<RegistrationPayment | null> {
   return db.transaction(async (tx) => {
     await lockUser(tx, invoice.userId);
+    const seen = receipt.confirmed > 0n || receipt.unconfirmed > 0n;
     const [open] = await tx
       .select({ id: registrationPayments.id })
       .from(registrationPayments)
+      .innerJoin(users, eq(users.id, registrationPayments.userId))
       .where(
         and(
           eq(registrationPayments.id, invoice.id),
-          inArray(registrationPayments.status, [...OPEN_STATUSES])
+          or(
+            inArray(registrationPayments.status, [...OPEN_STATUSES]),
+            seen
+              ? and(
+                  eq(registrationPayments.status, 'cancelled'),
+                  eq(users.paymentPending, true),
+                  gt(registrationPayments.checkedAt, new Date(Date.now() - XNO_AMOUNT_REUSE_MS))
+                )
+              : undefined
+          )
         )
       )
-      .for('update');
+      .for('update', { of: registrationPayments });
     if (!open) return null;
     const [updated] = await tx
       .update(registrationPayments)
@@ -463,10 +479,14 @@ export async function listOpenInvoices(): Promise<RegistrationPayment[]> {
  *
  * `skipUserIds`: accounts whose chain check failed this cycle. Their stored
  * amounts may be stale (API outage): never delete on stale data.
+ *
+ * `config`: used to read the chain once more just before an unpaid Nano
+ * invoice is closed. Without it, no Nano invoice is closed.
  */
 export async function purgeUnpaidAccounts(
   pendingDays: number,
-  skipUserIds: string[] = []
+  skipUserIds: string[] = [],
+  config?: PaidRegistrationConfig
 ): Promise<number> {
   const cutoff = new Date(Date.now() - pendingDays * 86_400_000);
   const accountExpired = and(
@@ -508,7 +528,19 @@ export async function purgeUnpaidAccounts(
     .where(unpaidNano())
     .limit(500);
   for (const { userId } of expiring) {
+    if (!config) break;
     try {
+      // A payment can arrive after this cycle's check. Read the chain again
+      // first; anything seen, or a failed read, keeps the invoice open for the
+      // next check to store. A check that read a payment and stores it after
+      // the closure below still counts it (see storeNanoReceipt).
+      const invoices = await db.select().from(registrationPayments).where(unpaidNano(userId));
+      let keep = false;
+      for (const invoice of invoices) {
+        const receipt = await readChain(invoice, config);
+        if (receipt.confirmed > 0n || receipt.unconfirmed > 0n) keep = true;
+      }
+      if (keep) continue;
       await db.transaction(async (tx) => {
         await lockUser(tx, userId);
         await tx
