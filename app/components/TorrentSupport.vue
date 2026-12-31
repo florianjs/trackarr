@@ -86,10 +86,12 @@ async function toggleForm() {
   field.value?.focus();
 }
 
-function close() {
+async function close() {
   if (sending.value) return;
   open.value = false;
   points.value = '';
+  // The toggle is disabled while sending: a disabled button cannot take focus
+  await nextTick();
   toggle.value?.focus();
 }
 
@@ -107,7 +109,7 @@ async function donate() {
     emit('reload');
   } finally {
     sending.value = false;
-    close();
+    void close();
     void refreshBarBalance();
   }
 }

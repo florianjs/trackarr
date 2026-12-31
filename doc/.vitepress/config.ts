@@ -26,6 +26,9 @@ export default defineConfig({
     ['link', { rel: 'preload', as: 'font', href: docsBase + 'fonts/space-grotesk.woff2', type: 'font/woff2', crossorigin: '' }],
   ],
   vite: {
+    // Files imported from shared/ sit under the root tsconfig, which references
+    // .nuxt: that folder does not exist when only the docs are installed.
+    esbuild: { tsconfigRaw: '{}' },
     plugins: [(await import('@tailwindcss/vite')).default()],
   },
   themeConfig: {

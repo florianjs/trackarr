@@ -57,7 +57,9 @@ export async function refundContributions(tx: Tx, bounty: { id: string; title: s
   const contributions = await tx
     .select({ userId: schema.bountyContributions.userId, amount: schema.bountyContributions.amount })
     .from(schema.bountyContributions)
-    .where(eq(schema.bountyContributions.bountyId, bounty.id));
+    .where(eq(schema.bountyContributions.bountyId, bounty.id))
+    // Same account lock order as donations, so the two cannot deadlock
+    .orderBy(schema.bountyContributions.userId);
 
   for (const c of contributions) {
     await changeBonusPoints(tx, {
