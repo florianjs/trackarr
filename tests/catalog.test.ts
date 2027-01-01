@@ -52,7 +52,7 @@ describe('catalogue', () => {
 
   it('shares simultaneous rankings only within one visibility scope and filter set', async () => {
     const q = torrentQuerySchema.parse({ sortBy: 'leechers' });
-    const load = vi.fn(async () => ({ total: 0, stats: new Map() }));
+    const load = vi.fn(async () => ({ total: 0, rows: 0, stats: new Map() }));
     await Promise.all(Array.from({ length: 16 }, () => sharedRanking(q, [], false, load)));
     expect(load).toHaveBeenCalledTimes(1);
     await sharedRanking(q, [], true, load);
@@ -65,7 +65,7 @@ describe('catalogue', () => {
 
   it('recomputes the live total after moderation and retries failed rankings', async () => {
     const q = torrentQuerySchema.parse({ sortBy: 'seeders' });
-    const rank = (total: number) => sharedRanking(q, [], false, async () => ({ total, stats: new Map() }));
+    const rank = (total: number) => sharedRanking(q, [], false, async () => ({ total, rows: total, stats: new Map() }));
     expect((await rank(1)).total).toBe(1);
     expect((await rank(0)).total).toBe(0);
     await expect(sharedRanking(q, [], false, async () => { throw new Error('offline'); }))

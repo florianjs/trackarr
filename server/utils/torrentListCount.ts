@@ -1,7 +1,7 @@
 import { TtlCache } from './ttlCache';
 
 /**
- * Total of the torrent list, for its pagination.
+ * Matching torrents and visible rows for pagination.
  *
  * Counting every row that matches on each page costs as much as the page
  * itself and more as the site grows (40 to 66 ms at 200,000 torrents, 70 % of
@@ -13,7 +13,7 @@ import { TtlCache } from './ttlCache';
 export const LIST_COUNT_TTL_MS = 30_000;
 
 // Search terms are free text: bounded, oldest key dropped first
-export const listCounts = new TtlCache<string, number>(LIST_COUNT_TTL_MS, 2_000);
+export const listCounts = new TtlCache<string, { total: number; rows: number }>(LIST_COUNT_TTL_MS, 2_000);
 
 export interface ListCountFilters {
   /** Search terms, or the info hash searched for */

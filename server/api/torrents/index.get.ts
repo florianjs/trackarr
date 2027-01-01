@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3';
 import type { z } from 'zod';
-import { catalogPage, mergedOnce, newestForMember } from '../../utils/catalogPage';
+import { catalogCounts, catalogPage, mergedOnce, newestForMember } from '../../utils/catalogPage';
 import { rateLimit, RATE_LIMITS } from '../../utils/rateLimit';
 import { canMergeTorrents } from '../../utils/mergeTorrents';
 import { versionCounts } from '../../utils/releaseVersions';
@@ -137,25 +137,26 @@ export async function listTorrents(event: H3Event, readQuery: () => z.output<typ
     return row?.count ?? 0;
   };
   async function totalCount() {
-    if (ranked) return ranked.total;
+    if (ranked) return ranked;
     if (query.uploader || [query.minAge, query.maxAge, query.minSize, query.maxSize].some(n => n != null)) {
-      return count(whereClause);
+      return catalogCounts(matching);
     }
     const shared = and(...conditions, canSeeUnapproved ? undefined : approved);
     const [everyone, own] = await Promise.all([
       listCounts.getOrLoad(
         listCountKey({ terms: countTerms, categoryIds: countCategories, pendingOnly, staff: canSeeUnapproved }),
-        () => count(and(shared, mergedOnce(shared)))
+        () => catalogCounts(shared)
       ),
       canSeeUnapproved ? 0 : count(and(...conditions, ownPending)),
     ]);
-    return everyone + own;
+    // Unapproved torrents always have their own row.
+    return { total: everyone.total + own, rows: everyone.rows + own };
   }
   if (hashes) {
     const positions = new Map(hashes.map((hash, i) => [hash, i]));
     torrents.sort((a, b) => positions.get(a.infoHash)! - positions.get(b.infoHash)!);
   }
-  const [counts, total, statsByHash, canMerge] = await Promise.all([
+  const [counts, { total, rows }, statsByHash, canMerge] = await Promise.all([
     versionCounts(torrents.filter(row => row.isActive && row.isApproved)),
     totalCount(), ranked?.stats ?? getStatsMany(torrents.map(torrent => torrent.infoHash)),
     canMergeTorrents(actor),
@@ -184,7 +185,7 @@ export async function listTorrents(event: H3Event, readQuery: () => z.output<typ
       page: query.page,
       limit: query.limit,
       total,
-      pages: Math.ceil(total / query.limit),
+      pages: Math.ceil(rows / query.limit),
     },
   };
 }
