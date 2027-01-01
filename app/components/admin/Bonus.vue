@@ -208,7 +208,7 @@ interface ShopItem {
   id: string;
   name: string;
   description: string | null;
-  type: 'upload_credit' | 'invite' | 'gif_avatar' | 'freeleech_token' | CosmeticType;
+  type: 'upload_credit' | 'invite' | 'gif_avatar' | 'username_change' | 'freeleech_token' | CosmeticType;
   price: number;
   value: number;
   isActive: boolean;
@@ -230,7 +230,7 @@ interface Draft {
 }
 
 const GB = 1024 ** 3;
-const itemTypes = ['upload_credit', 'invite', 'freeleech_token', 'gif_avatar', ...cosmeticTypes] as const;
+const itemTypes = ['upload_credit', 'invite', 'freeleech_token', 'gif_avatar', 'username_change', ...cosmeticTypes] as const;
 const numberFields = ['pointsPerSeedDay', 'maxSeedingTorrents', 'pointsPerUpload', 'bountyMinPoints'] as const;
 
 const { t } = useI18n();

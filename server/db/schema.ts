@@ -1135,9 +1135,9 @@ export const shopItems = pgTable('shop_items', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description'),
-  type: text('type').notNull(), // upload_credit | gif_avatar | invite | freeleech_token
+  type: text('type').notNull(), // upload_credit | gif_avatar | username_change | invite | freeleech_token
   price: integer('price').notNull(),
-  // upload_credit: bytes; invite, freeleech_token: how many; gif_avatar: unused
+  // upload_credit: bytes; invite, freeleech_token: how many; gif_avatar, username_change: unused
   value: bigint('value', { mode: 'number' }).default(0).notNull(),
   isActive: boolean('is_active').default(true).notNull(),
   sortOrder: integer('sort_order').default(0).notNull(),

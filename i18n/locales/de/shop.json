@@ -49,6 +49,12 @@
       "notEnough": "Guthaben zu niedrig",
       "itemUpload": "+{size} Upload-Guthaben",
       "itemInvite": "keine Einladung | +1 Einladung | +{count} Einladungen",
+      "newUsername": "Neuer Benutzername",
+      "usernameHint": "Melde dich beim nächsten Mal mit deinem neuen Benutzernamen an.",
+      "sameUsername": "Wähle einen anderen Benutzernamen.",
+      "usernameTaken": "Dieser Benutzername ist bereits vergeben.",
+      "confirmRename": "Benutzernamen für {price} in {name} ändern?",
+      "renamed": "Dein Benutzername ist jetzt {name}.",
       "itemGifAvatar": "Schaltet animierte Avatare frei (GIF, WebP, APNG)",
       "history": "Verlauf",
       "noHistory": "Noch keine Transaktionen."
@@ -168,6 +174,7 @@
         "avatar_frame": "Avatarrahmen",
         "upload_credit": "Upload-Guthaben",
         "invite": "Einladungen",
+        "username_change": "Benutzernamen ändern",
         "gif_avatar": "Animierter Avatar"
       },
       "price": "Preis (Punkte)",
