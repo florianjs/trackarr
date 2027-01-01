@@ -1,6 +1,6 @@
 /**
  * PATCH /api/torrents/:hash
- * Update torrent description and/or category
+ * Update torrent metadata, tags and download restrictions
  * Owner, moderator, or admin can edit
  */
 import { and, eq, sql } from 'drizzle-orm';
@@ -11,6 +11,7 @@ import { rateLimit, RATE_LIMITS } from '../../../utils/rateLimit';
 import { PANIC_LOCK_ID } from '../../../utils/panic';
 import { logAdminAction } from '../../../utils/adminLog';
 import { ownedOrStaff, torrentChanged } from '../../../utils/torrentWriter';
+import { replaceTorrentTags, torrentTagIdsSchema } from '../../../utils/torrentTags';
 import { lockRoleRules } from '../../../utils/memberRoles';
 import { z } from 'zod';
 import { parseMediaIds } from '../../../../shared/utils/mediaIds';
@@ -25,6 +26,7 @@ const patchSchema = z.object({
   tvdbId: mediaIdSchema,
   description: z.string().max(50000).nullable().optional(),
   categoryId: z.union([z.uuid(), z.literal('')]).nullable().optional(),
+  tagIds: torrentTagIdsSchema.optional(),
   downloadRoleIds: z.array(z.uuid()).max(MAX_DOWNLOAD_ROLES).optional(),
 });
 
@@ -37,7 +39,7 @@ export default defineEventHandler(async (event) => {
 
   // Panic mode: name and description are ciphertext, and the description
   // carries what restore needs (size, category). Overwriting them loses it.
-  const [panic] = await db.select().from(panicState).limit(1);
+  const [panic] = await db.select({ isEncrypted: panicState.isEncrypted }).from(panicState).limit(1);
   if (panic?.isEncrypted) {
     throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
   }
@@ -55,6 +57,7 @@ export default defineEventHandler(async (event) => {
 
   // Get the torrent
   const existing = await db.query.torrents.findFirst({
+    columns: { id: true, name: true, uploaderId: true },
     where: eq(torrents.infoHash, infoHash),
   });
 
@@ -81,7 +84,7 @@ export default defineEventHandler(async (event) => {
   if (!parsedBody.success) {
     throw createError({ statusCode: 400, message: 'Invalid request body' });
   }
-  const { description, categoryId, name, downloadRoleIds } = parsedBody.data;
+  const { description, categoryId, name, downloadRoleIds, tagIds } = parsedBody.data;
   const media = parseMediaIds(parsedBody.data);
   if (media.invalid.length > 0) {
     throw createError({
@@ -130,11 +133,11 @@ export default defineEventHandler(async (event) => {
   // Update the torrent. Under the panic lock (shared: edits do not wait for
   // each other): an encryption in progress finishes first, and its result is
   // then seen here, instead of this write landing on top of its ciphertext
-  if (Object.keys(updateData).length > 0 || downloadRoleIds !== undefined) {
+  if (Object.keys(updateData).length > 0 || downloadRoleIds !== undefined || tagIds !== undefined) {
     // The owner when the change is written, for the admin log
     const uploaderId = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock_shared(${PANIC_LOCK_ID})`);
-      const [state] = await tx.select().from(panicState).limit(1);
+      const [state] = await tx.select({ isEncrypted: panicState.isEncrypted }).from(panicState).limit(1);
       if (state?.isEncrypted) {
         throw createError({ statusCode: 503, message: 'Torrents cannot be edited while the site is locked' });
       }
@@ -142,25 +145,36 @@ export default defineEventHandler(async (event) => {
         await lockRoleRules(tx);
         updateData.downloadRoleIds = await validateDownloadRoleIds(tx, downloadRoleIds);
       }
-      const [written] = await tx.update(torrents).set(updateData)
-        .where(and(eq(torrents.infoHash, infoHash), ownedOrStaff(user))).returning({ uploaderId: torrents.uploaderId });
+      const target = and(eq(torrents.id, existing.id), ownedOrStaff(user));
+      const fields = { uploaderId: torrents.uploaderId };
+      // A tags-only edit needs the same ownership check and row lock without an empty UPDATE.
+      const [written] = Object.keys(updateData).length
+        ? await tx.update(torrents).set(updateData).where(target).returning(fields)
+        : await tx.select(fields).from(torrents).where(target).for('update');
       if (!written) throw torrentChanged();
+      if (tagIds !== undefined) await replaceTorrentTags(tx, existing.id, tagIds);
       return written.uploaderId;
     });
 
     if (uploaderId !== user.id) {
+      const fields = Object.keys(updateData);
+      if (tagIds !== undefined) fields.push('tagIds');
       await logAdminAction(event, user, {
         action: 'torrent.edit',
         targetType: 'torrent',
         targetId: infoHash,
         summary: `Edited torrent "${existing.name}"`,
-        metadata: { uploaderId, fields: Object.keys(updateData) },
+        metadata: { uploaderId, fields },
       });
     }
   }
 
   // Fetch updated torrent
   const updated = await db.query.torrents.findFirst({
+    columns: {
+      infoHash: true, name: true, description: true, categoryId: true,
+      imdbId: true, tmdbId: true, tvdbId: true, downloadRoleIds: true,
+    },
     where: eq(torrents.infoHash, infoHash),
     with: {
       category: true,
@@ -170,16 +184,6 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     message: 'Torrent updated',
-    data: {
-      infoHash: updated!.infoHash,
-      name: updated!.name,
-      description: updated!.description,
-      categoryId: updated!.categoryId,
-      category: updated!.category,
-      imdbId: updated!.imdbId,
-      tmdbId: updated!.tmdbId,
-      tvdbId: updated!.tvdbId,
-      downloadRoleIds: updated!.downloadRoleIds,
-    },
+    data: updated,
   };
 });

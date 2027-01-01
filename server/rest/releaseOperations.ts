@@ -4,6 +4,7 @@ import { MAX_TORRENT_BYTES } from '../../shared/utils/release/crossSeed';
 import { MAX_UPLOAD_TAGS, MAX_UPLOAD_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from '../../shared/utils/release/uploadLimits';
 import { publishTorrent } from '../api/torrents/index.post';
 import edit from '../api/torrents/[hash]/index.patch';
+import { torrentTagIdsSchema } from '../utils/torrentTags';
 import updateTags from '../api/torrents/[hash]/tags.put';
 import addComment from '../api/torrents/[hash]/comments.post';
 import editComment from '../api/torrents/comments/[id].patch';
@@ -21,7 +22,6 @@ const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: fal
 const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const page = z.number().int().min(1).max(100).default(1);
 const limit = z.number().int().min(1).max(25).default(10);
-const replacementTags = z.array(z.uuid()).max(10);
 
 function publicValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(publicValue);
@@ -113,7 +113,7 @@ export function appendReleaseOperations(
       run: async ({ infoHash, ...body }) => publicValue(await invoke(edit, { method: 'PATCH', params: { hash: infoHash }, body })),
     });
     add('set_my_release_tags', {
-      description: 'Replace tags of a release owned by the authenticated account.', inputSchema: z.strictObject({ infoHash: hash, tagIds: replacementTags }), annotations: write,
+      description: 'Replace tags of a release owned by the authenticated account.', inputSchema: z.strictObject({ infoHash: hash, tagIds: torrentTagIdsSchema }), annotations: write,
       run: async ({ infoHash, tagIds }) => publicValue(await invoke(updateTags, { method: 'PUT', params: { hash: infoHash }, body: { tagIds } })),
     });
   }

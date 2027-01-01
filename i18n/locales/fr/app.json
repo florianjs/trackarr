@@ -377,6 +377,8 @@
   "edit": {
     "title": "Modifier le torrent",
     "torrentName": "Nom du torrent",
+    "tagsFailed": "Impossible de charger les tags.",
+    "tagsChanged": "Un tag a été supprimé. Vérifiez la sélection et enregistrez à nouveau.",
     "noCategory": "Aucune catégorie",
     "saveFailed": "Échec de l'enregistrement des modifications",
     "downloadRoles": "Restriction de téléchargement",

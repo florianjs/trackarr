@@ -377,6 +377,8 @@
   "edit": {
     "title": "Edit Torrent",
     "torrentName": "Torrent Name",
+    "tagsFailed": "Could not load tags.",
+    "tagsChanged": "A tag was removed. Check your selection and save again.",
     "noCategory": "No category",
     "saveFailed": "Failed to save changes",
     "downloadRoles": "Download restriction",

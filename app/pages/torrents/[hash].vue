@@ -440,6 +440,7 @@ const editableTorrent = computed(() => ({
   tvdbId: torrent.value?.tvdbId ?? null,
   poster: torrent.value?.poster ?? null,
   banner: torrent.value?.banner ?? null,
+  tagIds: torrent.value?.tags.map(tag => tag.id) ?? [],
   downloadRoleIds: torrent.value?.downloadRoleIds ?? [],
 }));
 
