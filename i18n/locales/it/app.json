@@ -309,6 +309,9 @@
       "failed": "Impossibile confermare la donazione. Controlla la cronologia prima di riprovare."
     },
     "transfer": {
+      "bulkText": "Il nuovo proprietario potrà modificare ed eliminare questi torrent, che conteranno come suoi caricamenti. I punti guadagnati restano ai precedenti proprietari. I torrent importati o già di proprietà di questo membro verranno ignorati.",
+      "bulkDone": "Trasferiti a {user} ({count}). Ignorati ({skipped}).",
+      "retry": "Troppe richieste. Riprova tra {seconds} s.",
       "action": "Cambia proprietario",
       "title": "Cambia il proprietario",
       "text": "Il nuovo proprietario potrà modificare ed eliminare questo torrent, che conterà tra i suoi caricamenti. I punti già guadagnati non vengono trasferiti.",

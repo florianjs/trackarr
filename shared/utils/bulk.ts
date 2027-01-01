@@ -19,6 +19,9 @@ const unique = <T extends z.ZodTypeAny>(item: T) =>
     .max(MAX_BULK_ITEMS, `At most ${MAX_BULK_ITEMS} items at once`)
     .transform((items) => [...new Set(items as z.infer<T>[])]);
 
+export const torrentOwnerSchema = z.object({ user: z.string().trim().min(1).max(100) });
+export const torrentOwnerBulkSchema = torrentOwnerSchema.extend({ infoHashes: unique(infoHash) });
+
 export const torrentBulkSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('approve'), infoHashes: unique(infoHash) }),
   z.object({ action: z.literal('delete'), infoHashes: unique(infoHash) }),

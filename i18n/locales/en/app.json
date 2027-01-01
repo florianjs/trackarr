@@ -309,6 +309,9 @@
       "failed": "Could not confirm the donation. Check your history before trying again."
     },
     "transfer": {
+      "bulkText": "The new owner can edit and delete these torrents, which count as their uploads. Earned points stay with the previous owners. Imported torrents and those already owned by this member are skipped.",
+      "bulkDone": "Transferred to {user} ({count}). Skipped ({skipped}).",
+      "retry": "Too many requests. Try again in {seconds} s.",
       "action": "Change owner",
       "title": "Change the owner",
       "text": "The new owner can edit and delete this torrent, and it counts as their upload. Points already earned do not move.",

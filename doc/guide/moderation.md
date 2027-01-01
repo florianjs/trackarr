@@ -18,7 +18,9 @@ An administrator can move a torrent to another member, for example when an uploa
 - The previous owner follows the same ratio and seeding rules as any other member on this torrent.
 - Banned or deleted accounts cannot receive a torrent. Listings imported through [federation](./federation.md) have no owner to change.
 
-The admin log records both members.
+To move several torrents to the same member, select them on one page of the catalogue and choose **Change owner**. Review the titles and enter the new owner's username or ID. Trackarr skips imported listings and torrents the member already owns. The result shows how many moved and how many were skipped.
+
+Each selection uses one request from the shared admin limit of 30 requests per minute per IP address. The admin log records the previous and new owner for each changed torrent.
 
 ## Merge releases
 

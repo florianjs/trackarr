@@ -5,6 +5,7 @@ import {
   toggleAll,
   toggleSelection,
   torrentBulkSchema,
+  torrentOwnerBulkSchema,
 } from '../shared/utils/bulk';
 
 const hash = (n: number) => n.toString(16).padStart(40, '0');
@@ -32,6 +33,23 @@ describe('torrentBulkSchema', () => {
 
   it('rejects unknown actions', () => {
     expect(torrentBulkSchema.safeParse({ action: 'nuke', infoHashes: [hash(1)] }).success).toBe(false);
+  });
+});
+
+describe('torrentOwnerBulkSchema', () => {
+  it('normalizes the selection and keeps transfers out of the moderator endpoint', () => {
+    const input = { user: ' Bob ', infoHashes: [hash(10), hash(10).toUpperCase()] };
+    expect(torrentOwnerBulkSchema.parse(input)).toEqual({ user: 'Bob', infoHashes: [hash(10)] });
+    expect(torrentBulkSchema.safeParse({ ...input, action: 'transfer' }).success).toBe(false);
+  });
+
+  it('requires a recipient and a bounded selection', () => {
+    const infoHashes = Array.from({ length: MAX_BULK_ITEMS }, (_, i) => hash(i));
+    expect(torrentOwnerBulkSchema.safeParse({ user: 'Bob', infoHashes }).success).toBe(true);
+    expect(torrentOwnerBulkSchema.safeParse({ user: ' ', infoHashes }).success).toBe(false);
+    for (const selection of [[], ['bad'], [...infoHashes, hash(MAX_BULK_ITEMS)]]) {
+      expect(torrentOwnerBulkSchema.safeParse({ user: 'Bob', infoHashes: selection }).success).toBe(false);
+    }
   });
 });
 

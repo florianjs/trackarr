@@ -64,6 +64,10 @@
           @click="runBulk({ action: 'unmerge' })">
           <Icon name="ph:git-fork" aria-hidden="true" />{{ t('torrents.list.unmerge') }}
         </button>
+        <button v-if="user?.isAdmin" type="button" class="btn btn-secondary text-xs" :disabled="bulkBusy || !selectedRows.length"
+          @click="transferRows = selectedRows">
+          <Icon name="ph:user-switch" aria-hidden="true" />{{ t('torrents.transfer.action') }}
+        </button>
         <template v-if="isStaff">
         <button type="button" class="btn btn-secondary text-xs" :disabled="bulkBusy" @click="runBulk({ action: 'approve' })">
           <Icon name="ph:check" aria-hidden="true" />{{ t('common.approve') }}
@@ -86,6 +90,9 @@
         </template>
         <button type="button" class="btn btn-ghost text-xs" @click="selected = []">{{ t('torrents.list.clearSelection') }}</button>
     </div>
+
+    <TransferTorrentModal v-if="user?.isAdmin && transferRows.length" :torrents="transferRows"
+      @close="transferRows = []" @saved="onTransferred" />
 
     <!-- Results -->
     <div :aria-busy="pending" :inert="pending" class="transition-opacity aria-busy:opacity-60">
@@ -257,6 +264,7 @@ const subcategories = computed(() => flattenCategories(
 // Bulk actions (staff): selection is kept per page, cleared once applied
 const notifications = useNotificationStore();
 const selected = ref<string[]>([]);
+const transferRows = ref<TorrentRow[]>([]);
 const bulkCategory = ref('');
 const selectedRows = computed(() => torrents.value.filter(row => selected.value.includes(row.infoHash)));
 const mergeable = computed(() => selectedRows.value.length > 1 && selectedRows.value.every(row => row.isApproved !== false));
@@ -266,6 +274,12 @@ watch(selectedRows, rows => {
 });
 const bulkBusy = ref(false);
 watch([() => param('search'), categoryId, sort, page, pendingOnly, limit, advanced], () => (selected.value = []));
+
+function onTransferred() {
+  selected.value = [];
+  bulkCategory.value = '';
+  return refresh();
+}
 
 function onDeleted(hash: string) {
   selected.value = selected.value.filter(h => h !== hash);
