@@ -29,7 +29,7 @@ it.skipIf(!url)('merges releases into one row, and splits them again', async () 
     close = (await import('../server/db')).closeDatabase;
     const { db, schema: { torrents: t } } = await import('../server/db');
     const { canMergeTorrents, mergeTorrents, unmergeTorrents } = await import('../server/utils/mergeTorrents');
-    const { mergedOnce } = await import('../server/utils/catalogPage');
+    const { catalogCounts, mergedOnce } = await import('../server/utils/catalogPage');
 
     // Off by default, on for the chosen role, always for staff
     expect(await Promise.all([null, 'plain', 'curator'].map(roleId => canMergeTorrents({ id: 'member', roleId }))
@@ -43,12 +43,16 @@ it.skipIf(!url)('merges releases into one row, and splits them again', async () 
 
     expect(await mergeTorrents(['h1', 'h2'], 'h1')).toBe(2);
     expect(await list()).toEqual(['5', '4', '3', '1']);
+    expect(await catalogCounts(undefined)).toEqual({ total: 5, rows: 4 });
+    expect(await catalogCounts(eq(t.isApproved, true))).toEqual({ total: 4, rows: 3 });
+    expect(await catalogCounts(ilike(t.name, '%2160p%'))).toEqual({ total: 1, rows: 1 });
     // The main release does not match: another version stands for the group
     expect(await list(ilike(t.name, '%2160p%'))).toEqual(['2']);
 
     // A group joins whole, under the new main release
     expect(await mergeTorrents(['h3', 'h1'], 'h3')).toBe(3);
     expect(await list()).toEqual(['5', '4', '3']);
+    expect(await catalogCounts(undefined)).toEqual({ total: 5, rows: 3 });
 
     await expect(mergeTorrents(['h4', 'h5'], 'h4')).rejects.toMatchObject({ statusCode: 400 });
     await expect(mergeTorrents(['h4', 'gone'], 'h4')).rejects.toMatchObject({ statusCode: 400 });
@@ -60,6 +64,7 @@ it.skipIf(!url)('merges releases into one row, and splits them again', async () 
     expect(await unmergeTorrents(['h2'])).toBe(2);
     expect(await unmergeTorrents(['h2'])).toBe(0);
     expect(await list()).toEqual(['5', '4', '2', '1']);
+    expect(await catalogCounts(undefined)).toEqual({ total: 4, rows: 4 });
   } finally {
     await close?.();
     await sql.unsafe('drop schema if exists ' + namespace + ' cascade');

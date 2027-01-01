@@ -26,6 +26,15 @@ export function mergedOnce(where: SQL | undefined) {
       .orderBy(t.mergeGroup, desc(sql`${t.id} = ${t.mergeGroup}`), desc(t.createdAt), asc(t.id))));
 }
 
+/** Count all matching torrents, but paginate only the rows shown after merging. */
+export async function catalogCounts(where: SQL | undefined) {
+  const [counts] = await db.select({
+    total: sql<number>`count(*)::int`,
+    rows: sql<number>`count(*) filter (where ${mergedOnce(where)})::int`,
+  }).from(t).where(where);
+  return counts!;
+}
+
 // Reuse the query plan, never the member's rows.
 const visible = and(eq(t.isActive, true), or(eq(t.isApproved, true), eq(t.uploaderId, sql.placeholder('member'))));
 const forMember = and(visible, mergedOnce(eq(t.isActive, true)));

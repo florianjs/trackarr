@@ -6,7 +6,7 @@ type Stats = Record<(typeof counters)[number], number>;
 type Swarm = Pick<Stats, 'seeders' | 'leechers'> & { completed?: number };
 /** `group` is set on merged releases, and equals `id` on the main one */
 type Candidate = { infoHash: string; id?: string; createdAt?: Date; group?: string | null };
-type Ranking = { total: number; stats: Map<string, Stats> };
+type Ranking = { total: number; rows: number; stats: Map<string, Stats> };
 
 export function usesLiveStats(q: Query) {
   return counters.some(key => key === q.sortBy) ||
@@ -46,16 +46,22 @@ async function mergedOnce(
   candidates: Candidate[], q: Query, read: (hashes: string[]) => Promise<Map<string, Swarm>>,
 ) {
   const merged = candidates.filter(row => row.group);
-  if (!merged.length) return { candidates };
+  if (!merged.length) return { candidates, hidden: 0 };
   const stats = await read(merged.map(row => row.infoHash));
   const shown = new Map<string, Candidate>();
+  let matching = 0;
   for (const row of merged) {
     if (!inBounds(stats.get(row.infoHash)!, q)) continue;
+    matching++;
     const best = shown.get(row.group!);
     if (!best || row.id === row.group ||
         (best.id !== best.group && (row.createdAt ?? 0) > (best.createdAt ?? 0))) shown.set(row.group!, row);
   }
-  return { candidates: candidates.filter(row => !row.group || shown.get(row.group) === row), stats };
+  return {
+    candidates: candidates.filter(row => !row.group || shown.get(row.group) === row),
+    hidden: matching - shown.size,
+    stats,
+  };
 }
 
 // Input is already in deterministic SQL order. Keep that order for equal counters.
@@ -83,7 +89,7 @@ export async function rankCatalog(
   const offset = (q.page - 1) * q.limit;
   const end = offset + q.limit;
   const matches: { hash: string; stats: Stats }[] = [];
-  let total = 0;
+  let rows = 0;
   const direction = q.order === 'asc' ? 1 : -1;
   function trim() {
     if (!key) return;
@@ -102,8 +108,8 @@ export async function rankCatalog(
       const stats = once.stats?.get(hash) ?? batch.get(hash)!;
       const completed = stats.completed ?? 0;
       if (!inBounds(stats, q)) continue;
-      total++;
-      if (key || (total > offset && total <= end)) matches.push({ hash, stats: { ...stats, completed } });
+      rows++;
+      if (key || (rows > offset && rows <= end)) matches.push({ hash, stats: { ...stats, completed } });
     }
     // Later rows cannot push a discarded match back onto the page.
     if (key && matches.length >= 2 * end) trim();
@@ -123,5 +129,5 @@ export async function rankCatalog(
     // Preserve the swarm counts used for sorting even if a publish intervened.
     for (const [hash, entry] of stats) entry.completed = full.get(hash)!.completed;
   }
-  return { total, stats };
+  return { total: rows + once.hidden, rows, stats };
 }
