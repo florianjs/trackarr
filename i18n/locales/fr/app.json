@@ -309,6 +309,9 @@
       "failed": "Impossible de confirmer le don. Vérifiez votre historique avant de réessayer."
     },
     "transfer": {
+      "bulkText": "Le nouveau propriétaire pourra modifier et supprimer ces torrents, qui compteront parmi ses uploads. Les points acquis restent aux anciens propriétaires. Les torrents importés ou déjà détenus par ce membre seront ignorés.",
+      "bulkDone": "Transférés à {user} ({count}). Ignorés ({skipped}).",
+      "retry": "Trop de requêtes. Réessayez dans {seconds} s.",
       "action": "Changer de propriétaire",
       "title": "Changer le propriétaire",
       "text": "Le nouveau propriétaire pourra modifier et supprimer ce torrent, qui comptera parmi ses uploads. Les points déjà gagnés ne sont pas transférés.",

@@ -309,6 +309,9 @@
       "failed": "Spende nicht bestätigt. Prüfe vor einem erneuten Versuch deinen Verlauf."
     },
     "transfer": {
+      "bulkText": "Der neue Besitzer kann diese Torrents bearbeiten und löschen. Sie zählen als seine Uploads. Verdiente Punkte bleiben bei den bisherigen Besitzern. Importierte Torrents und solche, die diesem Mitglied bereits gehören, werden übersprungen.",
+      "bulkDone": "An {user} übertragen ({count}). Übersprungen ({skipped}).",
+      "retry": "Zu viele Anfragen. Versuche es in {seconds} Sek. erneut.",
       "action": "Besitzer ändern",
       "title": "Besitzer ändern",
       "text": "Der neue Besitzer kann diesen Torrent bearbeiten und löschen, und er zählt als dessen Upload. Bereits verdiente Punkte werden nicht übertragen.",

@@ -32,11 +32,14 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
     vi.stubEnv('DATABASE_URL', scoped.toString());
     vi.stubGlobal('createError', (error: unknown) => error);
     close = (await import('../server/db')).closeDatabase;
-    const { transferTorrent: transfer } = await import('../server/utils/torrentOwner');
+    const { transferTorrents: transfer } = await import('../server/utils/torrentOwner');
     const { ownedOrStaff } = await import('../server/utils/torrentWriter');
     const recorded: string[] = [];
-    const transferTorrent = (hash: string, target: Parameters<typeof transfer>[1]) =>
-      transfer(hash, target, async (_tx, { from, to }) => { recorded.push(`${from?.id ?? '-'}>${to.id}`); });
+    const record: Parameters<typeof transfer>[2] = async (_tx, changes) => {
+      for (const { from, to } of changes) recorded.push(`${from?.id ?? '-'}>${to.id}`);
+    };
+    const transferTorrent = async (hash: string, target: Parameters<typeof transfer>[1]) =>
+      (await transfer(hash, target, record)).transfers[0];
     const { db, schema } = await import('../server/db');
     const { and, eq } = await import('drizzle-orm');
     const to = (username: string) => ({ by: 'username' as const, username });
@@ -44,7 +47,7 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
     const roles = async () => Object.fromEntries((await sql`select id, role_id from users`).map((row) => [row.id, row.role_id]));
 
     expect(await transferTorrent('hash', to('BOB'))).toEqual({
-      name: 'Release', from: { id: 'a', username: 'Alice' }, to: { id: 'b', username: 'Bob' },
+      infoHash: 'hash', name: 'Release', from: { id: 'a', username: 'Alice' }, to: { id: 'b', username: 'Bob' },
     });
     expect(await owner('t')).toBe('b');
     expect(await roles()).toEqual({ a: null, b: 'uploader', c: null, x: null });
@@ -79,6 +82,26 @@ it.skipIf(!url)('moves a torrent to another member and recounts their automatic 
     // Opposite transfers at the same time
     await Promise.all([transferTorrent('hash', to('chosen')), transferTorrent('orphan', to('bob'))]);
     expect([await owner('t'), await owner('orphan')]).toEqual(['c', 'b']);
+
+    const batch = ['hash', 'orphan', 'imported'];
+    await expect(transfer([...batch, 'missing'], to('alice'), record)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(transfer(batch, to('banned'), record)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(transfer(batch, to('alice'), async () => { throw new Error('audit failed'); })).rejects.toThrow('audit failed');
+    expect([await owner('t'), await owner('orphan')]).toEqual(['c', 'b']);
+    expect(await roles()).toMatchObject({ a: null, b: 'uploader' });
+
+    recorded.length = 0;
+    const moved = await transfer(batch, to('alice'), record);
+    expect(moved.skipped).toBe(1);
+    expect(moved.transfers.map(row => row.infoHash).sort()).toEqual(['hash', 'orphan']);
+    expect(recorded.sort()).toEqual(['b>a', 'c>a']);
+    expect([await owner('t'), await owner('orphan'), await owner('imported')]).toEqual(['a', 'a', null]);
+    expect(await roles()).toMatchObject({ a: 'uploader', b: null, c: null });
+    expect(await transfer(batch, to('alice'), record)).toMatchObject({ transfers: [], skipped: 3 });
+    expect(recorded).toHaveLength(2);
+
+    await transferTorrent('hash', to('chosen'));
+    expect(await transfer(batch, to('chosen'), record)).toMatchObject({ transfers: [{ infoHash: 'orphan' }], skipped: 2 });
 
     await sql`insert into panic_state values ('state', true)`;
     await expect(transferTorrent('hash', to('alice'))).rejects.toMatchObject({ statusCode: 503 });

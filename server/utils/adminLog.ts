@@ -254,7 +254,19 @@ export async function recordAdminAction(
   actor: AdminActor | null | undefined,
   entry: AdminLogEntry
 ): Promise<void> {
-  await executor.insert(schema.adminActions).values(buildAdminLogRow(actor, entry, requestIpHash(event)));
+  await recordAdminActions(executor, event, actor, [entry]);
+}
+
+/** Keep one audit entry per changed item, even for a single bulk request. */
+export async function recordAdminActions(
+  executor: Pick<typeof db, 'insert'>,
+  event: H3Event | null | undefined,
+  actor: AdminActor | null | undefined,
+  entries: AdminLogEntry[]
+): Promise<void> {
+  if (!entries.length) return;
+  const ipHash = requestIpHash(event);
+  await executor.insert(schema.adminActions).values(entries.map(entry => buildAdminLogRow(actor, entry, ipHash)));
 }
 
 /**
