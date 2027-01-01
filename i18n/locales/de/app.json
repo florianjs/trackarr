@@ -377,6 +377,8 @@
   "edit": {
     "title": "Torrent bearbeiten",
     "torrentName": "Torrent-Name",
+    "tagsFailed": "Tags konnten nicht geladen werden.",
+    "tagsChanged": "Ein Tag wurde entfernt. Prüfe die Auswahl und speichere erneut.",
     "noCategory": "Keine Kategorie",
     "saveFailed": "Änderungen konnten nicht gespeichert werden",
     "downloadRoles": "Download-Einschränkung",

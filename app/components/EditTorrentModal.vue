@@ -87,6 +87,33 @@
             </select>
           </div>
 
+          <fieldset class="min-w-0 space-y-2" :disabled="isSaving">
+            <legend class="text-xs font-medium text-text-muted ms-1">
+              {{ t('common.tags') }}
+              <span class="num ms-1" aria-live="polite">{{ tagIds.length }} / {{ MAX_UPLOAD_TAGS }}</span>
+            </legend>
+            <p v-if="tagStatus === 'pending'" role="status" class="text-xs text-text-muted">{{ t('common.loading') }}</p>
+            <div v-else-if="tagStatus === 'error'" class="flex items-center justify-between gap-2 text-xs">
+              <span role="alert" class="text-error">{{ t('edit.tagsFailed') }}</span>
+              <button type="button" class="btn btn-secondary" @click="loadTags()">{{ t('common.refresh') }}</button>
+            </div>
+            <template v-else-if="tags?.length">
+              <input v-if="tags.length > 12" v-model="tagSearch" type="search" class="input w-full !py-2 text-xs"
+                :aria-label="t('common.search')" :placeholder="t('common.search')" />
+              <div class="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-1">
+                <label v-for="tag in visibleTags" :key="tag.id"
+                  class="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1.5 text-xs cursor-pointer
+                    has-[:checked]:bg-bg-tertiary has-[:checked]:border-text-primary has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed">
+                  <input v-model="tagIds" type="checkbox" :value="tag.id"
+                    :disabled="tagIds.length >= MAX_UPLOAD_TAGS && !tagIds.includes(tag.id)" />
+                  <span class="break-all">{{ tag.name }}</span>
+                </label>
+                <p v-if="!visibleTags.length" class="text-xs text-text-muted">{{ t('search.noResults') }}</p>
+              </div>
+            </template>
+            <p v-else class="text-xs text-text-muted">{{ t('admin.tags.empty') }}</p>
+          </fieldset>
+
           <!-- Download restriction -->
           <div class="space-y-2">
             <label class="text-xs font-medium text-text-muted ms-1">{{ t('edit.downloadRoles') }}</label>
@@ -148,6 +175,7 @@
 
 <script setup lang="ts">
 import { applyPosterChoice, type PosterChoice } from '~/utils/posterChoice';
+import { MAX_UPLOAD_TAGS } from '~~/shared/utils/release/uploadLimits';
 const { t } = useI18n();
 
 interface Category {
@@ -166,6 +194,7 @@ interface TorrentData {
   tvdbId: number | null;
   poster: string | null;
   banner: string | null;
+  tagIds: string[];
   downloadRoleIds?: string[];
 }
 
@@ -193,6 +222,27 @@ const banner = ref<PosterChoice>({ kind: 'keep' });
 const poster = ref<PosterChoice>({ kind: 'keep' });
 const currentPoster = ref<string | null>(null);
 const currentBanner = ref<string | null>(null);
+const tagIds = ref<string[]>([]);
+const initialTagIds = ref<string[]>([]);
+const tagSearch = ref('');
+const { data: tags, status: tagStatus, refresh: refreshTags } = await useFetch<{ id: string; name: string }[]>('/api/tags', {
+  immediate: false,
+});
+const visibleTags = computed(() => {
+  const search = tagSearch.value.trim().toLowerCase();
+  return tags.value?.filter(tag => tag.name.toLowerCase().includes(search)) ?? [];
+});
+
+async function loadTags() {
+  await refreshTags();
+  if (tagStatus.value === 'success' && tags.value) {
+    // An admin may have removed a tag while this page was open.
+    const available = new Set(tags.value.map(tag => tag.id));
+    tagIds.value = tagIds.value.filter(id => available.has(id));
+    initialTagIds.value = initialTagIds.value.filter(id => available.has(id));
+  }
+}
+
 const downloadRoleIds = ref<string[]>([]);
 const initialDownloadRoleIds = ref<string[]>([]);
 
@@ -205,6 +255,8 @@ function loadForm(torrent: TorrentData) {
     tmdbId: torrent.tmdbId?.toString() ?? '',
     tvdbId: torrent.tvdbId?.toString() ?? '',
   };
+  tagIds.value = [...new Set(torrent.tagIds)];
+  initialTagIds.value = [...tagIds.value];
   downloadRoleIds.value = [...new Set(torrent.downloadRoleIds ?? [])];
   initialDownloadRoleIds.value = [...downloadRoleIds.value];
   currentPoster.value = torrent.poster;
@@ -243,6 +295,8 @@ watch(
   async (isOpen) => {
     if (!isOpen || !props.torrent) return;
     loadForm(props.torrent);
+    tagSearch.value = '';
+    void loadTags();
     // Only on opening: the reload after a failed poster keeps the choice
     poster.value = { kind: 'keep' };
     banner.value = { kind: 'keep' };
@@ -257,7 +311,7 @@ watch(
   { immediate: true }
 );
 
-function sameRoleSelection(left: string[], right: string[]) {
+function sameSelection(left: string[], right: string[]) {
   return left.length === right.length && left.every((id) => right.includes(id));
 }
 
@@ -315,7 +369,8 @@ async function save() {
   error.value = null;
   const posterChoice = poster.value;
   const bannerChoice = banner.value;
-  const downloadRolesChanged = !sameRoleSelection(downloadRoleIds.value, initialDownloadRoleIds.value);
+  const tagsChanged = !sameSelection(tagIds.value, initialTagIds.value);
+  const downloadRolesChanged = !sameSelection(downloadRoleIds.value, initialDownloadRoleIds.value);
 
   try {
     if (downloadRolesChanged) {
@@ -324,21 +379,33 @@ async function save() {
       roles.value = await requestFetch<Role[]>('/api/roles');
       rolesLoaded = true;
     }
-    await fetch(`/api/torrents/${props.torrent.infoHash}`, {
+    // A tags-only edit must not overwrite metadata another editor has just saved.
+    const original = props.torrent;
+    const changed = (value: string, previous: string | number | null) =>
+      value === String(previous ?? '') ? undefined : value;
+    await fetch(`/api/torrents/${original.infoHash}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        name: name.value.trim() || undefined,
-        description: description.value,
-        categoryId: selectedCategoryId.value || null,
+        name: changed(name.value, original.name)?.trim() || undefined,
+        description: changed(description.value, original.description),
+        categoryId: changed(selectedCategoryId.value, original.categoryId),
+        imdbId: changed(mediaIds.value.imdbId, original.imdbId),
+        tmdbId: changed(mediaIds.value.tmdbId, original.tmdbId),
+        tvdbId: changed(mediaIds.value.tvdbId, original.tvdbId),
+        ...(tagsChanged && { tagIds: tagIds.value }),
         ...(downloadRolesChanged && { downloadRoleIds: [...downloadRoleIds.value] }),
-        ...mediaIds.value,
       }),
     }).then(async (res) => {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (data.data?.code === 'TAG_UNAVAILABLE') {
+          await loadTags();
+          tagSearch.value = '';
+          throw new Error(t('edit.tagsChanged'));
+        }
         throw new Error(data.message || t('edit.saveFailed'));
       }
       return res.json();
