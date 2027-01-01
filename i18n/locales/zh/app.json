@@ -377,6 +377,8 @@
   "edit": {
     "title": "编辑种子",
     "torrentName": "种子名称",
+    "tagsFailed": "无法加载标签。",
+    "tagsChanged": "有标签已被删除。请检查所选标签并重新保存。",
     "noCategory": "无分类",
     "saveFailed": "保存更改失败",
     "downloadRoles": "下载限制",

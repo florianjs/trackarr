@@ -377,6 +377,8 @@
   "edit": {
     "title": "トレントを編集",
     "torrentName": "トレント名",
+    "tagsFailed": "タグを読み込めませんでした。",
+    "tagsChanged": "タグが削除されました。選択内容を確認して、もう一度保存してください。",
     "noCategory": "カテゴリなし",
     "saveFailed": "変更の保存に失敗しました",
     "downloadRoles": "ダウンロード制限",

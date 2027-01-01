@@ -10,6 +10,8 @@ Creating a good torrent takes many steps: build the `.torrent`, run MediaInfo, t
 | Description | Choose any of the nine interface languages. The editable BBCode includes the title, source, release group, tracks, screenshots and file list. |
 | Publish | Name, category, tags, IMDb/TMDb/TVDB IDs, and the torrent goes to the tracker (moderation rules apply as usual). |
 
+After publishing, open the torrent and select **Edit → Tags** to add or remove tags. Choose up to 20 tags from the site’s list and select **Save changes**. Clear every checkbox to remove all tags. Moderators and administrators can also edit tags on other members’ uploads.
+
 Already have `.torrent` files? [Cross-seed or recover a tracker](./cross-seed) from an existing collection.
 
 ## In the browser

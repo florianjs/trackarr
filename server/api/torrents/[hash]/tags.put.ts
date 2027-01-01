@@ -1,11 +1,12 @@
 import { db, schema } from '../../../db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { validateParam, infoHashSchema } from '../../../utils/schemas';
+import { validateBody, validateParam, infoHashSchema } from '../../../utils/schemas';
 import { ownedOrStaff, torrentChanged } from '../../../utils/torrentWriter';
+import { replaceTorrentTags, torrentTagIdsSchema } from '../../../utils/torrentTags';
 
 const updateTagsSchema = z.object({
-  tagIds: z.array(z.string()).max(10),
+  tagIds: torrentTagIdsSchema,
 });
 
 export default defineEventHandler(async (event) => {
@@ -28,19 +29,13 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, message: 'Not authorized' });
   }
 
-  const body = await readBody(event);
-  const { tagIds } = updateTagsSchema.parse(body);
+  const { tagIds } = await validateBody(event, updateTagsSchema);
 
   await db.transaction(async tx => {
     const [held] = await tx.select({ id: schema.torrents.id }).from(schema.torrents)
       .where(and(eq(schema.torrents.id, torrent.id), ownedOrStaff(user))).for('update');
     if (!held) throw torrentChanged();
-    await tx.delete(schema.torrentTags).where(eq(schema.torrentTags.torrentId, torrent.id));
-    if (tagIds.length) {
-      await tx.insert(schema.torrentTags).values([...new Set(tagIds)].map(tagId => ({
-        torrentId: torrent.id, tagId,
-      })));
-    }
+    await replaceTorrentTags(tx, held.id, tagIds);
   });
 
   // Fetch updated tags
