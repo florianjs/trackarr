@@ -9,6 +9,7 @@ import { delegatedMembers } from './delegatedRequest';
 import { requireStaffNetwork } from './staffNetwork';
 
 export const authUserColumns = {
+  username: users.username,
   reservedUntil: users.reservedUntil,
   isBanned: users.isBanned,
   paymentPending: users.paymentPending,
@@ -36,6 +37,7 @@ export async function readAuthUser(userId: string, executor: SettingsExecutor = 
 }
 
 export interface AuthUserState {
+  username: string;
   reservedUntil?: number | null;
   isBanned: boolean;
   paymentPending: boolean;
@@ -117,6 +119,7 @@ export async function requireAuthSession(
 
   event.context.authUser = dbUser;
   event.context.staffTwoFactorMissing = staffSuspended;
+  session.user.username = dbUser.username;
   session.user.isAdmin = dbUser.isAdmin && !staffSuspended && (!delegated || delegated.role === 'admin');
   session.user.isModerator = !staffSuspended && (delegated?.role === 'moderator'
     ? dbUser.isModerator || dbUser.isAdmin

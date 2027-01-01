@@ -10,6 +10,7 @@ describe('sessionOutdated', () => {
   });
 
   it('reads the session again after a revocation or another sign-in', () => {
+    expect(sessionOutdated({ ...member, username: 'before' }, { ...member, username: 'after' })).toBe(true);
     expect(sessionOutdated(member, null)).toBe(true);
     expect(sessionOutdated(null, member)).toBe(true);
     expect(sessionOutdated(member, { ...member, id: 'b' })).toBe(true);

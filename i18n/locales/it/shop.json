@@ -49,6 +49,12 @@
       "notEnough": "Saldo insufficiente",
       "itemUpload": "+{size} di credito upload",
       "itemInvite": "nessun invito | +1 invito | +{count} inviti",
+      "newUsername": "Nuovo nome utente",
+      "usernameHint": "Al prossimo accesso usa il nuovo nome utente.",
+      "sameUsername": "Scegli un nome utente diverso.",
+      "usernameTaken": "Questo nome utente è già in uso.",
+      "confirmRename": "Cambiare il nome utente in {name} per {price}?",
+      "renamed": "Il tuo nome utente ora è {name}.",
       "itemGifAvatar": "Sblocca gli avatar animati (GIF, WebP, APNG)",
       "history": "Cronologia",
       "noHistory": "Ancora nessuna transazione."
@@ -168,6 +174,7 @@
         "avatar_frame": "Cornice avatar",
         "upload_credit": "Credito upload",
         "invite": "Inviti",
+        "username_change": "Cambio nome utente",
         "gif_avatar": "Avatar animato"
       },
       "price": "Prezzo (punti)",

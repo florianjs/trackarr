@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   computeSeedPoints,
   resolvePurchase,
+  shopPrice,
   canBountyAction,
   MAX_ACCRUAL_SECONDS,
 } from '../server/utils/bonus';
@@ -39,6 +40,15 @@ describe('resolvePurchase', () => {
       ok: true,
       effect: { kind: 'gif_avatar' },
     });
+  });
+
+  it('waives only the username change price for admins', () => {
+    const item = { type: 'username_change', price: 50, value: 0, isActive: true };
+    expect(resolvePurchase(item, target)).toEqual({ ok: true, effect: { kind: 'username_change' } });
+    expect(resolvePurchase({ ...item, isActive: false }, target).ok).toBe(false);
+    expect(shopPrice(item, false)).toBe(50);
+    expect(shopPrice(item, true)).toBe(0);
+    expect(shopPrice({ type: 'invite', price: 50 }, true)).toBe(50);
   });
 
   it('refuses inactive, invalid and already owned items', () => {

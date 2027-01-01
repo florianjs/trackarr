@@ -25,6 +25,12 @@ The first person to register on a new installation becomes the administrator. Op
 
 Members can watch or listen to a release on its page, without downloading it first. The player starts disabled. Before you turn it on, read what it [costs in ratio](./media-player.md#choose-what-playback-costs) and what it [needs from the server](./media-player.md#check-the-server).
 
+## Change a username
+
+To let members rename themselves, enable bonus points and add a **Username change** item in **Administration → Bonus**. Set the price for one change. Administrators can use the item for free.
+
+To rename another member for free, open their profile and select **Edit**. This works even when the shop is disabled. Tell the member which username to use at their next sign-in.
+
 ## Give freeleech tokens
 
 A member spends a token on one torrent. Until it expires, their downloads there do not count and the minimum ratio does not block them.

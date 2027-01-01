@@ -12,6 +12,10 @@ Use the address the community gave you. Each tracker has its own accounts, even 
 2. Save your login details. Trackarr has no email password reset. Set up [two-factor authentication](./two-factor.md) and save your recovery codes.
 3. Read the community rules, especially how long to keep sharing after you finish.
 
+## Change your username
+
+If your community offers username changes in the **Bonus Shop**, enter a new name and check the price before confirming. Each change costs the listed amount. Sign in with your new username and the same password next time.
+
 ## Choose a torrent
 
 Open **Torrents** and search by title. Check the category, size and number of **seeders**. A seeder has a complete copy. See the [glossary](./glossary.md) for other terms you’ll see in your client. For a first download, pick something small that you have permission to download and that has at least one seeder.
