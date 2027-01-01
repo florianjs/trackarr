@@ -9,6 +9,7 @@ import type { PublicUser } from '~~/types/auth';
 
 const statusAccount = db
   .select({
+    username: users.username,
     uploaded: users.uploaded,
     downloaded: users.downloaded,
     isBanned: users.isBanned,
@@ -56,6 +57,7 @@ export default defineEventHandler(async (event) => {
 
         // Update session if stats or roles changed
         if (
+          dbUser.username !== session.user.username ||
           dbUser.uploaded !== session.user.uploaded ||
           dbUser.downloaded !== session.user.downloaded ||
           dbUser.isAdmin !== session.user.isAdmin ||
@@ -68,6 +70,7 @@ export default defineEventHandler(async (event) => {
             ...session,
             user: {
               ...session.user,
+              username: dbUser.username,
               uploaded: dbUser.uploaded,
               downloaded: dbUser.downloaded,
               isAdmin: dbUser.isAdmin,
@@ -81,7 +84,7 @@ export default defineEventHandler(async (event) => {
 
         publicUser = {
           id: session.user.id,
-          username: session.user.username,
+          username: dbUser.username,
           isAdmin: dbUser.isAdmin,
           isModerator: dbUser.isModerator,
           uploaded: dbUser.uploaded,

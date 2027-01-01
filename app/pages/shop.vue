@@ -24,7 +24,7 @@
 
     <template v-else-if="me">
       <div
-        v-if="message"
+        v-if="message" role="status"
         class="text-xs px-3 py-2 rounded border"
         :class="message.ok ? 'border-success/30 bg-success/10 text-success' : 'border-error/30 bg-error/10 text-error'"
       >
@@ -64,6 +64,17 @@
                     {{ item.description }}
                   </p>
                 </div>
+                <div v-if="item.type === 'username_change'" class="space-y-1">
+                  <label class="block text-xs font-medium">
+                    {{ t('bonus.shop.newUsername') }}
+                    <input v-model.trim="usernames[item.id]" class="input w-full mt-1" dir="ltr"
+                      maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"
+                      :placeholder="t('auth.register.usernamePlaceholder')" :disabled="!!buying"
+                      :aria-invalid="!!usernameError(item.id)" :aria-describedby="'rename-' + item.id"
+                      @input="delete conflicts[item.id]" />
+                  </label>
+                  <p :id="'rename-' + item.id" class="text-xs text-danger" aria-live="polite">{{ usernameError(item.id) }}</p>
+                </div>
                 <div class="flex items-center justify-between">
                   <span class="member-chip num">{{ owned(item) ? t('bonus.shop.owned') : formatPoints(item.price) }}</span>
                   <button v-if="owned(item)" class="btn btn-secondary" :disabled="!!buying" :aria-pressed="owned(item)?.equipped"
@@ -80,7 +91,8 @@
                   <button
                     v-else
                     class="btn btn-primary !py-1.5 !px-3 text-xs"
-                    :disabled="!!buying || me.points < item.price"
+                    :disabled="!!buying || me.points < item.price ||
+                      (item.type === 'username_change' && (!usernames[item.id] || !!usernameError(item.id)))"
                     :title="me.points < item.price ? t('bonus.shop.notEnough') : undefined"
                     @click="buy(item)"
                   >
@@ -204,7 +216,8 @@
 
 <script setup lang="ts">
 import { animatedCosmetic, cosmeticTypes, variants, isCosmetic, type CosmeticType } from '~~/shared/utils/cosmetics';
-const { user } = useUserSession();
+import { isReservedUsername, usernameSchema } from '~~/shared/utils/userModeration';
+const { user, fetch: fetchSession } = useUserSession();
 const { data: branding } = useSharedFetch<{ trophiesEnabled: boolean }>('/api/branding');
 import { avatarFile } from '~/utils/webp';
 interface ShopItem {
@@ -290,7 +303,7 @@ async function showMore() {
   await nextTick();
   (cards.value?.children[first] as HTMLElement | undefined)?.focus({ preventScroll: true });
 }
-const filters = computed(() => ['all', ...cosmeticTypes.filter(k => items.value.some(i => i.type === k)), 'owned']);
+const filters = computed(() => ['all', ...['username_change', ...cosmeticTypes].filter(k => items.value.some(i => i.type === k)), 'owned']);
 function owned(item: ShopItem) {
   return me.value?.inventory?.find(c => c.type === item.type && c.variant === item.value);
 }
@@ -316,7 +329,20 @@ async function equip(item: InventoryItem) {
   finally { buying.value = null; }
 }
 
+const usernames = reactive<Record<string, string>>({});
+const conflicts = reactive<Record<string, boolean>>({});
+
+function usernameError(id: string) {
+  const name = usernames[id];
+  if (!name) return '';
+  if (name === user.value?.username) return t('bonus.shop.sameUsername');
+  if (conflicts[id]) return t('bonus.shop.usernameTaken');
+  if (isReservedUsername(name)) return t('auth.register.errors.reserved');
+  return usernameSchema.safeParse(name).success ? '' : t('auth.register.usernamePlaceholder');
+}
+
 function itemEffect(item: ShopItem): string {
+  if (item.type === 'username_change') return t('bonus.shop.usernameHint');
   if (isCosmetic(item.type)) return t('bonus.admin.types.'+item.type)
     + (animatedCosmetic(item.type,item.value) ? ' · ' + t('bonus.shop.animated') : '');
   if (item.type === 'upload_credit') return t('bonus.shop.itemUpload', { size: formatSize(item.value) });
@@ -327,17 +353,31 @@ function itemEffect(item: ShopItem): string {
 }
 
 async function buy(item: ShopItem) {
-  if (!await requestConfirmation(t('bonus.shop.confirmBuy', { unit: unitName.value || t('bonus.unit'), name: item.name, price: item.price }), { price: item.price, balance: me.value?.points ?? 0 })) return;
+  const username = item.type === 'username_change' ? usernames[item.id] : undefined;
+  if (item.type === 'username_change' && (!username || usernameError(item.id))) return;
+  const question = username
+    ? t('bonus.shop.confirmRename', { name: username, price: formatPoints(item.price) })
+    : t('bonus.shop.confirmBuy', { unit: unitName.value || t('bonus.unit'), name: item.name, price: item.price });
+  if (!await requestConfirmation(question, { price: item.price, balance: me.value?.points ?? 0 })) return;
   buying.value = item.id;
   message.value = null;
   try {
-    await $fetch('/api/shop/purchase', { method: 'POST', body: { itemId: item.id, price:item.price } });
+    await $fetch('/api/shop/purchase', { method: 'POST', body: { itemId: item.id, price: item.price, username } });
     notifyTrophyProgress();
-    message.value = { ok: true, text: t('bonus.shop.bought', { name: item.name }) };
+    if (username) {
+      delete usernames[item.id];
+      await fetchSession();
+    }
+    message.value = { ok: true, text: username
+      ? t('bonus.shop.renamed', { name: username })
+      : t('bonus.shop.bought', { name: item.name }) };
     await refreshMe();
     window.dispatchEvent(new Event('account-changed'));
   } catch (err) {
-    if ((err as {statusCode?:number}).statusCode === 412) {
+    const status = (err as { statusCode?: number }).statusCode;
+    if (username && status === 409) {
+      conflicts[item.id] = true;
+    } else if (status === 412) {
       message.value = { ok:false, text:t('bonus.shop.priceChanged') };
       await refreshItems();
     } else {

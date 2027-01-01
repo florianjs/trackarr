@@ -34,8 +34,12 @@ export function computeSeedPoints(
 
 import { cosmeticTypes, isCosmetic, validVariant, type CosmeticType } from '../../shared/utils/cosmetics';
 
-export const SHOP_ITEM_TYPES = ['upload_credit', 'gif_avatar', 'invite', 'freeleech_token', ...cosmeticTypes] as const;
+export const SHOP_ITEM_TYPES = ['upload_credit', 'gif_avatar', 'username_change', 'invite', 'freeleech_token', ...cosmeticTypes] as const;
 export type ShopItemType = (typeof SHOP_ITEM_TYPES)[number];
+
+export function shopPrice(item: { type: string; price: number }, isAdmin: boolean) {
+  return isAdmin && item.type === 'username_change' ? 0 : item.price;
+}
 
 export interface PurchaseTarget {
   canUseGifAvatar: boolean;
@@ -45,6 +49,7 @@ export type PurchaseEffect =
   | { kind: 'cosmetic'; type: CosmeticType; variant: number }
   | { kind: 'upload_credit'; bytes: number }
   | { kind: 'gif_avatar' }
+  | { kind: 'username_change' }
   | { kind: 'invite'; count: number }
   | { kind: 'freeleech_token'; count: number };
 
@@ -70,6 +75,8 @@ export function resolvePurchase(
     case 'freeleech_token':
       if (!(item.value > 0)) return { ok: false, reason: 'Invalid item' };
       return { ok: true, effect: { kind: 'freeleech_token', count: item.value } };
+    case 'username_change':
+      return { ok: true, effect: { kind: 'username_change' } };
     case 'gif_avatar':
       if (target.canUseGifAvatar) {
         return { ok: false, reason: 'You already own this item' };

@@ -49,6 +49,12 @@
       "notEnough": "残高が不足しています",
       "itemUpload": "+{size} のアップロードクレジット",
       "itemInvite": "招待なし | 招待 +1 | 招待 +{count}",
+      "newUsername": "新しいユーザー名",
+      "usernameHint": "次回は新しいユーザー名でログインしてください。",
+      "sameUsername": "現在と異なるユーザー名を入力してください。",
+      "usernameTaken": "このユーザー名はすでに使われています。",
+      "confirmRename": "{price}でユーザー名を「{name}」に変更しますか？",
+      "renamed": "ユーザー名を「{name}」に変更しました。",
       "itemGifAvatar": "アニメーションアバター（GIF、WebP、APNG）を解放",
       "history": "履歴",
       "noHistory": "まだ取引はありません。"
@@ -168,6 +174,7 @@
         "avatar_frame": "アバターフレーム",
         "upload_credit": "アップロードクレジット",
         "invite": "招待",
+        "username_change": "ユーザー名の変更",
         "gif_avatar": "アニメーションアバター"
       },
       "price": "価格（ポイント）",

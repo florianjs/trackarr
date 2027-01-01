@@ -49,6 +49,12 @@
       "notEnough": "Saldo insuficiente",
       "itemUpload": "+{size} de crédito de subida",
       "itemInvite": "ninguna invitación | +1 invitación | +{count} invitaciones",
+      "newUsername": "Nuevo nombre de usuario",
+      "usernameHint": "Usa tu nuevo nombre de usuario la próxima vez que inicies sesión.",
+      "sameUsername": "Elige un nombre de usuario distinto.",
+      "usernameTaken": "Ese nombre de usuario ya está en uso.",
+      "confirmRename": "¿Cambiar tu nombre de usuario a {name} por {price}?",
+      "renamed": "Tu nombre de usuario ahora es {name}.",
       "itemGifAvatar": "Desbloquea los avatares animados (GIF, WebP, APNG)",
       "history": "Historial",
       "noHistory": "Aún no hay transacciones."
@@ -168,6 +174,7 @@
         "avatar_frame": "Marco de avatar",
         "upload_credit": "Crédito de subida",
         "invite": "Invitaciones",
+        "username_change": "Cambio de nombre de usuario",
         "gif_avatar": "Avatar animado"
       },
       "price": "Precio (puntos)",

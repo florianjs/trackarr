@@ -7,7 +7,7 @@ export const shopItemSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   type: z.enum(SHOP_ITEM_TYPES),
   price: z.number().int().min(1).max(10_000_000),
-  // upload_credit: bytes; invite, freeleech_token: count; gif_avatar: ignored
+  // upload_credit: bytes; invite, freeleech_token: count; gif_avatar, username_change: ignored
   value: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(10000).default(0),

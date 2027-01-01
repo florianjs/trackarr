@@ -17,6 +17,7 @@ export const shop = [
   { type: 'upload_credit', value: 10 * GiB, name: '10 GiB upload credit', price: 750 },
   { type: 'upload_credit', value: 50 * GiB, name: '50 GiB upload credit', price: 3000 },
   { type: 'gif_avatar', value: 0, name: 'Animated avatar', price: 250 },
+  { type: 'username_change', value: 0, name: 'Change username', price: 500 },
   { type: 'invite', value: 1, name: 'One invitation', price: 500 },
   { type: 'invite', value: 3, name: 'Three invitations', price: 1200 },
   ...cosmeticTypes.flatMap(type => variants[type].map((name, i) => ({

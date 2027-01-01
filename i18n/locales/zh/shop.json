@@ -49,6 +49,12 @@
       "notEnough": "余额不足",
       "itemUpload": "+{size} 上传量",
       "itemInvite": "无邀请 | +1 个邀请 | +{count} 个邀请",
+      "newUsername": "新用户名",
+      "usernameHint": "下次登录时请使用新用户名。",
+      "sameUsername": "请选择与当前用户名不同的名称。",
+      "usernameTaken": "该用户名已被占用。",
+      "confirmRename": "确定花费 {price} 将用户名更改为“{name}”吗？",
+      "renamed": "你的用户名已更改为“{name}”。",
       "itemGifAvatar": "解锁动态头像（GIF、WebP、APNG）",
       "history": "记录",
       "noHistory": "暂无交易记录。"
@@ -168,6 +174,7 @@
         "avatar_frame": "头像框",
         "upload_credit": "上传量",
         "invite": "邀请",
+        "username_change": "更改用户名",
         "gif_avatar": "动态头像"
       },
       "price": "价格（魔力值）",

@@ -49,6 +49,12 @@
       "notEnough": "Solde insuffisant",
       "itemUpload": "+{size} de crédit d'upload",
       "itemInvite": "aucune invitation | +1 invitation | +{count} invitations",
+      "newUsername": "Nouveau pseudo",
+      "usernameHint": "Utilisez votre nouveau pseudo à la prochaine connexion.",
+      "sameUsername": "Choisissez un pseudo différent.",
+      "usernameTaken": "Ce pseudo est déjà pris.",
+      "confirmRename": "Changer votre pseudo en {name} pour {price} ?",
+      "renamed": "Votre pseudo est maintenant {name}.",
       "itemGifAvatar": "Débloque les avatars animés (GIF, WebP, APNG)",
       "history": "Historique",
       "noHistory": "Aucune transaction pour le moment."
@@ -168,6 +174,7 @@
         "avatar_frame": "Cadre d’avatar",
         "upload_credit": "Crédit d'upload",
         "invite": "Invitations",
+        "username_change": "Changement de pseudo",
         "gif_avatar": "Avatar animé"
       },
       "price": "Prix (points)",

@@ -49,6 +49,12 @@
       "notEnough": "Insufficient balance",
       "itemUpload": "+{size} upload credit",
       "itemInvite": "no invite | +1 invite | +{count} invites",
+      "newUsername": "New username",
+      "usernameHint": "Use your new username the next time you sign in.",
+      "sameUsername": "Choose a different username.",
+      "usernameTaken": "That username is already taken.",
+      "confirmRename": "Change your username to {name} for {price}?",
+      "renamed": "Your username is now {name}.",
       "itemGifAvatar": "Unlocks animated avatars (GIF, WebP, APNG)",
       "history": "History",
       "noHistory": "No transactions yet."
@@ -168,6 +174,7 @@
         "avatar_frame": "Avatar frame",
         "upload_credit": "Upload credit",
         "invite": "Invites",
+        "username_change": "Username change",
         "gif_avatar": "Animated avatar"
       },
       "price": "Price (points)",

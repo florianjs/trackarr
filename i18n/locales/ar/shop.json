@@ -49,6 +49,12 @@
       "notEnough": "الرصيد غير كافٍ",
       "itemUpload": "+{size} رصيد رفع",
       "itemInvite": "بلا دعوات | +دعوة واحدة | +دعوتان | +{count} دعوات | +{count} دعوة | +{count} دعوة",
+      "newUsername": "اسم المستخدم الجديد",
+      "usernameHint": "استخدم اسمك الجديد عند تسجيل الدخول في المرة القادمة.",
+      "sameUsername": "اختر اسم مستخدم مختلفًا.",
+      "usernameTaken": "اسم المستخدم هذا مستخدم بالفعل.",
+      "confirmRename": "هل تريد تغيير اسم المستخدم إلى {name} مقابل {price}؟",
+      "renamed": "أصبح اسم المستخدم الخاص بك {name}.",
       "itemGifAvatar": "يتيح الصور الرمزية المتحركة (GIF وWebP وAPNG)",
       "history": "السجل",
       "noHistory": "لا توجد معاملات بعد."
@@ -168,6 +174,7 @@
         "avatar_frame": "إطار الصورة",
         "upload_credit": "رصيد رفع",
         "invite": "دعوات",
+        "username_change": "تغيير اسم المستخدم",
         "gif_avatar": "صورة رمزية متحركة"
       },
       "price": "السعر (نقاط)",
