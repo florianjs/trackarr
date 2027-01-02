@@ -1,0 +1,75 @@
+# Publish the Docker images of a release on ghcr.io
+name: Docker images
+
+on:
+    # Called by release-tag.yml: a tag pushed by GitHub Actions does not start other workflows.
+    workflow_call:
+        inputs:
+            tag:
+                description: Release tag to build, for example v2.8.7
+                type: string
+                required: true
+    # To publish a release that already exists.
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: Release tag to build, for example v2.8.7
+                type: string
+                required: true
+
+permissions:
+    contents: read
+
+concurrency:
+    group: images-${{ inputs.tag }}
+
+jobs:
+    publish:
+        name: ${{ matrix.image }}
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        strategy:
+            matrix:
+                include:
+                    - image: trackarr
+                      context: .
+                    - image: trackarr-tracker
+                      context: ./tracker
+        steps:
+            - name: Check the tag
+              id: version
+              env:
+                  TAG: ${{ inputs.tag }}
+              run: |
+                  # Only a plain release tag ever reaches the registry.
+                  if ! printf '%s' "$TAG" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then
+                    echo "Not a release tag: $TAG" >&2
+                    exit 1
+                  fi
+                  echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: refs/tags/${{ inputs.tag }}
+                  persist-credentials: false
+
+            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+              with:
+                  context: ${{ matrix.context }}
+                  platforms: linux/amd64
+                  push: true
+                  tags: ghcr.io/florianjs/${{ matrix.image }}:${{ steps.version.outputs.version }}
+                  labels: |
+                      org.opencontainers.image.source=https://github.com/${{ github.repository }}
+                      org.opencontainers.image.version=${{ steps.version.outputs.version }}
+                      org.opencontainers.image.licenses=MIT
