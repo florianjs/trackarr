@@ -47,7 +47,7 @@ export default defineNitroPlugin(() => {
         }
       }
 
-      const purged = await purgeUnpaidAccounts(config.pendingDays, [...failedUsers]);
+      const purged = await purgeUnpaidAccounts(config.pendingDays, [...failedUsers], config);
       if (purged > 0) console.log(`[Payments] Deleted ${purged} unpaid account(s)`);
     } catch (err) {
       console.error('[Payments] Watcher failed:', err);
