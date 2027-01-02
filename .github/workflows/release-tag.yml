@@ -19,6 +19,8 @@ jobs:
             github.event.pull_request.head.repo.full_name == github.repository &&
             startsWith(github.event.pull_request.head.ref, 'release/')
         runs-on: ubuntu-latest
+        outputs:
+            version: ${{ steps.version.outputs.version }}
 
         steps:
             - name: Checkout
@@ -81,3 +83,14 @@ jobs:
               run: |
                   git push origin --delete "$BRANCH" || true
                   echo "🧹 Cleaned up branch: $BRANCH"
+
+    # Accepted versions may lack the leading v: those releases get no image.
+    images:
+        needs: create-tag
+        if: startsWith(needs.create-tag.outputs.version, 'v')
+        permissions:
+            contents: read
+            packages: write
+        uses: ./.github/workflows/images.yml
+        with:
+            tag: ${{ needs.create-tag.outputs.version }}
